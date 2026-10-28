@@ -36,8 +36,10 @@ def get_mobile_client() -> Client:
 def get_web_client() -> Client:
     """Service-role client for the WEB Supabase project.
 
-    READ-ONLY by convention: never call insert/update/delete/upsert on this
-    client anywhere in the codebase.
+    READ-ONLY by convention, with ONE sanctioned exception: the customer
+    checkout sync (order_service._sync_order_row_to_web) inserts into the
+    WEB shop_orders / shop_order_items tables so web admin ShopOrders shows
+    app orders. No other code may write through this client.
     """
     global _web_client
     if _web_client is None:

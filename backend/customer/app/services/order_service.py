@@ -16,8 +16,10 @@ Tables (bind exactly to the real mobile tables):
 - customer_notifications: id, customer_id, title, body, kind, is_read,
   created_at.
 
-Web project is 100% READ-ONLY (select only) — product name, area manager
-mapping and prices come from the web `products` table.
+Web project is read-only (select only) for the catalog — product name,
+area manager mapping and prices come from the web `products` table — with
+ONE exception: checkout mirrors each new order into the web shop_orders /
+shop_order_items tables (see _sync_order_row_to_web, fail-open).
 """
 
 import logging
@@ -44,6 +46,8 @@ _ADDRESSES = "customer_addresses"
 _DELIVERIES = "customer_deliveries"
 _NOTIFICATIONS = "customer_notifications"
 _PRODUCTS = "products"
+_SHOP_ORDERS = "shop_orders"
+_SHOP_ITEMS = "shop_order_items"
 
 STATUSES = (
     "pending",
@@ -278,6 +282,174 @@ def _require_verified_and_clear_dues(customer_id: str) -> None:
         )
 
 
+
+def _format_delivery_address(snapshot: dict) -> str:
+    """One-line delivery address for the web shop order row."""
+    parts = [
+        str(snapshot.get("address_line") or "").strip(),
+        str(snapshot.get("city") or "").strip(),
+    ]
+    text = ", ".join(p for p in parts if p)
+    if text:
+        return text
+    return str(snapshot.get("label") or "").strip()
+
+
+def _sync_order_row_to_web(
+    order_row: dict,
+    lines: list[dict] | None = None,
+    address_snapshot: dict | None = None,
+) -> None:
+    """Mirror one mobile customer order into the WEB shop_orders tables.
+
+    Fail-open by design: ANY failure is logged and swallowed \u2014 the
+    customer's mobile order must never fail because the web mirror did.
+    Called after each mobile insert in checkout(), and again for retried
+    (idempotent) orders whose web_order_id is still empty.
+
+    Mapping (mobile customer_orders -> web shop_orders):
+    - area_manager_id: same web area_managers id (products come from web).
+    - customer_id: NULL \u2014 mobile auth ids have no web profiles row, and
+      shop_orders.customer_id is a FK to web profiles (inserting the mobile
+      id would violate it). Identity travels via customer_name/phone.
+    - customer_name/phone: mobile customer_profiles, address phone fallback.
+    - channel: 'app' (the admin's app-order channel, same as its SQL flow).
+    - delivery_address: address_line + city from the checkout snapshot.
+    - status: 'pending' (the admin Board's first column).
+    - total_amount: the mobile order total.
+    Items go to shop_order_items (line_total is a generated column, so it
+    is never inserted explicitly). On success the mobile row's web_order_id
+    is set to the new shop order id (the back-reference).
+    """
+    try:
+        checkout = order_row.get("customer_checkout") or {}
+        if lines is None:
+            lines = checkout.get("items") or []
+        if address_snapshot is None:
+            address_snapshot = checkout.get("address_snapshot") or {}
+        valid_lines = [
+            line
+            for line in lines
+            if int(line.get("quantity") or 0) > 0
+            and float(line.get("unit_price") or 0) >= 0
+        ]
+        if not valid_lines:
+            logger.info(
+                "shop_orders sync skipped: no valid lines for order %s",
+                order_row.get("id"),
+            )
+            return
+
+        mobile = get_mobile_client()
+        profile = (
+            mobile.table("customer_profiles")
+            .select("first_name,last_name,phone")
+            .eq("id", order_row.get("customer_id"))
+            .limit(1)
+            .execute()
+        )
+        prof = (profile.data or [{}])[0]
+        full_name = " ".join(
+            part
+            for part in [prof.get("first_name"), prof.get("last_name")]
+            if part
+        ).strip()
+        customer_name = full_name or "Customer"
+        customer_phone = prof.get("phone") or address_snapshot.get("phone")
+
+        # Resolve each line against the WEB catalog for the item columns
+        # the admin displays (category/milk_type/unit come from products).
+        item_rows: list[dict] = []
+        for line in valid_lines:
+            product = _fetch_product(str(line["product_id"]))
+            category = product.get("category")
+            unit = product.get("unit")
+            if not category or not unit:
+                logger.info(
+                    "shop_orders sync: skipping line %s (no category/unit)",
+                    line["product_id"],
+                )
+                continue
+            item_rows.append(
+                {
+                    "product_id": str(line["product_id"]),
+                    "name": line.get("product_name") or _product_name(product),
+                    "category": category,
+                    "milk_type": product.get("milk_type"),
+                    "unit": unit,
+                    "quantity": int(line["quantity"]),
+                    "unit_price": float(line["unit_price"]),
+                }
+            )
+        if not item_rows:
+            logger.info(
+                "shop_orders sync skipped: no resolvable items for order %s",
+                order_row.get("id"),
+            )
+            return
+
+        web = get_web_client()
+        shop = (
+            web.table(_SHOP_ORDERS)
+            .insert(
+                {
+                    "area_manager_id": order_row.get("area_manager_id"),
+                    "customer_id": None,
+                    "customer_name": customer_name,
+                    "customer_phone": customer_phone,
+                    "channel": "app",
+                    "delivery_address": _format_delivery_address(address_snapshot),
+                    "status": "pending",
+                    "total_amount": float(order_row.get("total_amount") or 0),
+                }
+            )
+            .execute()
+        )
+        if not shop.data:
+            logger.warning(
+                "shop_orders sync: web insert returned no row for order %s",
+                order_row.get("id"),
+            )
+            return
+        shop_id = str(shop.data[0]["id"])
+        try:
+            web.table(_SHOP_ITEMS).insert(
+                [{**item, "order_id": shop_id} for item in item_rows]
+            ).execute()
+        except Exception as exc:  # noqa: BLE001 - keep no item-less shop row
+            logger.warning(
+                "shop_orders sync: items insert failed for order %s (%s); removing shop row",
+                order_row.get("id"),
+                exc,
+            )
+            try:
+                web.table(_SHOP_ORDERS).delete().eq("id", shop_id).execute()
+            except Exception as cleanup_exc:  # noqa: BLE001 - best effort
+                logger.warning(
+                    "shop_orders sync: shop row cleanup failed for %s: %s",
+                    shop_id,
+                    cleanup_exc,
+                )
+            return
+
+        # Back-reference: mobile order now points at its web shop order.
+        try:
+            mobile.table(_ORDERS).update({"web_order_id": shop_id}).eq(
+                "id", order_row.get("id")
+            ).execute()
+        except Exception as exc:  # noqa: BLE001 - mirror already exists
+            logger.info(
+                "shop_orders sync: web_order_id update skipped for order %s: %s",
+                order_row.get("id"),
+                exc,
+            )
+    except Exception as exc:  # noqa: BLE001 - fail-open: never break checkout
+        logger.warning(
+            "shop_orders sync failed for order %s: %s",
+            order_row.get("id"),
+            exc,
+        )
+
 def checkout(
     customer_id: str,
     address_id: str,
@@ -286,6 +458,9 @@ def checkout(
     idempotency_key: str | None = None,
 ) -> list[OrderOut]:
     """Create ONE customer_orders row per area manager from the caller's cart.
+
+    Each new order is also mirrored into the WEB shop_orders tables
+    (fail-open: a mirror failure never fails the customer's order).
 
     Idempotency: when a key is given and matching orders already exist for
     this customer, the existing orders are returned (200) without duplicating.
@@ -297,6 +472,11 @@ def checkout(
     if idempotency_key:
         existing = _find_orders_by_idempotency(customer_id, idempotency_key)
         if existing:
+            # Heal mirrors missed on the first attempt (rows that already
+            # have a web_order_id are skipped, so no duplicate shop rows).
+            for row in existing:
+                if not row.get("web_order_id"):
+                    _sync_order_row_to_web(row)
             return [_order_out(r) for r in existing]
 
     # 0b. Story gates run before any new order is created (but after the
@@ -393,6 +573,9 @@ def checkout(
         if idempotency_key:
             _persist_idempotency_key(str(order_row.get("id")), idempotency_key)
         _insert_order_items(str(order_row.get("id")), lines)
+        _sync_order_row_to_web(
+            order_row, lines=lines, address_snapshot=address_snapshot
+        )
 
         _notify(
             customer_id,

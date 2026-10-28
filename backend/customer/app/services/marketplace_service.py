@@ -11,6 +11,7 @@ from typing import Any, Dict, List, Optional
 from fastapi import HTTPException
 
 from app.db.supabase_client import get_mobile_client, get_web_client
+from app.services import batch_service
 
 WISHLIST_TABLE = "customer_wishlist_items"
 
@@ -81,6 +82,12 @@ def serialize_product(
     row: Dict[str, Any], manager_row: Optional[Dict[str, Any]] = None
 ) -> Dict[str, Any]:
     mgr = manager_row or {}
+    batch = batch_service.categorize_product(
+        freshness_days=_freshness_days(row.get("expires_on")),
+        made_on=row.get("made_on"),
+        expires_on=row.get("expires_on"),
+        final_price=_final_price(row.get("price"), row.get("discount_pct")),
+    )
     return {
         "id": str(row.get("id")),
         "name": row.get("name"),
@@ -94,6 +101,8 @@ def serialize_product(
         "made_on": row.get("made_on"),
         "expires_on": row.get("expires_on"),
         "freshness_days": _freshness_days(row.get("expires_on")),
+        "freshness_category": batch["freshness_category"],
+        "ai_price": batch["ai_price"],
         "is_available": bool(row.get("is_available")),
         "description": row.get("description"),
         "manager": {

@@ -23,6 +23,8 @@ class ProductOut(BaseModel):
     made_on: Optional[str] = None
     expires_on: Optional[str] = None
     freshness_days: Optional[int] = None
+    freshness_category: Optional[str] = None
+    ai_price: Optional[float] = None
     is_available: Optional[bool] = None
     description: Optional[str] = None
     # Optional: a product whose area_manager row is missing must not 500
