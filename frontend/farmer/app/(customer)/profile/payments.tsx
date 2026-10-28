@@ -1,11 +1,14 @@
 // Customer payments: outstanding dues banner + payment history.
 import React, { useCallback, useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, ActivityIndicator, Alert } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, ActivityIndicator, Alert, TouchableOpacity } from 'react-native';
 import { useFocusEffect } from 'expo-router';
 import { Screen } from '../../../src/components/common/Screen';
 import { Card } from '../../../src/components/common/Card';
 import { colors } from '../../../src/theme/colors';
 import { paymentDues, paymentHistory, type Dues, type PaymentRecord } from '../../../src/services/customer/accountService';
+import { createPayment } from '../../../src/services/customer/paymentService';
+import { pickImage } from '../../../src/utils/imagePicker';
+import type { UploadFile } from '../../../src/api/b2cClient';
 
 function fmt(n: number): string {
   return `Rs ${n.toLocaleString('en-PK', { maximumFractionDigits: 2 })}`;
@@ -15,6 +18,7 @@ export default function PaymentsScreen() {
   const [dues, setDues] = useState<Dues | null>(null);
   const [history, setHistory] = useState<PaymentRecord[]>([]);
   const [loading, setLoading] = useState(true);
+  const [payingId, setPayingId] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -30,6 +34,37 @@ export default function PaymentsScreen() {
 
   useFocusEffect(useCallback(() => { load(); }, [load]));
 
+  const payOrder = useCallback(async (orderId: string, method: 'cod' | 'bank_transfer', receipt?: UploadFile) => {
+    setPayingId(orderId);
+    try {
+      await createPayment(orderId, method, receipt);
+      Alert.alert('Payment recorded', 'Your payment has been recorded and is awaiting verification.');
+      await load();
+    } catch (e) {
+      Alert.alert('Payment failed', (e as Error).message);
+    } finally {
+      setPayingId(null);
+    }
+  }, [load]);
+
+  const payWithReceipt = useCallback(async (orderId: string) => {
+    const file = await pickImage();
+    if (!file) return;
+    await payOrder(orderId, 'bank_transfer', file);
+  }, [payOrder]);
+
+  const onPayPress = useCallback((orderId: string, amount: number) => {
+    Alert.alert(
+      'Pay dues',
+      `Pay ${fmt(amount)} for this order?`,
+      [
+        { text: 'Cash on Delivery', onPress: () => { void payOrder(orderId, 'cod'); } },
+        { text: 'Bank Transfer', onPress: () => { void payWithReceipt(orderId); } },
+        { text: 'Cancel', style: 'cancel' },
+      ],
+    );
+  }, [payOrder, payWithReceipt]);
+
   return (
     <Screen title="Payments" subtitle="Payment history and outstanding dues">
       {loading ? (
@@ -44,6 +79,21 @@ export default function PaymentsScreen() {
                 {dues.unpaid_orders.length} unpaid order{dues.unpaid_orders.length === 1 ? '' : 's'}.
                 Please clear your dues to place new orders.
               </Text>
+              {dues.unpaid_orders.map((o) => (
+                <View key={o.order_id} style={styles.orderRow}>
+                  <View style={styles.orderInfo}>
+                    <Text style={styles.orderText}>Order {o.order_id.slice(0, 8)}</Text>
+                    <Text style={styles.orderDetail}>{fmt(o.total_amount)} • {o.status}</Text>
+                  </View>
+                  <TouchableOpacity
+                    style={[styles.payBtn, payingId === o.order_id && styles.payBtnDisabled]}
+                    onPress={() => onPayPress(o.order_id, o.total_amount)}
+                    disabled={payingId === o.order_id}
+                  >
+                    <Text style={styles.payBtnText}>{payingId === o.order_id ? 'Paying...' : 'Pay dues'}</Text>
+                  </TouchableOpacity>
+                </View>
+              ))}
             </Card>
           )}
 
@@ -79,6 +129,13 @@ const styles = StyleSheet.create({
   duesTitle: { fontSize: 15, fontWeight: '600', color: colors.ink },
   duesAmount: { fontSize: 32, color: colors.danger, fontFamily: 'BricolageGrotesque_700Bold', marginTop: 4 },
   duesHint: { fontSize: 14, color: colors.sage, marginTop: 8 },
+  orderRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 12, paddingTop: 12, borderTopWidth: 1, borderTopColor: colors.line },
+  orderInfo: { flex: 1, marginRight: 12 },
+  orderText: { fontSize: 15, fontWeight: '600', color: colors.ink },
+  orderDetail: { fontSize: 13, color: colors.sage, marginTop: 2 },
+  payBtn: { backgroundColor: colors.forest, borderRadius: 999, paddingHorizontal: 18, paddingVertical: 10, minHeight: 44, justifyContent: 'center' },
+  payBtnDisabled: { opacity: 0.6 },
+  payBtnText: { fontSize: 14, fontWeight: '700', color: colors.cream },
   section: { fontSize: 18, color: colors.ink, fontFamily: 'BricolageGrotesque_700Bold', marginTop: 8, marginBottom: 12 },
   row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   info: { flex: 1 },

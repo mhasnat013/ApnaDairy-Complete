@@ -104,7 +104,7 @@ export interface Order {
 }
 
 export interface OrderList {
-  items: Order[];
+  orders: Order[];
   total: number;
   page: number;
   page_size: number;

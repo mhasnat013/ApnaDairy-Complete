@@ -121,7 +121,7 @@ export default function CartScreen(): React.JSX.Element {
     router.push('/(customer)/marketplace');
   }, []);
 
-  if (loading || !cart) {
+  if (loading) {
     return (
       <View style={{ flex: 1, backgroundColor: colors.cream, alignItems: 'center', justifyContent: 'center' }}>
         <ActivityIndicator size="large" color={colors.forest} />
@@ -130,7 +130,7 @@ export default function CartScreen(): React.JSX.Element {
     );
   }
 
-  const empty = cart.items.length === 0;
+  const empty = !cart || cart.items.length === 0;
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.cream }}>
@@ -138,7 +138,7 @@ export default function CartScreen(): React.JSX.Element {
         <View>
           <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 24, color: colors.ink }}>Cart</Text>
           <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 13, color: colors.sage, marginTop: 2 }}>
-            {cart.total_items} items
+            {cart?.total_items ?? 0} items
           </Text>
         </View>
         {!empty ? (
@@ -167,7 +167,7 @@ export default function CartScreen(): React.JSX.Element {
       ) : (
         <View style={{ flex: 1 }}>
           <FlatList
-            data={cart.items}
+            data={cart?.items ?? []}
             keyExtractor={(item) => item.id}
             contentContainerStyle={{ padding: 16, paddingTop: 8, paddingBottom: 16 }}
             refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.forest} />}
@@ -208,13 +208,13 @@ export default function CartScreen(): React.JSX.Element {
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 6 }}>
               <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 14, color: colors.sage }}>Subtotal</Text>
               <Text style={{ fontFamily: 'BricolageGrotesque_600SemiBold', fontSize: 14, color: colors.ink }}>
-                {formatRs(cart.total_amount)}
+                {formatRs(cart?.total_amount ?? 0)}
               </Text>
             </View>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 14 }}>
               <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 17, color: colors.ink }}>Total</Text>
               <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 20, color: colors.forest }}>
-                {formatRs(cart.total_amount)}
+                {formatRs(cart?.total_amount ?? 0)}
               </Text>
             </View>
             <AppButton label="Proceed to checkout" onPress={goCheckout} />
