@@ -26,6 +26,7 @@ from fastapi import HTTPException
 
 from app.db.supabase_client import get_mobile_client, get_web_client
 from app.services.cart_service import _resolve_cart_id
+from app.services import ledger_service, payment_service
 from app.schemas.orders import (
     OrderItemOut,
     OrderListOut,
@@ -245,6 +246,38 @@ def _insert_order_items(order_id: str, lines: list[dict]) -> None:
         logger.info("customer_order_items insert skipped: %s", exc)
 
 
+def _require_verified_and_clear_dues(customer_id: str) -> None:
+    """Checkout gates (locked story): the customer must be verified
+    (customer_profiles.verification_status == 'approved') and must have no
+    outstanding dues — no unpaid orders and no negative ledger balance.
+    Mirrors the _require_verified gate in the permanent router."""
+    mobile = get_mobile_client()
+    profile = (
+        mobile.table("customer_profiles")
+        .select("verification_status")
+        .eq("id", customer_id)
+        .limit(1)
+        .execute()
+    )
+    if not profile.data or profile.data[0].get("verification_status") != "approved":
+        raise HTTPException(
+            status_code=403,
+            detail="Only verified customers can place orders. Complete verification first.",
+        )
+    _unpaid, dues_total = payment_service.compute_dues(mobile, customer_id)
+    if dues_total > 0:
+        raise HTTPException(
+            status_code=403,
+            detail="You have unpaid orders. Clear your dues before placing a new order.",
+        )
+    balance = ledger_service.get_ledger(customer_id)["balance"]
+    if balance < 0:
+        raise HTTPException(
+            status_code=403,
+            detail="You have outstanding subscription dues. Clear your dues before placing a new order.",
+        )
+
+
 def checkout(
     customer_id: str,
     address_id: str,
@@ -265,6 +298,11 @@ def checkout(
         existing = _find_orders_by_idempotency(customer_id, idempotency_key)
         if existing:
             return [_order_out(r) for r in existing]
+
+    # 0b. Story gates run before any new order is created (but after the
+    #     idempotency check, so retrying an already-placed order still
+    #     returns the existing orders).
+    _require_verified_and_clear_dues(customer_id)
 
     # 1. Cart must be non-empty.
     cart_id = _resolve_cart_id(customer_id)

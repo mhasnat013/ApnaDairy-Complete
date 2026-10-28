@@ -136,7 +136,14 @@ def _item_out(item: dict, product_name: str) -> CartItemOut:
 
 def get_cart(customer_id: str) -> CartOut:
     mobile = get_mobile_client()
-    cart_id = _resolve_cart_id(customer_id)
+    try:
+        cart_id = _resolve_cart_id(customer_id)
+    except HTTPException as exc:
+        # First use: no cart row exists yet — report an empty cart instead
+        # of the 422 "No cart yet" error.
+        if exc.status_code != 422:
+            raise
+        return CartOut(items=[], total_items=0, total_amount=0)
     res = (
         mobile.table(_CART_TABLE)
         .select("*")
@@ -234,5 +241,11 @@ def delete_item(customer_id: str, item_id: str) -> None:
 
 
 def clear_cart(customer_id: str) -> None:
-    cart_id = _resolve_cart_id(customer_id)
+    try:
+        cart_id = _resolve_cart_id(customer_id)
+    except HTTPException as exc:
+        # First use: no cart row exists yet — nothing to clear.
+        if exc.status_code != 422:
+            raise
+        return
     get_mobile_client().table(_CART_TABLE).delete().eq("cart_id", cart_id).execute()

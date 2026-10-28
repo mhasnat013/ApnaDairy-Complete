@@ -360,6 +360,28 @@ def verify_customer(
 ) -> dict:
     customer = _get_by_id("customer_profiles", customer_id, "Customer not found.")
     new_status = "approved" if approved else "rejected"
+    # Sync the latest KYC submission row FIRST (fail closed: if this write
+    # fails, the profile below is untouched and staff can retry). Without
+    # this, the submission row stays 'submitted' forever, so the status
+    # endpoint never reflects the decision and a rejected customer can never
+    # resubmit (has_active_submission stays true).
+    latest = (
+        get_mobile_client()
+        .table("customer_verifications")
+        .select("id")
+        .eq("customer_id", customer_id)
+        .order("submitted_at", desc=True)
+        .limit(1)
+        .execute()
+    )
+    if latest.data:
+        get_mobile_client().table("customer_verifications").update(
+            {
+                "status": new_status,
+                "rejection_reason": rejection_reason if not approved else None,
+                "updated_at": _now_iso(),
+            }
+        ).eq("id", latest.data[0]["id"]).execute()
     payload: dict = {"verification_status": new_status, "updated_at": _now_iso()}
     if area_manager_id is not None:
         payload["area_manager_id"] = area_manager_id

@@ -74,6 +74,34 @@ def append_customer_message(delivery_id: str, customer_id: str, text: str) -> Op
     return messages
 
 
+def get_delivery_by_id(delivery_id: str) -> Optional[dict[str, Any]]:
+    """Delivery row by id without customer scoping (staff use), or None."""
+    client = get_mobile_client()
+    resp = (
+        client.table(_TABLE)
+        .select("*")
+        .eq("id", delivery_id)
+        .limit(1)
+        .execute()
+    )
+    rows = resp.data or []
+    return rows[0] if rows else None
+
+
+def append_rider_message(delivery_id: str, text: str) -> Optional[list[dict[str, Any]]]:
+    """Append a rider chat message; returns the updated list, or None if
+    the delivery does not exist. Message shape mirrors append_customer_message
+    exactly ({from, text, at}) so the customer chat screen renders it."""
+    row = get_delivery_by_id(delivery_id)
+    if row is None:
+        return None
+    messages = _as_list(row.get("messages"))
+    messages.append({"from": "rider", "text": text, "at": _now_iso()})
+    client = get_mobile_client()
+    client.table(_TABLE).update({"messages": messages}).eq("id", delivery_id).execute()
+    return messages
+
+
 def rate_delivery(
     delivery_id: str,
     customer_id: str,

@@ -47,6 +47,19 @@ def get_request(request_id: str, customer_id: str) -> dict | None:
     return rows[0] if rows else None
 
 
+def get_request_by_id(request_id: str) -> dict | None:
+    """Any customer's request row by id (staff use), or None."""
+    res = (
+        _requests()
+        .select("*")
+        .eq("id", request_id)
+        .limit(1)
+        .execute()
+    )
+    rows = res.data or []
+    return rows[0] if rows else None
+
+
 def latest_request(customer_id: str) -> dict | None:
     """Newest request of the customer, or None when the customer has none."""
     res = (
@@ -94,11 +107,19 @@ def create_request(
     return rows[0] if rows else payload
 
 
-def set_status(request_id: str, status: str) -> dict | None:
+def set_status(
+    request_id: str, status: str, rejection_reason: str | None = None
+) -> dict | None:
     """Transition a request to a new status; returns the updated row or None."""
+    payload: dict = {
+        "status": status,
+        "updated_at": datetime.now(timezone.utc).isoformat(),
+    }
+    if rejection_reason is not None:
+        payload["rejection_reason"] = rejection_reason
     res = (
         _requests()
-        .update({"status": status, "updated_at": datetime.now(timezone.utc).isoformat()})
+        .update(payload)
         .eq("id", request_id)
         .execute()
     )

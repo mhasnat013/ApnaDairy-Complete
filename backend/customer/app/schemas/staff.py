@@ -35,6 +35,10 @@ class VerifyCustomerIn(BaseModel):
     area_manager_id: Optional[str] = None
 
 
+class PermanentReviewIn(BaseModel):
+    rejection_reason: Optional[str] = None
+
+
 class StaffOrderOut(BaseModel):
     id: str
     customer_id: Optional[str] = None

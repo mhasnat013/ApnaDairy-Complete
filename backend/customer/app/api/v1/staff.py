@@ -5,17 +5,19 @@ Every endpoint is gated by ``require_staff`` from ``app.core.deps``
 """
 from typing import Optional
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
 
 from app.core.deps import require_staff
+from app.schemas.rider import MessageIn
 from app.schemas.staff import (
     AssignRiderIn,
+    PermanentReviewIn,
     RespondComplaintIn,
     StaffOrderStatusIn,
     VerifyCustomerIn,
     VerifyPaymentIn,
 )
-from app.services import staff_service
+from app.services import permanent_service, rider_service, staff_service
 
 
 router = APIRouter(
@@ -95,3 +97,47 @@ def staff_verify_customer(customer_id: str, body: VerifyCustomerIn):
     return staff_service.verify_customer(
         customer_id, body.approved, body.rejection_reason, body.area_manager_id
     )
+
+
+# ------------------------------------------------------ permanent requests ----
+
+
+@router.post("/permanent/{request_id}/approve")
+def staff_approve_permanent(request_id: str):
+    row = permanent_service.get_request_by_id(request_id)
+    if row is None:
+        raise HTTPException(status_code=404, detail="Subscription request not found.")
+    if row.get("status") != "pending":
+        raise HTTPException(status_code=409, detail="Only a pending request can be approved.")
+    updated = permanent_service.set_status(request_id, "approved")
+    if updated is None:
+        raise HTTPException(status_code=404, detail="Subscription request not found.")
+    return updated
+
+
+@router.post("/permanent/{request_id}/reject")
+def staff_reject_permanent(request_id: str, body: PermanentReviewIn | None = None):
+    row = permanent_service.get_request_by_id(request_id)
+    if row is None:
+        raise HTTPException(status_code=404, detail="Subscription request not found.")
+    if row.get("status") != "pending":
+        raise HTTPException(status_code=409, detail="Only a pending request can be rejected.")
+    updated = permanent_service.set_status(
+        request_id,
+        "rejected",
+        rejection_reason=body.rejection_reason if body else None,
+    )
+    if updated is None:
+        raise HTTPException(status_code=404, detail="Subscription request not found.")
+    return updated
+
+
+# --------------------------------------------------------------- deliveries ----
+
+
+@router.post("/deliveries/{delivery_id}/message")
+def staff_send_delivery_message(delivery_id: str, payload: MessageIn):
+    messages = rider_service.append_rider_message(delivery_id, payload.text)
+    if messages is None:
+        raise HTTPException(status_code=404, detail="Delivery not found.")
+    return {"messages": messages}
