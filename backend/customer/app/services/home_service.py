@@ -10,10 +10,10 @@ def _greeting() -> str:
 
     h = datetime.now().hour
     if h < 12:
-        return "Subah bakhair"
+        return "Good morning"
     if h < 17:
-        return "Assalam-o-Alaikum"
-    return "Shab bakhair"
+        return "Good afternoon"
+    return "Good evening"
 
 
 def get_home_feed(customer_id: Optional[str] = None) -> Dict[str, Any]:

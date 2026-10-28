@@ -1,7 +1,7 @@
 """Marketplace schemas: public product browsing + customer wishlist."""
 from typing import Any, Dict, List, Optional
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel
 
 
 class ManagerOut(BaseModel):
@@ -25,7 +25,9 @@ class ProductOut(BaseModel):
     freshness_days: Optional[int] = None
     is_available: Optional[bool] = None
     description: Optional[str] = None
-    manager: ManagerOut = Field(default_factory=ManagerOut)
+    # Optional: a product whose area_manager row is missing must not 500
+    # the entire listing. serialize_product may pass manager=None.
+    manager: Optional[ManagerOut] = None
 
 
 class ProductListOut(BaseModel):
