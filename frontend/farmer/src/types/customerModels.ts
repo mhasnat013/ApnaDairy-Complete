@@ -22,6 +22,8 @@ export interface Product {
   made_on?: string | null;
   expires_on?: string | null;
   freshness_days?: number | null;
+  freshness_category?: string | null;
+  ai_price?: number | null;
   is_available?: boolean | null;
   description?: string | null;
   image_url?: string | null;

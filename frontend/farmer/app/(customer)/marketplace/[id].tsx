@@ -34,6 +34,15 @@ function freshnessStyle(days: number | null | undefined): { bg: string; label: s
   return { bg: colors.danger, label: `${days} days remaining` };
 }
 
+// Category badge color: A = fresh, B = mid-life, C = near expiry.
+// The label is a freshness category, never an AI grade claim.
+function categoryBadgeBg(category: string | null | undefined): string {
+  if (category === 'A') return colors.forest;
+  if (category === 'B') return colors.amber;
+  if (category === 'C') return colors.danger;
+  return colors.sage;
+}
+
 function Stepper({ qty, onChange }: { qty: number; onChange: (q: number) => void }): React.JSX.Element {
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center' }}>
@@ -180,11 +189,20 @@ export default function ProductDetailScreen(): React.JSX.Element {
       </View>
 
       <View style={{ padding: 20 }}>
-        {/* Freshness badge */}
-        <View style={{ alignSelf: 'flex-start', backgroundColor: fresh.bg, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 6, marginBottom: 10 }}>
-          <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 12, color: fresh.bg === colors.amber ? colors.ink : colors.cream }}>
-            {fresh.label}
-          </Text>
+        {/* Freshness + category badges (category is a freshness band, not an AI grade) */}
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 8, marginBottom: 10 }}>
+          <View style={{ backgroundColor: fresh.bg, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 6 }}>
+            <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 12, color: fresh.bg === colors.amber ? colors.ink : colors.cream }}>
+              {fresh.label}
+            </Text>
+          </View>
+          {product.freshness_category ? (
+            <View style={{ backgroundColor: categoryBadgeBg(product.freshness_category), borderRadius: 999, paddingHorizontal: 14, paddingVertical: 6 }}>
+              <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 12, color: colors.cream }}>
+                Category {product.freshness_category}
+              </Text>
+            </View>
+          ) : null}
         </View>
 
         <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 24, color: colors.ink }}>
