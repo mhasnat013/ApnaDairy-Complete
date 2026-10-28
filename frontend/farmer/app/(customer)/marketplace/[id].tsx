@@ -18,6 +18,7 @@ import type { Product } from '../../../src/types/customerModels';
 import { AppButton } from '../../../src/components/common/AppButton';
 import { colors } from '../../../src/theme/colors';
 import { font } from '../../../src/theme/theme';
+import { CategoryIcon } from '../../../src/components/marketplace/CategoryIcon';
 
 const F = font.family;
 
@@ -157,7 +158,7 @@ export default function ProductDetailScreen(): React.JSX.Element {
     <ScrollView style={{ flex: 1, backgroundColor: colors.cream }} contentContainerStyle={{ paddingBottom: 32 }}>
       {/* Image placeholder + back + wishlist */}
       <View style={{ height: 280, backgroundColor: colors.ivory, alignItems: 'center', justifyContent: 'center' }}>
-        <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 14, color: colors.sage }}>Photo</Text>
+        <CategoryIcon category={product.category} name={product.name} size={96} color={colors.forest} />
         <TouchableOpacity
           onPress={() => router.back()}
           accessibilityLabel="Back"

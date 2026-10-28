@@ -16,6 +16,9 @@ import { listProducts } from '../../../src/services/customer/marketplaceService'
 import type { Product } from '../../../src/types/customerModels';
 import { colors } from '../../../src/theme/colors';
 import { font } from '../../../src/theme/theme';
+import { Ionicons } from '@expo/vector-icons';
+import { CategoryIcon } from '../../../src/components/marketplace/CategoryIcon';
+import { FilterDrawer, type MarketplaceFilters } from '../../../src/components/marketplace/FilterDrawer';
 
 const F = font.family;
 
@@ -57,7 +60,7 @@ function ProductRow({ item, onPress }: { item: Product; onPress: () => void }): 
           alignItems: 'center', justifyContent: 'center', marginRight: 12,
         }}
       >
-        <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 11, color: colors.sage }}>Photo</Text>
+        <CategoryIcon category={item.category} name={item.name} size={36} color={colors.forest} />
       </View>
       <View style={{ flex: 1, justifyContent: 'center' }}>
         <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 15, color: colors.ink }} numberOfLines={1}>
@@ -94,11 +97,15 @@ export default function MarketplaceScreen(): React.JSX.Element {
   const [category, setCategory] = useState(params.category ?? 'Sab');
   const [sort, setSort] = useState<'newest' | 'price_asc' | 'price_desc'>('newest');
   const [city, setCity] = useState(params.city ?? '');
-  const [cityDraft, setCityDraft] = useState(params.city ?? '');
   const [minPrice, setMinPrice] = useState('');
-  const [minPriceDraft, setMinPriceDraft] = useState('');
   const [maxPrice, setMaxPrice] = useState('');
-  const [maxPriceDraft, setMaxPriceDraft] = useState('');
+  const [filterVisible, setFilterVisible] = useState(false);
+  const activeFilterCount =
+    (category !== 'Sab' ? 1 : 0) +
+    (city.trim() !== '' ? 1 : 0) +
+    (minPrice.trim() !== '' ? 1 : 0) +
+    (maxPrice.trim() !== '' ? 1 : 0) +
+    (sort !== 'newest' ? 1 : 0);
   // Debounce: wait 400ms after the last keystroke before searching, so we
   // don't fire a request per character.
   const debounceTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -139,7 +146,6 @@ export default function MarketplaceScreen(): React.JSX.Element {
   useEffect(() => {
     if (params.city) {
       setCity(params.city);
-      setCityDraft(params.city);
     }
   }, [params.city]);
 
@@ -173,17 +179,34 @@ export default function MarketplaceScreen(): React.JSX.Element {
         <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 13, color: colors.sage, marginTop: 2 }}>
           Fresh milk and traditional dairy products
         </Text>
-        <TextInput
-          value={query}
-          onChangeText={setQuery}
-          onSubmitEditing={() => load()}
-          placeholder="Search products..."
-          placeholderTextColor={colors.sage}
-          returnKeyType="search"
-          style={{
-            backgroundColor: colors.ivory, borderRadius: 999, marginTop: 12,
-            paddingHorizontal: 18, minHeight: 48, fontFamily: 'BricolageGrotesque_400Regular', fontSize: 15, color: colors.ink }}
-        />
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 12 }}>
+          <TextInput
+            value={query}
+            onChangeText={setQuery}
+            onSubmitEditing={() => load()}
+            placeholder="Search products..."
+            placeholderTextColor={colors.sage}
+            returnKeyType="search"
+            style={{
+              flex: 1, backgroundColor: colors.ivory, borderRadius: 999,
+              paddingHorizontal: 18, minHeight: 48, fontFamily: 'BricolageGrotesque_400Regular', fontSize: 15, color: colors.ink }}
+          />
+          <TouchableOpacity
+            onPress={() => setFilterVisible(true)}
+            accessibilityLabel="Open filters"
+            style={{
+              width: 48, height: 48, borderRadius: 24, backgroundColor: colors.forest,
+              alignItems: 'center', justifyContent: 'center',
+            }}
+          >
+            <Ionicons name="options" size={22} color={colors.cream} />
+            {activeFilterCount > 0 ? (
+              <View style={{ position: 'absolute', top: -4, right: -4, minWidth: 20, height: 20, borderRadius: 10, backgroundColor: colors.amber, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 }}>
+                <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 11, color: colors.ink }}>{activeFilterCount}</Text>
+              </View>
+            ) : null}
+          </TouchableOpacity>
+        </View>
       </View>
 
       {/* Category chips */}
@@ -204,109 +227,16 @@ export default function MarketplaceScreen(): React.JSX.Element {
                   marginRight: 8, minHeight: 40, justifyContent: 'center',
                 }}
               >
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                <CategoryIcon category={cat} name={null} size={16} color={active ? colors.cream : colors.forest} />
                 <Text style={{ fontFamily: 'BricolageGrotesque_600SemiBold', fontSize: 13, color: active ? colors.cream : colors.ink }}>
                   {CATEGORY_LABELS[cat] ?? cat}
                 </Text>
+              </View>
               </TouchableOpacity>
             );
           }}
         />
-      </View>
-
-      {/* Sort row */}
-      <View style={{ flexDirection: 'row', paddingHorizontal: 16, marginVertical: 8 }}>
-        {SORTS.map((s) => {
-          const active = sort === s.key;
-          return (
-            <TouchableOpacity
-              key={s.key}
-              onPress={() => setSort(s.key)}
-              style={{ marginRight: 16, paddingVertical: 6 }}
-            >
-              <Text
-                style={{
-                  fontFamily: active ? 'BricolageGrotesque_700Bold' : 'BricolageGrotesque_400Regular',
-                  fontSize: 13, color: active ? colors.forest : colors.sage,
-                  textDecorationLine: active ? 'underline' : 'none' }}
-              >
-                {s.label}
-              </Text>
-            </TouchableOpacity>
-          );
-        })}
-      </View>
-
-      {/* Filter panel: price range + shop city (PakWheels-style filters). */}
-      <View style={{ paddingHorizontal: 16, marginBottom: 4 }}>
-        <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 14, color: colors.ink, marginBottom: 8 }}>
-          Filters
-        </Text>
-        <View style={{ flexDirection: 'row', gap: 8 }}>
-          <TextInput
-            value={minPriceDraft}
-            onChangeText={setMinPriceDraft}
-            placeholder="Min price (Rs)"
-            placeholderTextColor={colors.sage}
-            keyboardType="numeric"
-            style={{
-              flex: 1, backgroundColor: colors.ivory, borderRadius: 12,
-              paddingHorizontal: 14, minHeight: 48, fontFamily: 'BricolageGrotesque_400Regular', fontSize: 14, color: colors.ink }}
-          />
-          <TextInput
-            value={maxPriceDraft}
-            onChangeText={setMaxPriceDraft}
-            placeholder="Max price (Rs)"
-            placeholderTextColor={colors.sage}
-            keyboardType="numeric"
-            style={{
-              flex: 1, backgroundColor: colors.ivory, borderRadius: 12,
-              paddingHorizontal: 14, minHeight: 48, fontFamily: 'BricolageGrotesque_400Regular', fontSize: 14, color: colors.ink }}
-          />
-        </View>
-        <TextInput
-          value={cityDraft}
-          onChangeText={setCityDraft}
-          placeholder="Shop city"
-          placeholderTextColor={colors.sage}
-          style={{
-            backgroundColor: colors.ivory, borderRadius: 12, marginTop: 8,
-            paddingHorizontal: 14, minHeight: 48, fontFamily: 'BricolageGrotesque_400Regular', fontSize: 14, color: colors.ink }}
-        />
-        <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}>
-          <TouchableOpacity
-            onPress={() => {
-              setCity(cityDraft);
-              setMinPrice(minPriceDraft);
-              setMaxPrice(maxPriceDraft);
-            }}
-            style={{
-              backgroundColor: colors.forest, borderRadius: 999,
-              paddingHorizontal: 20, minHeight: 44, justifyContent: 'center',
-            }}
-          >
-            <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 14, color: colors.cream }}>
-              Apply filters
-            </Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            onPress={() => {
-              setCity('');
-              setCityDraft('');
-              setMinPrice('');
-              setMinPriceDraft('');
-              setMaxPrice('');
-              setMaxPriceDraft('');
-            }}
-            style={{
-              backgroundColor: colors.ivory, borderRadius: 999,
-              paddingHorizontal: 20, minHeight: 44, justifyContent: 'center',
-            }}
-          >
-            <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 14, color: colors.ink }}>
-              Clear
-            </Text>
-          </TouchableOpacity>
-        </View>
       </View>
 
       {loading ? (
@@ -336,6 +266,27 @@ export default function MarketplaceScreen(): React.JSX.Element {
           }
         />
       )}
+      <FilterDrawer
+        visible={filterVisible}
+        onClose={() => setFilterVisible(false)}
+        initial={{ category, minPrice, maxPrice, city, sort }}
+        onApply={(f: MarketplaceFilters) => {
+          setCategory(f.category);
+          setCity(f.city);
+          setMinPrice(f.minPrice);
+          setMaxPrice(f.maxPrice);
+          setSort(f.sort);
+          setFilterVisible(false);
+        }}
+        onClear={() => {
+          setCategory('Sab');
+          setCity('');
+          setMinPrice('');
+          setMaxPrice('');
+          setSort('newest');
+          setFilterVisible(false);
+        }}
+      />
     </View>
   );
 }
