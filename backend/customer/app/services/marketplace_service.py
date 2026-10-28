@@ -110,6 +110,8 @@ def list_products(
     category: Optional[str] = None,
     milk_type: Optional[str] = None,
     city: Optional[str] = None,
+    min_price: Optional[float] = None,
+    max_price: Optional[float] = None,
     q: Optional[str] = None,
     sort: str = "newest",
     page: int = 1,
@@ -146,6 +148,10 @@ def list_products(
     if q:
         like = f"%{q}%"
         query = query.or_(f"name.ilike.{like},description.ilike.{like}")
+    if min_price is not None:
+        query = query.gte("price", min_price)
+    if max_price is not None:
+        query = query.lte("price", max_price)
     if sort == "price_asc":
         query = query.order("price")
     elif sort == "price_desc":
