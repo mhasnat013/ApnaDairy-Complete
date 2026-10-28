@@ -69,7 +69,7 @@ export default function TrackOrderScreen() {
     if (!oid) return;
     // Typed routes manifest regenerates on next `expo start`; cast keeps tsc green meanwhile.
     router.push({
-      pathname: '/customer/orders/[id]/chat' as '/customer/orders/[id]',
+      pathname: '/(customer)/orders/[id]/chat' as '/(customer)/orders/[id]',
       params: {
         id: oid,
         deliveryId: delivery?.delivery_id ?? '',

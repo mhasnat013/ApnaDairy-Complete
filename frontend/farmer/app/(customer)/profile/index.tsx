@@ -15,12 +15,12 @@ interface MenuItem {
 }
 
 const MENU: MenuItem[] = [
-  { label: 'Addresses', hint: 'Delivery addresses', route: '/customer/profile/addresses' },
-  { label: 'Payments', hint: 'Payment history and outstanding dues', route: '/customer/profile/payments' },
-  { label: 'Complaints', hint: 'File a complaint', route: '/customer/profile/complaints' },
-  { label: 'Notifications', hint: 'Order updates', route: '/customer/profile/notifications' },
-  { label: 'Verification', hint: 'Account verification', route: '/customer/verification' },
-  { label: 'Permanent customer', hint: 'Monthly subscription', route: '/customer/permanent' },
+  { label: 'Addresses', hint: 'Delivery addresses', route: '/(customer)/profile/addresses' },
+  { label: 'Payments', hint: 'Payment history and outstanding dues', route: '/(customer)/profile/payments' },
+  { label: 'Complaints', hint: 'File a complaint', route: '/(customer)/profile/complaints' },
+  { label: 'Notifications', hint: 'Order updates', route: '/(customer)/profile/notifications' },
+  { label: 'Verification', hint: 'Account verification', route: '/(customer)/verification' },
+  { label: 'Permanent customer', hint: 'Monthly subscription', route: '/(customer)/permanent' },
 ];
 
 function statusLabel(status: string): string {
@@ -95,7 +95,7 @@ export default function CustomerProfileScreen() {
                 {statusLabel(profile?.verification_status || 'pending')}
               </Text>
               {(profile?.verification_status || 'pending') !== 'approved' && (
-                <Pressable onPress={() => router.push('/customer/verification' as never)}>
+                <Pressable onPress={() => router.push('/(customer)/verification' as never)}>
                   <Text style={styles.bannerLink}>Complete verification</Text>
                 </Pressable>
               )}

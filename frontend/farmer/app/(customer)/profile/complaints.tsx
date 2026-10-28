@@ -82,7 +82,7 @@ export default function ComplaintsScreen() {
       ) : (
         <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scroll}>
           {complaints.map((c) => (
-            <Pressable key={c.id} onPress={() => router.push(`/customer/profile/complaints/${c.id}` as never)}>
+            <Pressable key={c.id} onPress={() => router.push(`/(customer)/profile/complaints/${c.id}` as never)}>
               <Card style={styles.card}>
                 <View style={styles.row}>
                   <View style={styles.info}>

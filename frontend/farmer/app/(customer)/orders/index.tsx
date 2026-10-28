@@ -43,7 +43,7 @@ export default function OrdersScreen() {
   }, [filter, load]);
 
   const renderItem = ({ item }: { item: Order }) => (
-    <Pressable onPress={() => router.push(`/customer/orders/${item.id}` as never)}>
+    <Pressable onPress={() => router.push(`/(customer)/orders/${item.id}` as never)}>
       <Card style={styles.card}>
         <View style={styles.row}>
           <View style={styles.flex}>

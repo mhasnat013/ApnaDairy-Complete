@@ -112,7 +112,7 @@ export default function CustomerSearch() {
   }, []);
 
   const openProduct = useCallback((p: Product) => {
-    if (p.id) router.push(`/customer/marketplace/${p.id}` as never);
+    if (p.id) router.push(`/(customer)/marketplace/${p.id}` as never);
   }, []);
 
   return (

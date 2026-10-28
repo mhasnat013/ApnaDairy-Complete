@@ -5,6 +5,7 @@
 // Wiring: set EXPO_PUBLIC_B2C_API_URL in mobile/.env (see .env.example).
 // There is NO fallback: a wrong silent URL is worse than a clear error.
 import { getSession, setOnUnauthorized, refreshCustomerSession } from './client';
+import { compressImage } from '../utils/imageCompression';
 
 /** Base URL of the B2C FastAPI backend — env ONLY. */
 const ENV_URL = (globalThis as unknown as {
@@ -187,10 +188,14 @@ export async function b2cPostForm<T>(
   for (const key of Object.keys(files)) {
     const f = files[key];
     if (f) {
+      // Shrink photos to max 500 KB before upload (Vercel serverless
+      // rejects bodies over 4.5 MB; phone camera photos are 4-8 MB).
+      const uri =
+        f.mimeType.startsWith('image/') ? await compressImage(f.uri) : f.uri;
       form.append(key, {
-        uri: f.uri,
+        uri,
         name: f.name,
-        type: f.mimeType,
+        type: f.mimeType.startsWith('image/') ? 'image/jpeg' : f.mimeType,
       } as unknown as Blob);
     }
   }

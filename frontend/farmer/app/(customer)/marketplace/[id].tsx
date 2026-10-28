@@ -121,7 +121,7 @@ export default function ProductDetailScreen(): React.JSX.Element {
   }, [product, qty]);
 
   const goToCart = useCallback(() => {
-    router.push('/customer/cart');
+    router.push('/(customer)/cart');
   }, []);
 
   if (loading || !product) {

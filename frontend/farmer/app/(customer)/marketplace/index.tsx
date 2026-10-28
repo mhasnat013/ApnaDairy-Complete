@@ -145,7 +145,7 @@ export default function MarketplaceScreen(): React.JSX.Element {
   }, [load]);
 
   const openProduct = useCallback((id: string | null) => {
-    if (id) router.push(`/customer/marketplace/${encodeURIComponent(id)}`);
+    if (id) router.push(`/(customer)/marketplace/${encodeURIComponent(id)}`);
   }, []);
 
   return (

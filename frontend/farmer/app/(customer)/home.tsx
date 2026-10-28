@@ -1,10 +1,10 @@
-// Customer home screen — the landing screen after customer login/signup.
+// Customer home screen — the landing tab after customer login/signup.
 // Loads the real customer profile from the B2C backend (POST /api/v1/auth/me)
-// and shows the account status. The full customer marketplace, cart, orders
-// and other screens plug in here as they are merged from the customer build.
+// and shows the account status with quick links to the main tabs.
 import React, { useCallback, useState } from 'react';
 import { View, Text, StyleSheet, ActivityIndicator, Pressable, Alert } from 'react-native';
 import { useRouter, useFocusEffect } from 'expo-router';
+import { Ionicons } from '@expo/vector-icons';
 import { shouldRefetch } from '../../src/utils/focusCache';
 import { Screen } from '../../src/components/common/Screen';
 import { AppButton } from '../../src/components/common/AppButton';
@@ -43,6 +43,13 @@ async function fetchCustomerMe(): Promise<CustomerMe> {
   return data as CustomerMe;
 }
 
+const QUICK_LINKS = [
+  { label: 'Marketplace', icon: 'storefront-outline', route: '/(customer)/marketplace' as const },
+  { label: 'Cart', icon: 'cart-outline', route: '/(customer)/cart' as const },
+  { label: 'Orders', icon: 'receipt-outline', route: '/(customer)/orders' as const },
+  { label: 'Rider', icon: 'bicycle-outline', route: '/(customer)/rider' as const },
+] as const;
+
 export default function CustomerHomeScreen() {
   const router = useRouter();
   const [me, setMe] = useState<CustomerMe | null>(null);
@@ -63,7 +70,7 @@ export default function CustomerHomeScreen() {
 
   useFocusEffect(
     useCallback(() => {
-      if (shouldRefetch('customer-home')) load(); // 30s cache: skip refetch spam
+      if (shouldRefetch('customer-home')) load();
     }, [load])
   );
 
@@ -104,18 +111,29 @@ export default function CustomerHomeScreen() {
           </View>
         </Card>
       ) : (
-        <Card style={styles.card}>
-          <Text style={styles.hello}>Hello, {displayName}!</Text>
-          <Text style={styles.row}>Email: {me.email}</Text>
-          {me.phone ? <Text style={styles.row}>Phone: {me.phone}</Text> : null}
-          <Text style={styles.row}>
-            Verification: {me.verification_status === 'verified' ? 'Verified' : 'Pending verification'}
-          </Text>
-          <Text style={styles.note}>
-            Your customer account is ready. Marketplace, cart and orders are
-            coming to this home screen next.
-          </Text>
-        </Card>
+        <>
+          <Card style={styles.card}>
+            <Text style={styles.hello}>Hello, {displayName}!</Text>
+            <Text style={styles.row}>Email: {me.email}</Text>
+            {me.phone ? <Text style={styles.row}>Phone: {me.phone}</Text> : null}
+            <Text style={styles.row}>
+              Verification: {me.verification_status === 'verified' ? 'Verified' : 'Pending verification'}
+            </Text>
+          </Card>
+
+          <View style={styles.quickGrid}>
+            {QUICK_LINKS.map((link) => (
+              <Pressable
+                key={link.label}
+                style={styles.quickItem}
+                onPress={() => router.push(link.route)}
+              >
+                <Ionicons name={link.icon as any} size={28} color={colors.forest} />
+                <Text style={styles.quickLabel}>{link.label}</Text>
+              </Pressable>
+            ))}
+          </View>
+        </>
       )}
 
       <Pressable onPress={handleLogout} style={styles.linkRow}>
@@ -133,9 +151,30 @@ const styles = StyleSheet.create({
   card: { marginTop: 12 },
   hello: { fontSize: 20, fontWeight: '700', color: colors.ink, marginBottom: 12 },
   row: { fontSize: 15, color: colors.ink, marginTop: 6 },
-  note: { fontSize: 14, color: colors.sage, marginTop: 16, lineHeight: 20 },
   error: { color: colors.danger, fontSize: 14, fontWeight: '600', textAlign: 'center' },
   gap: { marginTop: 12 },
+  quickGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    marginTop: 16,
+    gap: 12,
+  },
+  quickItem: {
+    flex: 1,
+    minWidth: '45%',
+    alignItems: 'center',
+    backgroundColor: colors.ivory,
+    borderRadius: 12,
+    paddingVertical: 20,
+    borderWidth: 1,
+    borderColor: colors.line,
+  },
+  quickLabel: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: colors.ink,
+    marginTop: 8,
+  },
   linkRow: { alignItems: 'center', marginTop: 24 },
   link: { color: colors.forest, fontWeight: '700', fontSize: 15 },
 });

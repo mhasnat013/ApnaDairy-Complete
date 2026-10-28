@@ -34,7 +34,7 @@ export default function CheckoutSuccessScreen() {
             label="Track Order"
             onPress={() =>
               router.replace({
-                pathname: '/customer/orders/track' as never,
+                pathname: '/(customer)/orders/track' as never,
                 params: { orderId },
               })
             }
@@ -43,7 +43,7 @@ export default function CheckoutSuccessScreen() {
           <AppButton
             label="Continue Shopping"
             variant="outline"
-            onPress={() => router.replace('/customer/marketplace' as never)}
+            onPress={() => router.replace('/(customer)/marketplace' as never)}
           />
         </View>
       </View>

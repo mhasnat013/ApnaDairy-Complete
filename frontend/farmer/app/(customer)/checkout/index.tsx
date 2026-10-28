@@ -78,7 +78,7 @@ export default function CheckoutScreen() {
       // session needs a fresh key.
       idempotencyKey.current = newIdempotencyKey();
       router.replace({
-        pathname: '/customer/checkout/success' as never,
+        pathname: '/(customer)/checkout/success' as never,
         params: {
           orderId: first ? first.id : '',
           count: String(res.orders.length),

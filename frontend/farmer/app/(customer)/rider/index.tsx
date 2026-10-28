@@ -98,7 +98,7 @@ export default function RiderScreen(): React.JSX.Element {
             When your order is on its way, the rider's details will appear here.
           </Text>
           <View style={{ marginTop: 16, width: '100%' }}>
-            <AppButton label="View orders" onPress={() => router.push('/customer/orders')} variant="outline" />
+            <AppButton label="View orders" onPress={() => router.push('/(customer)/orders')} variant="outline" />
           </View>
         </View>
       ) : (
@@ -146,7 +146,7 @@ export default function RiderScreen(): React.JSX.Element {
             </Text>
           )}
           <TouchableOpacity
-            onPress={() => router.push(`/customer/orders/${encodeURIComponent(order.id)}` as never)}
+            onPress={() => router.push(`/(customer)/orders/${encodeURIComponent(order.id)}` as never)}
             style={{ marginTop: 14, alignItems: 'center', minHeight: 44, justifyContent: 'center' }}
           >
             <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 15, color: colors.forest }}>

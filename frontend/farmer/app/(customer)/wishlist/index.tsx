@@ -82,7 +82,7 @@ export default function WishlistScreen() {
     setAddingId(productId);
     try {
       await addToCart(productId, 1);
-      go('/customer/cart');
+      go('/(customer)/cart');
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not add to cart.');
     } finally {
@@ -96,7 +96,7 @@ export default function WishlistScreen() {
         <View style={styles.row}>
           <Pressable
             style={styles.info}
-            onPress={() => go(`/customer/marketplace/${item.product_id}`)}
+            onPress={() => go(`/(customer)/marketplace/${item.product_id}`)}
           >
             <Text style={styles.name} numberOfLines={2}>
               {productName(item)}
@@ -153,7 +153,7 @@ export default function WishlistScreen() {
               </Text>
               <AppButton
                 label="Browse Marketplace"
-                onPress={() => go('/customer/marketplace')}
+                onPress={() => go('/(customer)/marketplace')}
                 variant="outline"
               />
             </View>

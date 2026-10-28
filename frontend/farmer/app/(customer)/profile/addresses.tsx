@@ -45,7 +45,7 @@ export default function AddressesScreen() {
   const validate = (): string | null => {
     if (!form.label.trim()) return 'Enter a label (e.g. Home).';
     if (!form.recipient_name.trim()) return "Enter the recipient's name.";
-    if (!/^[+()\-.\\s\\d]{7,20}$/.test(form.phone)) return 'Enter a valid phone number.';
+    if (!/^[+()\-\s\d]{7,20}$/.test(form.phone)) return 'Enter a valid phone number.';
     if (!form.address_line.trim()) return 'Enter the address.';
     if (!form.city.trim()) return 'Enter the city.';
     return null;

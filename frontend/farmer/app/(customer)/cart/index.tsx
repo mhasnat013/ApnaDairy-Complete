@@ -114,11 +114,11 @@ export default function CartScreen(): React.JSX.Element {
   }, [load]);
 
   const goCheckout = useCallback(() => {
-    router.push('/customer/checkout' as never);
+    router.push('/(customer)/checkout' as never);
   }, []);
 
   const goMarketplace = useCallback(() => {
-    router.push('/customer/marketplace');
+    router.push('/(customer)/marketplace');
   }, []);
 
   if (loading || !cart) {

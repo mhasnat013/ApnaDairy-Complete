@@ -69,7 +69,7 @@ export default function OrderDetailScreen() {
       Alert.alert(
         'Added to cart',
         `${res.added_items} items (Rs ${res.total_amount.toFixed(2)}) copied to your cart.`,
-        [{ text: 'Go to cart', onPress: () => router.push('/customer/cart' as never) }, { text: 'Stay' }],
+        [{ text: 'Go to cart', onPress: () => router.push('/(customer)/cart' as never) }, { text: 'Stay' }],
       );
     } catch (e) {
       Alert.alert('Reorder failed', e instanceof Error ? e.message : 'Try again.');
@@ -155,7 +155,7 @@ export default function OrderDetailScreen() {
         <View style={styles.cta}>
           <AppButton
             label="Track Delivery"
-            onPress={() => router.push({ pathname: '/customer/orders/track', params: { orderId: order.id } } as never)}
+            onPress={() => router.push({ pathname: '/(customer)/orders/track', params: { orderId: order.id } } as never)}
           />
           <View style={styles.gap} />
           <AppButton label="Reorder" variant="outline" onPress={onReorder} loading={acting} />

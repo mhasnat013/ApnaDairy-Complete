@@ -60,19 +60,17 @@ export interface Cart {
 export type PaymentMethod = 'cod' | 'bank_transfer' | 'card' | string;
 
 export interface CheckoutResult {
-  order_id: string;
-  total_amount: number;
-  payment_method: PaymentMethod;
-  status: string;
+  orders: Order[];
 }
 
 export type OrderStatus =
   | 'pending'
-  | 'confirmed'
+  | 'accepted'
   | 'preparing'
-  | 'out_for_delivery'
+  | 'dispatched'
   | 'delivered'
   | 'cancelled'
+  | 'rejected'
   | string;
 
 export interface OrderItem {
@@ -85,9 +83,9 @@ export interface OrderItem {
 }
 
 export interface TimelineEvent {
-  at?: string | null;
-  status: string;
-  note?: string | null;
+  type: string;
+  message: string;
+  created_at?: string | null;
 }
 
 export interface Order {
@@ -113,9 +111,11 @@ export interface OrderList {
 }
 
 export interface ReorderResult {
-  order_id: string;
+  added_items: number;
   total_amount: number;
 }
+
+export type VerificationStatus = 'pending' | 'approved' | 'rejected' | string;
 
 export interface CustomerProfile {
   id: string;
