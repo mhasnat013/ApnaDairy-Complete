@@ -3,7 +3,7 @@
 // and the personalized home feed (homeService.getHomeFeed): featured
 // products, value picks and nearby shops from area managers (web project).
 import React, { useCallback, useState } from 'react';
-import { View, Text, StyleSheet, ActivityIndicator, Pressable, Alert, ScrollView } from 'react-native';
+import { View, Text, StyleSheet, ActivityIndicator, Pressable, Alert, ScrollView, Image } from 'react-native';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { shouldRefetch } from '../../src/utils/focusCache';
@@ -11,6 +11,8 @@ import { Screen } from '../../src/components/common/Screen';
 import { AppButton } from '../../src/components/common/AppButton';
 import { Card } from '../../src/components/common/Card';
 import { Logo } from '../../src/components/common/Logo';
+import { CategoryIcon } from '../../src/components/marketplace/CategoryIcon';
+import { pictureForCategory } from '../../src/components/marketplace/categoryPictures';
 import { colors } from '../../src/theme/colors';
 import { clearSession } from '../../src/api/client';
 import { getMyProfile } from '../../src/services/customer/authService';
@@ -21,6 +23,7 @@ const QUICK_LINKS = [
   { label: 'Marketplace', icon: 'storefront-outline', route: '/(customer)/marketplace' as const },
   { label: 'Cart', icon: 'cart-outline', route: '/(customer)/cart' as const },
   { label: 'Orders', icon: 'receipt-outline', route: '/(customer)/orders' as const },
+  { label: 'Rider', icon: 'bicycle-outline', route: '/(customer)/rider' as const },
 ] as const;
 
 function formatRs(value: number | null | undefined): string {
@@ -28,23 +31,66 @@ function formatRs(value: number | null | undefined): string {
   return `Rs ${Number(value).toLocaleString('en-PK')}`;
 }
 
+// Category badge color: A = fresh, B = mid-life, C = near expiry.
+// The label is a freshness category, never an AI grade claim.
+function categoryBadgeBg(category: string | null | undefined): string {
+  if (category === 'A') return colors.forest;
+  if (category === 'B') return colors.amber;
+  if (category === 'C') return colors.danger;
+  return colors.sage;
+}
+
+// Milk availability comes from listed_l, exposed by the API as
+// available_qty (stock_qty is NULL for milk rows by constraint).
+function isOutOfStock(item: Product): boolean {
+  if (item.is_available === false) return true;
+  const qty = item.available_qty ?? (item.category === 'milk' ? item.listed_l : item.stock_qty);
+  if (qty == null) return false;
+  return Number(qty) <= 0;
+}
+
 function ProductRow({ item, onPress }: { item: Product; onPress: () => void }) {
   const price = item.final_price ?? item.price;
   const hasDiscount = (item.discount_pct ?? 0) > 0;
+  const picture = item.category ? pictureForCategory(item.category) : null;
+  const outOfStock = isOutOfStock(item);
+  const shopLine = [item.manager?.center_name, item.manager?.city].filter(Boolean).join(' • ');
   return (
     <Pressable onPress={onPress} style={styles.productRow}>
+      <View style={styles.productVisual}>
+        {picture ? (
+          <Image source={{ uri: picture }} style={styles.productImage} resizeMode="cover" />
+        ) : (
+          <CategoryIcon category={item.category} name={item.name} size={28} color={colors.forest} />
+        )}
+      </View>
       <View style={styles.productFlex}>
         <Text style={styles.productName} numberOfLines={1}>
           {item.name ?? 'Product'}
         </Text>
         <Text style={styles.productSub} numberOfLines={1}>
-          {[item.manager?.center_name, item.unit ? `/${item.unit}` : null].filter(Boolean).join(' ')}
+          {shopLine || (item.unit ? `/${item.unit}` : '')}
         </Text>
         <View style={styles.priceRow}>
           <Text style={styles.productPrice}>{formatRs(price)}</Text>
           {hasDiscount ? (
             <View style={styles.discountBadge}>
               <Text style={styles.discountText}>-{item.discount_pct}%</Text>
+            </View>
+          ) : null}
+        </View>
+        {item.ai_price != null ? (
+          <Text style={styles.aiPrice}>AI price: {formatRs(item.ai_price)}</Text>
+        ) : null}
+        <View style={styles.badgeRow}>
+          {item.freshness_category ? (
+            <View style={[styles.categoryBadge, { backgroundColor: categoryBadgeBg(item.freshness_category) }]}>
+              <Text style={styles.categoryBadgeText}>Category {item.freshness_category}</Text>
+            </View>
+          ) : null}
+          {outOfStock ? (
+            <View style={styles.outOfStockBadge}>
+              <Text style={styles.outOfStockText}>Out of stock</Text>
             </View>
           ) : null}
         </View>
@@ -259,7 +305,15 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     padding: 14,
     marginBottom: 10,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
   },
+  productVisual: {
+    width: 64, height: 64, borderRadius: 12, backgroundColor: colors.cream,
+    alignItems: 'center', justifyContent: 'center', overflow: 'hidden',
+  },
+  productImage: { width: '100%', height: '100%' },
   productFlex: { flex: 1 },
   productName: { fontSize: 15, color: colors.ink, fontFamily: 'BricolageGrotesque_700Bold' },
   productSub: { fontSize: 12, color: colors.sage, marginTop: 2, fontFamily: 'BricolageGrotesque_400Regular' },
@@ -273,6 +327,13 @@ const styles = StyleSheet.create({
     marginLeft: 8,
   },
   discountText: { fontSize: 11, color: colors.ink, fontFamily: 'BricolageGrotesque_700Bold' },
+  aiPrice: { fontSize: 12, color: colors.sage, fontFamily: 'BricolageGrotesque_400Regular', marginTop: 2 },
+  badgeRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 6 },
+  categoryBadge: { borderRadius: 999, paddingHorizontal: 10, paddingVertical: 3 },
+  categoryBadgeText: { fontSize: 11, color: colors.cream, fontFamily: 'BricolageGrotesque_700Bold' },
+  outOfStockBadge: { backgroundColor: colors.dangerTint, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 3 },
+  outOfStockText: { fontSize: 11, color: colors.danger, fontFamily: 'BricolageGrotesque_700Bold' },
   linkRow: { alignItems: 'center', marginTop: 24 },
   link: { color: colors.forest, fontWeight: '700', fontSize: 15 },
 });
+

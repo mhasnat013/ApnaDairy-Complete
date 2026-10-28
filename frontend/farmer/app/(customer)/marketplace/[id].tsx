@@ -1,11 +1,12 @@
 // app/customer/marketplace/[id].tsx
-// Product detail: image placeholder, price, freshness badge, quantity
-// stepper, Add to Cart, wishlist toggle.
+// Product detail: category picture, price, AI price, freshness badge,
+// quantity stepper, Add to Cart, wishlist toggle.
 // Data: GET /marketplace/products/{id}, POST /cart/items,
 // POST/DELETE /marketplace/wishlist/.
 import React, { useCallback, useEffect, useState } from 'react';
 import {
   ActivityIndicator,
+  Image,
   ScrollView,
   Text,
   TouchableOpacity,
@@ -19,6 +20,7 @@ import { AppButton } from '../../../src/components/common/AppButton';
 import { colors } from '../../../src/theme/colors';
 import { font } from '../../../src/theme/theme';
 import { CategoryIcon } from '../../../src/components/marketplace/CategoryIcon';
+import { pictureForCategory } from '../../../src/components/marketplace/categoryPictures';
 
 const F = font.family;
 
@@ -33,6 +35,28 @@ function freshnessStyle(days: number | null | undefined): { bg: string; label: s
   if (days >= 7) return { bg: colors.forest, label: `Fresh (${days} days)` };
   if (days >= 2) return { bg: colors.amber, label: `${days} days remaining` };
   return { bg: colors.danger, label: `${days} days remaining` };
+}
+
+// Availability for the detail screen: milk availability comes from
+// listed_l, exposed by the API as available_qty (stock_qty is NULL for
+// milk rows by constraint). A milk product with 0 available stays
+// visible with an out-of-stock state and cannot be added to the cart.
+function isOutOfStock(product: Product): boolean {
+  if (product.is_available === false) return true;
+  const qty = product.available_qty ?? (product.category === 'milk' ? product.listed_l : product.stock_qty);
+  if (qty == null) return false;
+  return Number(qty) <= 0;
+}
+
+function availabilityText(product: Product): string {
+  if (product.is_available === false) return 'Currently unavailable';
+  if (product.category === 'milk') {
+    const qty = product.available_qty ?? product.listed_l;
+    if (qty != null) {
+      return Number(qty) <= 0 ? 'Out of stock' : `Available: ${qty} ${product.unit ?? ''}`.trim();
+    }
+  }
+  return `Available: ${product.stock_qty ?? '—'} ${product.unit ?? ''}`;
 }
 
 // Category badge color: A = fresh, B = mid-life, C = near expiry.
@@ -153,12 +177,18 @@ export default function ProductDetailScreen(): React.JSX.Element {
 
   const price = product.final_price ?? product.price;
   const fresh = freshnessStyle(product.freshness_days);
+  const picture = product.category ? pictureForCategory(product.category) : null;
+  const outOfStock = isOutOfStock(product);
 
   return (
     <ScrollView style={{ flex: 1, backgroundColor: colors.cream }} contentContainerStyle={{ paddingBottom: 32 }}>
-      {/* Image placeholder + back + wishlist */}
-      <View style={{ height: 280, backgroundColor: colors.ivory, alignItems: 'center', justifyContent: 'center' }}>
-        <CategoryIcon category={product.category} name={product.name} size={96} color={colors.forest} />
+      {/* Category picture (CategoryIcon fallback) + back + wishlist */}
+      <View style={{ height: 280, backgroundColor: colors.ivory, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
+        {picture ? (
+          <Image source={{ uri: picture }} style={{ width: '100%', height: '100%' }} resizeMode="cover" />
+        ) : (
+          <CategoryIcon category={product.category} name={product.name} size={96} color={colors.forest} />
+        )}
         <TouchableOpacity
           onPress={() => router.back()}
           accessibilityLabel="Back"
@@ -229,6 +259,13 @@ export default function ProductDetailScreen(): React.JSX.Element {
           ) : null}
         </View>
 
+        {/* AI price, shown alongside the selling price when present. */}
+        {product.ai_price != null ? (
+          <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 14, color: colors.sage, marginTop: 6 }}>
+            AI price: {formatRs(product.ai_price)}
+          </Text>
+        ) : null}
+
         {/* Description */}
         {product.description ? (
           <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 14, color: colors.ink, marginTop: 14, lineHeight: 22 }}>
@@ -236,9 +273,9 @@ export default function ProductDetailScreen(): React.JSX.Element {
           </Text>
         ) : null}
 
-        {/* Stock */}
-        <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 13, color: colors.sage, marginTop: 10 }}>
-          {product.is_available === false ? 'Currently unavailable' : `Available: ${product.stock_qty ?? '—'} ${product.unit ?? ''}`}
+        {/* Stock: milk availability comes from listed_l (available_qty). */}
+        <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 13, color: outOfStock ? colors.danger : colors.sage, marginTop: 10 }}>
+          {availabilityText(product)}
         </Text>
 
         {/* Quantity + Add to cart */}
@@ -251,10 +288,10 @@ export default function ProductDetailScreen(): React.JSX.Element {
 
         <View style={{ marginTop: 16 }}>
           <AppButton
-            label={added ? 'Added to cart' : 'Add to cart'}
+            label={outOfStock ? 'Out of stock' : added ? 'Added to cart' : 'Add to cart'}
             onPress={handleAddToCart}
             loading={adding}
-            disabled={product.is_available === false}
+            disabled={outOfStock}
           />
         </View>
         {added ? (
@@ -272,3 +309,4 @@ export default function ProductDetailScreen(): React.JSX.Element {
     </ScrollView>
   );
 }
+

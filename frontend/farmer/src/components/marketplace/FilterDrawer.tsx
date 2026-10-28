@@ -23,13 +23,21 @@ export interface MarketplaceFilters {
   sort: 'newest' | 'price_asc' | 'price_desc';
 }
 
-const CATEGORIES = ['Sab', 'Doodh', 'Dahi', 'Makhan', 'Desi Ghee', 'Paneer'];
-const CATEGORY_LABELS: Record<string, string> = {
-  Sab: 'All',
-  Doodh: 'Milk',
-  Dahi: 'Yogurt',
-  Makhan: 'Butter',
-};
+// Category filter options. Values are DB enum values from the web
+// `products` table's category column — these are what the API receives.
+// Labels are user-friendly display text only. Paneer is deliberately NOT
+// a filter option: the enum has no paneer value, so a paneer filter
+// returns an empty list.
+const CATEGORIES: Array<{ value: string; label: string }> = [
+  { value: '', label: 'All' },
+  { value: 'milk', label: 'Milk' },
+  { value: 'ghee', label: 'Ghee' },
+  { value: 'yogurt', label: 'Yogurt' },
+  { value: 'butter', label: 'Butter' },
+  { value: 'cheese', label: 'Cheese' },
+  { value: 'cream', label: 'Cream' },
+  { value: 'lassi', label: 'Lassi' },
+];
 const SORTS: Array<{ key: MarketplaceFilters['sort']; label: string }> = [
   { key: 'newest', label: 'Newest' },
   { key: 'price_asc', label: 'Price: low to high' },
@@ -100,20 +108,20 @@ export function FilterDrawer({ visible, onClose, initial, onApply, onClear }: {
               Category
             </Text>
             {CATEGORIES.map((cat) => {
-              const active = category === cat;
+              const active = category === cat.value;
               return (
                 <TouchableOpacity
-                  key={cat}
-                  onPress={() => setCategory(cat)}
+                  key={cat.value || 'all'}
+                  onPress={() => setCategory(cat.value)}
                   style={{
                     flexDirection: 'row', alignItems: 'center', gap: 10,
                     backgroundColor: active ? colors.ivory : 'transparent',
                     borderRadius: 12, paddingVertical: 10, paddingHorizontal: 10, marginBottom: 4,
                   }}
                 >
-                  <CategoryIcon category={cat} name={null} size={22} color={active ? colors.forest : colors.sage} />
+                  <CategoryIcon category={cat.value || 'all'} name={null} size={22} color={active ? colors.forest : colors.sage} />
                   <Text style={{ flex: 1, fontFamily: 'BricolageGrotesque_600SemiBold', fontSize: 15, color: active ? colors.forest : colors.ink }}>
-                    {CATEGORY_LABELS[cat] ?? cat}
+                    {cat.label}
                   </Text>
                   {active ? <Ionicons name="checkmark" size={20} color={colors.forest} /> : null}
                 </TouchableOpacity>
@@ -200,3 +208,4 @@ export function FilterDrawer({ visible, onClose, initial, onApply, onClear }: {
     </Modal>
   );
 }
+

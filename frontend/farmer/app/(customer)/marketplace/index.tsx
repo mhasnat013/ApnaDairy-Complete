@@ -1,10 +1,17 @@
 // app/(customer)/marketplace/index.tsx
-// Marketplace: product list with search, category filter, and sort.
-// Data: GET /marketplace/products/ via marketplaceService.
+// Marketplace: Daraz-style 2-column product grid with search, category
+// filter, and sort. Data: GET /marketplace/products/ via marketplaceService.
+// Each card shows the category picture (CategoryIcon fallback), name,
+// shop name + city, selling price, discount badge when present, the
+// freshness Category A/B/C badge, and the AI price alongside the
+// selling price. Milk cards show availability from listed_l via the
+// API's available_qty field; a milk product with 0 available stays
+// visible with an out-of-stock state, it is never hidden.
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
+  Image,
   RefreshControl,
   Text,
   TextInput,
@@ -18,6 +25,7 @@ import { colors } from '../../../src/theme/colors';
 import { font } from '../../../src/theme/theme';
 import { Ionicons } from '@expo/vector-icons';
 import { CategoryIcon } from '../../../src/components/marketplace/CategoryIcon';
+import { pictureForCategory } from '../../../src/components/marketplace/categoryPictures';
 import { FilterDrawer, type MarketplaceFilters } from '../../../src/components/marketplace/FilterDrawer';
 
 const F = font.family;
@@ -27,49 +35,107 @@ function formatRs(value: number | null | undefined): string {
   return `Rs ${Number(value).toLocaleString('en-PK')}`;
 }
 
-const CATEGORIES = ['Sab', 'Doodh', 'Dahi', 'Makhan', 'Desi Ghee', 'Paneer'];
-// English display labels for the category chips. The chip VALUES stay unchanged:
-// they are passed to the marketplace API (exact match on the web `products`
-// table's category column) and arrive from the home screen via route params.
-const CATEGORY_LABELS: Record<string, string> = {
-  Sab: 'All',
-  Doodh: 'Milk',
-  Dahi: 'Yogurt',
-  Makhan: 'Butter',
+// Category filter options. Values are DB enum values from the web
+// `products` table's category column (milk, ghee, yogurt, butter,
+// cheese, cream, lassi) — these are what the API receives. Labels are
+// user-friendly display text only. Paneer is deliberately NOT a filter
+// option: the enum has no paneer value, so a paneer filter returns
+// an empty list.
+const CATEGORIES: Array<{ value: string; label: string }> = [
+  { value: '', label: 'All' },
+  { value: 'milk', label: 'Milk' },
+  { value: 'ghee', label: 'Ghee' },
+  { value: 'yogurt', label: 'Yogurt' },
+  { value: 'butter', label: 'Butter' },
+  { value: 'cheese', label: 'Cheese' },
+  { value: 'cream', label: 'Cream' },
+  { value: 'lassi', label: 'Lassi' },
+];
+
+// Older label-style category params (from earlier builds or deep links)
+// mapped to DB enum values, so an old link still lands on the right list.
+// Paneer has no enum value, so it falls back to All instead of filtering
+// to an empty list.
+const LEGACY_CATEGORY_VALUES: Record<string, string> = {
+  sab: '',
+  all: '',
+  doodh: 'milk',
+  dahi: 'yogurt',
+  curd: 'yogurt',
+  makhan: 'butter',
+  'desi ghee': 'ghee',
+  paneer: '',
 };
+
+function normalizeCategoryParam(param: string | undefined): string {
+  if (!param) return '';
+  const key = param.trim().toLowerCase();
+  if (CATEGORIES.some((c) => c.value === key)) return key;
+  return LEGACY_CATEGORY_VALUES[key] ?? '';
+}
+
 const SORTS: Array<{ key: 'newest' | 'price_asc' | 'price_desc'; label: string }> = [
   { key: 'newest', label: 'Newest' },
   { key: 'price_asc', label: 'Price: low to high' },
   { key: 'price_desc', label: 'Price: high to low' },
 ];
 
-function ProductRow({ item, onPress }: { item: Product; onPress: () => void }): React.JSX.Element {
+// Category badge color: A = fresh, B = mid-life, C = near expiry.
+// The label is a freshness category, never an AI grade claim.
+function categoryBadgeBg(category: string | null | undefined): string {
+  if (category === 'A') return colors.forest;
+  if (category === 'B') return colors.amber;
+  if (category === 'C') return colors.danger;
+  return colors.sage;
+}
+
+// Availability for the card: milk availability comes from listed_l,
+// exposed by the API as available_qty (stock_qty is NULL for milk rows
+// by constraint). Non-milk availability is stock_qty. A product is out
+// of stock when it is unavailable or its available quantity is 0.
+function isOutOfStock(item: Product): boolean {
+  if (item.is_available === false) return true;
+  const qty = item.available_qty ?? (item.category === 'milk' ? item.listed_l : item.stock_qty);
+  if (qty == null) return false;
+  return Number(qty) <= 0;
+}
+
+function ProductCard({ item, onPress }: { item: Product; onPress: () => void }): React.JSX.Element {
   const price = item.final_price ?? item.price;
   const hasDiscount = (item.discount_pct ?? 0) > 0;
+  const picture = item.category ? pictureForCategory(item.category) : null;
+  const outOfStock = isOutOfStock(item);
+  const shopLine = [item.manager?.center_name, item.manager?.city].filter(Boolean).join(' • ');
   return (
     <TouchableOpacity
       onPress={onPress}
       style={{
-        backgroundColor: colors.ivory, borderRadius: 20, padding: 14,
-        marginBottom: 12, flexDirection: 'row',
+        flex: 1, backgroundColor: colors.ivory, borderRadius: 20, padding: 10,
+        marginBottom: 12, overflow: 'hidden',
       }}
     >
       <View
         style={{
-          width: 76, height: 76, borderRadius: 14, backgroundColor: colors.cream,
-          alignItems: 'center', justifyContent: 'center', marginRight: 12,
+          height: 120, borderRadius: 14, backgroundColor: colors.cream,
+          alignItems: 'center', justifyContent: 'center', overflow: 'hidden',
         }}
       >
-        <CategoryIcon category={item.category} name={item.name} size={36} color={colors.forest} />
+        {picture ? (
+          <Image source={{ uri: picture }} style={{ width: '100%', height: '100%' }} resizeMode="cover" />
+        ) : (
+          <CategoryIcon category={item.category} name={item.name} size={44} color={colors.forest} />
+        )}
       </View>
-      <View style={{ flex: 1, justifyContent: 'center' }}>
-        <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 15, color: colors.ink }} numberOfLines={1}>
+      <View style={{ paddingHorizontal: 4, paddingTop: 10, paddingBottom: 4 }}>
+        <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 14, color: colors.ink }} numberOfLines={2}>
           {item.name ?? 'Product'}
         </Text>
-        <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 12, color: colors.sage, marginTop: 2 }} numberOfLines={1}>
-          {[item.manager?.center_name, item.unit ? `/${item.unit}` : null].filter(Boolean).join(' ')}
-        </Text>
-        <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 4 }}>
+        {shopLine ? (
+          <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 11, color: colors.sage, marginTop: 2 }} numberOfLines={1}>
+            {shopLine}
+          </Text>
+        ) : null}
+        <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 6 }}>
           <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 16, color: colors.forest }}>
             {formatRs(price)}
           </Text>
@@ -77,6 +143,27 @@ function ProductRow({ item, onPress }: { item: Product; onPress: () => void }): 
             <View style={{ backgroundColor: colors.amber, borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2, marginLeft: 8 }}>
               <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 11, color: colors.ink }}>
                 -{item.discount_pct}%
+              </Text>
+            </View>
+          ) : null}
+        </View>
+        {item.ai_price != null ? (
+          <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 12, color: colors.sage, marginTop: 2 }}>
+            AI price: {formatRs(item.ai_price)}
+          </Text>
+        ) : null}
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>
+          {item.freshness_category ? (
+            <View style={{ backgroundColor: categoryBadgeBg(item.freshness_category), borderRadius: 999, paddingHorizontal: 10, paddingVertical: 3 }}>
+              <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 11, color: colors.cream }}>
+                Category {item.freshness_category}
+              </Text>
+            </View>
+          ) : null}
+          {outOfStock ? (
+            <View style={{ backgroundColor: colors.dangerTint, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 3 }}>
+              <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 11, color: colors.danger }}>
+                Out of stock
               </Text>
             </View>
           ) : null}
@@ -94,14 +181,14 @@ export default function MarketplaceScreen(): React.JSX.Element {
   const [error, setError] = useState<string | null>(null);
   const [query, setQuery] = useState('');
   const [debouncedQuery, setDebouncedQuery] = useState('');
-  const [category, setCategory] = useState(params.category ?? 'Sab');
+  const [category, setCategory] = useState(normalizeCategoryParam(params.category));
   const [sort, setSort] = useState<'newest' | 'price_asc' | 'price_desc'>('newest');
   const [city, setCity] = useState(params.city ?? '');
   const [minPrice, setMinPrice] = useState('');
   const [maxPrice, setMaxPrice] = useState('');
   const [filterVisible, setFilterVisible] = useState(false);
   const activeFilterCount =
-    (category !== 'Sab' ? 1 : 0) +
+    (category !== '' ? 1 : 0) +
     (city.trim() !== '' ? 1 : 0) +
     (minPrice.trim() !== '' ? 1 : 0) +
     (maxPrice.trim() !== '' ? 1 : 0) +
@@ -121,7 +208,7 @@ export default function MarketplaceScreen(): React.JSX.Element {
       const max = maxPrice.trim() === '' ? undefined : Number(maxPrice);
       const res = await listProducts({
         q: debouncedQuery.trim() || undefined,
-        category: category !== 'Sab' ? category : undefined,
+        category: category !== '' ? category : undefined,
         city: city.trim() || undefined,
         min_price: min !== undefined && Number.isFinite(min) && min >= 0 ? min : undefined,
         max_price: max !== undefined && Number.isFinite(max) && max >= 0 ? max : undefined,
@@ -140,7 +227,7 @@ export default function MarketplaceScreen(): React.JSX.Element {
   }, [debouncedQuery, category, city, minPrice, maxPrice, sort]);
 
   useEffect(() => {
-    if (params.category) setCategory(params.category);
+    if (params.category) setCategory(normalizeCategoryParam(params.category));
   }, [params.category]);
 
   useEffect(() => {
@@ -209,18 +296,18 @@ export default function MarketplaceScreen(): React.JSX.Element {
         </View>
       </View>
 
-      {/* Category chips */}
+      {/* Category chips: values are DB enum values sent to the API. */}
       <View style={{ paddingHorizontal: 16, marginBottom: 4 }}>
         <FlatList
           horizontal
           showsHorizontalScrollIndicator={false}
           data={CATEGORIES}
-          keyExtractor={(c) => c}
+          keyExtractor={(c) => c.value || 'all'}
           renderItem={({ item: cat }) => {
-            const active = category === cat;
+            const active = category === cat.value;
             return (
               <TouchableOpacity
-                onPress={() => setCategory(cat)}
+                onPress={() => setCategory(cat.value)}
                 style={{
                   backgroundColor: active ? colors.forest : colors.ivory,
                   borderRadius: 999, paddingHorizontal: 16, paddingVertical: 9,
@@ -228,9 +315,9 @@ export default function MarketplaceScreen(): React.JSX.Element {
                 }}
               >
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                <CategoryIcon category={cat} name={null} size={16} color={active ? colors.cream : colors.forest} />
+                <CategoryIcon category={cat.value || 'all'} name={null} size={16} color={active ? colors.cream : colors.forest} />
                 <Text style={{ fontFamily: 'BricolageGrotesque_600SemiBold', fontSize: 13, color: active ? colors.cream : colors.ink }}>
-                  {CATEGORY_LABELS[cat] ?? cat}
+                  {cat.label}
                 </Text>
               </View>
               </TouchableOpacity>
@@ -254,11 +341,13 @@ export default function MarketplaceScreen(): React.JSX.Element {
         </View>
       ) : (
         <FlatList
+          numColumns={2}
+          columnWrapperStyle={{ gap: 12 }}
           data={items}
           keyExtractor={(item, i) => String(item.id ?? i)}
           contentContainerStyle={{ padding: 16, paddingTop: 4, paddingBottom: 32 }}
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.forest} />}
-          renderItem={({ item }) => <ProductRow item={item} onPress={() => openProduct(item.id)} />}
+          renderItem={({ item }) => <ProductCard item={item} onPress={() => openProduct(item.id)} />}
           ListEmptyComponent={
             <View style={{ alignItems: 'center', marginTop: 48 }}>
               <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 15, color: colors.sage }}>No products found.</Text>
@@ -279,7 +368,7 @@ export default function MarketplaceScreen(): React.JSX.Element {
           setFilterVisible(false);
         }}
         onClear={() => {
-          setCategory('Sab');
+          setCategory('');
           setCity('');
           setMinPrice('');
           setMaxPrice('');

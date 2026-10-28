@@ -1,7 +1,10 @@
 // app/(customer)/_layout.tsx
-// Bottom tab navigator for the customer app: Home, Marketplace, Cart,
-// Orders, Profile. Rider tracking merged into Orders (order detail →
-// track); the rider screen stays as a hidden route, reachable from Orders.
+// Bottom tab navigator for the customer app: Home, Cart, Orders,
+// Rider, Profile. Marketplace is NOT a tab: it stays a page, reachable
+// from the Home screen's Marketplace card and from home search
+// navigation, so it is declared here with href: null like the other
+// hidden routes. Rider tracking also stays reachable from Orders
+// (order detail -> track); the rider tab shows the active delivery.
 // Ionicons — filled when focused, outline when unfocused; active tint is
 // forest, inactive is sage. Styling follows the theme tokens; labels stay
 // in Bricolage Grotesque semibold.
@@ -52,13 +55,6 @@ export default function CustomerTabsLayout() {
         }}
       />
       <Tabs.Screen
-        name="marketplace"
-        options={{
-          title: 'Marketplace',
-          tabBarIcon: makeIcon('storefront', 'storefront-outline'),
-        }}
-      />
-      <Tabs.Screen
         name="cart"
         options={{
           title: 'Cart',
@@ -73,6 +69,13 @@ export default function CustomerTabsLayout() {
         }}
       />
       <Tabs.Screen
+        name="rider"
+        options={{
+          title: 'Rider',
+          tabBarIcon: makeIcon('bicycle', 'bicycle-outline'),
+        }}
+      />
+      <Tabs.Screen
         name="profile"
         options={{
           title: 'Profile',
@@ -80,6 +83,7 @@ export default function CustomerTabsLayout() {
         }}
       />
       {/* Hidden routes: reachable via navigation, never shown in the tab bar. */}
+      <Tabs.Screen name="marketplace" options={{ href: null }} />
       <Tabs.Screen name="search" options={{ href: null }} />
       <Tabs.Screen name="chat" options={{ href: null }} />
       <Tabs.Screen name="checkout" options={{ href: null }} />
@@ -95,7 +99,6 @@ export default function CustomerTabsLayout() {
       <Tabs.Screen name="profile/notifications" options={{ href: null }} />
       <Tabs.Screen name="profile/payments" options={{ href: null }} />
       <Tabs.Screen name="profile/verification" options={{ href: null }} />
-      <Tabs.Screen name="rider" options={{ href: null }} />
       <Tabs.Screen name="verification" options={{ href: null }} />
       <Tabs.Screen name="wishlist" options={{ href: null }} />
     </Tabs>

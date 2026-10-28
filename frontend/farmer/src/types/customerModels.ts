@@ -19,6 +19,11 @@ export interface Product {
   discount_pct?: number | null;
   final_price?: number | null;
   stock_qty?: number | null;
+  // Milk availability: listed_l from the web products table (stock_qty
+  // is NULL for milk rows by constraint). available_qty is the API's
+  // unified availability figure: listed_l for milk, stock_qty otherwise.
+  listed_l?: number | null;
+  available_qty?: number | null;
   made_on?: string | null;
   expires_on?: string | null;
   freshness_days?: number | null;
@@ -224,3 +229,4 @@ export interface HomeFeed {
   pending_dues?: number | null;
   unread_notifications?: number | null;
 }
+
