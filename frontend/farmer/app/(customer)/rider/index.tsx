@@ -1,6 +1,8 @@
-// app/customer/rider/index.tsx
-// Rider tab: shows the active delivery (latest non-delivered order) with
-// rider details. Full live map + chat live in orders/[id]/track.
+// app/(customer)/rider/index.tsx
+// Rider screen (hidden route, reached from Orders): shows the active
+// delivery (latest non-delivered order) with rider details. Tracking
+// lives in orders/track (delivery card + timeline); chat lives in
+// orders/[id]/chat.
 // Data: GET /orders/ + GET /rider/order/{id} via orderService.
 import React, { useCallback, useEffect, useState } from 'react';
 import {
@@ -146,7 +148,7 @@ export default function RiderScreen(): React.JSX.Element {
             </Text>
           )}
           <TouchableOpacity
-            onPress={() => router.push(`/(customer)/orders/${encodeURIComponent(order.id)}` as never)}
+            onPress={() => router.push(`/(customer)/orders/track?orderId=${encodeURIComponent(order.id)}` as never)}
             style={{ marginTop: 14, alignItems: 'center', minHeight: 44, justifyContent: 'center' }}
           >
             <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 15, color: colors.forest }}>

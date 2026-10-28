@@ -1,10 +1,13 @@
 // app/(customer)/_layout.tsx
 // Bottom tab navigator for the customer app: Home, Marketplace, Cart,
-// Orders, Rider, Profile. Instagram-style 6-tab bar per the locked design.
+// Orders, Profile. Rider tracking merged into Orders (order detail →
+// track); the rider screen stays as a hidden route, reachable from Orders.
 // Ionicons — filled when focused, outline when unfocused; active tint is
 // forest, inactive is sage. Styling follows the theme tokens; labels stay
-// in Bricolage Grotesque semibold. Non-tab screens (search, checkout,
-// wishlist, etc.) are hidden from the bar via href: null.
+// in Bricolage Grotesque semibold.
+// IMPORTANT (web): Expo Router adds every route file in this folder as a
+// tab unless it is declared here with href: null. Every non-tab route is
+// therefore declared below — an undeclared route reappears in the bar.
 import React from 'react';
 import { Tabs } from 'expo-router';
 import { ColorValue } from 'react-native';
@@ -70,24 +73,29 @@ export default function CustomerTabsLayout() {
         }}
       />
       <Tabs.Screen
-        name="rider"
-        options={{
-          title: 'Rider',
-          tabBarIcon: makeIcon('bicycle', 'bicycle-outline'),
-        }}
-      />
-      <Tabs.Screen
         name="profile"
         options={{
           title: 'Profile',
           tabBarIcon: makeIcon('person', 'person-outline'),
         }}
       />
-      {/* Non-tab screens: reachable via navigation, hidden from the tab bar. */}
+      {/* Hidden routes: reachable via navigation, never shown in the tab bar. */}
       <Tabs.Screen name="search" options={{ href: null }} />
       <Tabs.Screen name="chat" options={{ href: null }} />
       <Tabs.Screen name="checkout" options={{ href: null }} />
+      <Tabs.Screen name="checkout/success" options={{ href: null }} />
+      <Tabs.Screen name="marketplace/[id]" options={{ href: null }} />
+      <Tabs.Screen name="orders/track" options={{ href: null }} />
+      <Tabs.Screen name="orders/[id]" options={{ href: null }} />
+      <Tabs.Screen name="orders/[id]/chat" options={{ href: null }} />
       <Tabs.Screen name="permanent" options={{ href: null }} />
+      <Tabs.Screen name="profile/addresses" options={{ href: null }} />
+      <Tabs.Screen name="profile/complaints" options={{ href: null }} />
+      <Tabs.Screen name="profile/complaints/[id]" options={{ href: null }} />
+      <Tabs.Screen name="profile/notifications" options={{ href: null }} />
+      <Tabs.Screen name="profile/payments" options={{ href: null }} />
+      <Tabs.Screen name="profile/verification" options={{ href: null }} />
+      <Tabs.Screen name="rider" options={{ href: null }} />
       <Tabs.Screen name="verification" options={{ href: null }} />
       <Tabs.Screen name="wishlist" options={{ href: null }} />
     </Tabs>

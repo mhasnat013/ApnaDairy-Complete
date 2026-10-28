@@ -12,6 +12,8 @@ import type { Order, OrderStatus } from '../../../src/types/customerModels';
 
 const FILTERS = ['all', 'pending', 'accepted', 'preparing', 'dispatched', 'delivered', 'cancelled'] as const;
 
+const ACTIVE_STATUSES = new Set(['pending', 'accepted', 'preparing', 'dispatched']);
+
 export default function OrdersScreen() {
   const [orders, setOrders] = useState<Order[]>([]);
   const [filter, setFilter] = useState<(typeof FILTERS)[number]>('all');
@@ -41,6 +43,8 @@ export default function OrdersScreen() {
     setRefreshing(true);
     load(filter === 'all' ? undefined : filter);
   }, [filter, load]);
+
+  const activeOrder = orders.find((o) => ACTIVE_STATUSES.has(o.status));
 
   const renderItem = ({ item }: { item: Order }) => (
     <Pressable onPress={() => router.push(`/(customer)/orders/${item.id}` as never)}>
@@ -94,7 +98,27 @@ export default function OrdersScreen() {
           <AppButton label="Retry" variant="outline" onPress={() => { setLoading(true); load(filter === 'all' ? undefined : filter); }} />
         </View>
       ) : (
-        <FlatList
+        <>
+          {activeOrder ? (
+            <Card style={styles.activeCard}>
+              <View style={styles.row}>
+                <View style={styles.flex}>
+                  <Text style={styles.activeTitle}>Active delivery</Text>
+                  <Text style={styles.meta}>
+                    Order #{activeOrder.id.slice(0, 8)} · {activeOrder.status.charAt(0).toUpperCase() + activeOrder.status.slice(1)}
+                  </Text>
+                </View>
+                <OrderStatusChip status={activeOrder.status} />
+              </View>
+              <Pressable
+                onPress={() => router.push(`/(customer)/orders/track?orderId=${encodeURIComponent(activeOrder.id)}` as never)}
+                style={styles.trackButton}
+              >
+                <Text style={styles.trackText}>Track delivery →</Text>
+              </Pressable>
+            </Card>
+          ) : null}
+          <FlatList
           data={orders}
           keyExtractor={(o) => o.id}
           renderItem={renderItem}
@@ -106,6 +130,7 @@ export default function OrdersScreen() {
             </View>
           }
         />
+        </>
       )}
     </Screen>
   );
@@ -122,6 +147,10 @@ const styles = StyleSheet.create({
   filterTextActive: { color: colors.ivory },
   list: { paddingBottom: 24 },
   card: { marginBottom: 10 },
+  activeCard: { marginBottom: 12 },
+  activeTitle: { fontSize: 16, color: colors.ink, fontFamily: 'BricolageGrotesque_700Bold' },
+  trackButton: { marginTop: 12, alignItems: 'center', minHeight: 44, justifyContent: 'center' },
+  trackText: { fontSize: 15, color: colors.forest, fontFamily: 'BricolageGrotesque_700Bold' },
   row: { flexDirection: 'row', alignItems: 'center' },
   flex: { flex: 1, marginRight: 8 },
   orderId: { fontSize: 16, color: colors.ink, fontFamily: 'BricolageGrotesque_700Bold' },

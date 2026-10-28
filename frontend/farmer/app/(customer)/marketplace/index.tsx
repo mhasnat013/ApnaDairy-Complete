@@ -1,4 +1,4 @@
-// app/customer/marketplace/index.tsx
+// app/(customer)/marketplace/index.tsx
 // Marketplace: product list with search, category filter, and sort.
 // Data: GET /marketplace/products/ via marketplaceService.
 import React, { useCallback, useEffect, useRef, useState } from 'react';
@@ -84,7 +84,7 @@ function ProductRow({ item, onPress }: { item: Product; onPress: () => void }): 
 }
 
 export default function MarketplaceScreen(): React.JSX.Element {
-  const params = useLocalSearchParams<{ category?: string }>();
+  const params = useLocalSearchParams<{ category?: string; city?: string }>();
   const [items, setItems] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -93,6 +93,12 @@ export default function MarketplaceScreen(): React.JSX.Element {
   const [debouncedQuery, setDebouncedQuery] = useState('');
   const [category, setCategory] = useState(params.category ?? 'Sab');
   const [sort, setSort] = useState<'newest' | 'price_asc' | 'price_desc'>('newest');
+  const [city, setCity] = useState(params.city ?? '');
+  const [cityDraft, setCityDraft] = useState(params.city ?? '');
+  const [minPrice, setMinPrice] = useState('');
+  const [minPriceDraft, setMinPriceDraft] = useState('');
+  const [maxPrice, setMaxPrice] = useState('');
+  const [maxPriceDraft, setMaxPriceDraft] = useState('');
   // Debounce: wait 400ms after the last keystroke before searching, so we
   // don't fire a request per character.
   const debounceTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -104,9 +110,14 @@ export default function MarketplaceScreen(): React.JSX.Element {
     const seq = ++requestSeq.current;
     try {
       setError(null);
+      const min = minPrice.trim() === '' ? undefined : Number(minPrice);
+      const max = maxPrice.trim() === '' ? undefined : Number(maxPrice);
       const res = await listProducts({
         q: debouncedQuery.trim() || undefined,
         category: category !== 'Sab' ? category : undefined,
+        city: city.trim() || undefined,
+        min_price: min !== undefined && Number.isFinite(min) && min >= 0 ? min : undefined,
+        max_price: max !== undefined && Number.isFinite(max) && max >= 0 ? max : undefined,
         sort,
         page_size: 50,
       });
@@ -119,11 +130,18 @@ export default function MarketplaceScreen(): React.JSX.Element {
         setError(e instanceof Error ? e.message : 'The products could not be loaded.');
       }
     }
-  }, [debouncedQuery, category, sort]);
+  }, [debouncedQuery, category, city, minPrice, maxPrice, sort]);
 
   useEffect(() => {
     if (params.category) setCategory(params.category);
   }, [params.category]);
+
+  useEffect(() => {
+    if (params.city) {
+      setCity(params.city);
+      setCityDraft(params.city);
+    }
+  }, [params.city]);
 
   // Debounce the query text: 400ms after last keystroke.
   useEffect(() => {
@@ -216,6 +234,79 @@ export default function MarketplaceScreen(): React.JSX.Element {
             </TouchableOpacity>
           );
         })}
+      </View>
+
+      {/* Filter panel: price range + shop city (PakWheels-style filters). */}
+      <View style={{ paddingHorizontal: 16, marginBottom: 4 }}>
+        <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 14, color: colors.ink, marginBottom: 8 }}>
+          Filters
+        </Text>
+        <View style={{ flexDirection: 'row', gap: 8 }}>
+          <TextInput
+            value={minPriceDraft}
+            onChangeText={setMinPriceDraft}
+            placeholder="Min price (Rs)"
+            placeholderTextColor={colors.sage}
+            keyboardType="numeric"
+            style={{
+              flex: 1, backgroundColor: colors.ivory, borderRadius: 12,
+              paddingHorizontal: 14, minHeight: 48, fontFamily: 'BricolageGrotesque_400Regular', fontSize: 14, color: colors.ink }}
+          />
+          <TextInput
+            value={maxPriceDraft}
+            onChangeText={setMaxPriceDraft}
+            placeholder="Max price (Rs)"
+            placeholderTextColor={colors.sage}
+            keyboardType="numeric"
+            style={{
+              flex: 1, backgroundColor: colors.ivory, borderRadius: 12,
+              paddingHorizontal: 14, minHeight: 48, fontFamily: 'BricolageGrotesque_400Regular', fontSize: 14, color: colors.ink }}
+          />
+        </View>
+        <TextInput
+          value={cityDraft}
+          onChangeText={setCityDraft}
+          placeholder="Shop city"
+          placeholderTextColor={colors.sage}
+          style={{
+            backgroundColor: colors.ivory, borderRadius: 12, marginTop: 8,
+            paddingHorizontal: 14, minHeight: 48, fontFamily: 'BricolageGrotesque_400Regular', fontSize: 14, color: colors.ink }}
+        />
+        <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}>
+          <TouchableOpacity
+            onPress={() => {
+              setCity(cityDraft);
+              setMinPrice(minPriceDraft);
+              setMaxPrice(maxPriceDraft);
+            }}
+            style={{
+              backgroundColor: colors.forest, borderRadius: 999,
+              paddingHorizontal: 20, minHeight: 44, justifyContent: 'center',
+            }}
+          >
+            <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 14, color: colors.cream }}>
+              Apply filters
+            </Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            onPress={() => {
+              setCity('');
+              setCityDraft('');
+              setMinPrice('');
+              setMinPriceDraft('');
+              setMaxPrice('');
+              setMaxPriceDraft('');
+            }}
+            style={{
+              backgroundColor: colors.ivory, borderRadius: 999,
+              paddingHorizontal: 20, minHeight: 44, justifyContent: 'center',
+            }}
+          >
+            <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 14, color: colors.ink }}>
+              Clear
+            </Text>
+          </TouchableOpacity>
+        </View>
       </View>
 
       {loading ? (

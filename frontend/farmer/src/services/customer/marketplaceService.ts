@@ -8,6 +8,8 @@ export interface ProductFilters {
   category?: string;
   milk_type?: string;
   city?: string;
+  min_price?: number;
+  max_price?: number;
   q?: string;
   sort?: 'newest' | 'price_asc' | 'price_desc';
   page?: number;

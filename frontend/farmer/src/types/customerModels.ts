@@ -214,8 +214,11 @@ export interface NotificationList {
 
 export interface HomeFeed {
   greeting?: string | null;
-  banners?: Array<{ id: string; title: string; image_url?: string | null }> | null;
-  categories?: string[] | null;
+  customer_name?: string | null;
+  is_verified?: boolean | null;
   featured?: Product[] | null;
   nearby_managers?: ManagerOut[] | null;
+  value_picks?: Product[] | null;
+  pending_dues?: number | null;
+  unread_notifications?: number | null;
 }
