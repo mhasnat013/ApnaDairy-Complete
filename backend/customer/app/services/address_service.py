@@ -82,6 +82,10 @@ def update_address(address_id: str, customer_id: str, fields: dict) -> dict:
     """Update owned row; only provided (non-None) fields are written."""
     _owns_row = get_address(address_id, customer_id)  # raises 404 if missing/foreign
     payload = {k: v for k, v in fields.items() if v is not None}
+    # A row newly marked default must unset the caller's other defaults,
+    # mirroring set_default_address, so two defaults can never coexist.
+    if payload.get("is_default") is True:
+        _unset_defaults(customer_id)
     if not payload:
         return _owns_row
     payload["updated_at"] = _now()

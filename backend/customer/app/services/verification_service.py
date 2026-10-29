@@ -18,12 +18,19 @@ def _table():
 
 
 def latest_submission(customer_id: str) -> dict | None:
-    """Most recent verification row for the customer, or None."""
+    """Most recent verification row for the customer, or None.
+
+    Ordered by created_at: the table DDL (database/customer/
+    05_b2c_tables.sql) defines created_at/updated_at and no
+    submitted_at column, so ordering by submitted_at risks a
+    database error on the status endpoint. created_at carries the
+    same insertion order.
+    """
     res = (
         _table()
         .select("*")
         .eq("customer_id", customer_id)
-        .order("submitted_at", desc=True)
+        .order("created_at", desc=True)
         .limit(1)
         .execute()
     )

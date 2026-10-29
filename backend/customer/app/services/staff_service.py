@@ -370,7 +370,9 @@ def verify_customer(
         .table("customer_verifications")
         .select("id")
         .eq("customer_id", customer_id)
-        .order("submitted_at", desc=True)
+        # created_at, not submitted_at: the table DDL defines no
+        # submitted_at column (see verification_service).
+        .order("created_at", desc=True)
         .limit(1)
         .execute()
     )

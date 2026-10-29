@@ -123,10 +123,16 @@ def _timeline_event(entry) -> TimelineEvent:
     if isinstance(entry, str):
         return TimelineEvent(message=entry)
     if isinstance(entry, dict):
+        # Staff writes delivery events as {status, at, note, by} (see
+        # staff_service.set_order_status / assign_rider). Without this
+        # mapping those keys were dropped by the schema and every
+        # timeline row rendered blank (type/message/created_at empty).
         return TimelineEvent(
-            type=str(entry.get("type") or ""),
-            message=str(entry.get("message") or entry.get("body") or ""),
-            created_at=entry.get("created_at"),
+            type=str(entry.get("type") or entry.get("status") or ""),
+            message=str(
+                entry.get("message") or entry.get("body") or entry.get("note") or ""
+            ),
+            created_at=entry.get("created_at") or entry.get("at"),
         )
     return TimelineEvent(message=str(entry))
 

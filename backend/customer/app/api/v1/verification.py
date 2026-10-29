@@ -38,7 +38,9 @@ def get_verification_status(customer_id: str = Depends(get_current_customer)):
     return VerificationStatusOut(
         status=row.get("status", "pending"),
         rejection_reason=row.get("rejection_reason"),
-        submitted_at=row.get("submitted_at"),
+        # submitted_at is not a DDL column; fall back to created_at so
+        # the status response still carries a submission timestamp.
+        submitted_at=row.get("submitted_at") or row.get("created_at"),
     )
 
 

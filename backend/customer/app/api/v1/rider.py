@@ -8,6 +8,37 @@ from app.services import rider_service
 router = APIRouter(prefix="/rider", tags=["rider"])
 
 
+def _normalize_event(event):
+    """Map a stored delivery event to the shape the app renders.
+
+    Staff writes events as {status, at, note, by}; the track screen
+    reads {type, message, created_at}. Original keys are kept so no
+    existing reader breaks; only the missing aliases are filled in.
+    """
+    if not isinstance(event, dict):
+        return {"type": "", "message": str(event), "created_at": None}
+    out = dict(event)
+    out["type"] = out.get("type") or out.get("status") or ""
+    out["message"] = out.get("message") or out.get("note") or out.get("body") or ""
+    out["created_at"] = out.get("created_at") or out.get("at")
+    return out
+
+
+def _normalize_message(message):
+    """Add the created_at alias chat screens read (stored key is at)."""
+    if not isinstance(message, dict):
+        return message
+    out = dict(message)
+    out["created_at"] = out.get("created_at") or out.get("at")
+    return out
+
+
+def _normalize_messages(messages):
+    if not isinstance(messages, list):
+        return []
+    return [_normalize_message(m) for m in messages]
+
+
 def _delivery_out(row: dict) -> DeliveryOut:
     """Build DeliveryOut defensively. Rider info is returned as null with an
     honest message when the rider is not assigned yet — never fabricated."""
@@ -31,8 +62,10 @@ def _delivery_out(row: dict) -> DeliveryOut:
         rider=rider,
         message=message,
         live={"latitude": row.get("current_latitude"), "longitude": row.get("current_longitude")},
-        messages=row.get("messages") if isinstance(row.get("messages"), list) else [],
-        events=row.get("events") if isinstance(row.get("events"), list) else [],
+        messages=_normalize_messages(row.get("messages")),
+        events=[_normalize_event(e) for e in row.get("events")]
+        if isinstance(row.get("events"), list)
+        else [],
     )
 
 
@@ -53,7 +86,7 @@ def send_message(
     messages = rider_service.append_customer_message(delivery_id, customer_id, payload.text)
     if messages is None:
         raise HTTPException(status_code=404, detail="Delivery not found.")
-    return {"messages": messages}
+    return {"messages": _normalize_messages(messages)}
 
 
 @router.post("/deliveries/{delivery_id}/rate")

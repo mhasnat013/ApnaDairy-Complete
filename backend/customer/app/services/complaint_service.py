@@ -34,6 +34,27 @@ def _now_iso() -> str:
     return datetime.now(timezone.utc).isoformat()
 
 
+def _normalize_messages(messages) -> list[dict]:
+    """Add the sender/created_at aliases the app renders.
+
+    Messages are stored as {from, text, at}; the complaint thread
+    screen reads {sender, text, created_at}. Without these aliases
+    every bubble was labelled 'Support' (sender undefined) even for
+    the customer's own messages. Original keys are kept.
+    """
+    if not isinstance(messages, list):
+        return []
+    out = []
+    for m in messages:
+        if not isinstance(m, dict):
+            continue
+        row = dict(m)
+        row["sender"] = row.get("sender") or row.get("from") or ""
+        row["created_at"] = row.get("created_at") or row.get("at")
+        out.append(row)
+    return out
+
+
 def _bucket_missing(exc: Exception) -> bool:
     """True when a storage error means the bucket does not exist."""
     msg = str(exc).lower()
@@ -144,7 +165,10 @@ def list_complaints(customer_id: str, status: str | None = None) -> list[dict]:
     q = client.table(TABLE).select("*").eq("customer_id", customer_id)
     if status is not None:
         q = q.eq("status", status)
-    return _rows(q.order("created_at", desc=True).execute())
+    rows = _rows(q.order("created_at", desc=True).execute())
+    for row in rows:
+        row["messages"] = _normalize_messages(row.get("messages"))
+    return rows
 
 
 def get_complaint(customer_id: str, complaint_id: str) -> dict:
@@ -162,7 +186,7 @@ def get_complaint(customer_id: str, complaint_id: str) -> dict:
     if not rows:
         raise HTTPException(status_code=404, detail="Complaint not found.")
     row = rows[0]
-    row.setdefault("messages", [])
+    row["messages"] = _normalize_messages(row.get("messages"))
     return row
 
 
@@ -183,4 +207,4 @@ def add_message(customer_id: str, complaint_id: str, text: str) -> list[dict]:
     )
     if not _rows(res):
         raise HTTPException(status_code=404, detail="Complaint not found.")
-    return messages
+    return _normalize_messages(messages)

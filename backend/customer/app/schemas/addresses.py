@@ -31,6 +31,10 @@ class AddressUpdate(BaseModel):
     city: str | None = Field(default=None, min_length=1)
     latitude: float | None = None
     longitude: float | None = None
+    # Accepted so an edit that toggles the default does not 422: the
+    # address form always sends is_default, and the create payload
+    # already accepts it. Handled in address_service.update_address.
+    is_default: bool | None = None
 
 
 class AddressOut(BaseModel):
