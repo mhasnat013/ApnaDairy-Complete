@@ -59,10 +59,12 @@ export async function getCities(): Promise<CityInfo[]> {
   return raw as CityInfo[];
 }
 
-/** Area managers serving a city. */
+/** Area managers serving a city. A null, non-list, or null-row payload
+ *  renders as an empty list instead of crashing the manager list. */
 export async function getManagersByCity(city: string): Promise<AreaManager[]> {
   if (!city.trim()) throw new Error('Please select a city first.');
-  return get<AreaManager[]>(`/api/v1/farmer/managers?city=${encodeURIComponent(city)}`);
+  const raw = await get<AreaManager[]>(`/api/v1/farmer/managers?city=${encodeURIComponent(city)}`);
+  return (Array.isArray(raw) ? raw : []).filter(Boolean);
 }
 
 /**

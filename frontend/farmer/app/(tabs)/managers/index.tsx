@@ -27,17 +27,26 @@ import {
   getManagersByCity,
   requestManager,
   type AreaManager,
+  type CityInfo,
   type ManagerRequest,
 } from '../../../src/services/linkingService';
 
 type Phase = 'loading' | 'linked' | 'pending' | 'pick';
 
 /** First and last name initials, e.g. "Ali Raza" -> "AR". */
-function initials(name: string): string {
+function initials(name: string | null | undefined): string {
+  if (!name) return '';
   const parts = name.trim().split(/\s+/);
   const first = parts[0]?.charAt(0) ?? '';
   const last = parts.length > 1 ? parts[parts.length - 1].charAt(0) : '';
   return (first + last).toUpperCase();
+}
+
+/** City rows from getCities() carry names in .city; the pick list uses plain names. */
+function toCityNames(list: CityInfo[]): string[] {
+  return list
+    .map((ci) => ci.city)
+    .filter((c): c is string => typeof c === 'string' && c.length > 0);
 }
 
 /** Managers tab screen. */
@@ -72,7 +81,7 @@ export default function ManagersScreen() {
       setLoadingCities(true);
       const [req, cityList] = await Promise.all([getManagerRequest(), getCities()]);
       setRequest(req);
-      setCities(cityList);
+      setCities(toCityNames(cityList));
       if (req && req.status === 'accepted') {
         setPhase('linked');
       } else if (req && req.status === 'pending') {
@@ -124,7 +133,7 @@ export default function ManagersScreen() {
     setError(null);
     setLoadingCities(true);
     try {
-      setCities(await getCities());
+      setCities(toCityNames(await getCities()));
     } catch {
       setError('Could not load the cities. Please try again.');
     } finally {
@@ -174,7 +183,7 @@ export default function ManagersScreen() {
       setManagers([]);
       setPhase('pick');
       setLoadingCities(true);
-      setCities(await getCities());
+      setCities(toCityNames(await getCities()));
     } catch (e) {
       setError(e instanceof Error ? e.message : 'The request could not be cancelled. Please try again.');
     } finally {

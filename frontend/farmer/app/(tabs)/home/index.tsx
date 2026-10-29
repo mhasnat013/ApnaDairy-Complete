@@ -33,8 +33,8 @@ import { colors } from '../../../src/theme/colors';
 import { font } from '../../../src/theme/theme';
 
 // Formats a number with thousands separators for Rs values.
-function formatRs(value: number): string {
-  return `Rs ${value.toLocaleString('en-PK')}`;
+function formatRs(value: number | null | undefined): string {
+  return `Rs ${(value ?? 0).toLocaleString('en-PK')}`;
 }
 
 // Muted olive-teal tint of the landing-page forest family (not a theme token;
@@ -120,12 +120,24 @@ export default function FarmerHomeScreen(): React.JSX.Element {
     router.push('/(tabs)/managers');
   }, [router]);
 
-  if (loading || !stats) {
+  if (loading) {
     return (
       <View style={styles.center}>
         <ActivityIndicator size="large" color={colors.forest} />
         <Text style={styles.loadingText}>Loading...</Text>
       </View>
+    );
+  }
+
+  // A failed load must show the error with a retry, never spin forever.
+  if (!stats) {
+    return (
+      <ScrollView style={styles.page} contentContainerStyle={styles.content}>
+        <View style={styles.errorBanner}>
+          <Text style={styles.errorText}>{error ?? 'Could not load data. Please try again.'}</Text>
+          <AppButton label="Please try again" onPress={onRefresh} variant="outline" />
+        </View>
+      </ScrollView>
     );
   }
 

@@ -23,8 +23,13 @@ export async function askAssistant(message: string): Promise<AssistantAnswer> {
   const data = await post<AssistantOut>('/api/v1/farmer/assistant', {
     message,
   });
+  // Render guard: only strings may reach <Text> children. A null payload
+  // still throws above and shows the error reply; a wrong-typed reply or
+  // suggestion list degrades to empty text instead of closing the app.
   return {
-    reply: data.reply ?? '',
-    suggestions: Array.isArray(data.suggestions) ? data.suggestions : [],
+    reply: typeof data.reply === 'string' ? data.reply : '',
+    suggestions: Array.isArray(data.suggestions)
+      ? data.suggestions.filter((s): s is string => typeof s === 'string')
+      : [],
   };
 }

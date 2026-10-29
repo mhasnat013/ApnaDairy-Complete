@@ -43,7 +43,8 @@ function verificationMessage(status: Farmer['verificationStatus']): string {
 }
 
 /** First letters of first + last name for the avatar circle. */
-function initials(name: string): string {
+function initials(name: string | null | undefined): string {
+  if (!name) return '';
   const parts = name.trim().split(/\s+/);
   return ((parts[0]?.[0] ?? '') + (parts[parts.length - 1]?.[0] ?? '')).toUpperCase();
 }
