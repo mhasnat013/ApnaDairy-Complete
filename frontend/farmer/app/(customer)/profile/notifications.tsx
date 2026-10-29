@@ -1,7 +1,7 @@
 // Customer notifications: list, mark read, unread count.
 import React, { useCallback, useState } from 'react';
 import { View, Text, StyleSheet, Pressable, ScrollView, ActivityIndicator, Alert } from 'react-native';
-import { useFocusEffect } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import { Screen } from '../../../src/components/common/Screen';
 import { Card } from '../../../src/components/common/Card';
 import { colors } from '../../../src/theme/colors';
@@ -9,6 +9,15 @@ import {
   listNotifications, markNotificationRead, markAllNotificationsRead,
   type AppNotification,
 } from '../../../src/services/customer/accountService';
+import { clearSession } from '../../../src/api/client';
+
+
+// 401 after the client's silent token-refresh retry means the session is
+// dead: clear it and send the user back to login instead of rendering
+// stale data or a retry loop.
+function isUnauthorized(e: unknown): boolean {
+  return e instanceof Error && /failed: 401\b/.test(e.message);
+}
 
 export default function NotificationsScreen() {
   const [items, setItems] = useState<AppNotification[]>([]);
@@ -18,10 +27,10 @@ export default function NotificationsScreen() {
   const load = useCallback(async () => {
     try {
       const res = await listNotifications();
-      setItems(res.items);
-      setUnread(res.unread_count);
+      setItems(res.items ?? []);
+      setUnread(res.unread_count ?? 0);
     } catch (e) {
-      Alert.alert('Error', (e as Error).message);
+      if (isUnauthorized(e)) { void clearSession(); router.replace('/(auth)/login'); } else { Alert.alert('Error', (e as Error).message); }
     } finally {
       setLoading(false);
     }
@@ -36,7 +45,7 @@ export default function NotificationsScreen() {
       setItems((list) => list.map((x) => (x.id === n.id ? { ...x, is_read: true } : x)));
       setUnread((u) => Math.max(0, u - 1));
     } catch (e) {
-      Alert.alert('Error', (e as Error).message);
+      if (isUnauthorized(e)) { void clearSession(); router.replace('/(auth)/login'); } else { Alert.alert('Error', (e as Error).message); }
     }
   };
 
@@ -46,7 +55,7 @@ export default function NotificationsScreen() {
       setItems((list) => list.map((x) => ({ ...x, is_read: true })));
       setUnread(0);
     } catch (e) {
-      Alert.alert('Error', (e as Error).message);
+      if (isUnauthorized(e)) { void clearSession(); router.replace('/(auth)/login'); } else { Alert.alert('Error', (e as Error).message); }
     }
   };
 

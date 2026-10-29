@@ -2,9 +2,26 @@
 import { b2cGet, b2cPost, b2cPut, b2cDelete } from '../../api/b2cClient';
 import type { Cart, CartItem } from '../../types/customerModels';
 
-/** Current cart with totals. */
+// FIX: a null cart payload normalizes to an empty cart so cart/checkout
+// screens never map over null items or compare a non-numeric total.
 export async function getCart(): Promise<Cart> {
-  return b2cGet<Cart>('/api/v1/cart/');
+  const cart = await b2cGet<Cart>('/api/v1/cart/');
+  if (!cart || typeof cart !== 'object') {
+    return { items: [], total_items: 0, total_amount: 0 };
+  }
+  const items = Array.isArray(cart.items) ? cart.items : [];
+  return {
+    ...cart,
+    items,
+    total_items:
+      typeof cart.total_items === 'number' && Number.isFinite(cart.total_items)
+        ? cart.total_items
+        : items.length,
+    total_amount:
+      typeof cart.total_amount === 'number' && Number.isFinite(cart.total_amount)
+        ? cart.total_amount
+        : 0,
+  };
 }
 
 /** Add a product (quantity >= 1). */

@@ -1,7 +1,7 @@
 // Customer addresses: list, add, edit, delete, set default.
 import React, { useCallback, useState } from 'react';
 import { View, Text, StyleSheet, Pressable, ScrollView, ActivityIndicator, Alert, TextInput, Switch, Modal } from 'react-native';
-import { useFocusEffect } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import { Screen } from '../../../src/components/common/Screen';
 import { Card } from '../../../src/components/common/Card';
 import { AppButton } from '../../../src/components/common/AppButton';
@@ -10,8 +10,17 @@ import {
   listAddresses, createAddress, updateAddress, deleteAddress, setDefaultAddress,
   type Address, type AddressForm,
 } from '../../../src/services/customer/accountService';
+import { clearSession } from '../../../src/api/client';
 
 const EMPTY: AddressForm = { label: '', recipient_name: '', phone: '', address_line: '', city: '', is_default: false };
+
+
+// 401 after the client's silent token-refresh retry means the session is
+// dead: clear it and send the user back to login instead of rendering
+// stale data or a retry loop.
+function isUnauthorized(e: unknown): boolean {
+  return e instanceof Error && /failed: 401\b/.test(e.message);
+}
 
 export default function AddressesScreen() {
   const [addresses, setAddresses] = useState<Address[]>([]);
@@ -23,9 +32,9 @@ export default function AddressesScreen() {
 
   const load = useCallback(async () => {
     try {
-      setAddresses(await listAddresses());
+      setAddresses((await listAddresses()) ?? []);
     } catch (e) {
-      Alert.alert('Error', (e as Error).message);
+      if (isUnauthorized(e)) { void clearSession(); router.replace('/(auth)/login'); } else { Alert.alert('Error', (e as Error).message); }
     } finally {
       setLoading(false);
     }
@@ -56,12 +65,18 @@ export default function AddressesScreen() {
     if (err) { Alert.alert('Missing', err); return; }
     setSaving(true);
     try {
-      if (editing) await updateAddress(editing.id, form);
-      else await createAddress(form);
+      if (editing) {
+        // The update endpoint rejects is_default, so send the update
+        // without that field and use the dedicated set-default endpoint
+        // when the user turned the default on (it was previously off).
+        const { is_default, ...updateBody } = form;
+        await updateAddress(editing.id, updateBody);
+        if (is_default && !editing.is_default) await setDefaultAddress(editing.id);
+      } else await createAddress(form);
       setModalVisible(false);
       await load();
     } catch (e) {
-      Alert.alert('Error', (e as Error).message);
+      if (isUnauthorized(e)) { void clearSession(); router.replace('/(auth)/login'); } else { Alert.alert('Error', (e as Error).message); }
     } finally {
       setSaving(false);
     }
@@ -74,7 +89,7 @@ export default function AddressesScreen() {
         text: 'Delete', style: 'destructive',
         onPress: async () => {
           try { await deleteAddress(a.id); await load(); }
-          catch (e) { Alert.alert('Error', (e as Error).message); }
+          catch (e) { if (isUnauthorized(e)) { void clearSession(); router.replace('/(auth)/login'); } else { Alert.alert('Error', (e as Error).message); } }
         },
       },
     ]);
@@ -82,7 +97,7 @@ export default function AddressesScreen() {
 
   const makeDefault = async (a: Address) => {
     try { await setDefaultAddress(a.id); await load(); }
-    catch (e) { Alert.alert('Error', (e as Error).message); }
+    catch (e) { if (isUnauthorized(e)) { void clearSession(); router.replace('/(auth)/login'); } else { Alert.alert('Error', (e as Error).message); } }
   };
 
   return (

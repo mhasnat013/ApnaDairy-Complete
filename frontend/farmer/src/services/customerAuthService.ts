@@ -3,27 +3,40 @@
 // Sessions are saved with role='customer' via the shared session store,
 // so the rest of the app (401 handling, role gating) works unchanged.
 import { saveSession } from '../api/client';
+import { getB2CBaseUrl as getSharedB2CBaseUrl } from '../api/b2cClient';
 
-/** Read the customer backend URL from env. Throws a clear error when unset. */
+// FIX: this file previously read the env directly and threw when it was
+// unset, while the rest of the customer app works through b2cClient's
+// production fallback. Delegate to b2cClient so the base URL (direct
+// process.env access + production fallback, trailing slash trimmed) is the
+// same everywhere. Export name and signature are unchanged.
 export function getB2CBaseUrl(): string {
-  const url = process.env.EXPO_PUBLIC_B2C_API_URL;
-  if (!url || !url.trim()) {
-    throw new Error(
-      'Customer service is not configured. Set EXPO_PUBLIC_B2C_API_URL in your .env file.'
-    );
-  }
-  return url.trim().replace(/\/$/, '');
+  return getSharedB2CBaseUrl();
 }
 
+// FIX: requests previously had no timeout and could hang a loading state
+// forever on a stalled network. Abort after 20 seconds (same as b2cClient)
+// and reject with a specific timeout error instead of hanging.
 async function b2cPost<T>(path: string, body: unknown, token?: string): Promise<T> {
-  const res = await fetch(`${getB2CBaseUrl()}${path}`, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-    },
-    body: JSON.stringify(body),
-  });
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 20000);
+  let res: Response;
+  try {
+    res = await fetch(`${getB2CBaseUrl()}${path}`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+      body: JSON.stringify(body),
+      signal: controller.signal,
+    });
+  } catch (err) {
+    if ((err as Error).name === 'AbortError') throw new Error('Request timeout');
+    throw err;
+  } finally {
+    clearTimeout(timer);
+  }
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
     const detail = (data as { detail?: unknown }).detail;

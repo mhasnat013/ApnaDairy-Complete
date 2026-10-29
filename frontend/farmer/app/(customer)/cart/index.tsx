@@ -12,6 +12,7 @@ import {
   View,
 } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
+import { clearSession } from '../../../src/api/client';
 import { getCart, updateCartItem, removeCartItem, clearCart } from '../../../src/services/customer/cartService';
 import type { Cart, CartItem } from '../../../src/types/customerModels';
 import { AppButton } from '../../../src/components/common/AppButton';
@@ -55,6 +56,14 @@ function QtyStepper({ qty, onChange, small }: { qty: number; onChange: (q: numbe
   );
 }
 
+
+// 401 after the client's silent token-refresh retry means the session is
+// dead: clear it and send the user back to login instead of rendering
+// stale data or a retry loop.
+function isUnauthorized(e: unknown): boolean {
+  return e instanceof Error && /failed: 401\b/.test(e.message);
+}
+
 export default function CartScreen(): React.JSX.Element {
   const [cart, setCart] = useState<Cart | null>(null);
   const [loading, setLoading] = useState(true);
@@ -67,6 +76,7 @@ export default function CartScreen(): React.JSX.Element {
       setError(null);
       setCart(await getCart());
     } catch (e) {
+      if (isUnauthorized(e)) { void clearSession(); router.replace('/(auth)/login'); return; }
       setError(e instanceof Error ? e.message : 'The cart could not be loaded.');
     }
   }, []);
@@ -98,6 +108,7 @@ export default function CartScreen(): React.JSX.Element {
       }
       await load();
     } catch (e) {
+      if (isUnauthorized(e)) { void clearSession(); router.replace('/(auth)/login'); return; }
       setError(e instanceof Error ? e.message : 'The quantity could not be updated.');
     } finally {
       setBusyId(null);
@@ -109,6 +120,7 @@ export default function CartScreen(): React.JSX.Element {
       await clearCart();
       await load();
     } catch (e) {
+      if (isUnauthorized(e)) { void clearSession(); router.replace('/(auth)/login'); return; }
       setError(e instanceof Error ? e.message : 'The cart could not be cleared.');
     }
   }, [load]);
@@ -130,7 +142,7 @@ export default function CartScreen(): React.JSX.Element {
     );
   }
 
-  const empty = !cart || cart.items.length === 0;
+  const empty = !cart || (cart.items ?? []).length === 0;
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.cream }}>

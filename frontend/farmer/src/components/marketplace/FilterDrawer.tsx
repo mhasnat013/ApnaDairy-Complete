@@ -54,6 +54,9 @@ const inputStyle = {
   color: colors.ink,
 };
 
+// FIX: an undefined initial (or a non-string draft value) crashed on
+// initial.category / made a TextInput uncontrolled. Fall back to empty
+// filters and coerce drafts to strings; sort falls back to 'newest'.
 export function FilterDrawer({ visible, onClose, initial, onApply, onClear }: {
   visible: boolean;
   onClose: () => void;
@@ -61,22 +64,29 @@ export function FilterDrawer({ visible, onClose, initial, onApply, onClear }: {
   onApply: (f: MarketplaceFilters) => void;
   onClear: () => void;
 }): React.JSX.Element {
-  const [category, setCategory] = useState(initial.category);
-  const [minPrice, setMinPrice] = useState(initial.minPrice);
-  const [maxPrice, setMaxPrice] = useState(initial.maxPrice);
-  const [city, setCity] = useState(initial.city);
-  const [sort, setSort] = useState<MarketplaceFilters['sort']>(initial.sort);
+  const init: MarketplaceFilters = {
+    category: typeof initial?.category === 'string' ? initial.category : '',
+    minPrice: typeof initial?.minPrice === 'string' ? initial.minPrice : '',
+    maxPrice: typeof initial?.maxPrice === 'string' ? initial.maxPrice : '',
+    city: typeof initial?.city === 'string' ? initial.city : '',
+    sort: initial?.sort === 'price_asc' || initial?.sort === 'price_desc' ? initial.sort : 'newest',
+  };
+  const [category, setCategory] = useState(init.category);
+  const [minPrice, setMinPrice] = useState(init.minPrice);
+  const [maxPrice, setMaxPrice] = useState(init.maxPrice);
+  const [city, setCity] = useState(init.city);
+  const [sort, setSort] = useState<MarketplaceFilters['sort']>(init.sort);
 
   // Sync drafts from the applied filters only when the drawer OPENS, so
   // typing inside the drawer is never wiped by a parent re-render.
   const wasVisible = useRef(false);
   useEffect(() => {
     if (visible && !wasVisible.current) {
-      setCategory(initial.category);
-      setMinPrice(initial.minPrice);
-      setMaxPrice(initial.maxPrice);
-      setCity(initial.city);
-      setSort(initial.sort);
+      setCategory(init.category);
+      setMinPrice(init.minPrice);
+      setMaxPrice(init.maxPrice);
+      setCity(init.city);
+      setSort(init.sort);
     }
     wasVisible.current = visible;
   }, [visible]);

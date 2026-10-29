@@ -18,5 +18,13 @@ export async function checkout(
   if (!input.address_id) throw new Error('Please select a delivery address.');
   const headers: Record<string, string> = {};
   if (idempotencyKey) headers['Idempotency-Key'] = idempotencyKey;
-  return b2cPost<CheckoutResult>('/api/v1/checkout/', input, headers);
+  const res = await b2cPost<CheckoutResult>('/api/v1/checkout/', input, headers);
+  // FIX: a success response without an orders array must reject with a
+  // readable error instead of navigating to the success screen with zero
+  // orders (wrong data). The idempotency key is only rotated on success by
+  // the caller, so a retry after this error is safe.
+  if (!res || !Array.isArray(res.orders)) {
+    throw new Error('The order could not be placed. Please try again.');
+  }
+  return res;
 }

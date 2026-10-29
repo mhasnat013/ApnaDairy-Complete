@@ -8,12 +8,15 @@ interface Props {
   message?: string;
 }
 
+// FIX: a non-string title/message crashes <Text>. Coerce to strings.
 /** Centered empty-state text. */
 export function EmptyState({ title, message }: Props) {
+  const titleText = typeof title === 'string' ? title : '';
+  const messageText = typeof message === 'string' ? message : '';
   return (
     <View style={styles.wrap}>
-      <Text style={styles.title}>{title}</Text>
-      {message ? <Text style={styles.message}>{message}</Text> : null}
+      <Text style={styles.title}>{titleText}</Text>
+      {messageText ? <Text style={styles.message}>{messageText}</Text> : null}
     </View>
   );
 }

@@ -14,7 +14,9 @@ import {
 } from 'react-native';
 import { Screen } from '../../../src/components/common/Screen';
 import { colors } from '../../../src/theme/colors';
+import { router } from 'expo-router';
 import { askAssistant } from '../../../src/services/customer/chatService';
+import { clearSession } from '../../../src/api/client';
 
 interface Message {
   id: string;
@@ -32,6 +34,14 @@ const SUGGESTIONS = [
   'Where is my order?',
   'What is the price of desi ghee?',
 ];
+
+
+// 401 after the client's silent token-refresh retry means the session is
+// dead: clear it and send the user back to login instead of rendering
+// stale data or a retry loop.
+function isUnauthorized(e: unknown): boolean {
+  return e instanceof Error && /failed: 401\b/.test(e.message);
+}
 
 export default function ChatScreen() {
   const [messages, setMessages] = useState<Message[]>([]);
@@ -69,6 +79,7 @@ export default function ChatScreen() {
         };
         setMessages((prev) => [...prev, botMsg]);
       } catch (e) {
+        if (isUnauthorized(e)) { void clearSession(); router.replace('/(auth)/login'); return; }
         const failMsg: Message = {
           id: nextId(),
           role: 'bot',

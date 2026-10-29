@@ -17,12 +17,21 @@ import {
 import { router } from 'expo-router';
 import { fetchOrders, trackOrder, type Order, type Delivery } from '../../../src/services/customer/orderService';
 import { AppButton } from '../../../src/components/common/AppButton';
+import { clearSession } from '../../../src/api/client';
 import { colors } from '../../../src/theme/colors';
 import { font } from '../../../src/theme/theme';
 
 const F = font.family;
 
 const ACTIVE = new Set(['pending', 'accepted', 'preparing', 'dispatched']);
+
+
+// 401 after the client's silent token-refresh retry means the session is
+// dead: clear it and send the user back to login instead of rendering
+// stale data or a retry loop.
+function isUnauthorized(e: unknown): boolean {
+  return e instanceof Error && /failed: 401\b/.test(e.message);
+}
 
 export default function RiderScreen(): React.JSX.Element {
   const [order, setOrder] = useState<Order | null>(null);
@@ -47,6 +56,7 @@ export default function RiderScreen(): React.JSX.Element {
         setDelivery(null);
       }
     } catch (e) {
+      if (isUnauthorized(e)) { void clearSession(); router.replace('/(auth)/login'); return; }
       setError(e instanceof Error ? e.message : 'The rider details could not be loaded.');
     }
   }, []);

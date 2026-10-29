@@ -45,18 +45,47 @@ export function newIdempotencyKey(): string {
   });
 }
 
+// FIX: normalize order payloads so screens never read .length/.map on null:
+// a null orders list becomes [], a null items/timeline list becomes [], and
+// a non-numeric total becomes 0. Field values themselves pass through.
+function normalizeOrder(o: Order): Order {
+  return {
+    ...o,
+    items: Array.isArray(o.items) ? o.items : [],
+    timeline: Array.isArray(o.timeline) ? o.timeline : [],
+    total_amount:
+      typeof o.total_amount === 'number' && Number.isFinite(o.total_amount) ? o.total_amount : 0,
+  };
+}
+
 /** Paginated orders, optionally filtered by status. */
 export async function listOrders(
   status?: OrderStatus,
   page = 1,
   pageSize = 20,
 ): Promise<OrderList> {
-  return b2cGet<OrderList>('/api/v1/orders/' + qs({ status, page, page_size: pageSize }));
+  const res = await b2cGet<OrderList>('/api/v1/orders/' + qs({ status, page, page_size: pageSize }));
+  if (!res || typeof res !== 'object') {
+    return { orders: [], total: 0, page, page_size: pageSize };
+  }
+  const orders = Array.isArray(res.orders) ? res.orders.map(normalizeOrder) : [];
+  return {
+    ...res,
+    orders,
+    total: typeof res.total === 'number' && Number.isFinite(res.total) ? res.total : orders.length,
+    page: typeof res.page === 'number' && Number.isFinite(res.page) ? res.page : page,
+    page_size:
+      typeof res.page_size === 'number' && Number.isFinite(res.page_size) ? res.page_size : pageSize,
+  };
 }
 
 /** Order detail with items + delivery timeline. */
 export async function getOrder(orderId: string): Promise<Order> {
-  return b2cGet<Order>(`/api/v1/orders/${encodeURIComponent(orderId)}`);
+  const order = await b2cGet<Order>(`/api/v1/orders/${encodeURIComponent(orderId)}`);
+  if (!order || typeof order !== 'object') {
+    throw new Error('The order could not be loaded. Please try again.');
+  }
+  return normalizeOrder(order);
 }
 
 /** Cancel an order (only pending/accepted). */
@@ -69,9 +98,25 @@ export async function reorder(orderId: string): Promise<ReorderResult> {
   return b2cPost<ReorderResult>(`/api/v1/orders/${encodeURIComponent(orderId)}/reorder`, {});
 }
 
-/** Delivery tracking: rider, live location, chat, timeline. */
+// Delivery tracking: rider, live location, chat, timeline.
+// FIX: live coords pass through untouched when present; a missing live
+// object, message list, or timeline normalizes to null coords / empty lists
+// instead of crashing the track screen's events.length read.
 export async function trackOrder(orderId: string): Promise<Delivery> {
-  return b2cGet<Delivery>(`/api/v1/rider/order/${encodeURIComponent(orderId)}`);
+  const d = await b2cGet<Delivery>(`/api/v1/rider/order/${encodeURIComponent(orderId)}`);
+  if (!d || typeof d !== 'object') {
+    throw new Error('The delivery details could not be loaded. Please try again.');
+  }
+  const live = d.live && typeof d.live === 'object' ? d.live : null;
+  return {
+    ...d,
+    live: {
+      latitude: typeof live?.latitude === 'number' ? live.latitude : null,
+      longitude: typeof live?.longitude === 'number' ? live.longitude : null,
+    },
+    messages: Array.isArray(d.messages) ? d.messages : [],
+    events: Array.isArray(d.events) ? d.events : [],
+  };
 }
 
 /** Statuses the customer is allowed to cancel from (matches backend CANCELLABLE_STATUSES). */
@@ -133,7 +178,7 @@ export async function fetchCartSummary(): Promise<CartSummary> {
   const { getCart } = await import('./cartService');
   const cart: Cart = await getCart();
   return {
-    items: cart.items.map((i) => ({
+    items: (cart.items ?? []).map((i) => ({
       product_name: i.product_name,
       quantity: i.quantity,
       line_total: i.line_total,

@@ -12,11 +12,14 @@ const TONE: Record<string, { bg: string; fg: string }> = {
   muted: { bg: '#e8e2d2', fg: colors.sage },
 };
 
+// FIX: a non-string status falls through statusLabel to the raw value,
+// which crashes <Text> when it is an object. Coerce first.
 export function OrderStatusChip({ status }: { status: string }) {
-  const c = TONE[statusTone(status)] ?? TONE.muted;
+  const s = typeof status === 'string' ? status : '';
+  const c = TONE[statusTone(s)] ?? TONE.muted;
   return (
     <View style={[styles.pill, { backgroundColor: c.bg }]}>
-      <Text style={[styles.text, { color: c.fg }]}>{statusLabel(status)}</Text>
+      <Text style={[styles.text, { color: c.fg }]}>{statusLabel(s)}</Text>
     </View>
   );
 }

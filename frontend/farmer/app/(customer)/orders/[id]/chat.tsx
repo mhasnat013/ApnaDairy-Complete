@@ -12,7 +12,7 @@ import {
   ActivityIndicator,
   Pressable,
 } from 'react-native';
-import { useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Screen } from '../../../../src/components/common/Screen';
 import { Card } from '../../../../src/components/common/Card';
 import { colors } from '../../../../src/theme/colors';
@@ -20,7 +20,16 @@ import {
   sendRiderMessage,
   type RiderMessage,
 } from '../../../../src/services/customer/riderService';
+import { clearSession } from '../../../../src/api/client';
 import { trackOrder } from '../../../../src/services/customer/orderService';
+
+
+// 401 after the client's silent token-refresh retry means the session is
+// dead: clear it and send the user back to login instead of rendering
+// stale data or a retry loop.
+function isUnauthorized(e: unknown): boolean {
+  return e instanceof Error && /failed: 401\b/.test(e.message);
+}
 
 export default function RiderChatScreen() {
   const { id, deliveryId, riderName } = useLocalSearchParams<{
@@ -30,6 +39,7 @@ export default function RiderChatScreen() {
   }>();
   const orderId = Array.isArray(id) ? id[0] : id;
   const did = Array.isArray(deliveryId) ? deliveryId[0] : deliveryId;
+  const router = useRouter();
 
   const [messages, setMessages] = useState<RiderMessage[]>([]);
   const [draft, setDraft] = useState('');
@@ -39,17 +49,24 @@ export default function RiderChatScreen() {
   const listRef = useRef<FlatList>(null);
 
   const refresh = useCallback(async () => {
-    if (!orderId) return;
+    // Missing orderId used to return before setLoading(false), leaving the
+    // spinner on screen forever.
+    if (!orderId) {
+      setLoading(false);
+      setError('No order was selected. Please open an order from My Orders.');
+      return;
+    }
     try {
       const delivery = await trackOrder(orderId);
       setMessages(delivery.messages ?? []);
       setError(null);
     } catch (e) {
+      if (isUnauthorized(e)) { void clearSession(); router.replace('/(auth)/login'); return; }
       if (loading) setError(e instanceof Error ? e.message : 'Failed to load chat.');
     } finally {
       setLoading(false);
     }
-  }, [orderId, loading]);
+  }, [orderId, loading, router]);
 
   // Initial load + poll every 10s (Phase 1: no realtime).
   useEffect(() => {
@@ -60,7 +77,13 @@ export default function RiderChatScreen() {
 
   const send = useCallback(async () => {
     const text = draft.trim();
-    if (!text || !did || sending) return;
+    if (!text || sending) return;
+    // No delivery yet: previously a silent no-op. Say so instead of
+    // leaving the user wondering why nothing was sent.
+    if (!did) {
+      setError('No delivery assigned yet. Please try again once a rider is assigned.');
+      return;
+    }
     setSending(true);
     try {
       const updated = await sendRiderMessage(did, text);
@@ -68,11 +91,12 @@ export default function RiderChatScreen() {
       setDraft('');
       setTimeout(() => listRef.current?.scrollToEnd({ animated: true }), 100);
     } catch (e) {
+      if (isUnauthorized(e)) { void clearSession(); router.replace('/(auth)/login'); return; }
       setError(e instanceof Error ? e.message : 'Message not sent. Try again.');
     } finally {
       setSending(false);
     }
-  }, [did, draft, sending]);
+  }, [did, draft, sending, router]);
 
   const renderItem = ({ item }: { item: RiderMessage }) => {
     const mine = item.from === 'customer';

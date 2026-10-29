@@ -13,6 +13,7 @@ import {
 } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { router } from 'expo-router';
+import { clearSession } from '../../../src/api/client';
 import { Screen } from '../../../src/components/common/Screen';
 import { Card } from '../../../src/components/common/Card';
 import { AppButton } from '../../../src/components/common/AppButton';
@@ -44,6 +45,24 @@ const emptyDocs = (): DocState => ({
   profile_photo: { uploading: false },
 });
 
+
+// 401 after the client's silent token-refresh retry means the session is
+// dead: clear it and send the user back to login instead of rendering
+// stale data or a retry loop.
+function isUnauthorized(e: unknown): boolean {
+  return e instanceof Error && /failed: 401\b/.test(e.message);
+}
+
+// Map upload failures to specific guidance: the client already compresses
+// images to 500 KB, so a 413 means compression could not shrink the file
+// enough; a timeout is a retry case, not a generic network failure.
+function uploadErrorMessage(e: unknown): string {
+  const msg = e instanceof Error ? e.message : '';
+  if (/failed: 413\b/.test(msg)) return 'The photo is too large. Please choose a smaller photo and try again.';
+  if (/Request timeout/.test(msg)) return 'The upload timed out. Please try again.';
+  return msg || 'Upload failed.';
+}
+
 export default function VerificationScreen() {
   const [status, setStatus] = useState<VerificationStatus | null>(null);
   const [loading, setLoading] = useState(true);
@@ -62,6 +81,7 @@ export default function VerificationScreen() {
     try {
       setStatus(await getVerificationStatus());
     } catch (e) {
+      if (isUnauthorized(e)) { void clearSession(); router.replace('/(auth)/login'); return; }
       setError(e instanceof Error ? e.message : 'Failed to load status.');
     } finally {
       setLoading(false);
@@ -91,9 +111,15 @@ export default function VerificationScreen() {
       const out = await uploadDocument(asset.uri, name, mimeType, docType);
       setDocs((d) => ({ ...d, [docType]: { path: out.path, uploading: false } }));
     } catch (e) {
+      if (isUnauthorized(e)) {
+        setDocs((d) => ({ ...d, [docType]: { ...d[docType], uploading: false } }));
+        void clearSession();
+        router.replace('/(auth)/login');
+        return;
+      }
       setDocs((d) => ({
         ...d,
-        [docType]: { ...d[docType], uploading: false, error: e instanceof Error ? e.message : 'Upload failed.' },
+        [docType]: { ...d[docType], uploading: false, error: uploadErrorMessage(e) },
       }));
     }
   };
@@ -120,6 +146,7 @@ export default function VerificationScreen() {
       });
       await load();
     } catch (e) {
+      if (isUnauthorized(e)) { void clearSession(); router.replace('/(auth)/login'); return; }
       setFormError(e instanceof Error ? e.message : 'Submission failed.');
     } finally {
       setSubmitting(false);
@@ -178,7 +205,9 @@ export default function VerificationScreen() {
       );
     }
 
-    if (status.submitted_at) {
+    // Submitted (or in review) without a timestamp is still under review;
+    // the old code fell through to the form in that case.
+    if (status.submitted_at || s === 'submitted' || s === 'in_review') {
       return (
         <Card>
           <StatusBadge status="PENDING" label="Under review" />

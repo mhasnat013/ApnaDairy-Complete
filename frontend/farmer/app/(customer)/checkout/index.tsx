@@ -12,6 +12,7 @@ import {
 import { getCart } from '../../../src/services/customer/cartService';
 import { checkout } from '../../../src/services/customer/checkoutService';
 import { newIdempotencyKey } from '../../../src/services/customer/orderService';
+import { clearSession } from '../../../src/api/client';
 import type {
   Address,
   Cart,
@@ -23,6 +24,14 @@ const PAYMENT_OPTIONS: Array<{ value: PaymentMethod; label: string; hint: string
   { value: 'bank_transfer', label: 'Bank Transfer', hint: 'Upload the transfer screenshot after ordering' },
   { value: 'test_card', label: 'Card (Test Mode)', hint: 'Demo card payment — clearly marked as test' },
 ];
+
+
+// 401 after the client's silent token-refresh retry means the session is
+// dead: clear it and send the user back to login instead of rendering
+// stale data or a retry loop.
+function isUnauthorized(e: unknown): boolean {
+  return e instanceof Error && /failed: 401\b/.test(e.message);
+}
 
 export default function CheckoutScreen() {
   const [addresses, setAddresses] = useState<Address[]>([]);
@@ -48,6 +57,7 @@ export default function CheckoutScreen() {
       const def = addrs.find((a) => a.is_default) ?? addrs[0];
       setSelectedAddress(def ? def.id : null);
     } catch (e) {
+      if (isUnauthorized(e)) { void clearSession(); router.replace('/(auth)/login'); return; }
       setError(e instanceof Error ? e.message : 'Failed to load checkout.');
     } finally {
       setLoading(false);
@@ -73,7 +83,8 @@ export default function CheckoutScreen() {
         { address_id: selectedAddress, payment_method: payment },
         idempotencyKey.current,
       );
-      const first = res.orders[0];
+      const orders = res.orders ?? [];
+      const first = orders[0];
       // Rotate the key now that the order is placed — the next checkout
       // session needs a fresh key.
       idempotencyKey.current = newIdempotencyKey();
@@ -81,11 +92,12 @@ export default function CheckoutScreen() {
         pathname: '/(customer)/checkout/success' as never,
         params: {
           orderId: first ? first.id : '',
-          count: String(res.orders.length),
-          total: String(res.orders.reduce((s, o) => s + o.total_amount, 0)),
+          count: String(orders.length),
+          total: String(orders.reduce((s, o) => s + (o.total_amount ?? 0), 0)),
         },
       });
     } catch (e) {
+      if (isUnauthorized(e)) { void clearSession(); router.replace('/(auth)/login'); return; }
       Alert.alert('Order failed', e instanceof Error ? e.message : 'Please try again.');
     } finally {
       setPlacing(false);

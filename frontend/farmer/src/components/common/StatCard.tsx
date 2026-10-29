@@ -4,13 +4,17 @@ import { View, Text, StyleSheet } from 'react-native';
 import { colors } from '../../theme/colors';
 import { Card } from './Card';
 
+// FIX: non-string label/value/caption crash <Text>. Coerce to strings.
 /** Label + big bold value, used in 2x2 stat grid. */
 export function StatCard({ label, value, caption }: { label: string; value: string; caption?: string }) {
+  const labelText = typeof label === 'string' ? label : '';
+  const valueText = typeof value === 'string' ? value : '';
+  const captionText = typeof caption === 'string' ? caption : '';
   return (
     <Card style={styles.card}>
-      <Text style={styles.label}>{label}</Text>
-      <Text style={styles.value}>{value}</Text>
-      {caption ? <Text style={styles.caption}>{caption}</Text> : null}
+      <Text style={styles.label}>{labelText}</Text>
+      <Text style={styles.value}>{valueText}</Text>
+      {captionText ? <Text style={styles.caption}>{captionText}</Text> : null}
     </Card>
   );
 }

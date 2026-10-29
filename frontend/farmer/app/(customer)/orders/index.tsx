@@ -8,11 +8,20 @@ import { AppButton } from '../../../src/components/common/AppButton';
 import { colors } from '../../../src/theme/colors';
 import { OrderStatusChip } from '../../../src/components/customer/OrderStatusChip';
 import { listOrders } from '../../../src/services/customer/orderService';
+import { clearSession } from '../../../src/api/client';
 import type { Order, OrderStatus } from '../../../src/types/customerModels';
 
 const FILTERS = ['all', 'pending', 'accepted', 'preparing', 'dispatched', 'delivered', 'cancelled'] as const;
 
 const ACTIVE_STATUSES = new Set(['pending', 'accepted', 'preparing', 'dispatched']);
+
+
+// 401 after the client's silent token-refresh retry means the session is
+// dead: clear it and send the user back to login instead of rendering
+// stale data or a retry loop.
+function isUnauthorized(e: unknown): boolean {
+  return e instanceof Error && /failed: 401\b/.test(e.message);
+}
 
 export default function OrdersScreen() {
   const [orders, setOrders] = useState<Order[]>([]);
@@ -27,6 +36,7 @@ export default function OrdersScreen() {
       const list = await listOrders(status);
       setOrders(list.orders);
     } catch (e) {
+      if (isUnauthorized(e)) { void clearSession(); router.replace('/(auth)/login'); return; }
       setError(e instanceof Error ? e.message : 'Failed to load orders.');
     } finally {
       setLoading(false);
@@ -52,10 +62,10 @@ export default function OrdersScreen() {
         <View style={styles.row}>
           <View style={styles.flex}>
             <Text style={styles.orderId} numberOfLines={1}>
-              #{item.id.slice(0, 8)}
+              #{String(item.id ?? '').slice(0, 8)}
             </Text>
             <Text style={styles.meta}>
-              {item.items.length} item{item.items.length === 1 ? '' : 's'} · Rs {item.total_amount.toFixed(2)}
+              {(item.items ?? []).length} item{(item.items ?? []).length === 1 ? '' : 's'} · Rs {(item.total_amount ?? 0).toFixed(2)}
             </Text>
             <Text style={styles.date}>
               {item.created_at ? new Date(item.created_at).toLocaleDateString() : ''}
@@ -105,7 +115,7 @@ export default function OrdersScreen() {
                 <View style={styles.flex}>
                   <Text style={styles.activeTitle}>Active delivery</Text>
                   <Text style={styles.meta}>
-                    Order #{activeOrder.id.slice(0, 8)} · {activeOrder.status.charAt(0).toUpperCase() + activeOrder.status.slice(1)}
+                    Order #{String(activeOrder.id ?? '').slice(0, 8)} · {(activeOrder.status ?? '').charAt(0).toUpperCase() + (activeOrder.status ?? '').slice(1)}
                   </Text>
                 </View>
                 <OrderStatusChip status={activeOrder.status} />

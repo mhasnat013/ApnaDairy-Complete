@@ -13,23 +13,28 @@ interface Props {
   onDuesPress?: () => void;
 }
 
+// FIX: pendingDues comes from the feed as number|null; calling .toFixed on
+// null crashes, and a non-string greeting/name crashes <Text>. Coerce all.
 /** Top of the customer home: greeting, name, verification + dues. */
 export function GreetingHeader({ greeting, customerName, isVerified, pendingDues, onDuesPress }: Props) {
+  const greetingText = typeof greeting === 'string' ? greeting : '';
+  const nameText = typeof customerName === 'string' ? customerName : '';
+  const dues = typeof pendingDues === 'number' && Number.isFinite(pendingDues) ? pendingDues : 0;
   return (
     <View style={styles.wrap}>
       <View style={styles.row}>
         <View style={styles.textCol}>
-          <Text style={styles.greeting}>{greeting}</Text>
-          {customerName ? <Text style={styles.name}>{customerName}</Text> : null}
+          <Text style={styles.greeting}>{greetingText}</Text>
+          {nameText ? <Text style={styles.name}>{nameText}</Text> : null}
         </View>
         <StatusBadge status={isVerified ? 'APPROVED' : 'PENDING'} label={isVerified ? 'Verified' : 'Unverified'} />
       </View>
       {!isVerified ? (
         <Text style={styles.hint}>Complete verification to start ordering fresh milk.</Text>
       ) : null}
-      {pendingDues > 0 ? (
+      {dues > 0 ? (
         <View style={styles.dues}>
-          <Text style={styles.duesText}>Pending dues: Rs {pendingDues.toFixed(0)}</Text>
+          <Text style={styles.duesText}>Pending dues: Rs {dues.toFixed(0)}</Text>
           {onDuesPress ? <Text style={styles.duesLink} onPress={onDuesPress}>Pay now</Text> : null}
         </View>
       ) : null}

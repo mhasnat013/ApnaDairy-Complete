@@ -12,9 +12,13 @@ import { compressImage } from '../utils/imageCompression';
 
 /** Base URL of the B2C FastAPI backend. Env wins when present; otherwise
  *  the production customer API is used as a fallback. */
-const ENV_URL =
+// FIX: trim a trailing slash from the env URL so the base never produces
+// a double-slash request (https://host//api/...) when .env ends with '/'. The
+// direct process.env access + production fallback mechanism is unchanged.
+const ENV_URL = (
   process.env.EXPO_PUBLIC_B2C_API_URL ??
-  'https://apna-dairy-customer-api-hashes1.vercel.app';
+  'https://apna-dairy-customer-api-hashes1.vercel.app'
+).replace(/\/$/, '');
 
 /** Resolve the B2C base URL, or throw a readable wiring error. */
 export function getB2CBaseUrl(): string {
@@ -97,6 +101,12 @@ async function handleResponse<T>(res: Response, method: string, path: string): P
       detail = detailText((await res.json()) as ErrorBody);
     } catch {
       // Non-JSON error body — status code is enough.
+    }
+    // FIX: map 413 (Vercel 4.5 MB body limit) to a specific, actionable error
+    // so upload screens can tell the user to choose a smaller photo instead
+    // of showing a generic failure. Other statuses keep the status + detail.
+    if (res.status === 413) {
+      throw new Error('The file is too large. Please choose a smaller photo and try again.');
     }
     throw new Error(`${method} ${path} failed: ${res.status}${detail ? ' — ' + detail : ''}`);
   }
@@ -192,14 +202,18 @@ export async function b2cPostForm<T>(
   for (const key of Object.keys(files)) {
     const f = files[key];
     if (f) {
+      // FIX: a picker may return no mimeType; reading .startsWith on
+      // undefined threw a TypeError before any request was sent. Treat a
+      // missing type as a non-image (no compression, type kept as given).
+      const mimeType = f.mimeType ?? '';
+      const isImage = mimeType.startsWith('image/');
       // Shrink photos to max 500 KB before upload (Vercel serverless
       // rejects bodies over 4.5 MB; phone camera photos are 4-8 MB).
-      const uri =
-        f.mimeType.startsWith('image/') ? await compressImage(f.uri) : f.uri;
+      const uri = isImage ? await compressImage(f.uri) : f.uri;
       form.append(key, {
         uri,
         name: f.name,
-        type: f.mimeType.startsWith('image/') ? 'image/jpeg' : f.mimeType,
+        type: isImage ? 'image/jpeg' : mimeType,
       } as unknown as Blob);
     }
   }

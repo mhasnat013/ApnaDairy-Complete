@@ -11,6 +11,7 @@ import {
   View,
 } from 'react-native';
 import { router } from 'expo-router';
+import { clearSession } from '../../../src/api/client';
 import { Screen } from '../../../src/components/common/Screen';
 import { Card } from '../../../src/components/common/Card';
 import { AppButton } from '../../../src/components/common/AppButton';
@@ -28,6 +29,14 @@ import {
 const todayISO = () => new Date().toISOString().slice(0, 10);
 
 const fmtDate = (d?: string | null) => (d ? d.slice(0, 10) : '—');
+
+
+// 401 after the client's silent token-refresh retry means the session is
+// dead: clear it and send the user back to login instead of rendering
+// stale data or a retry loop.
+function isUnauthorized(e: unknown): boolean {
+  return e instanceof Error && /failed: 401\b/.test(e.message);
+}
 
 export default function PermanentScreen() {
   const [req, setReq] = useState<PermanentRequest | { status: 'none' } | null>(null);
@@ -49,6 +58,7 @@ export default function PermanentScreen() {
       setReq(r);
       setLedger(l);
     } catch (e) {
+      if (isUnauthorized(e)) { void clearSession(); router.replace('/(auth)/login'); return; }
       setError(e instanceof Error ? e.message : 'Failed to load.');
     } finally {
       setLoading(false);
@@ -165,13 +175,18 @@ export default function PermanentScreen() {
       );
     }
 
-    // Approved (or paused) — show subscription + ledger.
+    // Approved, paused, or cancelled — show subscription + ledger. The
+    // old code fell cancelled through to the approved branch, showing a
+    // cancelled subscription as an active one.
     const r = req as PermanentRequest;
+    const badgeStatus = status === 'approved' ? 'APPROVED' : status === 'cancelled' ? 'REJECTED' : 'PENDING';
+    const badgeLabel = status === 'approved' ? 'Approved' : status === 'cancelled' ? 'Cancelled' : 'Paused';
+    const subscriptionTitle = status === 'approved' ? 'Permanent subscription' : status === 'cancelled' ? 'Subscription cancelled' : 'Subscription paused';
     return (
       <>
         <Card>
-          <StatusBadge status={status === 'approved' ? 'APPROVED' : 'PENDING'} label={status} />
-          <Text style={styles.title}>Permanent subscription</Text>
+          <StatusBadge status={badgeStatus} label={badgeLabel} />
+          <Text style={styles.title}>{subscriptionTitle}</Text>
           <Text style={styles.body}>
             {r.cycle}-day cycle · {r.daily_quantity_l ?? '—'} L/day{'\n'}
             {fmtDate(r.start_date)} → {fmtDate(r.end_date)}
@@ -179,8 +194,11 @@ export default function PermanentScreen() {
           {ledger ? (
             <View style={styles.balanceRow}>
               <Text style={styles.balanceLabel}>Ledger balance</Text>
-              <Text style={[styles.balanceValue, ledger.balance > 0 && styles.balanceDue]}>
-                Rs {ledger.balance.toFixed(2)}
+              {/* Ledger sign convention: charges are negative (amount owed,
+                  red) and payments are positive (credit, green). The old
+                  code coloured a positive balance red, which is backwards. */}
+              <Text style={[styles.balanceValue, (ledger.balance ?? 0) < 0 && styles.balanceDue]}>
+                Rs {(ledger.balance ?? 0).toFixed(2)}
               </Text>
             </View>
           ) : null}
@@ -188,15 +206,15 @@ export default function PermanentScreen() {
 
         <Card>
           <Text style={styles.title}>Monthly ledger</Text>
-          {ledger && ledger.entries.length ? (
-            ledger.entries.map((e) => (
+          {ledger && (ledger.entries ?? []).length ? (
+            (ledger.entries ?? []).map((e) => (
               <View key={e.id} style={styles.entryRow}>
                 <View style={styles.entryInfo}>
                   <Text style={styles.entryType}>{e.entry_type}</Text>
                   <Text style={styles.entryDate}>{fmtDate(e.created_at)}</Text>
                 </View>
-                <Text style={[styles.entryAmount, e.amount < 0 && styles.balanceDue]}>
-                  Rs {Math.abs(e.amount).toFixed(2)}
+                <Text style={[styles.entryAmount, (e.amount ?? 0) < 0 ? styles.balanceDue : (e.amount ?? 0) > 0 ? styles.entryPaid : undefined]}>
+                  Rs {Math.abs(e.amount ?? 0).toFixed(2)}
                 </Text>
               </View>
             ))
@@ -245,4 +263,5 @@ const styles = StyleSheet.create({
   entryType: { fontSize: 15, fontWeight: '600', color: colors.ink },
   entryDate: { fontSize: 13, color: colors.sage, marginTop: 2 },
   entryAmount: { fontSize: 16, fontWeight: '700', color: colors.ink },
+  entryPaid: { color: colors.success },
 });

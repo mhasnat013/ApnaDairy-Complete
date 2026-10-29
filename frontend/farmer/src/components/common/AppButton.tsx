@@ -11,8 +11,11 @@ interface Props {
   disabled?: boolean;
 }
 
+// FIX: a non-string label crashes <Text> (same object-child class as the
+// 6c143956 managers crash). Render an empty label instead of crashing.
 /** Standard 56px pill button. Use variant="yellow" for selected role buttons. */
 export function AppButton({ label, onPress, variant = 'primary', loading, disabled }: Props) {
+  const text = typeof label === 'string' ? label : '';
   const isDisabled = disabled || loading;
   const spinnerColor =
     variant === 'primary' || variant === 'danger' ? colors.ivory
@@ -25,7 +28,7 @@ export function AppButton({ label, onPress, variant = 'primary', loading, disabl
       style={[styles.base, styles[variant], isDisabled && styles.dim]}
     >
       {loading ? <ActivityIndicator color={spinnerColor} /> : (
-        <Text style={[styles.text, styles[`${variant}Text` as const]]}>{label}</Text>
+        <Text style={[styles.text, styles[`${variant}Text` as const]]}>{text}</Text>
       )}
     </Pressable>
   );

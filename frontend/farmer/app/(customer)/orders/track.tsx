@@ -11,7 +11,9 @@ import {
   trackOrder,
   getOrder,
   type Delivery,
+  type TimelineEvent,
 } from '../../../src/services/customer/orderService';
+import { clearSession } from '../../../src/api/client';
 
 /** Fixed 5-stage journey. Order status vocabulary matches the DB CHECK constraint. */
 const JOURNEY = [
@@ -29,6 +31,36 @@ function journeyIndex(status: string): number {
   return i; // -1 for cancelled / rejected / unknown
 }
 
+
+// 401 after the client's silent token-refresh retry means the session is
+// dead: clear it and send the user back to login instead of rendering
+// stale data or a retry loop.
+function isUnauthorized(e: unknown): boolean {
+  return e instanceof Error && /failed: 401\b/.test(e.message);
+}
+
+type RawTimelineEvent = TimelineEvent & { status?: string; note?: string; at?: string };
+
+// Timeline events arrive in the typed shape {type, message, created_at}
+// but alternate payloads use {status, at, note, by}: accept both,
+// preferring the typed fields, so a shape change never renders blank rows.
+function timelineLabel(ev: TimelineEvent): string {
+  const raw = ev as unknown as RawTimelineEvent;
+  return raw.message || raw.note || raw.status || raw.type || '';
+}
+
+function timelineTime(ev: TimelineEvent): string | null {
+  const raw = ev as unknown as RawTimelineEvent;
+  return raw.created_at || raw.at || null;
+}
+
+function timelineDateLabel(ev: TimelineEvent): string | null {
+  const t = timelineTime(ev);
+  if (!t) return null;
+  const d = new Date(t);
+  return Number.isNaN(d.getTime()) ? null : d.toLocaleString();
+}
+
 export default function TrackOrderScreen() {
   const router = useRouter();
   const { orderId } = useLocalSearchParams<{ orderId: string }>();
@@ -39,7 +71,13 @@ export default function TrackOrderScreen() {
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
-    if (!oid) return;
+    // Missing orderId used to return before setLoading(false), leaving the
+    // spinner on screen forever. Show the error state instead.
+    if (!oid) {
+      setLoading(false);
+      setError('No order was selected. Please open an order from My Orders.');
+      return;
+    }
     setLoading(true);
     setError(null);
     try {
@@ -50,6 +88,7 @@ export default function TrackOrderScreen() {
       setDelivery(del);
       setOrderStatus(ord.status);
     } catch (e) {
+      if (isUnauthorized(e)) { void clearSession(); router.replace('/(auth)/login'); return; }
       setError(e instanceof Error ? e.message : 'Failed to load delivery.');
     } finally {
       setLoading(false);
@@ -186,21 +225,24 @@ export default function TrackOrderScreen() {
           ) : null}
         </Card>
 
-        {delivery && delivery.events.length > 0 ? (
+        {delivery && (delivery.events ?? []).length > 0 ? (
           <>
             <Text style={styles.sectionTitle}>Updates</Text>
             <Card>
-              {delivery.events.map((ev, i) => (
-                <View key={i} style={styles.timelineRow}>
-                  <View style={styles.dot} />
-                  <View style={styles.flex}>
-                    <Text style={styles.timelineMsg}>{ev.message || ev.type}</Text>
-                    {ev.created_at ? (
-                      <Text style={styles.muted}>{new Date(ev.created_at).toLocaleString()}</Text>
-                    ) : null}
+              {(delivery.events ?? []).map((ev, i) => {
+                const dateLabel = timelineDateLabel(ev);
+                return (
+                  <View key={i} style={styles.timelineRow}>
+                    <View style={styles.dot} />
+                    <View style={styles.flex}>
+                      <Text style={styles.timelineMsg}>{timelineLabel(ev)}</Text>
+                      {dateLabel ? (
+                        <Text style={styles.muted}>{dateLabel}</Text>
+                      ) : null}
+                    </View>
                   </View>
-                </View>
-              ))}
+                );
+              })}
             </Card>
           </>
         ) : null}

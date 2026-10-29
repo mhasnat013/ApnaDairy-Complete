@@ -12,6 +12,7 @@ import {
 } from '../../../src/services/customer/accountService';
 import type { UploadFile } from '../../../src/api/b2cClient';
 import { pickImage } from '../../../src/utils/imagePicker';
+import { clearSession } from '../../../src/api/client';
 
 const CATEGORIES: ComplaintCategory[] = ['quality', 'rider', 'order', 'payment']; // DB enum customer_complaint_category
 
@@ -19,6 +20,24 @@ function statusColor(s: string): string {
   if (s === 'resolved') return colors.success;
   if (s === 'rejected') return colors.danger;
   return colors.amber;
+}
+
+
+// 401 after the client's silent token-refresh retry means the session is
+// dead: clear it and send the user back to login instead of rendering
+// stale data or a retry loop.
+function isUnauthorized(e: unknown): boolean {
+  return e instanceof Error && /failed: 401\b/.test(e.message);
+}
+
+// Map upload failures to specific guidance: the client already compresses
+// images to 500 KB, so a 413 means compression could not shrink the file
+// enough; a timeout is a retry case, not a generic network failure.
+function uploadErrorMessage(e: unknown): string {
+  const msg = e instanceof Error ? e.message : '';
+  if (/failed: 413\b/.test(msg)) return 'The photo is too large. Please choose a smaller photo and try again.';
+  if (/Request timeout/.test(msg)) return 'The upload timed out. Please try again.';
+  return msg || 'Upload failed.';
 }
 
 export default function ComplaintsScreen() {
@@ -35,9 +54,9 @@ export default function ComplaintsScreen() {
 
   const load = useCallback(async () => {
     try {
-      setComplaints(await listComplaints());
+      setComplaints((await listComplaints()) ?? []);
     } catch (e) {
-      Alert.alert('Error', (e as Error).message);
+      if (isUnauthorized(e)) { void clearSession(); router.replace('/(auth)/login'); } else { Alert.alert('Error', (e as Error).message); }
     } finally {
       setLoading(false);
     }
@@ -69,7 +88,7 @@ export default function ComplaintsScreen() {
       setSubject(''); setDescription(''); setOrderId(''); setPhoto(null); setCategory('quality');
       await load();
     } catch (e) {
-      Alert.alert('Error', (e as Error).message);
+      if (isUnauthorized(e)) { void clearSession(); router.replace('/(auth)/login'); } else { Alert.alert('Error', uploadErrorMessage(e)); }
     } finally {
       setSaving(false);
     }
@@ -89,7 +108,7 @@ export default function ComplaintsScreen() {
                     <Text style={styles.subject}>{c.subject}</Text>
                     <Text style={styles.detail}>{c.category} • {c.created_at ? new Date(c.created_at).toLocaleDateString('en-PK') : ''}</Text>
                   </View>
-                  <Text style={[styles.status, { color: statusColor(c.status) }]}>{c.status.replace('_', ' ')}</Text>
+                  <Text style={[styles.status, { color: statusColor(c.status) }]}>{(c.status ?? '').replace('_', ' ')}</Text>
                 </View>
               </Card>
             </Pressable>

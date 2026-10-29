@@ -9,9 +9,13 @@ export interface ComplaintInput {
   description: string;
 }
 
-/** Customer's complaints, optionally filtered by status. */
+// FIX: a null/non-array payload normalizes to [] with empty message lists.
 export async function listComplaints(status?: ComplaintStatus): Promise<Complaint[]> {
-  return b2cGet<Complaint[]>('/api/v1/complaints/' + qs({ status }));
+  const list = await b2cGet<Complaint[]>('/api/v1/complaints/' + qs({ status }));
+  return (Array.isArray(list) ? list : []).map((c) => ({
+    ...c,
+    messages: Array.isArray(c.messages) ? c.messages : [],
+  }));
 }
 
 /** Complaint detail with message thread. */

@@ -10,8 +10,12 @@ import { colors } from '../../../src/theme/colors';
 export default function CheckoutSuccessScreen() {
   const params = useLocalSearchParams<{ orderId?: string; count?: string; total?: string }>();
   const orderId = typeof params.orderId === 'string' ? params.orderId : '';
-  const count = typeof params.count === 'string' ? params.count : '1';
-  const total = typeof params.total === 'string' ? params.total : '0';
+  // Params are only trusted when actually present and numeric: the old
+  // defaults ('1' / '0') fabricated "1 order placed for Rs 0.00" when this
+  // screen was opened without checkout params.
+  const countRaw = typeof params.count === 'string' ? Number(params.count) : NaN;
+  const totalRaw = typeof params.total === 'string' ? Number(params.total) : NaN;
+  const hasSummary = Number.isFinite(countRaw) && countRaw > 0 && Number.isFinite(totalRaw);
 
   return (
     <Screen title="Order placed">
@@ -19,8 +23,9 @@ export default function CheckoutSuccessScreen() {
         <Card style={styles.card}>
           <Text style={styles.heading}>Thank you! Order received.</Text>
           <Text style={styles.body}>
-            {count} order{count === '1' ? '' : 's'} placed for Rs {Number(total).toFixed(2)}.
-            The area manager will confirm shortly.
+            {hasSummary
+              ? `${countRaw} order${countRaw === 1 ? '' : 's'} placed for Rs ${totalRaw.toFixed(2)}. The area manager will confirm shortly.`
+              : 'Your order has been received. The area manager will confirm shortly.'}
           </Text>
           {orderId ? (
             <View style={styles.idBox}>
@@ -31,12 +36,14 @@ export default function CheckoutSuccessScreen() {
         </Card>
         <View style={styles.cta}>
           <AppButton
-            label="Track Order"
+            label={orderId ? 'Track Order' : 'View Orders'}
             onPress={() =>
-              router.replace({
-                pathname: '/(customer)/orders/track' as never,
-                params: { orderId },
-              })
+              orderId
+                ? router.replace({
+                    pathname: '/(customer)/orders/track' as never,
+                    params: { orderId },
+                  })
+                : router.replace('/(customer)/orders' as never)
             }
           />
           <View style={styles.gap} />

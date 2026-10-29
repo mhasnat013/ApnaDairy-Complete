@@ -9,14 +9,17 @@ interface Props {
   onAction?: () => void;
 }
 
+// FIX: non-string title/actionLabel crash <Text>. Coerce to strings.
 /** "Featured" ... "See all ›" row. */
 export function SectionHeader({ title, actionLabel, onAction }: Props) {
+  const titleText = typeof title === 'string' ? title : '';
+  const actionText = typeof actionLabel === 'string' ? actionLabel : '';
   return (
     <View style={styles.row}>
-      <Text style={styles.title}>{title}</Text>
-      {actionLabel && onAction ? (
+      <Text style={styles.title}>{titleText}</Text>
+      {actionText && onAction ? (
         <Pressable onPress={onAction}>
-          <Text style={styles.action}>{actionLabel} ›</Text>
+          <Text style={styles.action}>{actionText} ›</Text>
         </Pressable>
       ) : null}
     </View>

@@ -13,8 +13,40 @@ import {
   getOrder,
   reorder,
   statusLabel,
+  type TimelineEvent,
 } from '../../../../src/services/customer/orderService';
+import { clearSession } from '../../../../src/api/client';
 import type { Order } from '../../../../src/types/customerModels';
+
+
+// 401 after the client's silent token-refresh retry means the session is
+// dead: clear it and send the user back to login instead of rendering
+// stale data or a retry loop.
+function isUnauthorized(e: unknown): boolean {
+  return e instanceof Error && /failed: 401\b/.test(e.message);
+}
+
+type RawTimelineEvent = TimelineEvent & { status?: string; note?: string; at?: string };
+
+// Timeline events arrive in the typed shape {type, message, created_at}
+// but alternate payloads use {status, at, note, by}: accept both,
+// preferring the typed fields, so a shape change never renders blank rows.
+function timelineLabel(ev: TimelineEvent): string {
+  const raw = ev as unknown as RawTimelineEvent;
+  return raw.message || raw.note || raw.status || raw.type || '';
+}
+
+function timelineTime(ev: TimelineEvent): string | null {
+  const raw = ev as unknown as RawTimelineEvent;
+  return raw.created_at || raw.at || null;
+}
+
+function timelineDateLabel(ev: TimelineEvent): string | null {
+  const t = timelineTime(ev);
+  if (!t) return null;
+  const d = new Date(t);
+  return Number.isNaN(d.getTime()) ? null : d.toLocaleString();
+}
 
 export default function OrderDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -25,12 +57,19 @@ export default function OrderDetailScreen() {
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
-    if (!orderId) return;
+    // Missing orderId used to return before setLoading(false), leaving the
+    // spinner on screen forever. Show the error state instead.
+    if (!orderId) {
+      setLoading(false);
+      setError('No order was selected. Please open an order from My Orders.');
+      return;
+    }
     setLoading(true);
     setError(null);
     try {
       setOrder(await getOrder(orderId));
     } catch (e) {
+      if (isUnauthorized(e)) { void clearSession(); router.replace('/(auth)/login'); return; }
       setError(e instanceof Error ? e.message : 'Failed to load order.');
     } finally {
       setLoading(false);
@@ -53,6 +92,7 @@ export default function OrderDetailScreen() {
             const updated = await cancelOrder(orderId);
             setOrder(updated);
           } catch (e) {
+            if (isUnauthorized(e)) { void clearSession(); router.replace('/(auth)/login'); return; }
             Alert.alert('Cancel failed', e instanceof Error ? e.message : 'Try again.');
           } finally {
             setActing(false);
@@ -72,6 +112,7 @@ export default function OrderDetailScreen() {
         [{ text: 'Go to cart', onPress: () => router.push('/(customer)/cart' as never) }, { text: 'Stay' }],
       );
     } catch (e) {
+      if (isUnauthorized(e)) { void clearSession(); router.replace('/(auth)/login'); return; }
       Alert.alert('Reorder failed', e instanceof Error ? e.message : 'Try again.');
     } finally {
       setActing(false);
@@ -102,12 +143,12 @@ export default function OrderDetailScreen() {
   const cancellable = CANCELLABLE.has(order.status);
 
   return (
-    <Screen title={`Order #${order.id.slice(0, 8)}`}>
+    <Screen title={`Order #${String(order.id ?? '').slice(0, 8)}`}>
       <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
         <Card style={styles.headCard}>
           <View style={styles.row}>
             <OrderStatusChip status={order.status} />
-            <Text style={styles.total}>Rs {order.total_amount.toFixed(2)}</Text>
+            <Text style={styles.total}>Rs {(order.total_amount ?? 0).toFixed(2)}</Text>
           </View>
           <Text style={styles.meta}>
             Placed {order.created_at ? new Date(order.created_at).toLocaleString() : '—'}
@@ -119,35 +160,39 @@ export default function OrderDetailScreen() {
 
         <Text style={styles.sectionTitle}>Items</Text>
         <Card>
-          {order.items.map((it) => (
+          {(order.items ?? []).map((it) => (
             <View key={it.id} style={styles.lineRow}>
               <View style={styles.flex}>
                 <Text style={styles.itemName}>{it.product_name || 'Product'}</Text>
-                <Text style={styles.muted}>Qty {it.quantity} × Rs {it.unit_price.toFixed(2)}</Text>
+                <Text style={styles.muted}>Qty {it.quantity ?? 0} × Rs {(it.unit_price ?? 0).toFixed(2)}</Text>
               </View>
-              <Text style={styles.lineAmount}>Rs {it.line_total.toFixed(2)}</Text>
+              <Text style={styles.lineAmount}>Rs {(it.line_total ?? 0).toFixed(2)}</Text>
             </View>
           ))}
           <View style={styles.divider} />
           <View style={styles.lineRow}>
             <Text style={styles.totalLabel}>Total</Text>
-            <Text style={styles.totalAmount}>Rs {order.total_amount.toFixed(2)}</Text>
+            <Text style={styles.totalAmount}>Rs {(order.total_amount ?? 0).toFixed(2)}</Text>
           </View>
         </Card>
 
-        {order.timeline.length > 0 ? (
+        {(order.timeline ?? []).length > 0 ? (
           <>
             <Text style={styles.sectionTitle}>Delivery timeline</Text>
             <Card>
-              {order.timeline.map((ev, i) => (
-                <View key={i} style={styles.timelineRow}>
-                  <View style={styles.dot} />
-                  <View style={styles.flex}>
-                    <Text style={styles.timelineMsg}>{ev.message || ev.type || statusLabel(order.status)}</Text>
-                    {ev.created_at ? <Text style={styles.muted}>{new Date(ev.created_at).toLocaleString()}</Text> : null}
+              {(order.timeline ?? []).map((ev, i) => {
+                const label = timelineLabel(ev) || statusLabel(order.status);
+                const dateLabel = timelineDateLabel(ev);
+                return (
+                  <View key={i} style={styles.timelineRow}>
+                    <View style={styles.dot} />
+                    <View style={styles.flex}>
+                      <Text style={styles.timelineMsg}>{label}</Text>
+                      {dateLabel ? <Text style={styles.muted}>{dateLabel}</Text> : null}
+                    </View>
                   </View>
-                </View>
-              ))}
+                );
+              })}
             </Card>
           </>
         ) : null}

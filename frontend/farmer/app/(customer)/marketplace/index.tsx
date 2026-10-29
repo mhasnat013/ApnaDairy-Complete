@@ -27,6 +27,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { CategoryIcon } from '../../../src/components/marketplace/CategoryIcon';
 import { pictureForCategory } from '../../../src/components/marketplace/categoryPictures';
 import { FilterDrawer, type MarketplaceFilters } from '../../../src/components/marketplace/FilterDrawer';
+import { clearSession } from '../../../src/api/client';
 
 const F = font.family;
 
@@ -173,6 +174,14 @@ function ProductCard({ item, onPress }: { item: Product; onPress: () => void }):
   );
 }
 
+
+// 401 after the client's silent token-refresh retry means the session is
+// dead: clear it and send the user back to login instead of rendering
+// stale data or a retry loop.
+function isUnauthorized(e: unknown): boolean {
+  return e instanceof Error && /failed: 401\b/.test(e.message);
+}
+
 export default function MarketplaceScreen(): React.JSX.Element {
   const params = useLocalSearchParams<{ category?: string; city?: string }>();
   const [items, setItems] = useState<Product[]>([]);
@@ -221,6 +230,7 @@ export default function MarketplaceScreen(): React.JSX.Element {
       }
     } catch (e) {
       if (seq === requestSeq.current) {
+        if (isUnauthorized(e)) { void clearSession(); router.replace('/(auth)/login'); return; }
         setError(e instanceof Error ? e.message : 'The products could not be loaded.');
       }
     }

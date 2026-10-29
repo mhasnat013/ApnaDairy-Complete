@@ -1,7 +1,7 @@
 // Customer verification: status + CNIC/profile-photo upload + submit.
 import React, { useCallback, useState } from 'react';
 import { View, Text, StyleSheet, Pressable, ScrollView, ActivityIndicator, Alert, TextInput } from 'react-native';
-import { useFocusEffect } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import { Screen } from '../../../src/components/common/Screen';
 import { Card } from '../../../src/components/common/Card';
 import { AppButton } from '../../../src/components/common/AppButton';
@@ -12,6 +12,7 @@ import {
 } from '../../../src/services/customer/accountService';
 import type { UploadFile } from '../../../src/api/b2cClient';
 import { pickImage } from '../../../src/utils/imagePicker';
+import { clearSession } from '../../../src/api/client';
 
 const DOCS: Array<{ type: DocType; label: string }> = [
   { type: 'cnic_front', label: 'CNIC front' },
@@ -23,9 +24,28 @@ function statusLabel(s: string): string {
   switch (s) {
     case 'approved': return 'Verified — you can place orders.';
     case 'rejected': return 'Rejected — please submit again.';
+    case 'submitted': return 'Submitted — under review by the SuperAdmin.';
     case 'in_review': return 'Under review — the SuperAdmin is checking your documents.';
     default: return 'Pending — upload your documents and submit.';
   }
+}
+
+
+// 401 after the client's silent token-refresh retry means the session is
+// dead: clear it and send the user back to login instead of rendering
+// stale data or a retry loop.
+function isUnauthorized(e: unknown): boolean {
+  return e instanceof Error && /failed: 401\b/.test(e.message);
+}
+
+// Map upload failures to specific guidance: the client already compresses
+// images to 500 KB, so a 413 means compression could not shrink the file
+// enough; a timeout is a retry case, not a generic network failure.
+function uploadErrorMessage(e: unknown): string {
+  const msg = e instanceof Error ? e.message : '';
+  if (/failed: 413\b/.test(msg)) return 'The photo is too large. Please choose a smaller photo and try again.';
+  if (/Request timeout/.test(msg)) return 'The upload timed out. Please try again.';
+  return msg || 'Upload failed.';
 }
 
 export default function VerificationScreen() {
@@ -47,7 +67,7 @@ export default function VerificationScreen() {
         setPhone(p.phone || '');
       }
     } catch (e) {
-      Alert.alert('Error', (e as Error).message);
+      if (isUnauthorized(e)) { void clearSession(); router.replace('/(auth)/login'); } else { Alert.alert('Error', (e as Error).message); }
     } finally {
       setLoading(false);
     }
@@ -63,7 +83,7 @@ export default function VerificationScreen() {
       const res = await uploadVerificationDocument(type, file);
       setPaths((prev) => ({ ...prev, [type]: res.path }));
     } catch (e) {
-      Alert.alert('Upload failed', (e as Error).message);
+      if (isUnauthorized(e)) { void clearSession(); router.replace('/(auth)/login'); } else { Alert.alert('Upload failed', uploadErrorMessage(e)); }
     } finally {
       setUploading(null);
     }
@@ -89,7 +109,7 @@ export default function VerificationScreen() {
       Alert.alert('Submitted', 'Your verification has been submitted to the SuperAdmin.');
       await load();
     } catch (e) {
-      Alert.alert('Error', (e as Error).message);
+      if (isUnauthorized(e)) { void clearSession(); router.replace('/(auth)/login'); } else { Alert.alert('Error', (e as Error).message); }
     } finally {
       setSubmitting(false);
     }

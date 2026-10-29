@@ -4,14 +4,24 @@
 import { b2cGet, b2cPostForm, type UploadFile } from '../../api/b2cClient';
 import type { Dues, Payment, PaymentMethod } from '../../types/customerModels';
 
+// FIX: normalize list/dues payloads (see accountService paymentDues) so
+// callers never read .length on a null unpaid list or a null history.
 /** Payment history for the logged-in customer. */
 export async function paymentHistory(): Promise<Payment[]> {
-  return b2cGet<Payment[]>('/api/v1/payments/history');
+  const list = await b2cGet<Payment[]>('/api/v1/payments/history');
+  return Array.isArray(list) ? list : [];
 }
 
 /** Outstanding dues (unpaid orders + total). */
 export async function paymentDues(): Promise<Dues> {
-  return b2cGet<Dues>('/api/v1/payments/dues');
+  const d = await b2cGet<Dues>('/api/v1/payments/dues');
+  if (!d || typeof d !== 'object') return { unpaid_orders: [], total_dues: 0 };
+  return {
+    ...d,
+    unpaid_orders: Array.isArray(d.unpaid_orders) ? d.unpaid_orders : [],
+    total_dues:
+      typeof d.total_dues === 'number' && Number.isFinite(d.total_dues) ? d.total_dues : 0,
+  };
 }
 
 /** Detail of one payment. */

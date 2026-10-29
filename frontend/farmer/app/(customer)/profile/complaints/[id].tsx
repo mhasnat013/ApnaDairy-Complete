@@ -1,7 +1,7 @@
 // Complaint detail: info + message thread + follow-up input.
 import React, { useCallback, useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, ActivityIndicator, Alert, TextInput, KeyboardAvoidingView, Platform } from 'react-native';
-import { useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { Screen } from '../../../../src/components/common/Screen';
 import { Card } from '../../../../src/components/common/Card';
 import { AppButton } from '../../../../src/components/common/AppButton';
@@ -9,24 +9,47 @@ import { colors } from '../../../../src/theme/colors';
 import {
   getComplaint, postComplaintMessage, type Complaint,
 } from '../../../../src/services/customer/accountService';
+import { clearSession } from '../../../../src/api/client';
+
+
+// 401 after the client's silent token-refresh retry means the session is
+// dead: clear it and send the user back to login instead of rendering
+// stale data or a retry loop.
+function isUnauthorized(e: unknown): boolean {
+  return e instanceof Error && /failed: 401\b/.test(e.message);
+}
+
+// Complaint messages arrive as {sender, text, created_at} but alternate
+// payloads store {from, at}: accept both, preferring the typed fields, so
+// customer messages are not all rendered as "Support".
+type RawComplaintMessage = { sender?: string; from?: string; text?: string; created_at?: string | null; at?: string | null };
+function messageSender(m: RawComplaintMessage): string {
+  return m.sender ?? m.from ?? '';
+}
 
 export default function ComplaintDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
+  const router = useRouter();
   const [complaint, setComplaint] = useState<Complaint | null>(null);
   const [loading, setLoading] = useState(true);
   const [message, setMessage] = useState('');
   const [sending, setSending] = useState(false);
 
   const load = useCallback(async () => {
-    if (!id) return;
+    // Missing id used to return before setLoading(false), leaving the
+    // spinner on screen forever.
+    if (!id) {
+      setLoading(false);
+      return;
+    }
     try {
       setComplaint(await getComplaint(id));
     } catch (e) {
-      Alert.alert('Error', (e as Error).message);
+      if (isUnauthorized(e)) { void clearSession(); router.replace('/(auth)/login'); } else { Alert.alert('Error', (e as Error).message); }
     } finally {
       setLoading(false);
     }
-  }, [id]);
+  }, [id, router]);
 
   useFocusEffect(useCallback(() => { load(); }, [load]));
 
@@ -38,7 +61,7 @@ export default function ComplaintDetailScreen() {
       setComplaint((c) => (c ? { ...c, messages: msgs } : c));
       setMessage('');
     } catch (e) {
-      Alert.alert('Error', (e as Error).message);
+      if (isUnauthorized(e)) { void clearSession(); router.replace('/(auth)/login'); } else { Alert.alert('Error', (e as Error).message); }
     } finally {
       setSending(false);
     }
@@ -56,20 +79,24 @@ export default function ComplaintDetailScreen() {
             <Card style={styles.card}>
               <Text style={styles.subject}>{complaint.subject}</Text>
               <Text style={styles.meta}>
-                {complaint.category} • {complaint.status.replace('_', ' ')}
+                {complaint.category} • {(complaint.status ?? '').replace('_', ' ')}
                 {complaint.order_id ? ` • Order ${complaint.order_id.slice(0, 8)}` : ''}
               </Text>
               <Text style={styles.desc}>{complaint.description}</Text>
             </Card>
 
             <Text style={styles.section}>Messages</Text>
-            {complaint.messages.map((m, i) => (
-              <View key={i} style={[styles.bubble, m.sender === 'customer' ? styles.mine : styles.theirs]}>
-                <Text style={styles.bubbleSender}>{m.sender === 'customer' ? 'You' : 'Support'}</Text>
-                <Text style={[styles.bubbleText, m.sender === 'customer' ? styles.mineText : styles.theirsText]}>{m.text}</Text>
-              </View>
-            ))}
-            {complaint.messages.length === 0 && (
+            {(complaint.messages ?? []).map((m, i) => {
+              const raw = m as unknown as RawComplaintMessage;
+              const mine = messageSender(raw) === 'customer';
+              return (
+                <View key={i} style={[styles.bubble, mine ? styles.mine : styles.theirs]}>
+                  <Text style={styles.bubbleSender}>{mine ? 'You' : 'Support'}</Text>
+                  <Text style={[styles.bubbleText, mine ? styles.mineText : styles.theirsText]}>{raw.text}</Text>
+                </View>
+              );
+            })}
+            {(complaint.messages ?? []).length === 0 && (
               <Text style={styles.empty}>No messages yet.</Text>
             )}
           </ScrollView>

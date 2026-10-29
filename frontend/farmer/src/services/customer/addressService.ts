@@ -2,9 +2,11 @@
 import { b2cGet, b2cPost, b2cPut, b2cDelete } from '../../api/b2cClient';
 import type { Address, AddressInput } from '../../types/customerModels';
 
-/** All addresses for the logged-in customer. */
+// FIX: a null/non-array payload normalizes to [] (checkout screen reads
+// the list with .find, which must never run on null).
 export async function listAddresses(): Promise<Address[]> {
-  return b2cGet<Address[]>('/api/v1/customer/addresses/');
+  const list = await b2cGet<Address[]>('/api/v1/customer/addresses/');
+  return Array.isArray(list) ? list : [];
 }
 
 /** Create a new address. */

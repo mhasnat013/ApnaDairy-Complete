@@ -15,18 +15,28 @@ interface Props {
   onPress?: () => void;
 }
 
+// FIX: a null manager crashed on .center_name, and a non-numeric distance
+// rendered as "NaN km" (wrong data). Fall back to the shop placeholder.
+// (manager is typed non-null, but the feed's nearby_managers entries are
+// backend data and may be malformed.)
 /** Single nearby-manager row. */
 export function ManagerCard({ manager, onPress }: Props) {
+  const name =
+    typeof manager?.center_name === 'string' && manager.center_name ? manager.center_name : 'Milk shop';
+  const city = typeof manager?.city === 'string' && manager.city ? manager.city : null;
+  const distance =
+    typeof manager?.distance_km === 'number' && Number.isFinite(manager.distance_km)
+      ? `${manager.distance_km.toFixed(1)} km`
+      : null;
   return (
     <Pressable onPress={onPress} style={styles.card}>
       <View style={styles.avatar}>
-        <Text style={styles.avatarText}>{(manager.center_name ?? 'M').slice(0, 1).toUpperCase()}</Text>
+        <Text style={styles.avatarText}>{name.slice(0, 1).toUpperCase()}</Text>
       </View>
       <View style={styles.col}>
-        <Text style={styles.name} numberOfLines={1}>{manager.center_name ?? 'Milk shop'}</Text>
+        <Text style={styles.name} numberOfLines={1}>{name}</Text>
         <Text style={styles.sub} numberOfLines={1}>
-          {[manager.city, manager.distance_km != null ? `${Number(manager.distance_km).toFixed(1)} km` : null]
-            .filter(Boolean).join(' · ')}
+          {[city, distance].filter(Boolean).join(' · ')}
         </Text>
       </View>
       <Text style={styles.arrow}>›</Text>

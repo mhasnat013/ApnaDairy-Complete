@@ -51,8 +51,12 @@ export interface AddressForm {
   is_default?: boolean;
 }
 
+// FIX: list endpoints normalize a null/non-array payload to [] so screens
+// that map the result never crash on a malformed response.
 export function listAddresses(): Promise<Address[]> {
-  return b2cGet<Address[]>('/api/v1/customer/addresses/');
+  return b2cGet<Address[]>('/api/v1/customer/addresses/').then((list) =>
+    Array.isArray(list) ? list : [],
+  );
 }
 
 export function createAddress(data: AddressForm): Promise<Address> {
@@ -91,11 +95,23 @@ export interface Dues {
 }
 
 export function paymentHistory(): Promise<PaymentRecord[]> {
-  return b2cGet<PaymentRecord[]>('/api/v1/payments/history');
+  return b2cGet<PaymentRecord[]>('/api/v1/payments/history').then((list) =>
+    Array.isArray(list) ? list : [],
+  );
 }
 
+// FIX: dues normalize to an empty unpaid list and a 0 total so the payments
+// screen's unpaid_orders.length / total_dues reads never crash on null.
 export function paymentDues(): Promise<Dues> {
-  return b2cGet<Dues>('/api/v1/payments/dues');
+  return b2cGet<Dues>('/api/v1/payments/dues').then((d) => {
+    if (!d || typeof d !== 'object') return { unpaid_orders: [], total_dues: 0 };
+    return {
+      ...d,
+      unpaid_orders: Array.isArray(d.unpaid_orders) ? d.unpaid_orders : [],
+      total_dues:
+        typeof d.total_dues === 'number' && Number.isFinite(d.total_dues) ? d.total_dues : 0,
+    };
+  });
 }
 
 // ---------- complaints ----------
@@ -123,7 +139,12 @@ export interface Complaint {
 }
 
 export function listComplaints(): Promise<Complaint[]> {
-  return b2cGet<Complaint[]>('/api/v1/complaints/');
+  return b2cGet<Complaint[]>('/api/v1/complaints/').then((list) =>
+    (Array.isArray(list) ? list : []).map((c) => ({
+      ...c,
+      messages: Array.isArray(c.messages) ? c.messages : [],
+    })),
+  );
 }
 
 export function getComplaint(id: string): Promise<Complaint> {
@@ -165,7 +186,19 @@ export interface NotificationList {
 }
 
 export function listNotifications(): Promise<NotificationList> {
-  return b2cGet<NotificationList>('/api/v1/notifications/');
+  return b2cGet<NotificationList>('/api/v1/notifications/').then((n) => {
+    if (!n || typeof n !== 'object') {
+      return { items: [], unread_count: 0, page: 1, page_size: 20 };
+    }
+    return {
+      ...n,
+      items: Array.isArray(n.items) ? n.items : [],
+      unread_count:
+        typeof n.unread_count === 'number' && Number.isFinite(n.unread_count) ? n.unread_count : 0,
+      page: typeof n.page === 'number' && Number.isFinite(n.page) ? n.page : 1,
+      page_size: typeof n.page_size === 'number' && Number.isFinite(n.page_size) ? n.page_size : 20,
+    };
+  });
 }
 
 export function markNotificationRead(id: string): Promise<AppNotification> {

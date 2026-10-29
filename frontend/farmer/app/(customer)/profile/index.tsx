@@ -27,6 +27,7 @@ function statusLabel(status: string): string {
   switch (status) {
     case 'approved': return 'Verified';
     case 'rejected': return 'Rejected';
+    case 'submitted': return 'Submitted';
     case 'in_review': return 'Under review';
     default: return 'Pending verification';
   }
@@ -40,6 +41,14 @@ function statusColor(status: string): string {
   }
 }
 
+
+// 401 after the client's silent token-refresh retry means the session is
+// dead: clear it and send the user back to login instead of rendering
+// stale data or a retry loop.
+function isUnauthorized(e: unknown): boolean {
+  return e instanceof Error && /failed: 401\b/.test(e.message);
+}
+
 export default function CustomerProfileScreen() {
   const router = useRouter();
   const [profile, setProfile] = useState<CustomerProfile | null>(null);
@@ -49,6 +58,9 @@ export default function CustomerProfileScreen() {
     try {
       setProfile(await getProfile());
     } catch (e) {
+      // 401: the global B2C handler is not registered for these calls, so
+      // redirect here instead of rendering the placeholder profile.
+      if (isUnauthorized(e)) { void clearSession(); router.replace('/(auth)/login'); return; }
       Alert.alert('Error', (e as Error).message);
     } finally {
       setLoading(false);

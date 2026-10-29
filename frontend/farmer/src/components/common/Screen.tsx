@@ -9,14 +9,18 @@ interface Props {
   children: React.ReactNode;
 }
 
+// FIX: a non-string title/subtitle crashes <Text>. Render the header only
+// for a non-empty string title, and the subtitle only for a string.
 /** Standard page container for farmer screens. */
 export function Screen({ title, subtitle, children }: Props) {
+  const titleText = typeof title === 'string' && title ? title : undefined;
+  const subtitleText = typeof subtitle === 'string' && subtitle ? subtitle : undefined;
   return (
     <SafeAreaView style={styles.safe}>
-      {title ? (
+      {titleText ? (
         <View style={styles.header}>
-          <Text style={styles.title}>{title}</Text>
-          {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
+          <Text style={styles.title}>{titleText}</Text>
+          {subtitleText ? <Text style={styles.subtitle}>{subtitleText}</Text> : null}
         </View>
       ) : null}
       <View style={styles.body}>{children}</View>

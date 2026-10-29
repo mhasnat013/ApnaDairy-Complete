@@ -22,13 +22,16 @@ import {
   listWishlist,
   removeFromWishlist,
 } from '../../../src/services/customer/marketplaceService';
+import { clearSession } from '../../../src/api/client';
 import { addToCart } from '../../../src/services/customer/cartService';
 import type { WishlistItem } from '../../../src/types/customerModels';
 
 function productName(item: WishlistItem): string {
   const p = item.product;
   if (p && typeof p.name === 'string') return p.name;
-  return 'Product';
+  // No embedded product (removed or unavailable): do not render a bare
+  // "Product" row that looks purchasable.
+  return p ? 'Product' : 'Unavailable product';
 }
 
 function productPrice(item: WishlistItem): string {
@@ -36,6 +39,14 @@ function productPrice(item: WishlistItem): string {
   const raw = p ? (p.final_price ?? p.price) : null;
   const n = typeof raw === 'number' ? raw : Number(raw);
   return Number.isFinite(n) && n > 0 ? `Rs ${n.toFixed(0)}` : '';
+}
+
+
+// 401 after the client's silent token-refresh retry means the session is
+// dead: clear it and send the user back to login instead of rendering
+// stale data or a retry loop.
+function isUnauthorized(e: unknown): boolean {
+  return e instanceof Error && /failed: 401\b/.test(e.message);
 }
 
 export default function WishlistScreen() {
@@ -54,8 +65,9 @@ export default function WishlistScreen() {
     else setLoading(true);
     setError(null);
     try {
-      setItems(await listWishlist());
+      setItems((await listWishlist()) ?? []);
     } catch (e) {
+      if (isUnauthorized(e)) { void clearSession(); router.replace('/(auth)/login'); return; }
       setError(e instanceof Error ? e.message : 'Failed to load wishlist.');
     } finally {
       setLoading(false);
@@ -84,6 +96,7 @@ export default function WishlistScreen() {
       await addToCart(productId, 1);
       go('/(customer)/cart');
     } catch (e) {
+      if (isUnauthorized(e)) { void clearSession(); router.replace('/(auth)/login'); return; }
       setError(e instanceof Error ? e.message : 'Could not add to cart.');
     } finally {
       setAddingId(null);
@@ -91,6 +104,7 @@ export default function WishlistScreen() {
   }
 
   function renderItem({ item }: { item: WishlistItem }) {
+    const unavailable = !item.product || item.product.is_available === false;
     return (
       <Card style={styles.card}>
         <View style={styles.row}>
@@ -108,6 +122,9 @@ export default function WishlistScreen() {
             initialWishlisted
             onToggle={(w) => {
               if (!w) setItems((prev) => prev.filter((i) => i.product_id !== item.product_id));
+              // WishlistHeart rolls back to wishlisted on a failed removal
+              // and reports it as true: reload so the row comes back.
+              else load();
             }}
           />
         </View>
@@ -116,6 +133,7 @@ export default function WishlistScreen() {
             label="Add to Cart"
             onPress={() => handleAddToCart(item.product_id)}
             loading={addingId === item.product_id}
+            disabled={unavailable}
           />
           <Pressable onPress={() => handleRemove(item.product_id)} style={styles.removeHit}>
             <Text style={styles.removeText}>Remove</Text>
@@ -137,7 +155,13 @@ export default function WishlistScreen() {
           <AppButton label="Retry" onPress={() => load()} variant="outline" />
         </View>
       ) : (
-        <FlatList
+        <>
+          {error ? (
+            <View style={styles.errorWrap}>
+              <Text style={styles.errorText}>{error}</Text>
+            </View>
+          ) : null}
+          <FlatList
           data={items}
           keyExtractor={(i) => i.product_id}
           renderItem={renderItem}
@@ -158,7 +182,8 @@ export default function WishlistScreen() {
               />
             </View>
           }
-        />
+          />
+        </>
       )}
     </Screen>
   );
@@ -181,4 +206,5 @@ const styles = StyleSheet.create({
   emptyTitle: { fontSize: 18, color: colors.ink, fontFamily: 'BricolageGrotesque_700Bold' },
   emptyBody: { fontSize: 14, color: colors.sage, textAlign: 'center', marginBottom: 8 },
   errorText: { fontSize: 14, color: colors.danger, textAlign: 'center', marginBottom: 8 },
+  errorWrap: { paddingHorizontal: 20, paddingTop: 12 },
 });

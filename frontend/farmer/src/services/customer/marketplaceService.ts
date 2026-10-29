@@ -16,11 +16,28 @@ export interface ProductFilters {
   page_size?: number;
 }
 
+// FIX: a null or envelope-less product payload must never reach a screen as
+// undefined items (search screen reads list.items then results.length).
+function finiteNumber(v: unknown, fallback: number): number {
+  return typeof v === 'number' && Number.isFinite(v) ? v : fallback;
+}
+
 /** Paginated product list with optional filters. */
 export async function listProducts(filters: ProductFilters = {}): Promise<ProductList> {
-  return b2cGet<ProductList>(
+  const res = await b2cGet<ProductList>(
     '/api/v1/marketplace/products/' + qs({ ...filters }),
   );
+  if (!res || typeof res !== 'object') {
+    return { items: [], total: 0, page: 1, page_size: filters.page_size ?? 20 };
+  }
+  const items = Array.isArray(res.items) ? res.items : [];
+  return {
+    ...res,
+    items,
+    total: finiteNumber(res.total, items.length),
+    page: finiteNumber(res.page, 1),
+    page_size: finiteNumber(res.page_size, filters.page_size ?? 20),
+  };
 }
 
 /** Single product detail. */
@@ -28,15 +45,36 @@ export async function getProduct(productId: string): Promise<Product> {
   return b2cGet<Product>(`/api/v1/marketplace/products/${encodeURIComponent(productId)}`);
 }
 
+// FIX: the backend wishlist rows carry no stable row id, but WishlistItem.id
+// is required. Synthesize a stable local id keyed by product id so callers
+// never receive an undefined id, and drop rows without a product id (the
+// wishlist screen keys and navigates by product_id, so such a row is
+// unusable). A non-array payload normalizes to an empty list, never null.
+function normalizeWishlistItem(item: WishlistItem): WishlistItem | null {
+  if (!item || typeof item !== 'object') return null;
+  if (typeof item.product_id !== 'string' || !item.product_id) return null;
+  return {
+    ...item,
+    id: typeof item.id === 'string' && item.id ? item.id : `wishlist-${item.product_id}`,
+  };
+}
+
 /** The customer's wishlist. */
 export async function listWishlist(): Promise<WishlistItem[]> {
   const res = await b2cGet<{ items: WishlistItem[] }>('/api/v1/marketplace/wishlist/');
-  return res.items;
+  const items = res && Array.isArray(res.items) ? res.items : [];
+  const out: WishlistItem[] = [];
+  for (const item of items) {
+    const n = normalizeWishlistItem(item);
+    if (n) out.push(n);
+  }
+  return out;
 }
 
 /** Add a product to the wishlist. */
 export async function addToWishlist(productId: string): Promise<WishlistItem> {
-  return b2cPost<WishlistItem>('/api/v1/marketplace/wishlist/', { product_id: productId });
+  const item = await b2cPost<WishlistItem>('/api/v1/marketplace/wishlist/', { product_id: productId });
+  return normalizeWishlistItem(item) ?? item;
 }
 
 /** Remove a product from the wishlist. */

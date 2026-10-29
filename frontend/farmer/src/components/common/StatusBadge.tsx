@@ -21,12 +21,16 @@ const MAP: Record<string, { bg: string; fg: string }> = {
   EXPIRED: { bg: colors.line, fg: colors.sage },
 };
 
+// FIX: a non-string status/label passed to <Text> crashes React Native
+// ("Objects are not valid as a React child"). Coerce to strings first.
 /** Colored pill for any status string. */
 export function StatusBadge({ status, label }: { status: string; label?: string }) {
-  const c = MAP[status] ?? { bg: colors.line, fg: colors.sage };
+  const s = typeof status === 'string' ? status : '';
+  const display = typeof label === 'string' && label ? label : s;
+  const c = MAP[s] ?? { bg: colors.line, fg: colors.sage };
   return (
     <View style={[styles.pill, { backgroundColor: c.bg }]}>
-      <Text style={[styles.text, { color: c.fg }]}>{label ?? status}</Text>
+      <Text style={[styles.text, { color: c.fg }]}>{display}</Text>
     </View>
   );
 }

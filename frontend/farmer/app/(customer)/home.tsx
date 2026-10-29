@@ -116,6 +116,14 @@ function ManagerRow({ item, onPress }: { item: ManagerOut; onPress: () => void }
   );
 }
 
+
+// 401 after the client's silent token-refresh retry means the session is
+// dead: clear it and send the user back to login instead of rendering
+// stale data or a retry loop.
+function isUnauthorized(e: unknown): boolean {
+  return e instanceof Error && /failed: 401\b/.test(e.message);
+}
+
 export default function CustomerHomeScreen() {
   const router = useRouter();
   const [me, setMe] = useState<CustomerProfile | null>(null);
@@ -131,6 +139,7 @@ export default function CustomerHomeScreen() {
       setMe(profile);
       setFeed(homeFeed);
     } catch (e) {
+      if (isUnauthorized(e)) { void clearSession(); router.replace('/(auth)/login'); return; }
       setError(e instanceof Error ? e.message : 'Could not load your profile.');
     } finally {
       setLoading(false);

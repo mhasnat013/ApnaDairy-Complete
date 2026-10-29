@@ -31,9 +31,16 @@ export interface Ledger {
   balance: number;
 }
 
-/** Latest subscription request, or { status: 'none' } when there is none. */
+// FIX: a payload without a status string normalizes to { status: 'none' }
+// instead of falling through to the approved-subscription render with
+// undefined cycle/dates (wrong data shown as an active subscription).
 export function getPermanentStatus(): Promise<PermanentRequest | { status: 'none' }> {
-  return b2cGet<PermanentRequest | { status: 'none' }>('/api/v1/permanent/status');
+  return b2cGet<PermanentRequest | { status: 'none' }>('/api/v1/permanent/status').then((s) => {
+    if (s && typeof s === 'object' && typeof (s as { status?: unknown }).status === 'string') {
+      return s;
+    }
+    return { status: 'none' };
+  });
 }
 
 /** Request a 15- or 30-day permanent subscription. */
@@ -49,7 +56,15 @@ export function requestPermanent(
   });
 }
 
-/** Monthly ledger entries newest-first plus the signed balance. */
+// FIX: a null ledger normalizes to empty entries and a 0 balance so the
+// permanent screen's balance.toFixed / entries.length reads never crash.
 export function getLedger(): Promise<Ledger> {
-  return b2cGet<Ledger>('/api/v1/permanent/ledger');
+  return b2cGet<Ledger>('/api/v1/permanent/ledger').then((l) => {
+    if (!l || typeof l !== 'object') return { entries: [], balance: 0 };
+    return {
+      ...l,
+      entries: Array.isArray(l.entries) ? l.entries : [],
+      balance: typeof l.balance === 'number' && Number.isFinite(l.balance) ? l.balance : 0,
+    };
+  });
 }

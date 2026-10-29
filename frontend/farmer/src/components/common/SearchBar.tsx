@@ -11,13 +11,16 @@ interface Props {
   autoFocus?: boolean;
 }
 
+// FIX: a null/non-string value crashed on value.length below. Coerce to
+// a string so the field renders empty instead of closing the app.
 /** Cream search field with clear button. */
 export function SearchBar({ value, onChange, onSubmit, placeholder = 'Search milk, ghee, shops…', autoFocus }: Props) {
+  const text = typeof value === 'string' ? value : '';
   return (
     <View style={styles.wrap}>
       <TextInput
         style={styles.input}
-        value={value}
+        value={text}
         onChangeText={onChange}
         onSubmitEditing={onSubmit}
         returnKeyType="search"
@@ -26,7 +29,7 @@ export function SearchBar({ value, onChange, onSubmit, placeholder = 'Search mil
         autoFocus={autoFocus}
         clearButtonMode="while-editing"
       />
-      {value.length > 0 ? (
+      {text.length > 0 ? (
         <Pressable onPress={() => onChange('')} style={styles.clear}>
           <Text style={styles.clearText}>✕</Text>
         </Pressable>

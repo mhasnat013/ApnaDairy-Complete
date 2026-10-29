@@ -17,7 +17,9 @@ export async function sendRiderMessage(
     `/api/v1/rider/deliveries/${encodeURIComponent(deliveryId)}/message`,
     { text },
   );
-  return res.messages ?? [];
+  // FIX: a null/non-array thread normalizes to [] instead of crashing on
+  // res.messages when the backend returns an empty body.
+  return Array.isArray(res?.messages) ? res.messages : [];
 }
 
 /** Rate the delivery (only allowed after delivered, per backend). */

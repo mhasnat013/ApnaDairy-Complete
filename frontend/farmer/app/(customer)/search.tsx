@@ -12,6 +12,7 @@ import { EmptyState } from '../../src/components/common/EmptyState';
 import { ErrorRetry } from '../../src/components/common/ErrorRetry';
 import { colors } from '../../src/theme/colors';
 import { listProducts } from '../../src/services/customer/marketplaceService';
+import { clearSession } from '../../src/api/client';
 import type { Product } from '../../src/types/customerModels';
 
 const RECENT_KEY = 'ad_recent_searches';
@@ -21,7 +22,10 @@ const MAX_RECENT = 8;
 async function loadRecent(): Promise<string[]> {
   try {
     const raw = await SecureStore.getItemAsync(RECENT_KEY);
-    if (raw) return JSON.parse(raw) as string[];
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) return parsed.filter((x) => typeof x === 'string');
+    }
   } catch {
     // fall through to memory
   }
@@ -40,6 +44,14 @@ async function saveRecent(items: string[]): Promise<void> {
 function priceOf(p: Product): string {
   const v = p.final_price ?? p.price ?? 0;
   return `Rs ${Number(v).toFixed(0)}${p.unit ? '/' + p.unit : ''}`;
+}
+
+
+// 401 after the client's silent token-refresh retry means the session is
+// dead: clear it and send the user back to login instead of rendering
+// stale data or a retry loop.
+function isUnauthorized(e: unknown): boolean {
+  return e instanceof Error && /failed: 401\b/.test(e.message);
 }
 
 export default function CustomerSearch() {
@@ -74,7 +86,7 @@ export default function CustomerSearch() {
       const list = await listProducts({ q: term, page_size: 30 });
       // Ignore stale responses (a newer search was started meanwhile).
       if (seq !== requestSeq.current) return;
-      setResults(list.items);
+      setResults(list.items ?? []);
       setSubmitted(term);
       setRecent((prev) => {
         const next = [term, ...prev.filter((r) => r !== term)].slice(0, MAX_RECENT);
@@ -83,6 +95,7 @@ export default function CustomerSearch() {
       });
     } catch (e) {
       if (seq === requestSeq.current) {
+        if (isUnauthorized(e)) { void clearSession(); router.replace('/(auth)/login'); return; }
         setError(e instanceof Error ? e.message : 'Search failed.');
       }
     } finally {
@@ -116,7 +129,7 @@ export default function CustomerSearch() {
   }, []);
 
   return (
-    <Screen title="Search" subtitle="Find milk, ghee and shops">
+    <Screen title="Search" subtitle="Find milk, ghee and dairy products">
       <SearchBar value={query} onChange={onChange} onSubmit={onSubmit} autoFocus />
       {loading ? (
         <View style={styles.center}>

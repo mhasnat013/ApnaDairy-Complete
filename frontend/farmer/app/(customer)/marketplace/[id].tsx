@@ -15,6 +15,7 @@ import {
 import { router, useLocalSearchParams } from 'expo-router';
 import { getProduct, listWishlist, addToWishlist, removeFromWishlist } from '../../../src/services/customer/marketplaceService';
 import { addToCart } from '../../../src/services/customer/cartService';
+import { clearSession } from '../../../src/api/client';
 import type { Product } from '../../../src/types/customerModels';
 import { AppButton } from '../../../src/components/common/AppButton';
 import { colors } from '../../../src/theme/colors';
@@ -98,6 +99,14 @@ function Stepper({ qty, onChange }: { qty: number; onChange: (q: number) => void
   );
 }
 
+
+// 401 after the client's silent token-refresh retry means the session is
+// dead: clear it and send the user back to login instead of rendering
+// stale data or a retry loop.
+function isUnauthorized(e: unknown): boolean {
+  return e instanceof Error && /failed: 401\b/.test(e.message);
+}
+
 export default function ProductDetailScreen(): React.JSX.Element {
   const { id } = useLocalSearchParams<{ id: string }>();
   const [product, setProduct] = useState<Product | null>(null);
@@ -121,6 +130,7 @@ export default function ProductDetailScreen(): React.JSX.Element {
           // wishlist is optional; ignore
         }
       } catch (e) {
+        if (isUnauthorized(e)) { void clearSession(); router.replace('/(auth)/login'); return; }
         setError(e instanceof Error ? e.message : 'The product could not be loaded.');
       } finally {
         setLoading(false);
@@ -148,6 +158,7 @@ export default function ProductDetailScreen(): React.JSX.Element {
       await addToCart(product.id, qty);
       setAdded(true);
     } catch (e) {
+      if (isUnauthorized(e)) { void clearSession(); router.replace('/(auth)/login'); return; }
       setError(e instanceof Error ? e.message : 'The item could not be added to the cart.');
     } finally {
       setAdding(false);

@@ -9,12 +9,15 @@ interface Props {
   onRetry: () => void;
 }
 
+// FIX: an error object passed as message crashes <Text>. Fall back to the
+// default message for any non-string value.
 /** Centered error + "Try again" button. */
 export function ErrorRetry({ message = 'Could not load. Check your connection.', onRetry }: Props) {
+  const text = typeof message === 'string' && message ? message : 'Could not load. Check your connection.';
   return (
     <View style={styles.wrap}>
       <Text style={styles.title}>Something went wrong</Text>
-      <Text style={styles.message}>{message}</Text>
+      <Text style={styles.message}>{text}</Text>
       <View style={styles.btn}>
         <AppButton label="Try again" onPress={onRetry} />
       </View>

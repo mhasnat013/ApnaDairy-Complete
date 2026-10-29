@@ -9,16 +9,20 @@ interface Props {
   onPress: (product: Product) => void;
 }
 
+// FIX: a null products list crashed on .map (feed featured/value_picks
+// are nullable), and a non-numeric price rendered as "Rs NaN" (wrong data).
 function priceOf(p: Product): string {
   const v = p.final_price ?? p.price ?? 0;
-  return `Rs ${Number(v).toFixed(0)}`;
+  const n = Number(v);
+  return `Rs ${Number.isFinite(n) ? n.toFixed(0) : '0'}`;
 }
 
 /** Horizontal product card rail. */
 export function ProductCarousel({ products, onPress }: Props) {
+  const list = Array.isArray(products) ? products : [];
   return (
     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.row}>
-      {products.map((p, i) => (
+      {list.map((p, i) => (
         <Pressable key={String(p.id ?? i)} onPress={() => onPress(p)} style={styles.card}>
           <View style={styles.thumb}>
             <Text style={styles.thumbText}>{(p.name ?? '?').slice(0, 1).toUpperCase()}</Text>
