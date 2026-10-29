@@ -8,12 +8,14 @@
 // Set EXPO_PUBLIC_API_URL in mobile/.env to the backend URL.
 export const USE_MOCK_API = false;
 
-/** Base URL of the FastAPI backend — env ONLY. No silent fallback: if the
- *  URL is missing the app must say so instead of calling a wrong server.
- *  NOTE: direct `process.env.EXPO_PUBLIC_*` access is REQUIRED — Expo's
- *  babel transform only inlines this exact form. Do NOT read it indirectly
- *  via globalThis (the value silently becomes undefined in the bundle). */
-const ENV_URL = process.env.EXPO_PUBLIC_API_URL;
+/** Base URL of the FastAPI backend. Direct `process.env.EXPO_PUBLIC_*`
+ *  access is REQUIRED — Expo's babel transform only inlines this exact
+ *  form. Env wins when present; otherwise the live farmer API on Vercel
+ *  is used so the phone app never bricks on a missing env file and never
+ *  points at an unreachable laptop address. */
+const ENV_URL =
+  process.env.EXPO_PUBLIC_API_URL ??
+  'https://apna-dairy-complete-api.vercel.app';
 
 /** Resolve the backend base URL, or throw a readable wiring error. */
 function resolveBaseUrl(): string {

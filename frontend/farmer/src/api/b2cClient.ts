@@ -3,14 +3,18 @@
 // the shared session store (the Supabase access token saved by authService).
 //
 // Wiring: set EXPO_PUBLIC_B2C_API_URL in mobile/.env (see .env.example).
-// There is NO fallback: a wrong silent URL is worse than a clear error.
+// Direct process.env access is REQUIRED — Expo's babel transform only
+// inlines that exact form (a globalThis read silently becomes undefined
+// in the bundle). When the env var is missing, the production customer
+// API URL below is used so the app never bricks on a missing env file.
 import { getSession, setOnUnauthorized, refreshCustomerSession } from './client';
 import { compressImage } from '../utils/imageCompression';
 
-/** Base URL of the B2C FastAPI backend — env ONLY. */
-const ENV_URL = (globalThis as unknown as {
-  process?: { env?: Record<string, string | undefined> };
-}).process?.env?.EXPO_PUBLIC_B2C_API_URL;
+/** Base URL of the B2C FastAPI backend. Env wins when present; otherwise
+ *  the production customer API is used as a fallback. */
+const ENV_URL =
+  process.env.EXPO_PUBLIC_B2C_API_URL ??
+  'https://apna-dairy-customer-api-hashes1.vercel.app';
 
 /** Resolve the B2C base URL, or throw a readable wiring error. */
 export function getB2CBaseUrl(): string {
