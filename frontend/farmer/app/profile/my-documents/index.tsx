@@ -54,6 +54,7 @@ export default function MyDocumentsScreen() {
   useFocusEffect(
     useCallback(() => {
       if (shouldRefetch('my-documents')) load(); // 30s cache: skip refetch spam
+      else setLoading(false);
     }, [load]),
   );
 

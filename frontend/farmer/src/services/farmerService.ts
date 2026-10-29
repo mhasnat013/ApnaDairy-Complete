@@ -6,7 +6,8 @@
 //                                         tehsil?, district?, cow_count?,
 //                                         buffalo_count?, daily_capacity_litres? }
 // Screens stay unchanged: they always receive the Farmer shape from farmerModels.ts.
-import { apiGet, apiPut } from '../api/client';
+import { apiGet } from '../api/client';
+import { put } from './http';
 import type { Farmer, VerificationStatus } from '../types/farmerModels';
 
 /** Backend ProfileOut (snake_case) as returned by GET /api/v1/farmer/profile/. */
@@ -63,7 +64,7 @@ export async function updatePersonal(input: {
 }): Promise<Farmer> {
   if (!input.name.trim()) throw new Error('Please enter your name.');
   if (!input.phone.trim()) throw new Error('Please enter your phone number.');
-  const out = await apiPut<ProfileOut>('/api/v1/farmer/profile/personal', {
+  const out = await put<ProfileOut>('/api/v1/farmer/profile/personal', {
     name: input.name.trim(),
     phone: input.phone.trim(),
   });
@@ -106,6 +107,6 @@ export async function updateFarm(input: {
   ) {
     body.daily_capacity_litres = input.dailyCapacityLitres;
   }
-  const out = await apiPut<ProfileOut>('/api/v1/farmer/profile/farm', body);
+  const out = await put<ProfileOut>('/api/v1/farmer/profile/farm', body);
   return mapProfile(out);
 }

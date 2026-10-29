@@ -1,7 +1,7 @@
 // Change password: old, new (min 8 chars), confirm — validated, then sent to
 // the farmer backend, which re-verifies the current password via Supabase Auth
 // before changing it.
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { View, Text, TextInput, StyleSheet, ScrollView } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Screen } from '../../../src/components/common/Screen';
@@ -28,6 +28,12 @@ export default function ChangePasswordScreen() {
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState<boolean>(false);
 
+  /** Delayed-back timer: cleared on unmount so it never pops an unrelated screen. */
+  const backTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => {
+    if (backTimer.current) clearTimeout(backTimer.current);
+  }, []);
+
   /** Validate fields, then change the password via the real backend. */
   const onSave = async () => {
     if (!oldPw) { setError('Please enter your current password.'); return; }
@@ -38,7 +44,7 @@ export default function ChangePasswordScreen() {
     try {
       await changeFarmerPassword(oldPw, newPw);
       setSaved(true);
-      setTimeout(() => router.back(), 900);
+      backTimer.current = setTimeout(() => router.back(), 900);
     } catch (e) {
       setError(serverMessage(e));
     } finally {

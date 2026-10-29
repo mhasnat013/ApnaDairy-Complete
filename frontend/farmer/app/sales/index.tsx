@@ -32,8 +32,8 @@ import {
 } from '../../src/services/salesService';
 
 // Formats a number with thousands separators for Rs values.
-function formatRs(value: number): string {
-  return value.toLocaleString('en-PK');
+function formatRs(value: number | null | undefined): string {
+  return (value ?? 0).toLocaleString('en-PK');
 }
 
 // One big number row inside the offer card.
@@ -74,6 +74,7 @@ export default function FarmerSaleScreen(): React.JSX.Element {
   // Skipped if fetched <30s ago; pull-to-refresh always reloads.
   useFocusEffect(useCallback(() => {
     if (shouldRefetch('sales')) load().finally(() => setLoading(false));
+    else setLoading(false);
   }, [load]));
 
   // Pull-to-refresh handler (always reloads).

@@ -89,22 +89,33 @@ export default function NotificationsScreen() {
   // Refresh when the screen gains focus (skipped if fetched <30s ago).
   useFocusEffect(useCallback(() => {
     if (shouldRefetch('notifications')) load();
+    else setLoading(false);
   }, [load]));
 
-  // Tap: mark read, then follow the type's deep link.
+  // Tap: mark read (best-effort), then follow the type's deep link.
+  // A failed read-mark must never swallow the tap.
   async function handlePress(item: AppNotification) {
     if (!item.read) {
-      await markRead(item.id);
+      try {
+        await markRead(item.id);
+      } catch {
+        // Read-mark failed; navigation still proceeds below.
+      }
       setItems((prev) => prev.map((n) => (n.id === item.id ? { ...n, read: true } : n)));
     }
     const route = routeFor(item);
     if (route) router.push(route);
   }
 
-  // Marks everything read.
+  // Marks everything read. On failure the read states stay as-is, so the
+  // badges keep showing the true server state.
   async function handleMarkAll() {
-    await markAllRead();
-    setItems((prev) => prev.map((n) => ({ ...n, read: true })));
+    try {
+      await markAllRead();
+      setItems((prev) => prev.map((n) => ({ ...n, read: true })));
+    } catch {
+      // Leave states unchanged; the next load shows the true state.
+    }
   }
 
   const unreadCount = items.filter((n) => !n.read).length;

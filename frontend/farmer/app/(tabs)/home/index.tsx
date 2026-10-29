@@ -85,7 +85,16 @@ export default function FarmerHomeScreen(): React.JSX.Element {
     try {
       setError(null);
       const [s, summary] = await Promise.all([getFarmerStats(), getDashboardSummary()]);
-      setStats(s);
+      // Guard every numeric stat: a missing field must render as 0, never
+      // as "null L" or "Rs NaN" in the cards below.
+      setStats({
+        ...s,
+        total_milk_l: s.total_milk_l ?? 0,
+        today_milk_l: s.today_milk_l ?? 0,
+        total_revenue: s.total_revenue ?? 0,
+        money_earned: s.money_earned ?? 0,
+        total_sales: s.total_sales ?? 0,
+      });
       setManager(s.registered_manager ? summary.manager : null);
       setFarmerName(summary.farmerName);
       setVerificationPending(summary.verificationStatus !== 'APPROVED');

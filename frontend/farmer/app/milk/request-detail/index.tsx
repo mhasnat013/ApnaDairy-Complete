@@ -54,7 +54,8 @@ export default function RequestDetailScreen() {
     setLoading(true);
     setError(null);
     try {
-      const reqId = id ?? 'REQ-88';
+      if (!id) throw new Error('No request was selected.');
+      const reqId = id;
       const [req, linked] = await Promise.all([getRequest(reqId), getOfferForRequest(reqId)]);
       setRequest(req);
       setOffer(linked);

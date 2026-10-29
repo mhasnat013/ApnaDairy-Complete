@@ -1,5 +1,5 @@
 // Edit personal details: name and phone.
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { View, Text, TextInput, StyleSheet, ActivityIndicator, ScrollView } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Screen } from '../../../src/components/common/Screen';
@@ -18,6 +18,12 @@ export default function EditPersonalScreen() {
   const [saving, setSaving] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState<boolean>(false);
+
+  /** Delayed-back timer: cleared on unmount so it never pops an unrelated screen. */
+  const backTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => {
+    if (backTimer.current) clearTimeout(backTimer.current);
+  }, []);
 
   /** Load current values into the form. */
   useEffect(() => {
@@ -38,9 +44,9 @@ export default function EditPersonalScreen() {
     try {
       await updatePersonal({ name: name.trim(), phone: phone.trim() });
       setSaved(true);
-      setTimeout(() => router.back(), 900);
-    } catch {
-      setError('Could not save. Please try again.');
+      backTimer.current = setTimeout(() => router.back(), 900);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Could not save. Please try again.');
     } finally {
       setSaving(false);
     }

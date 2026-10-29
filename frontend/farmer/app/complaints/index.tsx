@@ -62,7 +62,10 @@ export default function ComplaintsScreen() {
   // Refresh on focus (skipped if fetched <30s ago); show the success banner when arriving with ?created=1.
   useFocusEffect(
     useCallback(() => {
-      if (shouldRefetch('complaints')) load();
+      // A fresh complaint (created=1) must reload even inside the 30s
+      // cache window, otherwise the list shows stale data under the banner.
+      if (shouldRefetch('complaints') || params.created === '1') load();
+      else setLoading(false);
       if (params.created === '1') {
         setShowCreated(true);
         router.setParams({ created: undefined });

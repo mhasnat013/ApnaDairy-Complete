@@ -22,7 +22,9 @@ import { listSales, type SaleRecord } from '../../../src/services/salesService';
 
 /** Formats an ISO date string into a short readable date. */
 function formatDate(iso: string): string {
+  if (!iso) return '';
   const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
   return d.toLocaleDateString('en-PK', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 }
 
@@ -66,7 +68,7 @@ export default function MilkTab() {
   }, []);
 
   // Reload when the tab gains focus (skipped if fetched <30s ago).
-  useFocusEffect(useCallback(() => { if (shouldRefetch('milk')) load(); }, [load]));
+  useFocusEffect(useCallback(() => { if (shouldRefetch('milk')) load(); else setLoading(false); }, [load]));
 
   /** Pull-to-refresh handler (always reloads). */
   const onRefresh = () => {
@@ -108,7 +110,7 @@ export default function MilkTab() {
                       <Text style={styles.litres}>{r.litres} L</Text>
                       <StatusBadge status={r.status} label={requestStatusLabel(r.status)} />
                     </View>
-                    <Text style={styles.sub}>{r.managerName} · {formatDate(r.createdAt)}</Text>
+                    <Text style={styles.sub}>{[r.managerName, formatDate(r.createdAt)].filter(Boolean).join(' · ')}</Text>
                     <Text style={styles.hint}>Tap to view details</Text>
                   </Card>
                 </Pressable>

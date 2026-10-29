@@ -68,7 +68,7 @@ export default function ProfileScreen() {
 
   useFocusEffect(
     useCallback(() => {
-      if (!shouldRefetch('profile')) return; // 30s cache: skip refetch spam
+      if (!shouldRefetch('profile')) { setLoading(false); return; } // 30s cache: skip refetch spam
       let alive = true;
       setLoading(true);
       setError(null);

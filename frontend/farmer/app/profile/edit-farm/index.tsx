@@ -1,5 +1,5 @@
 // Edit farm details: farm name, village, city, animal count stepper.
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { View, Text, TextInput, Pressable, StyleSheet, ActivityIndicator, ScrollView } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Screen } from '../../../src/components/common/Screen';
@@ -20,6 +20,12 @@ export default function EditFarmScreen() {
   const [saving, setSaving] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState<boolean>(false);
+
+  /** Delayed-back timer: cleared on unmount so it never pops an unrelated screen. */
+  const backTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => {
+    if (backTimer.current) clearTimeout(backTimer.current);
+  }, []);
 
   /** Load current farm values into the form. */
   useEffect(() => {
@@ -42,9 +48,9 @@ export default function EditFarmScreen() {
     try {
       await updateFarm({ farmName: farmName.trim(), village: village.trim(), city: city.trim(), animalCount: animals });
       setSaved(true);
-      setTimeout(() => router.back(), 900);
-    } catch {
-      setError('Could not save. Please try again.');
+      backTimer.current = setTimeout(() => router.back(), 900);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Could not save. Please try again.');
     } finally {
       setSaving(false);
     }

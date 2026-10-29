@@ -4,7 +4,7 @@
 // English message (the "METHOD path failed: status — detail" prefix from
 // client.ts is stripped), so screens can show err.message directly.
 
-import { apiGet, apiPost, getApiBaseUrl, getSession } from '../api/client';
+import { apiGet, apiPost, apiPut, getApiBaseUrl, getSession } from '../api/client';
 
 /** Extract the backend's detail message from a client.ts error string. */
 function cleanError(err: unknown, fallback: string): Error {
@@ -34,6 +34,15 @@ export async function post<T>(path: string, body: unknown): Promise<T> {
   }
 }
 
+/** Authenticated PUT with a JSON body. Throws Error with the backend's message. */
+export async function put<T>(path: string, body: unknown): Promise<T> {
+  try {
+    return await apiPut<T>(path, body);
+  } catch (err) {
+    throw cleanError(err, 'Could not complete the request. Please try again.');
+  }
+}
+
 /** Authenticated DELETE. Throws Error with the backend's message on failure. */
 export async function del(path: string): Promise<void> {
   const sess = await getSession();
@@ -45,6 +54,9 @@ export async function del(path: string): Promise<void> {
     });
   } catch {
     throw new Error('Could not reach the server. Check your connection and try again.');
+  }
+  if (res.status === 401) {
+    throw new Error('Your session has expired. Please log in again.');
   }
   if (!res.ok) {
     let detail = '';
