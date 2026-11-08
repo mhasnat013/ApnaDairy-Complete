@@ -6,7 +6,7 @@ import { Screen } from '../../../src/components/common/Screen';
 import { Card } from '../../../src/components/common/Card';
 import { AppButton } from '../../../src/components/common/AppButton';
 import { colors } from '../../../src/theme/colors';
-import { OrderStatusChip } from '../../../src/components/customer/OrderStatusChip';
+import { OrderStatusChip, statusCardStyle, statusColors } from '../../../src/components/customer/OrderStatusChip';
 import { listOrders } from '../../../src/services/customer/orderService';
 import { clearSession } from '../../../src/api/client';
 import type { Order, OrderStatus } from '../../../src/types/customerModels';
@@ -58,7 +58,7 @@ export default function OrdersScreen() {
 
   const renderItem = ({ item }: { item: Order }) => (
     <Pressable onPress={() => router.push(`/(customer)/orders/${item.id}` as never)}>
-      <Card style={styles.card}>
+      <Card style={[styles.card, statusCardStyle(item.status)]}>
         <View style={styles.row}>
           <View style={styles.flex}>
             <Text style={styles.orderId} numberOfLines={1}>
@@ -86,16 +86,25 @@ export default function OrdersScreen() {
           data={FILTERS as unknown as string[]}
           keyExtractor={(f) => f}
           showsHorizontalScrollIndicator={false}
-          renderItem={({ item: f }) => (
-            <Pressable
-              onPress={() => setFilter(f as (typeof FILTERS)[number])}
-              style={[styles.filterPill, filter === f && styles.filterActive]}
-            >
-              <Text style={[styles.filterText, filter === f && styles.filterTextActive]}>
-                {f === 'all' ? 'All' : f.charAt(0).toUpperCase() + f.slice(1)}
-              </Text>
-            </Pressable>
-          )}
+          renderItem={({ item: f }) => {
+            const c = statusColors(f);
+            const selected = filter === f;
+            const selectedBg = f === 'all' ? colors.forest : c.fg;
+            return (
+              <Pressable
+                onPress={() => setFilter(f as (typeof FILTERS)[number])}
+                style={[
+                  styles.filterPill,
+                  { backgroundColor: c.bg, borderColor: c.fg },
+                  selected && { backgroundColor: selectedBg, borderColor: selectedBg },
+                ]}
+              >
+                <Text style={[styles.filterText, { color: c.fg }, selected && styles.filterTextActive]}>
+                  {f === 'all' ? 'All' : f.charAt(0).toUpperCase() + f.slice(1)}
+                </Text>
+              </Pressable>
+            );
+          }}
         />
       </View>
       {loading ? (
@@ -110,7 +119,7 @@ export default function OrdersScreen() {
       ) : (
         <>
           {activeOrder ? (
-            <Card style={styles.activeCard}>
+            <Card style={[styles.activeCard, statusCardStyle(activeOrder.status)]}>
               <View style={styles.row}>
                 <View style={styles.flex}>
                   <Text style={styles.activeTitle}>Active delivery</Text>
@@ -124,7 +133,7 @@ export default function OrdersScreen() {
                 onPress={() => router.push(`/(customer)/orders/track?orderId=${encodeURIComponent(activeOrder.id)}` as never)}
                 style={styles.trackButton}
               >
-                <Text style={styles.trackText}>Track delivery →</Text>
+                <Text style={[styles.trackText, { color: statusColors(activeOrder.status).fg }]}>Track delivery →</Text>
               </Pressable>
             </Card>
           ) : null}
@@ -152,7 +161,6 @@ const styles = StyleSheet.create({
     borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8,
     backgroundColor: colors.ivory, marginRight: 8, borderWidth: 1, borderColor: colors.line,
   },
-  filterActive: { backgroundColor: colors.forest, borderColor: colors.forest },
   filterText: { fontSize: 13, fontWeight: '600', color: colors.ink },
   filterTextActive: { color: colors.ivory },
   list: { paddingBottom: 24 },

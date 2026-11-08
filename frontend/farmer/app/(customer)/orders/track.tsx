@@ -6,7 +6,7 @@ import { Screen } from '../../../src/components/common/Screen';
 import { Card } from '../../../src/components/common/Card';
 import { AppButton } from '../../../src/components/common/AppButton';
 import { colors } from '../../../src/theme/colors';
-import { OrderStatusChip } from '../../../src/components/customer/OrderStatusChip';
+import { OrderStatusChip, statusCardStyle } from '../../../src/components/customer/OrderStatusChip';
 import {
   trackOrder,
   getOrder,
@@ -146,7 +146,7 @@ export default function TrackOrderScreen() {
   return (
     <Screen title="Track order" subtitle={oid ? `Order #${oid.slice(0, 8)}` : undefined}>
       <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
-        <Card style={styles.headCard}>
+        <Card style={[styles.headCard, statusCardStyle(orderStatus)]}>
           <View style={styles.row}>
             <Text style={styles.label}>Order status</Text>
             <OrderStatusChip status={orderStatus} />

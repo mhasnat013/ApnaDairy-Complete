@@ -12,6 +12,23 @@ const TONE: Record<string, { bg: string; fg: string }> = {
   muted: { bg: '#e8e2d2', fg: colors.sage },
 };
 
+// Card tint for an order status: the same tone colors as the chip — the
+// light tone background for the whole card and the tone foreground as its
+// border — so the box matches its status pill without any new hex values.
+export function statusColors(status: string): { bg: string; fg: string } {
+  const s = typeof status === 'string' ? status : '';
+  return TONE[statusTone(s)] ?? TONE.muted;
+}
+
+export function statusCardStyle(status: string): {
+  backgroundColor: string;
+  borderColor: string;
+  borderWidth: number;
+} {
+  const c = statusColors(status);
+  return { backgroundColor: c.bg, borderColor: c.fg, borderWidth: 1 };
+}
+
 // FIX: a non-string status falls through statusLabel to the raw value,
 // which crashes <Text> when it is an object. Coerce first.
 export function OrderStatusChip({ status }: { status: string }) {

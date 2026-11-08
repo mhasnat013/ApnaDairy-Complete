@@ -6,7 +6,7 @@ import { Screen } from '../../../../src/components/common/Screen';
 import { Card } from '../../../../src/components/common/Card';
 import { AppButton } from '../../../../src/components/common/AppButton';
 import { colors } from '../../../../src/theme/colors';
-import { OrderStatusChip } from '../../../../src/components/customer/OrderStatusChip';
+import { OrderStatusChip, statusCardStyle } from '../../../../src/components/customer/OrderStatusChip';
 import {
   CANCELLABLE,
   cancelOrder,
@@ -145,7 +145,7 @@ export default function OrderDetailScreen() {
   return (
     <Screen title={`Order #${String(order.id ?? '').slice(0, 8)}`}>
       <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
-        <Card style={styles.headCard}>
+        <Card style={[styles.headCard, statusCardStyle(order.status)]}>
           <View style={styles.row}>
             <OrderStatusChip status={order.status} />
             <Text style={styles.total}>Rs {(order.total_amount ?? 0).toFixed(2)}</Text>
@@ -207,7 +207,7 @@ export default function OrderDetailScreen() {
           {cancellable ? (
             <>
               <View style={styles.gap} />
-              <AppButton label="Cancel Order" variant="outline" onPress={onCancel} loading={acting} />
+              <AppButton label="Cancel Order" variant="danger" onPress={onCancel} loading={acting} />
             </>
           ) : null}
         </View>
