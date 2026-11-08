@@ -1,4 +1,13 @@
-"""/auth — signup, identity lookup, and phone OTP.
+"""/auth — signup, identity lookup, email verification, and phone OTP.
+
+Email verification (confirmation LINK or 6-digit code, per the Supabase
+email template): POST /auth/signup creates the user unconfirmed and
+Supabase sends the confirmation email; POST /auth/verify-email completes
+it with the link's token_hash or the code, and GET /auth/account-verification
+reports (read-only) whether the account email is confirmed.
+Account verification is NOT SuperAdmin KYC verification: it never writes
+customer_profiles.verification_status and never approves buying — only
+staff_service.verify_customer (staff key required) sets 'approved'.
 
 Google OAuth: the mobile app signs in with
 supabase-js signInWithOAuth({provider: "google"}) using the app's custom
@@ -7,11 +16,14 @@ the access_token as `Authorization: Bearer <token>` to /auth/me and all
 protected endpoints. The backend validates every token server-side via
 app.core.security.validate_supabase_jwt. Both Google Cloud and the
 Supabase dashboard OAuth callback URLs must include the app scheme
-(no localhost — it does not work on physical devices).
+(no localhost — it does not work on physical devices). There is no
+server-side Google callback: Supabase Auth handles the OAuth exchange and
+Google verifies the email, so no backend callback is needed.
 """
 from fastapi import APIRouter, HTTPException, Request
 
 from app.schemas.auth import (
+    AccountVerificationOut,
     ForgotPasswordIn,
     LinkProfileIn,
     LinkProfileOut,
@@ -33,21 +45,52 @@ router = APIRouter(prefix="/auth", tags=["auth"])
 
 @router.post("/signup")
 def signup(payload: SignupIn):
-    """Create an auth user via the REAL Supabase email-OTP flow.
+    """Create an auth user via the REAL Supabase email flow.
 
     EMAIL_VERIFICATION_REQUIRED=true (default): the user is created
-    UNCONFIRMED, Supabase sends the 6-digit confirmation email, and the
-    response is {"user_id", "email", "verification_required": true} — no
-    session tokens until POST /auth/verify-email succeeds.
+    UNCONFIRMED, Supabase sends the confirmation email (link or 6-digit
+    code, per the email template), and the response is {"user_id",
+    "email", "verification_required": true} — no session tokens until
+    POST /auth/verify-email succeeds.
     """
     return auth_service.signup(payload.model_dump())
 
 
 @router.post("/verify-email", response_model=VerifyEmailOut)
 def verify_email(payload: VerifyEmailIn):
-    """Verify the signup email OTP; creates the profile row idempotently
-    and returns the first session tokens."""
-    return auth_service.verify_email(payload.email, payload.token)
+    """Verify the signup email — confirmation-link token_hash or 6-digit
+    OTP code; creates the profile row idempotently and returns the first
+    session tokens."""
+    return auth_service.verify_email(
+        payload.email, payload.token, payload.token_hash
+    )
+
+
+@router.get("/account-verification", response_model=AccountVerificationOut)
+def account_verification(request: Request):
+    """READ-ONLY: is this account's email verified?
+
+    The mobile app calls this after the user clicks the confirmation link
+    (or enters the code) to confirm the account is verified before
+    continuing. The answer comes from the Supabase Auth user record
+    (email_confirmed_at), not from any table this API writes.
+
+    GUARD: this endpoint NEVER writes verification_status and never
+    touches KYC. verification_status below is the SuperAdmin KYC state
+    from customer_profiles, included READ-ONLY so the app can tell the
+    two apart; buying still needs verification_status == 'approved'.
+    """
+    claims = auth_service.resolve_claims(request.headers.get("Authorization"))
+    auth_user_id = claims.get("sub")
+    if not auth_user_id:
+        raise HTTPException(status_code=401, detail="Invalid login token.")
+    status = auth_service.account_verification_status(auth_user_id)
+    row = auth_service.profile_by_auth_user_id(auth_user_id)
+    return AccountVerificationOut(
+        email_verified=status["email_verified"],
+        email=status["email"],
+        verification_status=(row or {}).get("verification_status"),
+    )
 
 
 @router.post("/resend-verification")

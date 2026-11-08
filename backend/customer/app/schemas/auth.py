@@ -12,7 +12,7 @@ and the Supabase dashboard OAuth callback URLs must include the app scheme
 """
 from typing import Literal
 
-from pydantic import BaseModel, EmailStr, Field, field_validator
+from pydantic import BaseModel, EmailStr, Field, field_validator, model_validator
 
 
 class SignupIn(BaseModel):
@@ -85,10 +85,42 @@ class LoginOut(BaseModel):
 
 
 class VerifyEmailIn(BaseModel):
-    """POST /auth/verify-email body — 6-digit email OTP from signup."""
+    """POST /auth/verify-email body.
+
+    Link flow: token_hash from the confirmation-link URL (email is ignored
+    on this path — GoTrue resolves the user from the hash). OTP flow:
+    token is the 6-digit code from signup. Exactly one of the two is
+    required.
+    """
 
     email: EmailStr
-    token: str = Field(..., min_length=4, max_length=20)
+    token: str | None = Field(default=None, min_length=4, max_length=20)
+    token_hash: str | None = Field(default=None, min_length=10, max_length=512)
+
+    @model_validator(mode="after")
+    def _one_of_token_or_hash(self):
+        if not self.token and not self.token_hash:
+            raise ValueError(
+                "Provide the verification code or the link token."
+            )
+        return self
+
+
+class AccountVerificationOut(BaseModel):
+    """GET /auth/account-verification response.
+
+    email_verified = the Supabase Auth account email is confirmed (the
+    confirmation LINK was clicked, or the email OTP was verified). This is
+    ACCOUNT verification only.
+    verification_status = the SuperAdmin KYC state from customer_profiles
+    (pending / submitted / approved / rejected), READ-ONLY here. Buying
+    still needs verification_status == 'approved'; this endpoint never
+    changes it.
+    """
+
+    email_verified: bool
+    email: str | None = None
+    verification_status: str | None = None
 
 
 class VerifyEmailOut(BaseModel):

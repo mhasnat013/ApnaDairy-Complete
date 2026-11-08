@@ -1,10 +1,15 @@
-"""Signup / OTP flows against Supabase Auth (MOBILE project only).
+"""Signup / OTP / confirmation-link flows against Supabase Auth (MOBILE project only).
 
-- Email+password signup uses the REAL Supabase email-OTP flow by default
+- Email+password signup uses the REAL Supabase email flow by default
   (EMAIL_VERIFICATION_REQUIRED=true): the user is created unconfirmed,
-  Supabase sends the 6-digit confirmation email, and POST /auth/verify-email
+  Supabase sends the confirmation email, and POST /auth/verify-email
   completes verification and creates the customer_profiles row. No session
-  tokens are issued before verification.
+  tokens are issued before verification. The email carries a confirmation
+  LINK when the Supabase email template is link-based (the app opens the
+  link and passes its token_hash to /auth/verify-email) or the 6-digit code
+  when the template is OTP-based — both complete through the same endpoint.
+- GET /auth/account-verification is a READ-ONLY status check: it reports
+  whether the Supabase Auth email is confirmed. It never writes anything.
 - Phone OTP uses GoTrue's sign_in_with_otp / verify_otp (type "sms").
 - The WEB Supabase project is never touched here (auth lives in mobile).
 
@@ -55,14 +60,27 @@ def _email_verification_required() -> bool:
     return os.environ.get("EMAIL_VERIFICATION_REQUIRED", "true").strip().lower() != "false"
 
 
+def _email_redirect_to() -> str | None:
+    """Deep-link URL the Supabase confirmation email returns to, or None.
+
+    Set APP_EMAIL_REDIRECT_TO to the mobile app's auth callback deep link
+    (the same custom URL scheme used for Google sign-in). When unset,
+    Supabase uses the project's Site URL from the dashboard.
+    """
+    value = os.environ.get("APP_EMAIL_REDIRECT_TO", "").strip()
+    return value or None
+
+
 def signup(data: dict) -> dict:
     """Create the Auth user.
 
     EMAIL_VERIFICATION_REQUIRED=true (default): creates the user with
-    Supabase Auth's real email-OTP flow (NOT pre-confirmed). Supabase sends
-    the 6-digit confirmation email; the caller must complete
-    POST /auth/verify-email before any session tokens are issued. No
-    customer_profiles row is created yet (verify-email creates it).
+    Supabase Auth's real email flow (NOT pre-confirmed). Supabase sends
+    the confirmation email — a LINK when the Supabase email template is
+    link-based, the 6-digit code when it is OTP-based — and the caller
+    must complete POST /auth/verify-email before any session tokens are
+    issued. No customer_profiles row is created yet (verify-email
+    creates it).
 
     =false: legacy path — admin.create_user with email_confirm=True and the
     profile row created immediately (local dev without SMTP).
@@ -71,19 +89,23 @@ def signup(data: dict) -> dict:
     if not _email_verification_required():
         return _signup_preconfirmed(data)
 
+    options: dict = {
+        "data": {
+            "first_name": data["first_name"],
+            "last_name": data["last_name"],
+            "phone": data["phone"],
+            "role": data.get("role", "customer"),
+        }
+    }
+    redirect_to = _email_redirect_to()
+    if redirect_to:
+        options["email_redirect_to"] = redirect_to
     try:
         res = get_mobile_anon_client().auth.sign_up(
             {
                 "email": email,
                 "password": data["password"],
-                "options": {
-                    "data": {
-                        "first_name": data["first_name"],
-                        "last_name": data["last_name"],
-                        "phone": data["phone"],
-                        "role": data.get("role", "customer"),
-                    }
-                },
+                "options": options,
             }
         )
     except Exception as exc:
@@ -188,22 +210,40 @@ def _signup_preconfirmed(data: dict) -> dict:
     }
 
 
-def verify_email(email: str, token: str) -> dict:
-    """Verify the 6-digit email OTP sent at signup.
+def verify_email(
+    email: str, token: str | None = None, token_hash: str | None = None
+) -> dict:
+    """Verify the signup email — 6-digit OTP code OR confirmation-link token.
+
+    Link flow: the Supabase confirmation email carries a link; the app
+    opens it, extracts token_hash from the link URL, and calls this
+    endpoint with token_hash (email is ignored on the link path — GoTrue
+    resolves the user from the hash). OTP flow: unchanged, token is the
+    6-digit code sent at signup.
 
     On success the customer_profiles row is created IDEMPOTENTLY
     (id = auth user UUID) and the Supabase session tokens are returned —
-    this is the first moment the account can act. Wrong/expired code ->
-    422 with a readable message.
+    this is the first moment the account can act. Wrong/expired code or
+    link -> 422 with a readable message.
     """
-    try:
-        res = get_mobile_anon_client().auth.verify_otp(
-            {"email": email, "token": token, "type": "email"}
+    if not token_hash and not token:
+        raise HTTPException(
+            status_code=422,
+            detail="Provide the verification code or link token.",
         )
+    try:
+        if token_hash:
+            res = get_mobile_anon_client().auth.verify_otp(
+                {"token_hash": token_hash, "type": "email"}
+            )
+        else:
+            res = get_mobile_anon_client().auth.verify_otp(
+                {"email": email, "token": token, "type": "email"}
+            )
     except Exception as exc:
         raise HTTPException(
             status_code=422,
-            detail="The code is incorrect or has expired. Please request a new code.",
+            detail="The code or link is incorrect or has expired. Please request a new verification email.",
         ) from exc
 
     user = getattr(res, "user", None)
@@ -211,7 +251,7 @@ def verify_email(email: str, token: str) -> dict:
     if not user_id:
         raise HTTPException(
             status_code=422,
-            detail="The code is incorrect or has expired. Please request a new code.",
+            detail="The code or link is incorrect or has expired. Please request a new verification email.",
         )
     user_id = str(user_id)
 
@@ -259,15 +299,58 @@ def verify_email(email: str, token: str) -> dict:
 
 
 def resend_verification(email: str) -> dict:
-    """Re-send the signup confirmation email.
+    """Re-send the signup confirmation email (link or code, per template).
 
     Always returns 200 (never reveals whether the email is registered).
+    Supabase sends the email; the backend only asks GoTrue to send it,
+    with the app deep link when APP_EMAIL_REDIRECT_TO is configured.
     """
     try:
-        get_mobile_anon_client().auth.resend({"type": "signup", "email": email})
+        options: dict = {}
+        redirect_to = _email_redirect_to()
+        if redirect_to:
+            options["email_redirect_to"] = redirect_to
+        get_mobile_anon_client().auth.resend(
+            {"type": "signup", "email": email, "options": options}
+        )
     except Exception:
         pass  # noqa: BLE001 - no account enumeration, stay silent
     return {"sent": True}
+
+
+def account_verification_status(auth_user_id: str) -> dict:
+    """READ-ONLY account (email) verification status for an auth user.
+
+    Reads the Supabase Auth user record through the service-role Admin API
+    and reports whether the email is confirmed (email_confirmed_at set).
+    A confirmation LINK click and an email OTP both set it — the check
+    cannot tell which one was used, and it does not need to.
+
+    GUARD — this function NEVER writes anything. It does not read or write
+    customer_profiles.verification_status (SuperAdmin KYC) and never touches
+    customer_verifications. A verified email does NOT approve buying: the
+    checkout gate still requires verification_status == 'approved', which
+    only staff_service.verify_customer can set (staff key required).
+    """
+    try:
+        res = get_mobile_client().auth.admin.get_user_by_id(auth_user_id)
+    except Exception as exc:
+        raise HTTPException(
+            status_code=404, detail="Account not found."
+        ) from exc
+    user = getattr(res, "user", None)
+    if user is None:
+        raise HTTPException(status_code=404, detail="Account not found.")
+    if isinstance(user, dict):
+        confirmed_at = user.get("email_confirmed_at")
+        email = user.get("email")
+    else:
+        confirmed_at = getattr(user, "email_confirmed_at", None)
+        email = getattr(user, "email", None)
+    return {
+        "email_verified": confirmed_at is not None,
+        "email": email,
+    }
 
 
 def profile_by_auth_user_id(auth_user_id: str) -> dict | None:
@@ -360,11 +443,12 @@ def login(email: str, password: str) -> dict:
     except Exception as exc:  # noqa: BLE001
         message = str(exc).lower()
         if "not confirmed" in message or "email not confirmed" in message:
-            # Account exists but the email OTP was never verified — the app
-            # routes the user to the verify-email screen instead of failing.
+            # Account exists but the email was never verified — the app
+            # routes the user to the verification screen (open the link in
+            # the email, or enter the code) instead of failing.
             raise HTTPException(
                 status_code=403,
-                detail="Your email is not verified yet. Enter the code sent to your inbox.",
+                detail="Your email is not verified yet. Open the verification link sent to your inbox, or enter the code.",
             ) from exc
         raise HTTPException(
             status_code=401, detail="Invalid email or password."
