@@ -1,0 +1,27 @@
+# Auto-sync Aqsa's public apnadairy repo into a mirror branch in this repo.
+# Aqsa's updates land in the `aqsa-sync` branch only. Live branches
+# (main, apnadairy-mobile, apnadairy-customer) are never touched, so a
+# conflicting or broken update cannot reach production. Merge from
+# aqsa-sync by hand when wanted.
+name: Sync Aqsa repo
+on:
+  schedule:
+    - cron: '0 */2 * * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Mirror Aqsa main into aqsa-sync
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git remote add aqsa https://github.com/Aqsarehman230489/apnadairy.git
+          git fetch aqsa main
+          git checkout -B aqsa-sync aqsa/main
+          git push origin aqsa-sync --force
