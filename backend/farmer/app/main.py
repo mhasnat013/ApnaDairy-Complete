@@ -40,6 +40,7 @@ def create_app() -> FastAPI:
         allow_origins=[
             "https://apna-dairy-complete.vercel.app",
             "https://apnadairy-psi.vercel.app",
+            "https://apna-dairy-mobile-web.vercel.app",
             "http://localhost:5173",
             "http://localhost:8081",
         ],
