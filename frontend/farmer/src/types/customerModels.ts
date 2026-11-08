@@ -9,6 +9,29 @@ export interface ManagerOut {
   phone?: string | null;
 }
 
+// Sale-time IoT test result for one milk product, from the customer
+// API's ai_reading field (latest accepted milk_collections row for the
+// product's area manager + milk_type). All fields are null when there
+// is no accepted test yet. This is the AI result the web side shows
+// at sale time; freshness_category / ai_price on Product are expiry
+// math, not this test. Byproducts never carry a reading.
+export interface AiReading {
+  grade?: string | null; // premium | fresh | standard
+  model_quality?: string | null; // Good | Acceptable | Poor | Spoiled
+  freshness_score?: number | null; // 0-100
+  freshness_hours?: number | null;
+  spoilage_pct?: number | null;
+  adulteration_risk?: string | null; // low | medium | high
+  water_pct?: number | null; // chance of added water, 0-100
+  ai_price_per_l?: number | null; // AI-suggested price, Rs per litre
+  temperature_c?: number | null;
+  ph?: number | null;
+  ec_ms?: number | null;
+  tds_ppm?: number | null;
+  tested_at?: string | null;
+  device_serial?: string | null;
+}
+
 export interface Product {
   id?: string | null;
   name?: string | null;
@@ -29,6 +52,9 @@ export interface Product {
   freshness_days?: number | null;
   freshness_category?: string | null;
   ai_price?: number | null;
+  // Sale-time IoT test result; milk only, null for byproducts and
+  // for milk with no accepted test yet.
+  ai_reading?: AiReading | null;
   is_available?: boolean | null;
   description?: string | null;
   image_url?: string | null;

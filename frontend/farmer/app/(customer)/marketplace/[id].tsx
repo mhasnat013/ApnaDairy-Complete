@@ -1,6 +1,10 @@
 // app/customer/marketplace/[id].tsx
 // Product detail: category picture, price, AI price, freshness badge,
-// quantity stepper, Add to Cart, wishlist toggle.
+// quantity stepper, Add to Cart, wishlist toggle. Milk products also
+// show the full sale-time AI milk test result (grade, freshness score,
+// AI price per litre, temperature / pH / EC / TDS, tested time); a milk
+// product with no accepted test yet says so plainly. Byproducts show
+// no AI test section.
 // Data: GET /marketplace/products/{id}, POST /cart/items,
 // POST/DELETE /marketplace/wishlist/.
 import React, { useCallback, useEffect, useState } from 'react';
@@ -21,6 +25,7 @@ import { AppButton } from '../../../src/components/common/AppButton';
 import { colors } from '../../../src/theme/colors';
 import { font } from '../../../src/theme/theme';
 import { CategoryIcon } from '../../../src/components/marketplace/CategoryIcon';
+import { AiMilkReading } from '../../../src/components/customer/AiMilkReading';
 import { pictureForCategory } from '../../../src/components/marketplace/categoryPictures';
 
 const F = font.family;
@@ -275,6 +280,13 @@ export default function ProductDetailScreen(): React.JSX.Element {
           <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 14, color: colors.sage, marginTop: 6 }}>
             AI price: {formatRs(product.ai_price)}
           </Text>
+        ) : null}
+
+        {/* Sale-time AI milk test result, milk only. The Category A/B/C
+            badge above is a shelf-life band from expiry dates, not this
+            test; byproducts are never IoT-tested and show no section. */}
+        {product.category === 'milk' ? (
+          <AiMilkReading reading={product.ai_reading} variant="card" />
         ) : null}
 
         {/* Description */}

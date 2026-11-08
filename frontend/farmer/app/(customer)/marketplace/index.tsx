@@ -4,9 +4,12 @@
 // Each card shows the category picture (CategoryIcon fallback), name,
 // shop name + city, selling price, discount badge when present, the
 // freshness Category A/B/C badge, and the AI price alongside the
-// selling price. Milk cards show availability from listed_l via the
-// API's available_qty field; a milk product with 0 available stays
-// visible with an out-of-stock state, it is never hidden.
+// selling price. Milk cards also show the sale-time AI milk test line
+// (freshness score + grade, or "Not available yet" when the milk has
+// no accepted IoT test); byproducts show no AI test line. Milk cards
+// show availability from listed_l via the API's available_qty field;
+// a milk product with 0 available stays visible with an out-of-stock
+// state, it is never hidden.
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -25,6 +28,7 @@ import { colors } from '../../../src/theme/colors';
 import { font } from '../../../src/theme/theme';
 import { Ionicons } from '@expo/vector-icons';
 import { CategoryIcon } from '../../../src/components/marketplace/CategoryIcon';
+import { AiMilkReading } from '../../../src/components/customer/AiMilkReading';
 import { pictureForCategory } from '../../../src/components/marketplace/categoryPictures';
 import { FilterDrawer, type MarketplaceFilters } from '../../../src/components/marketplace/FilterDrawer';
 import { clearSession } from '../../../src/api/client';
@@ -152,6 +156,12 @@ function ProductCard({ item, onPress }: { item: Product; onPress: () => void }):
           <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 12, color: colors.sage, marginTop: 2 }}>
             AI price: {formatRs(item.ai_price)}
           </Text>
+        ) : null}
+        {/* Sale-time AI milk test, milk only: byproducts are never
+            IoT-tested and show no test line. The Category A/B/C badge
+            below is a shelf-life band from expiry dates, not this test. */}
+        {item.category === 'milk' ? (
+          <AiMilkReading reading={item.ai_reading} variant="line" />
         ) : null}
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>
           {item.freshness_category ? (
