@@ -136,15 +136,19 @@ export function statusLabel(status: string): string {
   return map[status] ?? status;
 }
 
-/** Chip color key for an order status. Early in-progress states (pending,
-accepted, preparing) are amber like the Stitch "Packed" pill; dispatched
-("With rider") stays blue; delivered is green; cancelled/rejected are red. */
-export function statusTone(status: string): 'warning' | 'info' | 'success' | 'danger' | 'muted' {
+/** Chip color key for an order status. Every status gets its own tone so the
+filter pills and order cards are never the same color: pending is amber,
+accepted is dark green on pale mint, preparing is near-black on pale beige,
+dispatched ("With rider") stays blue, delivered is green, cancelled/rejected
+are red. */
+export function statusTone(status: string): 'warning' | 'accepted' | 'preparing' | 'info' | 'success' | 'danger' | 'muted' {
   switch (status) {
     case 'pending':
-    case 'accepted':
-    case 'preparing':
       return 'warning';
+    case 'accepted':
+      return 'accepted';
+    case 'preparing':
+      return 'preparing';
     case 'dispatched':
       return 'info';
     case 'delivered':

@@ -6,6 +6,8 @@ import { statusLabel, statusTone } from '../../../src/services/customer/orderSer
 
 const TONE: Record<string, { bg: string; fg: string }> = {
   warning: { bg: colors.amberTint, fg: colors.amberDark },
+  accepted: { bg: colors.chatTint, fg: colors.forest },
+  preparing: { bg: colors.line, fg: colors.ink },
   info: { bg: '#dbe9f4', fg: '#1d5c8a' },
   success: { bg: '#dcefe3', fg: colors.success },
   danger: { bg: colors.dangerTint, fg: colors.danger },
