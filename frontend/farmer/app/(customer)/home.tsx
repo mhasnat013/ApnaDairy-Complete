@@ -2,14 +2,16 @@
 // Loads the real customer profile (authService.getMyProfile, via b2cClient)
 // and the personalized home feed (homeService.getHomeFeed): featured
 // products, value picks and nearby shops from area managers (web project).
-import React, { useCallback, useState } from 'react';
-import { View, Text, StyleSheet, ActivityIndicator, Pressable, Alert, ScrollView, Image } from 'react-native';
+import React, { useCallback, useEffect, useState } from 'react';
+import { View, Text, StyleSheet, Pressable, Alert, ScrollView, Image } from 'react-native';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
+import Animated, { useAnimatedStyle, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
 import { shouldRefetch } from '../../src/utils/focusCache';
 import { Screen } from '../../src/components/common/Screen';
 import { AppButton } from '../../src/components/common/AppButton';
 import { Card } from '../../src/components/common/Card';
+import { AnimatedPressable, enterFade } from '../../src/components/common/AnimatedPressable';
 import { Logo } from '../../src/components/common/Logo';
 import { CategoryIcon } from '../../src/components/marketplace/CategoryIcon';
 import { pictureForCategory } from '../../src/components/marketplace/categoryPictures';
@@ -56,7 +58,7 @@ function ProductRow({ item, onPress }: { item: Product; onPress: () => void }) {
   const outOfStock = isOutOfStock(item);
   const shopLine = [item.manager?.center_name, item.manager?.city].filter(Boolean).join(' • ');
   return (
-    <Pressable onPress={onPress} style={styles.productRow}>
+    <AnimatedPressable onPress={onPress} style={styles.productRow}>
       <View style={styles.productVisual}>
         {picture ? (
           <Image source={{ uri: picture }} style={styles.productImage} resizeMode="cover" />
@@ -95,13 +97,13 @@ function ProductRow({ item, onPress }: { item: Product; onPress: () => void }) {
           ) : null}
         </View>
       </View>
-    </Pressable>
+    </AnimatedPressable>
   );
 }
 
 function ManagerRow({ item, onPress }: { item: ManagerOut; onPress: () => void }) {
   return (
-    <Pressable onPress={onPress} style={styles.productRow}>
+    <AnimatedPressable onPress={onPress} style={styles.productRow}>
       <View style={styles.productFlex}>
         <Text style={styles.productName} numberOfLines={1}>
           {item.center_name ?? 'Shop'}
@@ -112,7 +114,34 @@ function ManagerRow({ item, onPress }: { item: ManagerOut; onPress: () => void }
           </Text>
         ) : null}
       </View>
-    </Pressable>
+    </AnimatedPressable>
+  );
+}
+
+// Loading skeleton in theme colors: haldi-soft (amberTint) blocks on the
+// cream page, pulsing while the profile + feed load. Same shapes as the
+// loaded content, so nothing jumps when data arrives.
+function HomeSkeleton() {
+  const opacity = useSharedValue(0.45);
+  useEffect(() => {
+    opacity.value = withRepeat(withTiming(1, { duration: 900 }), -1, true);
+  }, [opacity]);
+  const pulse = useAnimatedStyle(() => ({ opacity: opacity.value }));
+  return (
+    <View>
+      <Animated.View style={[styles.skeletonCard, pulse]} />
+      <Animated.View style={[styles.skeletonSearch, pulse]} />
+      <View style={styles.quickGrid}>
+        {[0, 1, 2, 3].map((i) => (
+          <Animated.View key={i} style={[styles.skeletonQuick, pulse]} />
+        ))}
+      </View>
+      <View style={styles.section}>
+        {[0, 1, 2].map((i) => (
+          <Animated.View key={i} style={[styles.skeletonRow, pulse]} />
+        ))}
+      </View>
+    </View>
   );
 }
 
@@ -187,9 +216,7 @@ export default function CustomerHomeScreen() {
         </View>
 
         {loading ? (
-          <View style={styles.center}>
-            <ActivityIndicator size="large" color={colors.forest} />
-          </View>
+          <HomeSkeleton />
         ) : error || !me ? (
           <Card style={styles.card}>
             <Text style={styles.error}>{error ?? 'Something went wrong.'}</Text>
@@ -208,21 +235,21 @@ export default function CustomerHomeScreen() {
               </Text>
             </Card>
 
-            <Pressable style={styles.searchBar} onPress={() => router.push('/(customer)/search')}>
+            <AnimatedPressable style={styles.searchBar} onPress={() => router.push('/(customer)/search')}>
               <Ionicons name="search-outline" size={20} color={colors.sage} />
               <Text style={styles.searchText}>Search products...</Text>
-            </Pressable>
+            </AnimatedPressable>
 
             <View style={styles.quickGrid}>
               {QUICK_LINKS.map((link) => (
-                <Pressable
+                <AnimatedPressable
                   key={link.label}
                   style={styles.quickItem}
                   onPress={() => router.push(link.route)}
                 >
                   <Ionicons name={link.icon as any} size={28} color={colors.forest} />
                   <Text style={styles.quickLabel}>{link.label}</Text>
-                </Pressable>
+                </AnimatedPressable>
               ))}
             </View>
 
@@ -230,7 +257,9 @@ export default function CustomerHomeScreen() {
               <View style={styles.section}>
                 <Text style={styles.sectionTitle}>Featured products</Text>
                 {feed.featured.map((p, i) => (
-                  <ProductRow key={String(p.id ?? i)} item={p} onPress={() => openProduct(p.id)} />
+                  <Animated.View key={String(p.id ?? i)} entering={enterFade.delay(i * 60)}>
+                    <ProductRow item={p} onPress={() => openProduct(p.id)} />
+                  </Animated.View>
                 ))}
               </View>
             ) : null}
@@ -239,7 +268,9 @@ export default function CustomerHomeScreen() {
               <View style={styles.section}>
                 <Text style={styles.sectionTitle}>Value picks</Text>
                 {feed.value_picks.map((p, i) => (
-                  <ProductRow key={String(p.id ?? i)} item={p} onPress={() => openProduct(p.id)} />
+                  <Animated.View key={String(p.id ?? i)} entering={enterFade.delay(120 + i * 60)}>
+                    <ProductRow item={p} onPress={() => openProduct(p.id)} />
+                  </Animated.View>
                 ))}
               </View>
             ) : null}
@@ -248,7 +279,9 @@ export default function CustomerHomeScreen() {
               <View style={styles.section}>
                 <Text style={styles.sectionTitle}>Nearby shops</Text>
                 {feed.nearby_managers.map((m, i) => (
-                  <ManagerRow key={String(m.id ?? i)} item={m} onPress={() => openCity(m.city)} />
+                  <Animated.View key={String(m.id ?? i)} entering={enterFade.delay(240 + i * 60)}>
+                    <ManagerRow item={m} onPress={() => openCity(m.city)} />
+                  </Animated.View>
                 ))}
               </View>
             ) : null}
@@ -268,7 +301,6 @@ const styles = StyleSheet.create({
   brand: { alignItems: 'center', marginTop: 8, marginBottom: 8 },
   brandName: { fontSize: 26, fontFamily: 'BricolageGrotesque_700Bold', color: colors.forest, marginTop: 8 },
   brandTag: { fontSize: 14, color: colors.sage, marginTop: 4 },
-  center: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: 60 },
   card: { marginTop: 12 },
   hello: { fontSize: 20, fontWeight: '700', color: colors.ink, marginBottom: 12 },
   row: { fontSize: 15, color: colors.ink, marginTop: 6 },
@@ -342,6 +374,10 @@ const styles = StyleSheet.create({
   categoryBadgeText: { fontSize: 11, color: colors.cream, fontFamily: 'BricolageGrotesque_700Bold' },
   outOfStockBadge: { backgroundColor: colors.dangerTint, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 3 },
   outOfStockText: { fontSize: 11, color: colors.danger, fontFamily: 'BricolageGrotesque_700Bold' },
+  skeletonCard: { backgroundColor: colors.amberTint, borderRadius: 16, height: 132, marginTop: 12 },
+  skeletonSearch: { backgroundColor: colors.amberTint, borderRadius: 999, height: 48, marginTop: 16 },
+  skeletonQuick: { flex: 1, minWidth: '45%', backgroundColor: colors.amberTint, borderRadius: 12, height: 86 },
+  skeletonRow: { backgroundColor: colors.amberTint, borderRadius: 16, height: 92, marginBottom: 10 },
   linkRow: { alignItems: 'center', marginTop: 24 },
   link: { color: colors.forest, fontWeight: '700', fontSize: 15 },
 });

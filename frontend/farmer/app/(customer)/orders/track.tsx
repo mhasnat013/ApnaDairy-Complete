@@ -14,6 +14,8 @@ import {
   type TimelineEvent,
 } from '../../../src/services/customer/orderService';
 import { clearSession } from '../../../src/api/client';
+import Animated from 'react-native-reanimated';
+import { enterFade } from '../../../src/components/common/AnimatedPressable';
 
 /** Fixed 5-stage journey. Order status vocabulary matches the DB CHECK constraint. */
 const JOURNEY = [
@@ -204,7 +206,7 @@ export default function TrackOrderScreen() {
             const done = stage >= 0 && i <= stage;
             const current = stage >= 0 && i === stage;
             return (
-              <View key={s.key} style={styles.journeyRow}>
+              <Animated.View key={s.key} entering={enterFade.delay(i * 60)} style={styles.journeyRow}>
                 <View style={styles.journeyRail}>
                   <View style={[styles.journeyDot, done && styles.journeyDotDone, current && styles.journeyDotCurrent]} />
                   {i < JOURNEY.length - 1 ? (
@@ -217,7 +219,7 @@ export default function TrackOrderScreen() {
                   </Text>
                   {current ? <Text style={styles.journeyNow}>Current stage</Text> : null}
                 </View>
-              </View>
+              </Animated.View>
             );
           })}
           {stage < 0 ? (
@@ -232,7 +234,7 @@ export default function TrackOrderScreen() {
               {(delivery.events ?? []).map((ev, i) => {
                 const dateLabel = timelineDateLabel(ev);
                 return (
-                  <View key={i} style={styles.timelineRow}>
+                  <Animated.View key={i} entering={enterFade.delay(i * 60)} style={styles.timelineRow}>
                     <View style={styles.dot} />
                     <View style={styles.flex}>
                       <Text style={styles.timelineMsg}>{timelineLabel(ev)}</Text>
@@ -240,7 +242,7 @@ export default function TrackOrderScreen() {
                         <Text style={styles.muted}>{dateLabel}</Text>
                       ) : null}
                     </View>
-                  </View>
+                  </Animated.View>
                 );
               })}
             </Card>

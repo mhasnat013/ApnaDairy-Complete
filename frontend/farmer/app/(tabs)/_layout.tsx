@@ -5,19 +5,35 @@
 // stay in Bricolage Grotesque semibold.
 import React from 'react';
 import { Tabs } from 'expo-router';
-import { ColorValue } from 'react-native';
+import { ColorValue, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import Animated, { FadeOut } from 'react-native-reanimated';
 import { colors } from '../../src/theme/colors';
 import { font } from '../../src/theme/theme';
+import { enterFade } from '../../src/components/common/AnimatedPressable';
 
 function makeIcon(iconName: string, iconNameOutline: string) {
   return function TabBarIcon({ color, focused }: { color: ColorValue; focused: boolean }) {
     return (
-      <Ionicons
-        name={focused ? (iconName as any) : (iconNameOutline as any)}
-        size={25}
-        color={color}
-      />
+      <View style={{ alignItems: 'center' }}>
+        <Ionicons
+          name={focused ? (iconName as any) : (iconNameOutline as any)}
+          size={25}
+          color={color}
+        />
+        {/* Active-tab indicator: a short forest bar under the icon. The slot
+            is always reserved so the tab bar never jumps; the bar itself
+            fades in on focus (Batch 1 preset) and out on blur. */}
+        <View style={{ height: 3, marginTop: 2, width: 20 }}>
+          {focused && (
+            <Animated.View
+              entering={enterFade}
+              exiting={FadeOut.duration(200)}
+              style={{ height: 3, width: 20, borderRadius: 2, backgroundColor: colors.forest }}
+            />
+          )}
+        </View>
+      </View>
     );
   };
 }

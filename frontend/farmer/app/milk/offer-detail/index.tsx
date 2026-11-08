@@ -11,6 +11,8 @@ import { Card } from '../../../src/components/common/Card';
 import { AppButton } from '../../../src/components/common/AppButton';
 import { StatusBadge } from '../../../src/components/common/StatusBadge';
 import { colors } from '../../../src/theme/colors';
+import Animated, { ZoomIn } from 'react-native-reanimated';
+import { enterFade } from '../../../src/components/common/AnimatedPressable';
 import {
   acceptSale,
   getSaleOffer,
@@ -289,9 +291,9 @@ export default function OfferDetailScreen() {
       </ScrollView>
 
       {/* Accept confirmation dialog */}
-      <Modal visible={showConfirm} transparent animationType="fade" onRequestClose={() => setShowConfirm(false)}>
-        <View style={styles.overlay}>
-          <View style={styles.dialog}>
+      <Modal visible={showConfirm} transparent animationType="none" onRequestClose={() => setShowConfirm(false)}>
+        <Animated.View entering={enterFade} style={styles.overlay}>
+          <Animated.View entering={ZoomIn.duration(250)} style={styles.dialog}>
             <Text style={styles.dialogTitle}>Accept the offer?</Text>
             <Text style={styles.dialogText}>
               Do you want to sell {offer.quantityL}L
@@ -303,14 +305,14 @@ export default function OfferDetailScreen() {
             <Pressable onPress={() => setShowConfirm(false)} style={styles.cancelBtn}>
               <Text style={styles.cancelText}>Back</Text>
             </Pressable>
-          </View>
-        </View>
+          </Animated.View>
+        </Animated.View>
       </Modal>
 
       {/* Decline dialog with reason chips */}
-      <Modal visible={showRefuse} transparent animationType="fade" onRequestClose={() => setShowRefuse(false)}>
-        <View style={styles.overlay}>
-          <View style={styles.dialog}>
+      <Modal visible={showRefuse} transparent animationType="none" onRequestClose={() => setShowRefuse(false)}>
+        <Animated.View entering={enterFade} style={styles.overlay}>
+          <Animated.View entering={ZoomIn.duration(250)} style={styles.dialog}>
             <Text style={styles.dialogTitle}>Reason for declining</Text>
             <View style={styles.chips}>
               {REFUSE_REASONS.map((r) => (
@@ -328,8 +330,8 @@ export default function OfferDetailScreen() {
             <Pressable onPress={() => setShowRefuse(false)} style={styles.cancelBtn}>
               <Text style={styles.cancelText}>Back</Text>
             </Pressable>
-          </View>
-        </View>
+          </Animated.View>
+        </Animated.View>
       </Modal>
     </Screen>
   );

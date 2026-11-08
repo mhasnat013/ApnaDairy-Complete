@@ -2,6 +2,8 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, Pressable, ActivityIndicator, Alert } from 'react-native';
 import { router } from 'expo-router';
+import Animated from 'react-native-reanimated';
+import { enterFade } from '../../../src/components/common/AnimatedPressable';
 import { Screen } from '../../../src/components/common/Screen';
 import { Card } from '../../../src/components/common/Card';
 import { AppButton } from '../../../src/components/common/AppButton';
@@ -124,77 +126,83 @@ export default function CheckoutScreen() {
           </Card>
         ) : null}
 
-        <Text style={styles.sectionTitle}>Delivery address</Text>
-        {addresses.length === 0 ? (
-          <Card>
-            <Text style={styles.muted}>No saved addresses. Add one from Profile first.</Text>
-          </Card>
-        ) : (
-          addresses.map((a) => {
-            const active = a.id === selectedAddress;
+        <Animated.View entering={enterFade}>
+          <Text style={styles.sectionTitle}>Delivery address</Text>
+          {addresses.length === 0 ? (
+            <Card>
+              <Text style={styles.muted}>No saved addresses. Add one from Profile first.</Text>
+            </Card>
+          ) : (
+            addresses.map((a) => {
+              const active = a.id === selectedAddress;
+              return (
+                <Pressable key={a.id} onPress={() => setSelectedAddress(a.id)}>
+                  <Card style={[styles.addrCard, active && styles.addrActive]}>
+                    <View style={styles.row}>
+                      <View style={[styles.radio, active && styles.radioActive]}>
+                        {active ? <View style={styles.radioDot} /> : null}
+                      </View>
+                      <View style={styles.flex}>
+                        <Text style={styles.addrLabel}>
+                          {a.label}
+                          {a.is_default ? ' (Default)' : ''}
+                        </Text>
+                        <Text style={styles.addrText}>
+                          {a.recipient_name} — {a.phone}
+                        </Text>
+                        <Text style={styles.addrText}>
+                          {a.address_line}, {a.city}
+                        </Text>
+                      </View>
+                    </View>
+                  </Card>
+                </Pressable>
+              );
+            })
+          )}
+        </Animated.View>
+
+        <Animated.View entering={enterFade.delay(80)}>
+          <Text style={styles.sectionTitle}>Payment method</Text>
+          {PAYMENT_OPTIONS.map((opt) => {
+            const active = payment === opt.value;
             return (
-              <Pressable key={a.id} onPress={() => setSelectedAddress(a.id)}>
+              <Pressable key={opt.value} onPress={() => setPayment(opt.value)}>
                 <Card style={[styles.addrCard, active && styles.addrActive]}>
                   <View style={styles.row}>
                     <View style={[styles.radio, active && styles.radioActive]}>
                       {active ? <View style={styles.radioDot} /> : null}
                     </View>
                     <View style={styles.flex}>
-                      <Text style={styles.addrLabel}>
-                        {a.label}
-                        {a.is_default ? ' (Default)' : ''}
-                      </Text>
-                      <Text style={styles.addrText}>
-                        {a.recipient_name} — {a.phone}
-                      </Text>
-                      <Text style={styles.addrText}>
-                        {a.address_line}, {a.city}
-                      </Text>
+                      <Text style={styles.addrLabel}>{opt.label}</Text>
+                      <Text style={styles.muted}>{opt.hint}</Text>
                     </View>
                   </View>
                 </Card>
               </Pressable>
             );
-          })
-        )}
+          })}
+        </Animated.View>
 
-        <Text style={styles.sectionTitle}>Payment method</Text>
-        {PAYMENT_OPTIONS.map((opt) => {
-          const active = payment === opt.value;
-          return (
-            <Pressable key={opt.value} onPress={() => setPayment(opt.value)}>
-              <Card style={[styles.addrCard, active && styles.addrActive]}>
-                <View style={styles.row}>
-                  <View style={[styles.radio, active && styles.radioActive]}>
-                    {active ? <View style={styles.radioDot} /> : null}
-                  </View>
-                  <View style={styles.flex}>
-                    <Text style={styles.addrLabel}>{opt.label}</Text>
-                    <Text style={styles.muted}>{opt.hint}</Text>
-                  </View>
-                </View>
-              </Card>
-            </Pressable>
-          );
-        })}
-
-        <Text style={styles.sectionTitle}>Order summary</Text>
-        <Card>
-          {(cart?.items ?? []).map((it, i) => (
-            <View key={i} style={styles.lineRow}>
-              <Text style={styles.lineName}>
-                {it.product_name} × {it.quantity}
-              </Text>
-              <Text style={styles.lineAmount}>Rs {it.line_total.toFixed(2)}</Text>
+        <Animated.View entering={enterFade.delay(160)}>
+          <Text style={styles.sectionTitle}>Order summary</Text>
+          <Card>
+            {(cart?.items ?? []).map((it, i) => (
+              <View key={i} style={styles.lineRow}>
+                <Text style={styles.lineName}>
+                  {it.product_name} × {it.quantity}
+                </Text>
+                <Text style={styles.lineAmount}>Rs {it.line_total.toFixed(2)}</Text>
+              </View>
+            ))}
+            <View style={styles.divider} />
+            <View style={styles.lineRow}>
+              <Text style={styles.totalLabel}>Total (server-calculated)</Text>
+              <Text style={styles.totalAmount}>Rs {(cart?.total_amount ?? 0).toFixed(2)}</Text>
             </View>
-          ))}
-          <View style={styles.divider} />
-          <View style={styles.lineRow}>
-            <Text style={styles.totalLabel}>Total (server-calculated)</Text>
-            <Text style={styles.totalAmount}>Rs {(cart?.total_amount ?? 0).toFixed(2)}</Text>
-          </View>
-          <Text style={styles.muted}>Prices are calculated by the server — never edited on device.</Text>
-        </Card>
+            <Text style={styles.muted}>Prices are calculated by the server — never edited on device.</Text>
+          </Card>
+        </Animated.View>
 
         <View style={styles.cta}>
           <AppButton

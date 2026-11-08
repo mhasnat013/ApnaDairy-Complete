@@ -17,6 +17,8 @@ import {
 } from '../../../../src/services/customer/orderService';
 import { clearSession } from '../../../../src/api/client';
 import type { Order } from '../../../../src/types/customerModels';
+import Animated from 'react-native-reanimated';
+import { enterFade } from '../../../../src/components/common/AnimatedPressable';
 
 
 // 401 after the client's silent token-refresh retry means the session is
@@ -184,13 +186,13 @@ export default function OrderDetailScreen() {
                 const label = timelineLabel(ev) || statusLabel(order.status);
                 const dateLabel = timelineDateLabel(ev);
                 return (
-                  <View key={i} style={styles.timelineRow}>
+                  <Animated.View key={i} entering={enterFade.delay(i * 60)} style={styles.timelineRow}>
                     <View style={styles.dot} />
                     <View style={styles.flex}>
                       <Text style={styles.timelineMsg}>{label}</Text>
                       {dateLabel ? <Text style={styles.muted}>{dateLabel}</Text> : null}
                     </View>
-                  </View>
+                  </Animated.View>
                 );
               })}
             </Card>

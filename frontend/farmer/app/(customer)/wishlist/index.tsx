@@ -167,7 +167,7 @@ export default function WishlistScreen() {
           renderItem={renderItem}
           contentContainerStyle={styles.list}
           refreshControl={
-            <RefreshControl refreshing={refreshing} onRefresh={() => { shouldRefetch('wishlist', true); load(true); }} colors={[colors.forest]} />
+            <RefreshControl refreshing={refreshing} onRefresh={() => { shouldRefetch('wishlist', true); load(true); }} tintColor={colors.amber} colors={[colors.amber]} />
           }
           ListEmptyComponent={
             <View style={styles.center}>

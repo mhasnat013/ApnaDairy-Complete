@@ -159,7 +159,7 @@ export default function FarmerHomeScreen(): React.JSX.Element {
       style={styles.page}
       contentContainerStyle={styles.content}
       refreshControl={
-        <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.forest} />
+        <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.amber} colors={[colors.amber]} />
       }
     >
       {/* Error banner with retry */}

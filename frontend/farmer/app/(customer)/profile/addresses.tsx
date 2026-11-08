@@ -6,6 +6,8 @@ import { Screen } from '../../../src/components/common/Screen';
 import { Card } from '../../../src/components/common/Card';
 import { AppButton } from '../../../src/components/common/AppButton';
 import { colors } from '../../../src/theme/colors';
+import Animated from 'react-native-reanimated';
+import { enterFade, enterSlideUp } from '../../../src/components/common/AnimatedPressable';
 import {
   listAddresses, createAddress, updateAddress, deleteAddress, setDefaultAddress,
   type Address, type AddressForm,
@@ -131,9 +133,9 @@ export default function AddressesScreen() {
         </ScrollView>
       )}
 
-      <Modal visible={modalVisible} animationType="slide" transparent>
-        <View style={styles.overlay}>
-          <View style={styles.sheet}>
+      <Modal visible={modalVisible} animationType="none" transparent>
+        <Animated.View entering={enterFade} style={styles.overlay}>
+          <Animated.View entering={enterSlideUp} style={styles.sheet}>
             <Text style={styles.sheetTitle}>{editing ? 'Edit address' : 'New address'}</Text>
             {(['label', 'recipient_name', 'phone', 'address_line', 'city'] as const).map((k) => (
               <TextInput
@@ -158,8 +160,8 @@ export default function AddressesScreen() {
             <Pressable style={styles.cancel} onPress={() => setModalVisible(false)}>
               <Text style={styles.cancelText}>Cancel</Text>
             </Pressable>
-          </View>
-        </View>
+          </Animated.View>
+        </Animated.View>
       </Modal>
     </Screen>
   );

@@ -133,7 +133,7 @@ export default function OrdersScreen() {
           keyExtractor={(o) => o.id}
           renderItem={renderItem}
           contentContainerStyle={styles.list}
-          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
+          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.amber} colors={[colors.amber]} />}
           ListEmptyComponent={
             <View style={styles.center}>
               <Text style={styles.muted}>No orders yet.</Text>

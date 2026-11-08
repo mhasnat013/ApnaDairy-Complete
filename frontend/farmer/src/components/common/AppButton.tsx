@@ -1,7 +1,8 @@
 // Pill button: forest primary, amber (selected role), outline, danger.
 import React from 'react';
-import { Pressable, Text, StyleSheet, ActivityIndicator } from 'react-native';
+import { Text, StyleSheet, ActivityIndicator } from 'react-native';
 import { colors } from '../../theme/colors';
+import { AnimatedPressable } from './AnimatedPressable';
 
 interface Props {
   label: string;
@@ -22,7 +23,7 @@ export function AppButton({ label, onPress, variant = 'primary', loading, disabl
     : variant === 'yellow' ? colors.forestDeep
     : colors.forest;
   return (
-    <Pressable
+    <AnimatedPressable
       onPress={onPress}
       disabled={isDisabled}
       style={[styles.base, styles[variant], isDisabled && styles.dim]}
@@ -30,7 +31,7 @@ export function AppButton({ label, onPress, variant = 'primary', loading, disabl
       {loading ? <ActivityIndicator color={spinnerColor} /> : (
         <Text style={[styles.text, styles[`${variant}Text` as const]]}>{text}</Text>
       )}
-    </Pressable>
+    </AnimatedPressable>
   );
 }
 

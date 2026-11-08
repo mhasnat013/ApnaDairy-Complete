@@ -27,6 +27,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { CategoryIcon } from '../../../src/components/marketplace/CategoryIcon';
 import { pictureForCategory } from '../../../src/components/marketplace/categoryPictures';
 import { FilterDrawer, type MarketplaceFilters } from '../../../src/components/marketplace/FilterDrawer';
+import { AnimatedPressable } from '../../../src/components/common/AnimatedPressable';
 import { clearSession } from '../../../src/api/client';
 
 const F = font.family;
@@ -108,7 +109,7 @@ function ProductCard({ item, onPress }: { item: Product; onPress: () => void }):
   const outOfStock = isOutOfStock(item);
   const shopLine = [item.manager?.center_name, item.manager?.city].filter(Boolean).join(' • ');
   return (
-    <TouchableOpacity
+    <AnimatedPressable
       onPress={onPress}
       style={{
         flex: 1, backgroundColor: colors.ivory, borderRadius: 20, padding: 10,
@@ -170,7 +171,7 @@ function ProductCard({ item, onPress }: { item: Product; onPress: () => void }):
           ) : null}
         </View>
       </View>
-    </TouchableOpacity>
+    </AnimatedPressable>
   );
 }
 
@@ -356,7 +357,7 @@ export default function MarketplaceScreen(): React.JSX.Element {
           data={items}
           keyExtractor={(item, i) => String(item.id ?? i)}
           contentContainerStyle={{ padding: 16, paddingTop: 4, paddingBottom: 32 }}
-          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.forest} />}
+          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.amber} colors={[colors.amber]} />}
           renderItem={({ item }) => <ProductCard item={item} onPress={() => openProduct(item.id)} />}
           ListEmptyComponent={
             <View style={{ alignItems: 'center', marginTop: 48 }}>

@@ -2,7 +2,7 @@
 // Cart tab: items list with quantity steppers, totals, clear cart,
 // and "Proceed to Checkout" (routes to checkout flow when built).
 // Data: GET /cart/, PUT /cart/items/{id}, DELETE /cart/items/{id}.
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
@@ -12,8 +12,10 @@ import {
   View,
 } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
+import Animated from 'react-native-reanimated';
+import { AnimatedPressable, enterSlideUp } from '../../../src/components/common/AnimatedPressable';
 import { clearSession } from '../../../src/api/client';
-import { getCart, updateCartItem, removeCartItem, clearCart } from '../../../src/services/customer/cartService';
+import { getCart, updateCartItem, removeCartItem, clearCart, addToCart } from '../../../src/services/customer/cartService';
 import type { Cart, CartItem } from '../../../src/types/customerModels';
 import { AppButton } from '../../../src/components/common/AppButton';
 import { colors } from '../../../src/theme/colors';
@@ -29,7 +31,7 @@ function QtyStepper({ qty, onChange, small }: { qty: number; onChange: (q: numbe
   const size = small ? 36 : 44;
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-      <TouchableOpacity
+      <AnimatedPressable
         onPress={() => onChange(qty - 1)}
         accessibilityLabel="Decrease quantity"
         style={{
@@ -38,11 +40,11 @@ function QtyStepper({ qty, onChange, small }: { qty: number; onChange: (q: numbe
         }}
       >
         <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 18, color: colors.forest }}>−</Text>
-      </TouchableOpacity>
+      </AnimatedPressable>
       <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 16, color: colors.ink, marginHorizontal: 12, minWidth: 24, textAlign: 'center' }}>
         {qty}
       </Text>
-      <TouchableOpacity
+      <AnimatedPressable
         onPress={() => onChange(qty + 1)}
         accessibilityLabel="Increase quantity"
         style={{
@@ -51,7 +53,7 @@ function QtyStepper({ qty, onChange, small }: { qty: number; onChange: (q: numbe
         }}
       >
         <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 18, color: colors.cream }}>+</Text>
-      </TouchableOpacity>
+      </AnimatedPressable>
     </View>
   );
 }
@@ -70,6 +72,14 @@ export default function CartScreen(): React.JSX.Element {
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
+  // Last item removed via stepper-to-0, for the undo snackbar.
+  const [removed, setRemoved] = useState<{ productId: string; name: string; qty: number } | null>(null);
+  const dismissTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // Auto-dismiss the undo snackbar; timer cleared on unmount.
+  useEffect(() => () => {
+    if (dismissTimer.current) clearTimeout(dismissTimer.current);
+  }, []);
 
   const load = useCallback(async () => {
     try {
@@ -98,11 +108,32 @@ export default function CartScreen(): React.JSX.Element {
     setRefreshing(false);
   }, [load]);
 
+  const showRemoved = useCallback((item: CartItem) => {
+    if (dismissTimer.current) clearTimeout(dismissTimer.current);
+    setRemoved({ productId: item.product_id, name: item.product_name, qty: item.quantity });
+    dismissTimer.current = setTimeout(() => setRemoved(null), 4000);
+  }, []);
+
+  const undoRemove = useCallback(async () => {
+    if (!removed) return;
+    const back = removed;
+    if (dismissTimer.current) { clearTimeout(dismissTimer.current); dismissTimer.current = null; }
+    setRemoved(null);
+    try {
+      await addToCart(back.productId, back.qty);
+      await load();
+    } catch (e) {
+      if (isUnauthorized(e)) { void clearSession(); router.replace('/(auth)/login'); return; }
+      setError(e instanceof Error ? e.message : 'The item could not be restored.');
+    }
+  }, [removed, load]);
+
   const changeQty = useCallback(async (item: CartItem, qty: number) => {
     setBusyId(item.id);
     try {
       if (qty <= 0) {
         await removeCartItem(item.id);
+        showRemoved(item);
       } else {
         await updateCartItem(item.id, qty);
       }
@@ -113,9 +144,10 @@ export default function CartScreen(): React.JSX.Element {
     } finally {
       setBusyId(null);
     }
-  }, [load]);
+  }, [load, showRemoved]);
 
   const handleClear = useCallback(async () => {
+    setRemoved(null);
     try {
       await clearCart();
       await load();
@@ -182,7 +214,7 @@ export default function CartScreen(): React.JSX.Element {
             data={cart?.items ?? []}
             keyExtractor={(item) => item.id}
             contentContainerStyle={{ padding: 16, paddingTop: 8, paddingBottom: 16 }}
-            refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.forest} />}
+            refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.amber} colors={[colors.amber]} />}
             renderItem={({ item }) => (
               <View
                 style={{
@@ -211,12 +243,33 @@ export default function CartScreen(): React.JSX.Element {
           />
 
           {/* Totals + checkout */}
-          <View
-            style={{
-              backgroundColor: colors.ivory, borderTopLeftRadius: 24, borderTopRightRadius: 24,
-              padding: 20, paddingBottom: 28,
-            }}
-          >
+          <View style={{ position: 'relative' }}>
+            {removed ? (
+              <Animated.View
+                entering={enterSlideUp}
+                style={{
+                  position: 'absolute', left: 16, right: 16, bottom: '100%', marginBottom: 12,
+                  backgroundColor: colors.ink, borderRadius: 14, paddingVertical: 12, paddingHorizontal: 16,
+                  flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
+                }}
+              >
+                <Text
+                  style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 14, color: colors.ivory, flex: 1 }}
+                  numberOfLines={1}
+                >
+                  {removed.name} removed
+                </Text>
+                <TouchableOpacity onPress={undoRemove} style={{ marginLeft: 12, minHeight: 32, justifyContent: 'center' }}>
+                  <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 14, color: colors.amber }}>Undo</Text>
+                </TouchableOpacity>
+              </Animated.View>
+            ) : null}
+            <View
+              style={{
+                backgroundColor: colors.ivory, borderTopLeftRadius: 24, borderTopRightRadius: 24,
+                padding: 20, paddingBottom: 28,
+              }}
+            >
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 6 }}>
               <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 14, color: colors.sage }}>Subtotal</Text>
               <Text style={{ fontFamily: 'BricolageGrotesque_600SemiBold', fontSize: 14, color: colors.ink }}>
@@ -230,6 +283,7 @@ export default function CartScreen(): React.JSX.Element {
               </Text>
             </View>
             <AppButton label="Proceed to checkout" onPress={goCheckout} />
+            </View>
           </View>
         </View>
       )}

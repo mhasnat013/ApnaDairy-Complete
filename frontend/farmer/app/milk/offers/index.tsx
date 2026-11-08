@@ -92,7 +92,7 @@ export default function OffersScreen() {
     <Screen title="My offers" subtitle="All your offers in one place">
       <ScrollView
         showsVerticalScrollIndicator={false}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.forest} />}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.amber} colors={[colors.amber]} />}
       >
         {sales.length === 0 ? (
           <Card>

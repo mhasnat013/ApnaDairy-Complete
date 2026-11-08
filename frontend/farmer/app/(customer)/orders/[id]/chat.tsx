@@ -22,6 +22,8 @@ import {
 } from '../../../../src/services/customer/riderService';
 import { clearSession } from '../../../../src/api/client';
 import { trackOrder } from '../../../../src/services/customer/orderService';
+import Animated from 'react-native-reanimated';
+import { enterSlideUp } from '../../../../src/components/common/AnimatedPressable';
 
 
 // 401 after the client's silent token-refresh retry means the session is
@@ -101,7 +103,7 @@ export default function RiderChatScreen() {
   const renderItem = ({ item }: { item: RiderMessage }) => {
     const mine = item.from === 'customer';
     return (
-      <View style={[styles.bubbleRow, mine ? styles.mineRow : styles.theirsRow]}>
+      <Animated.View entering={enterSlideUp} style={[styles.bubbleRow, mine ? styles.mineRow : styles.theirsRow]}>
         <View style={[styles.bubble, mine ? styles.mine : styles.theirs]}>
           <Text style={[styles.msgText, mine ? styles.mineText : styles.theirsText]}>
             {item.text}
@@ -112,7 +114,7 @@ export default function RiderChatScreen() {
             </Text>
           ) : null}
         </View>
-      </View>
+      </Animated.View>
     );
   };
 

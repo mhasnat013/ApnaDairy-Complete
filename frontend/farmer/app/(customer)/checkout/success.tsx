@@ -6,6 +6,9 @@ import { Screen } from '../../../src/components/common/Screen';
 import { Card } from '../../../src/components/common/Card';
 import { AppButton } from '../../../src/components/common/AppButton';
 import { colors } from '../../../src/theme/colors';
+import Animated, { ZoomIn } from 'react-native-reanimated';
+import { Ionicons } from '@expo/vector-icons';
+import { enterFade } from '../../../src/components/common/AnimatedPressable';
 
 export default function CheckoutSuccessScreen() {
   const params = useLocalSearchParams<{ orderId?: string; count?: string; total?: string }>();
@@ -21,6 +24,11 @@ export default function CheckoutSuccessScreen() {
     <Screen title="Order placed">
       <View style={styles.wrap}>
         <Card style={styles.card}>
+          <Animated.View entering={ZoomIn.duration(300)} style={styles.badge}>
+            <Animated.View entering={enterFade.delay(100)}>
+              <Ionicons name="checkmark" size={36} color={colors.success} />
+            </Animated.View>
+          </Animated.View>
           <Text style={styles.heading}>Thank you! Order received.</Text>
           <Text style={styles.body}>
             {hasSummary
@@ -61,6 +69,7 @@ export default function CheckoutSuccessScreen() {
 const styles = StyleSheet.create({
   wrap: { flex: 1, justifyContent: 'center' },
   card: { alignItems: 'center', paddingVertical: 28 },
+  badge: { width: 88, height: 88, borderRadius: 44, backgroundColor: colors.successTint, alignItems: 'center', justifyContent: 'center', marginBottom: 16 },
   heading: {
     fontSize: 22, color: colors.forest,
     fontFamily: 'BricolageGrotesque_700Bold', marginBottom: 10, textAlign: 'center' },

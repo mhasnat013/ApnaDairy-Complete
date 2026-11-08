@@ -6,6 +6,8 @@ import { Screen } from '../../../src/components/common/Screen';
 import { Card } from '../../../src/components/common/Card';
 import { AppButton } from '../../../src/components/common/AppButton';
 import { colors } from '../../../src/theme/colors';
+import Animated from 'react-native-reanimated';
+import { enterFade, enterSlideUp } from '../../../src/components/common/AnimatedPressable';
 import {
   listComplaints, createComplaint,
   type Complaint, type ComplaintCategory,
@@ -120,9 +122,9 @@ export default function ComplaintsScreen() {
         </ScrollView>
       )}
 
-      <Modal visible={modalVisible} animationType="slide" transparent>
-        <View style={styles.overlay}>
-          <View style={styles.sheet}>
+      <Modal visible={modalVisible} animationType="none" transparent>
+        <Animated.View entering={enterFade} style={styles.overlay}>
+          <Animated.View entering={enterSlideUp} style={styles.sheet}>
             <Text style={styles.sheetTitle}>New complaint</Text>
             <Text style={styles.label}>Category</Text>
             <View style={styles.chips}>
@@ -150,8 +152,8 @@ export default function ComplaintsScreen() {
             <Pressable style={styles.cancel} onPress={() => setModalVisible(false)}>
               <Text style={styles.cancelText}>Cancel</Text>
             </Pressable>
-          </View>
-        </View>
+          </Animated.View>
+        </Animated.View>
       </Modal>
     </Screen>
   );

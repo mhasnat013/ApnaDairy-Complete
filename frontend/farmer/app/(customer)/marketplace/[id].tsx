@@ -22,6 +22,8 @@ import { colors } from '../../../src/theme/colors';
 import { font } from '../../../src/theme/theme';
 import { CategoryIcon } from '../../../src/components/marketplace/CategoryIcon';
 import { pictureForCategory } from '../../../src/components/marketplace/categoryPictures';
+import Animated from 'react-native-reanimated';
+import { AnimatedPressable, enterFade } from '../../../src/components/common/AnimatedPressable';
 
 const F = font.family;
 
@@ -72,7 +74,7 @@ function categoryBadgeBg(category: string | null | undefined): string {
 function Stepper({ qty, onChange }: { qty: number; onChange: (q: number) => void }): React.JSX.Element {
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-      <TouchableOpacity
+      <AnimatedPressable
         onPress={() => onChange(Math.max(1, qty - 1))}
         accessibilityLabel="Decrease quantity"
         style={{
@@ -81,11 +83,11 @@ function Stepper({ qty, onChange }: { qty: number; onChange: (q: number) => void
         }}
       >
         <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 22, color: colors.forest }}>−</Text>
-      </TouchableOpacity>
+      </AnimatedPressable>
       <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 20, color: colors.ink, marginHorizontal: 18, minWidth: 32, textAlign: 'center' }}>
         {qty}
       </Text>
-      <TouchableOpacity
+      <AnimatedPressable
         onPress={() => onChange(Math.min(99, qty + 1))}
         accessibilityLabel="Increase quantity"
         style={{
@@ -94,7 +96,7 @@ function Stepper({ qty, onChange }: { qty: number; onChange: (q: number) => void
         }}
       >
         <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 22, color: colors.cream }}>+</Text>
-      </TouchableOpacity>
+      </AnimatedPressable>
     </View>
   );
 }
@@ -239,11 +241,11 @@ export default function ProductDetailScreen(): React.JSX.Element {
             </Text>
           </View>
           {product.freshness_category ? (
-            <View style={{ backgroundColor: categoryBadgeBg(product.freshness_category), borderRadius: 999, paddingHorizontal: 14, paddingVertical: 6 }}>
+            <Animated.View entering={enterFade} style={{ backgroundColor: categoryBadgeBg(product.freshness_category), borderRadius: 999, paddingHorizontal: 14, paddingVertical: 6 }}>
               <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 12, color: colors.cream }}>
                 Category {product.freshness_category}
               </Text>
-            </View>
+            </Animated.View>
           ) : null}
         </View>
 

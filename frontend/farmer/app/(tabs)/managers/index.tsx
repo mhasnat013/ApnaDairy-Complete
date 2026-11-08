@@ -196,7 +196,7 @@ export default function ManagersScreen() {
   const renderLinked = (req: ManagerRequest) => (
     <ScrollView
       showsVerticalScrollIndicator={false}
-      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => load(true)} colors={[colors.forest]} />}
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => load(true)} tintColor={colors.amber} colors={[colors.amber]} />}
     >
       <Card>
         <View style={styles.rowBetween}>
@@ -227,7 +227,7 @@ export default function ManagersScreen() {
   const renderPending = (req: ManagerRequest) => (
     <ScrollView
       showsVerticalScrollIndicator={false}
-      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => load(true)} colors={[colors.forest]} />}
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => load(true)} tintColor={colors.amber} colors={[colors.amber]} />}
     >
       <Card>
         <View style={styles.rowBetween}>
@@ -332,7 +332,7 @@ export default function ManagersScreen() {
     return (
       <ScrollView
         showsVerticalScrollIndicator={false}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => load(true)} colors={[colors.forest]} />}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => load(true)} tintColor={colors.amber} colors={[colors.amber]} />}
         contentContainerStyle={styles.list}
       >
         {content}

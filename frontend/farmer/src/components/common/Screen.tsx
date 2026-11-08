@@ -1,7 +1,9 @@
 // Screen wrapper: cream background, safe area, optional header.
 import React from 'react';
 import { SafeAreaView, View, Text, StyleSheet } from 'react-native';
+import Animated from 'react-native-reanimated';
 import { colors } from '../../theme/colors';
+import { enterFade } from './AnimatedPressable';
 
 interface Props {
   title?: string;
@@ -17,19 +19,22 @@ export function Screen({ title, subtitle, children }: Props) {
   const subtitleText = typeof subtitle === 'string' && subtitle ? subtitle : undefined;
   return (
     <SafeAreaView style={styles.safe}>
-      {titleText ? (
-        <View style={styles.header}>
-          <Text style={styles.title}>{titleText}</Text>
-          {subtitleText ? <Text style={styles.subtitle}>{subtitleText}</Text> : null}
-        </View>
-      ) : null}
-      <View style={styles.body}>{children}</View>
+      <Animated.View entering={enterFade} style={styles.fill}>
+        {titleText ? (
+          <View style={styles.header}>
+            <Text style={styles.title}>{titleText}</Text>
+            {subtitleText ? <Text style={styles.subtitle}>{subtitleText}</Text> : null}
+          </View>
+        ) : null}
+        <View style={styles.body}>{children}</View>
+      </Animated.View>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.cream },
+  fill: { flex: 1 },
   header: { paddingHorizontal: 20, paddingTop: 12, paddingBottom: 8 },
   title: { fontSize: 24, color: colors.ink, fontFamily: 'BricolageGrotesque_700Bold' },
   subtitle: { fontSize: 14, color: colors.sage, marginTop: 4 },
