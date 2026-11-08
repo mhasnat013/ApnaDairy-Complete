@@ -69,9 +69,23 @@ class OtpVerifyOut(BaseModel):
 
 
 class LoginIn(BaseModel):
-    """POST /auth/login request."""
+    """POST /auth/login request.
 
-    email: EmailStr
+    Email is a plain string, not EmailStr: Supabase already validated
+    the address at signup and the backend only looks the user up by
+    it. EmailStr rejects reserved domains such as .test, which the
+    seeded test accounts use.
+    """
+
+    email: str = Field(..., min_length=3, max_length=254)
+
+    @field_validator("email")
+    @classmethod
+    def _email_looks_plausible(cls, value: str) -> str:
+        value = value.strip().lower()
+        if "@" not in value or "." not in value.split("@")[-1]:
+            raise ValueError("Invalid email address.")
+        return value
     password: str = Field(min_length=1)
 
 
