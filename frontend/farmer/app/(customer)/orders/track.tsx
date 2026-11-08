@@ -67,6 +67,7 @@ export default function TrackOrderScreen() {
   const oid = Array.isArray(orderId) ? orderId[0] : orderId;
   const [delivery, setDelivery] = useState<Delivery | null>(null);
   const [orderStatus, setOrderStatus] = useState<string>('');
+  const [orderNumber, setOrderNumber] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -87,6 +88,7 @@ export default function TrackOrderScreen() {
       ]);
       setDelivery(del);
       setOrderStatus(ord.status);
+      setOrderNumber(ord.order_number ?? null);
     } catch (e) {
       if (isUnauthorized(e)) { void clearSession(); router.replace('/(auth)/login'); return; }
       setError(e instanceof Error ? e.message : 'Failed to load delivery.');
@@ -144,7 +146,7 @@ export default function TrackOrderScreen() {
   const rider = delivery?.rider;
 
   return (
-    <Screen title="Track order" subtitle={oid ? `Order #${oid.slice(0, 8)}` : undefined}>
+    <Screen title="Track order" subtitle={oid ? `Order #${orderNumber ?? oid.slice(0, 8)}` : undefined}>
       <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
         <Card style={[styles.headCard, statusCardStyle(orderStatus)]}>
           <View style={styles.row}>

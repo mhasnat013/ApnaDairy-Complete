@@ -143,7 +143,7 @@ export default function OrderDetailScreen() {
   const cancellable = CANCELLABLE.has(order.status);
 
   return (
-    <Screen title={`Order #${String(order.id ?? '').slice(0, 8)}`}>
+    <Screen title={order.order_number != null ? `Order #${order.order_number}` : `Order #${String(order.id ?? '').slice(0, 8)}`}>
       <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
         <Card style={[styles.headCard, statusCardStyle(order.status)]}>
           <View style={styles.row}>
@@ -156,6 +156,10 @@ export default function OrderDetailScreen() {
           <Text style={styles.meta}>
             Payment: {order.payment_method ? order.payment_method.replace('_', ' ').toUpperCase() : '—'}
           </Text>
+          {order.manager_name ? (
+            <Text style={styles.meta}>Shop: {order.manager_name}</Text>
+          ) : null}
+          <Text style={styles.meta}>Ref: {String(order.id ?? '').slice(0, 8)}</Text>
         </Card>
 
         <Text style={styles.sectionTitle}>Items</Text>

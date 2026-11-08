@@ -56,16 +56,36 @@ export default function OrdersScreen() {
 
   const activeOrder = orders.find((o) => ACTIVE_STATUSES.has(o.status));
 
-  const renderItem = ({ item }: { item: Order }) => (
+  // Per-customer number is the headline; the hash id only fills in when an
+  // older response has no number yet.
+  function orderTitle(o: Order): string {
+    return `Order #${o.order_number ?? String(o.id ?? '').slice(0, 8)}`;
+  }
+
+  const renderItem = ({ item }: { item: Order }) => {
+    const items = item.items ?? [];
+    const shown = items.slice(0, 3);
+    return (
     <Pressable onPress={() => router.push(`/(customer)/orders/${item.id}` as never)}>
       <Card style={[styles.card, statusCardStyle(item.status)]}>
         <View style={styles.row}>
           <View style={styles.flex}>
             <Text style={styles.orderId} numberOfLines={1}>
-              #{String(item.id ?? '').slice(0, 8)}
+              {orderTitle(item)}
             </Text>
+            {shown.map((it) => (
+              <Text key={it.id} style={styles.meta} numberOfLines={1}>
+                {it.product_name || 'Product'} × {it.quantity ?? 0}
+              </Text>
+            ))}
+            {items.length > shown.length ? (
+              <Text style={styles.meta}>+ {items.length - shown.length} more items</Text>
+            ) : null}
+            {item.manager_name ? (
+              <Text style={styles.meta}>Shop: {item.manager_name}</Text>
+            ) : null}
             <Text style={styles.meta}>
-              {(item.items ?? []).length} item{(item.items ?? []).length === 1 ? '' : 's'} · Rs {(item.total_amount ?? 0).toFixed(2)}
+              Rs {(item.total_amount ?? 0).toFixed(2)}
             </Text>
             <Text style={styles.date}>
               {item.created_at ? new Date(item.created_at).toLocaleDateString() : ''}
@@ -76,7 +96,8 @@ export default function OrdersScreen() {
         </View>
       </Card>
     </Pressable>
-  );
+    );
+  };
 
   return (
     <Screen title="My Orders" subtitle="Track your milk orders">
@@ -124,7 +145,7 @@ export default function OrdersScreen() {
                 <View style={styles.flex}>
                   <Text style={styles.activeTitle}>Active delivery</Text>
                   <Text style={styles.meta}>
-                    Order #{String(activeOrder.id ?? '').slice(0, 8)} · {(activeOrder.status ?? '').charAt(0).toUpperCase() + (activeOrder.status ?? '').slice(1)}
+                    {orderTitle(activeOrder)} · {(activeOrder.status ?? '').charAt(0).toUpperCase() + (activeOrder.status ?? '').slice(1)}
                   </Text>
                 </View>
                 <OrderStatusChip status={activeOrder.status} />

@@ -134,6 +134,10 @@ export interface Order {
   created_at?: string | null;
   items: OrderItem[];
   timeline: TimelineEvent[];
+  // Per-customer order number (#1 = first order ever, across all shops)
+  // and the shop name; absent on older responses (e.g. checkout).
+  order_number?: number | null;
+  manager_name?: string | null;
 }
 
 export interface OrderList {
