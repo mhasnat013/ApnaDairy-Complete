@@ -8,6 +8,7 @@ import {
   View,
   Text,
   TextInput,
+  Pressable,
   StyleSheet,
   NativeSyntheticEvent,
   TextInputKeyPressEventData,
@@ -41,6 +42,9 @@ export default function VerifyCustomerEmailScreen() {
   const [verifying, setVerifying] = useState(false);
   const [resending, setResending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [info, setInfo] = useState<string | null>(null);
+  const [linkSent, setLinkSent] = useState(false);
+  const [linkSending, setLinkSending] = useState(false);
   const inputs = useRef<Array<TextInput | null>>([]);
 
   /** Countdown for the resend button. */
@@ -97,6 +101,27 @@ export default function VerifyCustomerEmailScreen() {
     }
   };
 
+  /** Send the verification LINK instead of a code. Same backend resend as
+   *  the code path — the email template decides link vs code (Track 2).
+   *  The link verifies email ownership ONLY; it never grants SuperAdmin
+   *  approval. The 6-digit code path above keeps working. */
+  const handleSendLink = async () => {
+    if (!email || linkSending) return;
+    setError(null);
+    setInfo(null);
+    setLinkSending(true);
+    try {
+      await resendCustomerVerification(email);
+      setTimer(RESEND_SECONDS);
+      setLinkSent(true);
+      setInfo('Verification link sent — check your email and tap the link. Your account will be verified automatically, then log in.');
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Could not send the link. Please try again.');
+    } finally {
+      setLinkSending(false);
+    }
+  };
+
   /** Resend the code via the real B2C backend. */
   const handleResend = async () => {
     if (timer > 0 || !email) return;
@@ -142,6 +167,7 @@ export default function VerifyCustomerEmailScreen() {
       </View>
 
       {error ? <Text style={styles.error}>{error}</Text> : null}
+      {info ? <Text style={styles.notice}>{info}</Text> : null}
 
       <View style={styles.gap}>
         <AppButton label="Verify" onPress={handleVerify} loading={verifying} />
@@ -157,6 +183,20 @@ export default function VerifyCustomerEmailScreen() {
           </Text>
         )}
       </View>
+
+      <Text style={styles.divider}>Or verify with a link</Text>
+      <View style={styles.gap}>
+        <AppButton label="Send verification link" variant="outline" onPress={handleSendLink} loading={linkSending} />
+      </View>
+      {linkSent ? (
+        <Text style={styles.notice}>Link sent. Open it from your email — no code needed. After the link opens, log in with your password.</Text>
+      ) : null}
+      <Pressable
+        onPress={() => router.replace({ pathname: '/(auth)/login', params: { role: 'customer' } })}
+        style={styles.resendRow}
+      >
+        <Text style={styles.link}>Back to login</Text>
+      </Pressable>
     </Screen>
   );
 }
@@ -185,6 +225,9 @@ const styles = StyleSheet.create({
   },
   boxFilled: { borderColor: colors.forest, borderWidth: 2 },
   error: { color: colors.danger, fontSize: 14, marginTop: 16, fontWeight: '600', textAlign: 'center' },
+  notice: { color: colors.forest, fontSize: 14, marginTop: 16, fontWeight: '600', textAlign: 'center' },
+  divider: { fontSize: 14, color: colors.sage, textAlign: 'center', marginTop: 20 },
+  link: { color: colors.forest, fontWeight: '700', fontSize: 15 },
   gap: { marginTop: 24 },
   resendRow: { flexDirection: 'row', justifyContent: 'center', marginTop: 20 },
   resendText: { fontSize: 14, color: colors.sage },

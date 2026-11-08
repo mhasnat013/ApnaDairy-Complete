@@ -2,7 +2,15 @@
 // The customer backend base URL comes from EXPO_PUBLIC_B2C_API_URL.
 // Sessions are saved with role='customer' via the shared session store,
 // so the rest of the app (401 handling, role gating) works unchanged.
-import { saveSession } from '../api/client';
+//
+// ACCOUNT verification vs SuperAdmin verification: this file concerns the
+// Supabase account (email ownership) ONLY. A confirmation link click sets
+// email_confirmed_at in Supabase Auth. It NEVER writes
+// verification_status and NEVER approves buying — that is the SuperAdmin
+// KYC state and only SuperAdmin approval changes it. The
+// verification_status field below appears only as a READ-ONLY value in
+// the backend's link-profile response type.
+import { saveSession, getSupabaseClient, sendEmailVerificationLink, EMAIL_NOT_CONFIRMED_MESSAGE, isEmailNotConfirmedText } from '../api/client';
 import { getB2CBaseUrl as getSharedB2CBaseUrl } from '../api/b2cClient';
 
 // FIX: this file previously read the env directly and threw when it was
@@ -57,12 +65,26 @@ export interface CustomerLoginOut {
 /**
  * Real customer login via the customer backend.
  * Saves the session with role='customer' and returns.
+ *
+ * Unverified email is surfaced distinctly: the backend answers HTTP 403
+ * with "Your email is not verified yet..." and this function rethrows that
+ * exact message (EMAIL_NOT_CONFIRMED_MESSAGE) so screens can offer a
+ * resend (sendVerificationLink in services/customer/authService) instead
+ * of a generic login failure.
  */
 export async function loginCustomer(email: string, password: string): Promise<void> {
-  const out = await b2cPost<CustomerLoginOut>('/api/v1/auth/login', {
-    email: email.trim(),
-    password,
-  });
+  let out: CustomerLoginOut;
+  try {
+    out = await b2cPost<CustomerLoginOut>('/api/v1/auth/login', {
+      email: email.trim(),
+      password,
+    });
+  } catch (e) {
+    if (e instanceof Error && isEmailNotConfirmedText(e.message)) {
+      throw new Error(EMAIL_NOT_CONFIRMED_MESSAGE);
+    }
+    throw e;
+  }
   if (!out.access_token) {
     throw new Error('Login failed. Please try again.');
   }
@@ -79,8 +101,12 @@ export interface CustomerSignupInput {
 
 /**
  * Real customer signup via the customer backend.
- * The backend sends a 6-digit email OTP; the app must then call
- * verifyCustomerEmail before the account is usable.
+ * The backend creates the Supabase user UNCONFIRMED and Supabase sends the
+ * confirmation email — a clickable LINK (apnadairy://auth/callback) when
+ * the project email template is link-based, the 6-digit code otherwise.
+ * The app must then complete verification (link click, handled by the
+ * app/auth/callback route, or the code on the verify screen) before the
+ * account is usable.
  */
 export async function signupCustomer(input: CustomerSignupInput): Promise<void> {
   await b2cPost('/api/v1/auth/signup', {
@@ -124,6 +150,19 @@ export async function verifyCustomerEmail(
 /** Resend the signup email OTP. */
 export async function resendCustomerVerification(email: string): Promise<void> {
   await b2cPost('/api/v1/auth/resend-verification', { email: email.trim() });
+}
+
+/**
+ * (Re-)send the Supabase signup confirmation LINK to a customer email.
+ * The link points at apnadairy://auth/callback; clicking it verifies the
+ * account (email ownership) automatically in Supabase. It never grants
+ * SuperAdmin KYC verification and never changes verification_status.
+ * This is the "send it again" path — the confirmation email sent at
+ * signup comes from the customer backend, so do not call this right
+ * after signup.
+ */
+export async function sendCustomerVerificationLink(email: string): Promise<void> {
+  await sendEmailVerificationLink(getSupabaseClient(), email, 'customer');
 }
 
 export interface CustomerLinkOut {

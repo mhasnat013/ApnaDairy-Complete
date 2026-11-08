@@ -4,16 +4,20 @@
 // Back signs the Google session out and returns to login WITHOUT saving.
 // Farmer links via the farmer backend; Customer links via the customer (B2C)
 // backend — both are real API calls, no mock data.
+// Session discovery tries BOTH Supabase projects (web first, then mobile):
+// a customer Google session lives on the mobile project, a farmer one on
+// the web project — reading only the web client broke customer Google users.
 import React, { useEffect, useState } from 'react';
 import { View, Text, TextInput, Pressable, StyleSheet, ActivityIndicator } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Screen } from '../../src/components/common/Screen';
 import { AppButton } from '../../src/components/common/AppButton';
 import { colors } from '../../src/theme/colors';
-import { clearSession, saveSession } from '../../src/api/client';
+import { clearSession, saveSession, getSupabaseClient } from '../../src/api/client';
 import { linkGoogleProfile } from '../../src/api/googleAuth';
 import { linkCustomerGoogleProfile } from '../../src/services/customerAuthService';
 import { Role, getWebSupabaseClient } from '../../src/services/authService';
+import type { Session, User } from '@supabase/supabase-js';
 
 /** One big selectable role card. The selected card uses the landing-page
  *  yellow (amber token) so the choice is unmistakable. */
@@ -30,6 +34,36 @@ function RoleCard({
   );
 }
 
+/** Which Supabase project holds the Google session: 'web' = farmer lane,
+ *  'mobile' = customer lane. */
+type SessionLane = 'web' | 'mobile';
+
+/** The Supabase client for a lane. */
+function clientForLane(lane: SessionLane) {
+  return lane === 'web' ? getWebSupabaseClient() : getSupabaseClient();
+}
+
+/** Find the Google session on EITHER Supabase project (web first, then
+ *  mobile). A session issued by one project is invisible to the other, so
+ *  trying both is safe. Returns null when no Google session exists. */
+async function findGoogleSession(): Promise<{
+  lane: SessionLane;
+  user: User;
+  session: Session;
+} | null> {
+  for (const lane of ['web', 'mobile'] as SessionLane[]) {
+    const client = clientForLane(lane);
+    const { data } = await client.auth.getUser();
+    const user = data?.user;
+    if (!user) continue;
+    const { data: sessData } = await client.auth.getSession();
+    const session = sessData.session;
+    if (!session) continue;
+    return { lane, user, session };
+  }
+  return null;
+}
+
 /** Post-Google role picker (real flow — no mock tokens). */
 export default function ContinueAsScreen() {
   const router = useRouter();
@@ -37,17 +71,18 @@ export default function ContinueAsScreen() {
   const [fullName, setFullName] = useState('');
   const [phone, setPhone] = useState('');
   const [email, setEmail] = useState<string | null>(null);
+  const [sessionLane, setSessionLane] = useState<SessionLane | null>(null);
   const [loadingUser, setLoadingUser] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  // Prefill name/email from the Google session created by startGoogleOAuth().
+  // Prefill name/email from the Google session created by signInWithGoogle().
   useEffect(() => {
     let alive = true;
     (async () => {
       try {
-        const { data } = await getWebSupabaseClient().auth.getUser();
-        const user = data?.user;
+        const found = await findGoogleSession();
+        const user = found?.user;
         if (!alive) return;
         if (!user) {
           setError('Google session not found. Please sign in with Google again.');
@@ -60,6 +95,7 @@ export default function ContinueAsScreen() {
           '';
         setFullName(name);
         setEmail(user.email ?? null);
+        setSessionLane(found.lane);
       } catch {
         if (alive) setError('User information not found. Please try again.');
       } finally {
@@ -84,8 +120,11 @@ export default function ContinueAsScreen() {
         // Real customer linking via the B2C backend: the Supabase access
         // token proves the Google identity; the backend reads the email
         // from the validated JWT. Then save the session as customer.
-        const { data } = await getWebSupabaseClient().auth.getSession();
-        const session = data.session;
+        // The Google session may live on either project (mobile when the
+        // user signed in as a customer, web when as a farmer) — read the
+        // client that actually holds it.
+        const found = await findGoogleSession();
+        const session = found?.session;
         if (!session) {
           throw new Error('Google session is missing. Please sign in with Google again.');
         }
@@ -97,6 +136,10 @@ export default function ContinueAsScreen() {
         router.replace('/(customer)/home');
         return;
       }
+      // Farmer linking reads the web-project session inside
+      // linkGoogleProfile. A Google session created on the mobile
+      // (customer) project cannot link a farmer profile — the user must
+      // sign in with Google again from the farmer lane.
       const { created } = await linkGoogleProfile(selected, { fullName, phone });
       router.replace(created ? '/onboarding/personal' : '/(tabs)/home');
     } catch (e) {
@@ -108,7 +151,12 @@ export default function ContinueAsScreen() {
   /** Leave without choosing: drop the Google session, back to login. */
   const handleBack = async () => {
     try {
-      await getWebSupabaseClient().auth.signOut();
+      // Sign out of the project that holds the Google session (both when
+      // the lane is unknown, so no session is left behind).
+      const lanes: SessionLane[] = sessionLane ? [sessionLane] : ['web', 'mobile'];
+      for (const lane of lanes) {
+        await clientForLane(lane).auth.signOut();
+      }
     } finally {
       await clearSession();
       router.replace('/(auth)/login');

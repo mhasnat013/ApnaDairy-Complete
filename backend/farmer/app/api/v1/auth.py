@@ -9,6 +9,14 @@
 #   POST /api/v1/auth/signup — create the auth user via the Admin API, then
 #     insert the web `profiles` row {id: auth user id, full_name, email,
 #     phone, role: 'farmer', status: 'pending'}.
+#     EMAIL_VERIFICATION_REQUIRED=true (default): the auth user is created
+#     UNCONFIRMED and Supabase sends the confirmation email (a LINK when
+#     the Supabase email template is link-based); login is blocked by
+#     GoTrue until the link is clicked. GET /api/v1/auth/account-verification
+#     reports (read-only) whether the account email is confirmed.
+#     Account verification is NOT SuperAdmin verification: it never writes
+#     profiles.status and never approves the farmer — SuperAdmin decides
+#     that in the web dashboard.
 #   NOTE: password login happens app-side via supabase-js
 #     signInWithPassword DIRECTLY against the WEB project. The backend holds
 #     no anon key on purpose, so passwords NEVER touch our server at login.
@@ -16,7 +24,10 @@
 #     the session/profile aggregate (profile, farmer_profile, verification,
 #     linked manager).
 #   Google = signInWithOAuth in the app, then POST /api/v1/auth/google-link
-#     ONCE to ensure the web `profiles` row exists (idempotent).
+#     ONCE to ensure the web `profiles` row exists (idempotent). Google
+#     verifies the email, so Google users are account-verified on arrival;
+#     no backend Google callback is needed — Supabase Auth handles the
+#     OAuth exchange.
 #   Every later call sends Authorization: Bearer <access_token>.
 #
 # DEMO BRIDGE (dev only, honest labels):
@@ -34,6 +45,7 @@ from app.core import deps
 from app.core.deps import demo_auth_enabled
 from app.db.supabase_client import first_row, get_web_client, table
 from app.schemas.auth import (
+    AccountVerificationOut,
     ChangePasswordIn,
     DemoAuthOut,
     DemoLoginIn,
@@ -123,14 +135,65 @@ def _is_duplicate_error(exc: Exception) -> bool:
     )
 
 
+def _email_verification_required() -> bool:
+    """True unless EMAIL_VERIFICATION_REQUIRED is explicitly "false".
+
+    When True (production default) signup creates the auth user UNCONFIRMED
+    and Supabase sends the confirmation email (a LINK when the Supabase
+    email template is link-based); GoTrue blocks login until the link is
+    clicked. When False (local dev without SMTP) the old pre-confirmed
+    behaviour is used so login works immediately.
+    """
+    return os.environ.get("EMAIL_VERIFICATION_REQUIRED", "true").strip().lower() != "false"
+
+
+def _email_redirect_to() -> str | None:
+    """Deep-link URL the Supabase confirmation email returns to, or None.
+
+    Set APP_EMAIL_REDIRECT_TO to the mobile app's auth callback deep link
+    (the same custom URL scheme used for Google sign-in). When unset,
+    Supabase uses the project's Site URL from the dashboard.
+    """
+    value = os.environ.get("APP_EMAIL_REDIRECT_TO", "").strip()
+    return value or None
+
+
+def _auth_email_verified(client, auth_user_id: str) -> tuple[bool, str | None]:
+    """READ-ONLY: (email_verified, email) from the Supabase Auth user record.
+
+    Uses the service-role Admin API (get_user_by_id); email_verified is
+    True when email_confirmed_at is set. Never writes anything: it does
+    not read or write profiles.status (SuperAdmin KYC).
+    """
+    try:
+        res = client.auth.admin.get_user_by_id(auth_user_id)
+    except Exception as exc:
+        raise HTTPException(
+            status_code=404, detail="Account not found."
+        ) from exc
+    user = getattr(res, "user", None)
+    if user is None:
+        raise HTTPException(status_code=404, detail="Account not found.")
+    if isinstance(user, dict):
+        return user.get("email_confirmed_at") is not None, user.get("email")
+    return (
+        getattr(user, "email_confirmed_at", None) is not None,
+        getattr(user, "email", None),
+    )
+
+
 @router.post("/signup", response_model=RealSignupOut, tags=["auth"])
 def real_signup(payload: RealSignupIn) -> RealSignupOut:
     """Create a Supabase Auth user (WEB project) AND the web profiles row.
 
-    The auth user is created through the Admin API with the service-role
-    client; email is auto-confirmed so login works immediately. The profiles
-    row links 1:1 on id = auth user id with role 'farmer' and status
-    'pending' (SuperAdmin verifies the farmer profile later).
+    EMAIL_VERIFICATION_REQUIRED=true (default): the auth user is created
+    UNCONFIRMED through the Admin API, so Supabase sends the confirmation
+    email (a LINK when the email template is link-based); GoTrue blocks
+    login until the link is clicked. The profiles row is still created
+    with role 'farmer' and status 'pending' — that is the SuperAdmin KYC
+    state, NOT the email state, and the link never changes it.
+    EMAIL_VERIFICATION_REQUIRED=false (local dev): the old pre-confirmed
+    behaviour — email is auto-confirmed so login works immediately.
     Duplicate email or phone -> 409 with a clear message.
     """
     # Normalize phone to digits-only: DB trigger requires 11-digit format
@@ -157,7 +220,7 @@ def real_signup(payload: RealSignupIn) -> RealSignupOut:
             {
                 "email": payload.email,
                 "password": payload.password,
-                "email_confirm": True,
+                "email_confirm": not _email_verification_required(),
                 "user_metadata": {
                     "role": "farmer",
                     "full_name": payload.full_name,
@@ -211,9 +274,77 @@ def real_signup(payload: RealSignupIn) -> RealSignupOut:
             detail="Signup failed. Please try again.",
         ) from exc
 
+    verification_required = _email_verification_required()
     return RealSignupOut(
         user_id=user_id,
-        message="Account created successfully. Your profile is pending verification.",
+        message=(
+            "Account created successfully. Open the verification link sent to your email to verify your account."
+            if verification_required
+            else "Account created successfully. Your profile is pending verification."
+        ),
+        verification_required=verification_required,
+    )
+
+
+@router.post("/resend-verification", tags=["auth"])
+def resend_verification(payload: ForgotPasswordIn) -> dict:
+    """Re-send the signup confirmation email (LINK).
+
+    Always returns success (even for unknown emails) so attackers cannot
+    enumerate accounts. Supabase sends the email; the backend only asks
+    GoTrue to send it, with the app deep link when APP_EMAIL_REDIRECT_TO
+    is configured. Uses the service-role client (GoTrue accepts it as the
+    API key for /auth/v1/resend); if the live project rejects it, add a
+    SUPABASE_WEB_ANON_KEY and use a throwaway anon client instead.
+    """
+    try:
+        options: dict = {}
+        redirect_to = _email_redirect_to()
+        if redirect_to:
+            options["email_redirect_to"] = redirect_to
+        get_web_client().auth.resend(
+            {"type": "signup", "email": payload.email, "options": options}
+        )
+    except Exception:  # noqa: BLE001 - never leak whether the email exists
+        pass
+    return {"sent": True}
+
+
+@router.get("/account-verification", response_model=AccountVerificationOut, tags=["auth"])
+def account_verification(authorization: str | None = Header(None)) -> AccountVerificationOut:
+    """READ-ONLY: is this account's email verified?
+
+    The mobile app calls this after the user clicks the confirmation link
+    to confirm the account is verified before continuing. The answer comes
+    from the Supabase Auth user record (email_confirmed_at), not from any
+    table this API writes. Google users are verified by Google, so this
+    is True for them.
+
+    GUARD: this endpoint NEVER writes profiles.status and never touches
+    SuperAdmin verification. verification_status below is the KYC
+    tri-state derived from profiles.status (pending / verified /
+    rejected), included READ-ONLY so the app can tell the two apart.
+    """
+    claims = deps.validate_supabase_jwt(_bearer_token(authorization) or "")
+    auth_user_id = claims.get("sub")
+    if not auth_user_id:
+        raise HTTPException(status_code=401, detail="Invalid login token.")
+    client = get_web_client()
+    email_verified, email = _auth_email_verified(client, auth_user_id)
+    profile = first_row(
+        table(client, "profiles")
+        .select("status")
+        .eq("id", auth_user_id)
+        .limit(1)
+        .execute()
+    )
+    kyc_status = _VERIFICATION_BY_PROFILE_STATUS.get(
+        ((profile or {}).get("status") or "").lower(), "pending"
+    )
+    return AccountVerificationOut(
+        email_verified=email_verified,
+        email=email,
+        verification_status=kyc_status,
     )
 
 

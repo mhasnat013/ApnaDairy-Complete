@@ -54,6 +54,7 @@ import { Platform } from 'react-native';
 let memToken: string | null = null;
 let memRole: string | null = null;
 let memRefreshToken: string | null = null;
+let memPendingRole: string | null = null;
 
 function webLS(): Storage | null {
   try {
@@ -86,6 +87,7 @@ function memSet(key: string, value: string | null) {
   if (key === 'ad_token') memToken = value;
   else if (key === 'ad_role') memRole = value;
   else if (key === 'ad_refresh_token') memRefreshToken = value;
+  else if (key === 'ad_pending_auth_role') memPendingRole = value;
 }
 
 function memGet(key: string): string | null {
@@ -94,6 +96,7 @@ function memGet(key: string): string | null {
   if (key === 'ad_token') return memToken;
   if (key === 'ad_role') return memRole;
   if (key === 'ad_refresh_token') return memRefreshToken;
+  if (key === 'ad_pending_auth_role') return memPendingRole;
   return null;
 }
 
@@ -145,6 +148,122 @@ export async function clearSession() {
     memSet('ad_role', null);
     memSet('ad_refresh_token', null);
   }
+}
+
+// ---------------------------------------------------------------------------
+// Auth deep-link helpers (Google OAuth + email-link verification).
+//
+// Two Supabase projects exist: the MOBILE project serves customers and the
+// WEB project serves farmers. A deep link (apnadairy://auth/callback) does
+// not say which project issued it, so the flow that opens the browser or
+// sends the link stores the pending role FIRST (savePendingAuthRole) and
+// the callback route reads it back (getPendingAuthRole) to pick the right
+// Supabase client. The value survives an app cold-start because it lives
+// in the same SecureStore / localStorage / memory store as the session.
+// It is cleared once the callback (or the warm flow) finishes.
+// ---------------------------------------------------------------------------
+
+/** Roles for the pending-auth store. Same values as the app session role. */
+export type PendingAuthRole = 'farmer' | 'customer';
+
+const PENDING_ROLE_KEY = 'ad_pending_auth_role';
+
+/** Remember which lane (farmer = web project, customer = mobile project)
+ *  the in-flight OAuth / email-link flow belongs to. Call BEFORE opening
+ *  the browser or sending the verification link. */
+export async function savePendingAuthRole(role: PendingAuthRole): Promise<void> {
+  const s = await store();
+  if (s) {
+    await s.setItemAsync(PENDING_ROLE_KEY, role);
+  } else {
+    memSet(PENDING_ROLE_KEY, role);
+  }
+}
+
+/** Read the pending-auth role, or null when no OAuth / link flow is in flight. */
+export async function getPendingAuthRole(): Promise<PendingAuthRole | null> {
+  const s = await store();
+  if (s) {
+    const role = await s.getItemAsync(PENDING_ROLE_KEY);
+    return role === 'farmer' || role === 'customer' ? role : null;
+  }
+  const role = memGet(PENDING_ROLE_KEY);
+  return role === 'farmer' || role === 'customer' ? role : null;
+}
+
+/** Clear the pending-auth role once the flow has finished. */
+export async function clearPendingAuthRole(): Promise<void> {
+  const s = await store();
+  if (s) {
+    await s.deleteItemAsync(PENDING_ROLE_KEY);
+  } else {
+    memSet(PENDING_ROLE_KEY, null);
+  }
+}
+
+/** The deep-link URL Supabase redirects to after Google consent and after
+ *  an email confirmation link is clicked. This exact value must be
+ *  allowlisted in both Supabase projects (Authentication -> URL
+ *  Configuration -> Redirect URLs). It is the same URI
+ *  googleRedirectUri() builds with makeRedirectUri. */
+export const AUTH_CALLBACK_URL = 'apnadairy://auth/callback';
+
+/**
+ * Ask Supabase to (re-)send the signup confirmation LINK to an email.
+ *
+ * Uses supabase.auth.resend({ type: 'signup' }) on the CALLER's project
+ * client, with emailRedirectTo set to the app callback deep link, so the
+ * email carries a clickable link instead of a 6-digit code. The link
+ * verifies the account (email ownership) in Supabase ONLY — it never
+ * writes verification_status and never touches SuperAdmin KYC approval.
+ *
+ * The pending role is stored first so the callback route knows which
+ * Supabase client must complete the link when the app cold-starts.
+ *
+ * NOTE: the confirmation email sent at signup comes from the backend
+ * (which passes the same redirect to Supabase when the user is created).
+ * This helper is the "send it again" path for screens, not a second
+ * signup email — do not call it right after a backend signup.
+ */
+export async function sendEmailVerificationLink(
+  supabase: SupabaseClient,
+  email: string,
+  role: PendingAuthRole,
+): Promise<void> {
+  const clean = email.trim();
+  if (!clean || !clean.includes('@')) {
+    throw new Error('Enter a valid email address.');
+  }
+  await savePendingAuthRole(role);
+  const { error } = await supabase.auth.resend({
+    type: 'signup',
+    email: clean,
+    options: { emailRedirectTo: AUTH_CALLBACK_URL },
+  });
+  if (error) {
+    throw new Error(error.message || 'Could not send the verification link. Please try again.');
+  }
+}
+
+/** The exact message login throws when the account exists but its email
+ *  is not verified yet. Screens match on this string to offer a resend.
+ *  It is the same wording the customer backend returns (HTTP 403) so the
+ *  app shows one consistent message whichever side detects it. */
+export const EMAIL_NOT_CONFIRMED_MESSAGE =
+  'Your email is not verified yet. Open the verification link sent to your inbox, or enter the code.';
+
+/** True when an auth error string means "email not confirmed". Used to
+ *  turn a generic backend / Supabase failure into EMAIL_NOT_CONFIRMED_MESSAGE
+ *  so screens can offer a resend instead of a generic login failure. */
+export function isEmailNotConfirmedText(text: string): boolean {
+  const t = text.toLowerCase();
+  return (
+    t.includes('email not confirmed') ||
+    t.includes('email is not verified') ||
+    t.includes('email not verified') ||
+    t.includes('not verified yet') ||
+    t.includes('email confirmation')
+  );
 }
 
 let _sb: SupabaseClient | null = null;

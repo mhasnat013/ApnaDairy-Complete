@@ -1,11 +1,161 @@
 // Customer auth service — B2C backend (/auth) + shared Supabase session.
 // Passwords never touch our backend on login: supabase-js talks to Supabase
 // Auth directly; the access token is saved via saveSession() and sent as
-// Authorization: Bearer on every B2C call. Google sign-in reuses the
-// farmer authService's Supabase helpers.
-import { b2cPost } from '../../api/b2cClient';
-import { saveSession, clearSession, getSession } from '../../api/client';
+// Authorization: Bearer on every B2C call. Google sign-in uses the MOBILE
+// Supabase project directly (the customer backend validates mobile-project
+// JWTs) — see signInWithGoogle().
+//
+// ACCOUNT verification vs SuperAdmin verification: everything in this file
+// concerns the Supabase account (email ownership) ONLY. Clicking the email
+// confirmation link sets email_confirmed_at in Supabase Auth. It NEVER
+// writes verification_status and NEVER approves buying — that is the
+// SuperAdmin KYC state (name / phone / CNIC / photo) and only SuperAdmin
+// approval changes it. This file never imports or calls the KYC
+// verification services.
+import * as WebBrowser from 'expo-web-browser';
+import { makeRedirectUri } from 'expo-auth-session';
+import { b2cPost, getB2CBaseUrl } from '../../api/b2cClient';
+import {
+  saveSession,
+  clearSession,
+  getSession,
+  getSupabaseClient,
+  savePendingAuthRole,
+  clearPendingAuthRole,
+  sendEmailVerificationLink,
+  EMAIL_NOT_CONFIRMED_MESSAGE,
+  isEmailNotConfirmedText,
+} from '../../api/client';
 import type { CustomerProfile } from '../../types/customerModels';
+
+// Completes any pending web-auth session when the app cold-starts from the
+// OAuth redirect (required on Android). Idempotent — googleAuth.ts calls
+// it too.
+WebBrowser.maybeCompleteAuthSession();
+
+/** The exact redirect URI Supabase returns to after Google consent. */
+function customerRedirectUri(): string {
+  return makeRedirectUri({ scheme: 'apnadairy', path: 'auth/callback' });
+}
+
+/** Pull the PKCE `code` out of the redirect URL Supabase sent us to. */
+function extractCode(url: string): string | null {
+  try {
+    const query = url.split('?')[1] ?? '';
+    const params = new URLSearchParams(query);
+    return params.get('code');
+  } catch {
+    return null;
+  }
+}
+
+const PROFILE_CHECK_TIMEOUT_MS = 15000;
+
+/** Does this Google user already have a customer profile row?
+ *  Raw fetch on purpose: the 404 "no profile" answer is EXPECTED here and
+ *  must never trip the global 401 logout watcher, and no app session is
+ *  saved yet so the shared b2cPost header helper cannot be used. */
+async function hasCustomerProfile(accessToken: string): Promise<boolean> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), PROFILE_CHECK_TIMEOUT_MS);
+  try {
+    const res = await fetch(`${getB2CBaseUrl()}/api/v1/auth/me`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${accessToken}` },
+      signal: controller.signal,
+    });
+    return res.ok;
+  } catch {
+    // Customer backend unreachable — treat as "no profile known".
+    return false;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/**
+ * Customer Google sign-in via Supabase OAuth (PKCE) on the MOBILE project.
+ * No Google client ID lives in this code: Supabase holds the OAuth client
+ * (Google Cloud Client ID + Secret) in the mobile project's dashboard, so
+ * there is nothing to invent or hardcode here. When the provider is not
+ * enabled there, Supabase returns a readable error ("Provider not enabled")
+ * which is thrown as-is.
+ *
+ * Flow: signInWithOAuth -> system browser -> apnadairy://auth/callback
+ * -> exchangeCodeForSession -> real Supabase session. Google verifies the
+ * email, so no confirmation link is needed for Google users.
+ *
+ * Contract is Promise<void> (Track 1 screens own routing):
+ * - Existing customer profile -> the app session is saved (role='customer')
+ *   and the caller routes to the customer home.
+ * - Brand-new Google user (no customer profile row yet) -> resolves with
+ *   NO app session saved; the Supabase (Google) session is established and
+ *   the pending role stays stored as 'customer'. The caller detects this
+ *   with isLoggedIn() === false after the call and routes to
+ *   /(auth)/continue-as, which creates the profile row via
+ *   linkCustomerGoogleProfile().
+ */
+export async function signInWithGoogle(): Promise<void> {
+  const redirectTo = customerRedirectUri();
+  const supabase = getSupabaseClient();
+  // Stored BEFORE the browser opens so the cold-start callback route knows
+  // this flow belongs to the mobile (customer) project.
+  await savePendingAuthRole('customer');
+  try {
+    const { data, error } = await supabase.auth.signInWithOAuth({
+      provider: 'google',
+      options: { redirectTo, skipBrowserRedirect: true },
+    });
+    if (error) throw new Error(error.message || 'Google sign-in could not start.');
+    if (!data?.url) throw new Error('Google sign-in could not start.');
+
+    const result = await WebBrowser.openAuthSessionAsync(data.url, redirectTo);
+    if (result.type === 'dismiss' || result.type === 'cancel') {
+      throw new Error('Google sign-in was cancelled.');
+    }
+    if (result.type !== 'success') {
+      throw new Error('Google sign-in failed. Please try again.');
+    }
+
+    const code = extractCode(result.url);
+    if (!code) {
+      throw new Error('Could not receive the authorization code from Google. Please try again.');
+    }
+
+    const { data: sessData, error: exError } = await supabase.auth.exchangeCodeForSession(code);
+    if (exError || !sessData.session) {
+      throw new Error(exError?.message || 'Failed to create the Google session.');
+    }
+    const session = sessData.session;
+
+    if (await hasCustomerProfile(session.access_token)) {
+      await saveSession(session.access_token, 'customer', session.refresh_token ?? undefined);
+      await clearPendingAuthRole();
+    }
+    // No customer profile yet: resolve with the Google session established
+    // but no app session saved (see the doc comment above). The pending
+    // role stays stored so the Continue-as screen and the callback route
+    // know this is the customer lane.
+  } catch (e) {
+    await clearPendingAuthRole();
+    throw e;
+  }
+}
+
+/**
+ * (Re-)send the Supabase signup confirmation LINK to a customer email.
+ * The link points at apnadairy://auth/callback; clicking it verifies the
+ * account (email ownership) automatically in Supabase. It never grants
+ * SuperAdmin KYC verification and never changes verification_status.
+ *
+ * This is the "send it again" path. The confirmation email sent at signup
+ * comes from the customer backend (which passes the same deep link to
+ * Supabase when the user is created), so do not call this right after
+ * signup — the user would get two emails.
+ */
+export async function sendVerificationLink(email: string): Promise<void> {
+  await sendEmailVerificationLink(getSupabaseClient(), email, 'customer');
+}
 
 /** Signup payload — creates the Supabase user + customer_profiles row. */
 export interface CustomerSignupInput {
@@ -40,11 +190,14 @@ interface VerifyEmailOut {
   login_required?: boolean;
 }
 
-/** Register a new customer via the REAL email-OTP flow.
+/** Register a new customer via the REAL email flow.
  *
  * The backend creates the Supabase user UNCONFIRMED and Supabase sends the
- * 6-digit confirmation email. No session tokens are returned here — the
- * caller must route to the verify-email screen next.
+ * confirmation email — a clickable LINK (apnadairy://auth/callback) when
+ * the project email template is link-based, the 6-digit code otherwise.
+ * No session tokens are returned here — the caller must route to the
+ * verify-email screen next (code entry) or wait for the link click, which
+ * the app/auth/callback route completes.
  */
 export async function signupCustomer(input: CustomerSignupInput): Promise<SignupOut> {
   if (!input.email.trim() || !input.password || !input.first_name.trim() || !input.phone.trim()) {
@@ -87,11 +240,24 @@ export async function resendVerification(email: string): Promise<void> {
  * Email+password login through the backend (returns Supabase session tokens).
  * Saves the access + refresh tokens so all later B2C calls are authenticated,
  * and verifies the linked profile is actually a customer account.
+ *
+ * Unverified email is surfaced distinctly: the backend answers HTTP 403
+ * with "Your email is not verified yet..." and this function rethrows that
+ * exact message (EMAIL_NOT_CONFIRMED_MESSAGE) so screens can offer a
+ * resend (sendVerificationLink) instead of a generic login failure.
  */
 export async function loginCustomer(email: string, password: string): Promise<CustomerProfile> {
   if (!email.trim()) throw new Error('Enter your email.');
   if (!password) throw new Error('Enter your password.');
-  const res = await b2cPost<LoginOut>('/api/v1/auth/login', { email, password });
+  let res: LoginOut;
+  try {
+    res = await b2cPost<LoginOut>('/api/v1/auth/login', { email, password });
+  } catch (e) {
+    if (e instanceof Error && isEmailNotConfirmedText(e.message)) {
+      throw new Error(EMAIL_NOT_CONFIRMED_MESSAGE);
+    }
+    throw e;
+  }
   await saveSession(res.access_token, 'customer', res.refresh_token);
   const profile = await getMyProfile();
   if (profile.role !== 'customer') {

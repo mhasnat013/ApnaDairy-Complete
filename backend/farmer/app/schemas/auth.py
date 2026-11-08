@@ -67,10 +67,32 @@ class RealSignupIn(BaseModel):
 
 
 class RealSignupOut(BaseModel):
-    """What signup returns — the mobile app then signs in via supabase-js."""
+    """What signup returns — the mobile app then signs in via supabase-js.
+
+    verification_required=True (default): Supabase sent the confirmation
+    email and the user must click the verification LINK before login
+    works. False only when EMAIL_VERIFICATION_REQUIRED=false (local dev).
+    """
 
     user_id: str
     message: str
+    verification_required: bool = True
+
+
+class AccountVerificationOut(BaseModel):
+    """GET /api/v1/auth/account-verification response.
+
+    email_verified = the Supabase Auth account email is confirmed (the
+    confirmation LINK was clicked; Google users are verified by Google).
+    This is ACCOUNT verification only.
+    verification_status = the SuperAdmin KYC tri-state derived from the
+    web profiles.status (pending / verified / rejected), READ-ONLY here.
+    This endpoint never changes it.
+    """
+
+    email_verified: bool
+    email: str | None = None
+    verification_status: Literal["pending", "verified", "rejected"] | None = None
 
 
 class VerificationOut(BaseModel):

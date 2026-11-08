@@ -1,8 +1,10 @@
-// Email verification screen (REAL Supabase email OTP on the web project,
-// the same approach the web app uses — not a mock).
-// The user types the 6-digit code Supabase emailed them. Success -> session
-// saved -> onboarding. Resend has a 60s cooldown. Wrong/expired codes show
-// readable errors.
+// Email verification screen (REAL Supabase email verification on the web
+// project, the same approach the web app uses — not a mock).
+// The user types the 6-digit code Supabase emailed them, OR taps the
+// verification link in the same email — both verify email ownership ONLY
+// (never SuperAdmin approval). Code success -> session saved -> onboarding.
+// Link success -> the callback returns the user to login (verified=1).
+// Resend has a 60s cooldown. Wrong/expired codes show readable errors.
 import React, { useState, useRef, useEffect } from 'react';
 import {
   View,
@@ -40,6 +42,8 @@ export default function VerifyEmailScreen() {
   const [timer, setTimer] = useState(RESEND_SECONDS);
   const [verifying, setVerifying] = useState(false);
   const [resending, setResending] = useState(false);
+  const [linkSent, setLinkSent] = useState(false);
+  const [linkSending, setLinkSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
   const inputs = useRef<Array<TextInput | null>>([]);
@@ -130,6 +134,31 @@ export default function VerifyEmailScreen() {
     }
   };
 
+  /** Send the verification LINK instead of a code. Same Supabase resend
+   *  call as the code path — the email template decides link vs code
+   *  (Track 2). The link verifies email ownership ONLY; it never grants
+   *  SuperAdmin approval. The 6-digit code path above keeps working. */
+  const handleSendLink = async () => {
+    if (!email || linkSending) return;
+    setError(null);
+    setInfo(null);
+    setLinkSending(true);
+    try {
+      const { error: linkError } = await getWebSupabaseClient().auth.resend({
+        type: 'signup',
+        email,
+      });
+      if (linkError) throw linkError;
+      setTimer(RESEND_SECONDS);
+      setLinkSent(true);
+      setInfo('Verification link sent — check your email and tap the link. Your account will be verified automatically, then log in.');
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Could not send the link. Please try again.');
+    } finally {
+      setLinkSending(false);
+    }
+  };
+
   return (
     <Screen
       title="Email Verification"
@@ -173,6 +202,20 @@ export default function VerifyEmailScreen() {
           </Pressable>
         )}
       </View>
+
+      <Text style={styles.divider}>Or verify with a link</Text>
+      <View style={styles.gap}>
+        <AppButton label="Send verification link" variant="outline" onPress={handleSendLink} loading={linkSending} />
+      </View>
+      {linkSent ? (
+        <Text style={styles.info}>Link sent. Open it from your email — no code needed. After the link opens, log in with your password.</Text>
+      ) : null}
+      <Pressable
+        onPress={() => router.replace({ pathname: '/(auth)/login', params: { role: 'farmer' } })}
+        style={styles.resendRow}
+      >
+        <Text style={styles.link}>Back to login</Text>
+      </Pressable>
     </Screen>
   );
 }
@@ -190,6 +233,7 @@ const styles = StyleSheet.create({
   info: { color: colors.forest, fontSize: 14, fontFamily: font.semibold, marginTop: 12, textAlign: 'center' },
   gap: { marginTop: 12 },
   resendRow: { alignItems: 'center', marginTop: 16 },
+  divider: { fontSize: 14, fontFamily: font.regular, color: colors.sage, textAlign: 'center', marginTop: 20 },
   timer: { color: colors.sage, fontSize: 14, fontFamily: font.regular },
   link: { color: colors.forest, fontFamily: font.bold, fontSize: 15 },
   linkDisabled: { color: colors.sage },

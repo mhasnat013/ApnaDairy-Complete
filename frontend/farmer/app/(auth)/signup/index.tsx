@@ -1,6 +1,7 @@
 // Signup screen for the ApnaDairy unified app (v2).
 // Same role-first pattern as login. Role hint card changes with selection.
-// Farmer success -> onboarding (detail entry). Google -> Continue-as.
+// Farmer success -> onboarding (detail entry), or the verify screen when
+// the email is unconfirmed. Google -> Continue-as.
 // Customer success -> email OTP verification, then customer home.
 import React, { useState } from 'react';
 import {
@@ -21,7 +22,9 @@ import { Logo } from '../../../src/components/common/Logo';
 import { colors } from '../../../src/theme/colors';
 import { signupWithSupabase, Role } from '../../../src/services/authService';
 import { signupCustomer } from '../../../src/services/customerAuthService';
-import { startGoogleOAuth } from '../../../src/api/googleAuth';
+import { signInWithGoogle as signInWithGoogleFarmer } from '../../../src/api/googleAuth';
+import { signInWithGoogle as signInWithGoogleCustomer } from '../../../src/services/customer/authService';
+import { getSession, isEmailNotConfirmedText } from '../../../src/api/client';
 
 /** Two-option segmented control: Farmer | Customer. Nothing pre-selected.
  *  The selected option uses the landing-page yellow (amber token). */
@@ -123,24 +126,42 @@ export default function SignupScreen() {
       await signupWithSupabase(name.trim(), email.trim(), digits, password, role);
       router.push('/onboarding/personal');
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Signup failed. Please try again.');
+      const msg = e instanceof Error ? e.message : 'Signup failed. Please try again.';
+      if (role === 'farmer' && isEmailNotConfirmedText(msg)) {
+        // Farmer account created but email unconfirmed: the staged farmer
+        // backend creates the user UNCONFIRMED, so the sign-in after
+        // signup fails here. Route to the farmer verify screen (link or
+        // code) instead of showing a signup failure.
+        router.push({ pathname: '/(auth)/verify-email', params: { email: email.trim() } });
+        return;
+      }
+      setError(msg);
     } finally {
       setLoading(false);
     }
   };
 
-  /** Real Google sign-in (Supabase PKCE). Existing farmer -> home directly;
-   *  existing customer -> customer home directly;
-   *  new Google user -> Continue-as screen to pick the role (immutable). */
+  /** Role-based Google sign-in (Supabase PKCE, void contract). The customer
+   *  lane MUST NOT use the farmer flow: it runs on the web project, whose
+   *  JWT the customer backend cannot validate. Existing profile -> the app
+   *  session is saved, route home; new Google user -> no app session saved,
+   *  route to Continue-as to create the profile row. */
   const handleGoogle = async () => {
+    if (!role) {
+      setError('Please select Farmer or Customer first.');
+      return;
+    }
     setError(null);
     setGoogleLoading(true);
     try {
-      const outcome = await startGoogleOAuth();
-      if (outcome.kind === 'customer') {
-        router.replace('/(customer)/home');
-      } else if (outcome.kind === 'farmer') {
-        router.replace('/(tabs)/home');
+      if (role === 'customer') {
+        await signInWithGoogleCustomer();
+      } else {
+        await signInWithGoogleFarmer();
+      }
+      const sess = await getSession();
+      if (sess) {
+        router.replace(role === 'customer' ? '/(customer)/home' : '/(tabs)/home');
       } else {
         router.push('/(auth)/continue-as');
       }
@@ -214,7 +235,7 @@ export default function SignupScreen() {
             <AppButton label="Create account" onPress={handleSignup} loading={loading} />
           </View>
           <View style={styles.gap}>
-            <AppButton label="Sign up with Google" variant="outline" onPress={handleGoogle} loading={googleLoading} />
+            <AppButton label="Continue with Google" variant="outline" onPress={handleGoogle} loading={googleLoading} />
           </View>
 
           <Pressable onPress={() => router.push('/(auth)/login')} style={styles.linkRow}>

@@ -16,6 +16,19 @@
 //      otherwise -> 'needs-role' -> the Continue-as screen (role is
 //      IMMUTABLE once chosen there).
 //
+// No Google client ID lives in this code: Supabase holds the OAuth client
+// (Google Cloud Client ID + Secret) in the web project's dashboard, so
+// there is nothing to invent or hardcode here. When the provider is not
+// enabled there, Supabase returns a readable error ("Provider not
+// enabled") which is thrown as-is.
+//
+// ACCOUNT verification vs SuperAdmin verification: Google verifies the
+// email, so a Google user is account-verified in Supabase automatically.
+// That NEVER writes verification_status and NEVER approves buying — the
+// farmer profile is created with status 'pending' and only SuperAdmin
+// approval changes the KYC state. Nothing in this file imports or calls
+// the KYC verification services.
+//
 // Dashboard prerequisites (user-side, see ~/workspace/audit/oauth-values.txt):
 //   - Supabase dashboard: Authentication -> Providers -> Google ENABLED
 //     (Client ID + Client Secret from Google Cloud console)
@@ -24,7 +37,13 @@
 //   - Google Cloud console: the SAME callback URL in Authorized redirect URIs
 import * as WebBrowser from 'expo-web-browser';
 import { makeRedirectUri } from 'expo-auth-session';
-import { getApiBaseUrl, saveSession } from './client';
+import {
+  getApiBaseUrl,
+  saveSession,
+  savePendingAuthRole,
+  clearPendingAuthRole,
+  sendEmailVerificationLink,
+} from './client';
 import { getWebSupabaseClient } from '../services/authService';
 
 // Completes any pending web-auth session when the app cold-starts from the
@@ -117,60 +136,102 @@ async function detectRole(accessToken: string): Promise<'farmer' | null> {
  * - Existing farmer -> session saved, outcome tells the caller the portal
  * - No farmer profile yet -> outcome 'needs-role'; caller pushes
  *   /(auth)/continue-as to create it via linkGoogleProfile()
+ *
+ * The pending-auth role ('farmer') is stored before the browser opens so
+ * the cold-start callback route (app/auth/callback.tsx) knows this flow
+ * belongs to the web project, and cleared when the warm flow finishes.
+ * If the app is killed while the browser is open the flag survives in
+ * storage, which is exactly when the callback needs it.
  */
 export async function startGoogleOAuth(): Promise<GoogleOAuthOutcome> {
   const redirectTo = googleRedirectUri();
   const supabase = getWebSupabaseClient();
+  await savePendingAuthRole('farmer');
+  try {
+    const { data, error } = await supabase.auth.signInWithOAuth({
+      provider: 'google',
+      options: { redirectTo, skipBrowserRedirect: true },
+    });
+    if (error) throw new Error(error.message || 'Google sign-in could not start.');
+    if (!data?.url) throw new Error('Google sign-in could not start.');
 
-  const { data, error } = await supabase.auth.signInWithOAuth({
-    provider: 'google',
-    options: { redirectTo, skipBrowserRedirect: true },
-  });
-  if (error) throw new Error(error.message || 'Google sign-in could not start.');
-  if (!data?.url) throw new Error('Google sign-in could not start.');
+    const result = await WebBrowser.openAuthSessionAsync(data.url, redirectTo);
+    if (result.type === 'dismiss' || result.type === 'cancel') {
+      throw new Error('Google sign-in was cancelled.');
+    }
+    if (result.type !== 'success') {
+      throw new Error('Google sign-in failed. Please try again.');
+    }
 
-  const result = await WebBrowser.openAuthSessionAsync(data.url, redirectTo);
-  if (result.type === 'dismiss' || result.type === 'cancel') {
-    throw new Error('Google sign-in was cancelled.');
+    const code = extractCode(result.url);
+    if (!code) {
+      throw new Error('Could not receive the authorization code from Google. Please try again.');
+    }
+
+    const { data: sessData, error: exError } = await supabase.auth.exchangeCodeForSession(code);
+    if (exError || !sessData.session) {
+      throw new Error(exError?.message || 'Failed to create the Google session.');
+    }
+    const session = sessData.session;
+
+    const { data: userData, error: userError } = await supabase.auth.getUser();
+    const user = userData?.user;
+    if (userError || !user) {
+      throw new Error(userError?.message || 'Could not retrieve the Google user information.');
+    }
+
+    const role = await detectRole(session.access_token);
+    if (role === 'farmer') {
+      await saveSession(session.access_token, 'farmer', session.refresh_token ?? undefined);
+      return { kind: 'farmer', accessToken: session.access_token };
+    }
+
+    const meta = (user.user_metadata ?? {}) as Record<string, unknown>;
+    const fullName =
+      (meta.full_name as string | undefined) ??
+      (meta.name as string | undefined) ??
+      null;
+    return {
+      kind: 'needs-role',
+      userId: user.id,
+      email: user.email ?? null,
+      fullName,
+    };
+  } finally {
+    await clearPendingAuthRole();
   }
-  if (result.type !== 'success') {
-    throw new Error('Google sign-in failed. Please try again.');
-  }
+}
 
-  const code = extractCode(result.url);
-  if (!code) {
-    throw new Error('Could not receive the authorization code from Google. Please try again.');
-  }
+/**
+ * Farmer Google sign-in with a void contract (Track 1 screens own routing).
+ * Runs the same real flow as startGoogleOAuth(): the Supabase session is
+ * established and the app session is saved for a known farmer.
+ *
+ * - Existing farmer -> app session saved; caller routes to /(tabs)/home.
+ * - Brand-new Google user (no farmer profile yet) -> resolves with NO app
+ *   session saved; the Supabase (Google) session is established. The
+ *   caller detects this with getSession() === null after the call and
+ *   routes to /(auth)/continue-as, which creates the profile row via
+ *   linkGoogleProfile().
+ */
+export async function signInWithGoogle(): Promise<void> {
+  await startGoogleOAuth();
+}
 
-  const { data: sessData, error: exError } = await supabase.auth.exchangeCodeForSession(code);
-  if (exError || !sessData.session) {
-    throw new Error(exError?.message || 'Failed to create the Google session.');
-  }
-  const session = sessData.session;
-
-  const { data: userData, error: userError } = await supabase.auth.getUser();
-  const user = userData?.user;
-  if (userError || !user) {
-    throw new Error(userError?.message || 'Could not retrieve the Google user information.');
-  }
-
-  const role = await detectRole(session.access_token);
-  if (role === 'farmer') {
-    await saveSession(session.access_token, 'farmer', session.refresh_token ?? undefined);
-    return { kind: 'farmer', accessToken: session.access_token };
-  }
-
-  const meta = (user.user_metadata ?? {}) as Record<string, unknown>;
-  const fullName =
-    (meta.full_name as string | undefined) ??
-    (meta.name as string | undefined) ??
-    null;
-  return {
-    kind: 'needs-role',
-    userId: user.id,
-    email: user.email ?? null,
-    fullName,
-  };
+/**
+ * (Re-)send the Supabase signup confirmation LINK to a farmer email.
+ * The link points at apnadairy://auth/callback; clicking it verifies the
+ * account (email ownership) automatically in Supabase. It never grants
+ * SuperAdmin KYC verification and never changes the farmer profile
+ * status (which stays 'pending' until SuperAdmin approval).
+ *
+ * This is the "send it again" path. The confirmation email sent at signup
+ * comes from the farmer backend (which passes the same deep link to
+ * Supabase when the user is created), so do not call this right after
+ * signup — the user would get two emails.
+ */
+export async function sendVerificationLink(email: string): Promise<void> {
+  await sendEmailVerificationLink(getWebSupabaseClient(), email, 'farmer');
 }
 
 /**
