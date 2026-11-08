@@ -154,9 +154,10 @@ export async function resendCustomerVerification(email: string): Promise<void> {
 
 /**
  * (Re-)send the Supabase signup confirmation LINK to a customer email.
- * The link points at apnadairy://auth/callback; clicking it verifies the
- * account (email ownership) automatically in Supabase. It never grants
- * SuperAdmin KYC verification and never changes verification_status.
+ * The link points at the platform-aware callback URL (see
+ * getAuthCallbackUrl); clicking it verifies the account (email
+ * ownership) automatically in Supabase. It never grants SuperAdmin KYC
+ * verification and never changes verification_status.
  * This is the "send it again" path — the confirmation email sent at
  * signup comes from the customer backend, so do not call this right
  * after signup.

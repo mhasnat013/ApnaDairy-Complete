@@ -201,21 +201,39 @@ export async function clearPendingAuthRole(): Promise<void> {
   }
 }
 
-/** The deep-link URL Supabase redirects to after Google consent and after
- *  an email confirmation link is clicked. This exact value must be
- *  allowlisted in both Supabase projects (Authentication -> URL
- *  Configuration -> Redirect URLs). It is the same URI
- *  googleRedirectUri() builds with makeRedirectUri. */
-export const AUTH_CALLBACK_URL = 'apnadairy://auth/callback';
+/** The URL Supabase redirects to after Google consent and after an email
+ *  confirmation link is clicked.
+ *
+ *  Native: the apnadairy:// deep link (unchanged). Web: this deployment's
+ *  origin + /auth/callback, so the browser lands back in the app instead
+ *  of hitting a scheme it cannot open. Computed at call time so preview
+ *  deployments use their own origin. The web origin must be allowlisted
+ *  in both Supabase projects (Authentication -> URL Configuration ->
+ *  Redirect URLs).
+ *
+ *  This is the same URI googleRedirectUri() builds with makeRedirectUri
+ *  on native. */
+export function getAuthCallbackUrl(): string {
+  if (Platform.OS === 'web' && typeof window !== 'undefined' && window.location?.origin) {
+    return `${window.location.origin}/auth/callback`;
+  }
+  return 'apnadairy://auth/callback';
+}
+
+/** Same value as getAuthCallbackUrl() at module load. Kept for existing
+ *  importers; new code should call getAuthCallbackUrl(). */
+export const AUTH_CALLBACK_URL = getAuthCallbackUrl();
 
 /**
  * Ask Supabase to (re-)send the signup confirmation LINK to an email.
  *
  * Uses supabase.auth.resend({ type: 'signup' }) on the CALLER's project
- * client, with emailRedirectTo set to the app callback deep link, so the
- * email carries a clickable link instead of a 6-digit code. The link
- * verifies the account (email ownership) in Supabase ONLY — it never
- * writes verification_status and never touches SuperAdmin KYC approval.
+ * client, with emailRedirectTo set to the platform-aware app callback
+ * URL (see getAuthCallbackUrl: deep link on native, this deployment's
+ * origin + /auth/callback on web), so the email carries a clickable link
+ * instead of a 6-digit code. The link verifies the account (email
+ * ownership) in Supabase ONLY — it never writes verification_status and
+ * never touches SuperAdmin KYC approval.
  *
  * The pending role is stored first so the callback route knows which
  * Supabase client must complete the link when the app cold-starts.
@@ -238,7 +256,7 @@ export async function sendEmailVerificationLink(
   const { error } = await supabase.auth.resend({
     type: 'signup',
     email: clean,
-    options: { emailRedirectTo: AUTH_CALLBACK_URL },
+    options: { emailRedirectTo: getAuthCallbackUrl() },
   });
   if (error) {
     throw new Error(error.message || 'Could not send the verification link. Please try again.');

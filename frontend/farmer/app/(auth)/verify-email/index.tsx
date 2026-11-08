@@ -22,7 +22,7 @@ import { Card } from '../../../src/components/common/Card';
 import { colors } from '../../../src/theme/colors';
 import { font } from '../../../src/theme/theme';
 import { getWebSupabaseClient } from '../../../src/services/authService';
-import { saveSession } from '../../../src/api/client';
+import { saveSession, getAuthCallbackUrl } from '../../../src/api/client';
 
 const CODE_LENGTH = 6;
 const RESEND_SECONDS = 60;
@@ -121,6 +121,7 @@ export default function VerifyEmailScreen() {
       const { error: resendError } = await getWebSupabaseClient().auth.resend({
         type: 'signup',
         email,
+        options: { emailRedirectTo: getAuthCallbackUrl() },
       });
       if (resendError) throw resendError;
       setTimer(RESEND_SECONDS);
@@ -147,6 +148,7 @@ export default function VerifyEmailScreen() {
       const { error: linkError } = await getWebSupabaseClient().auth.resend({
         type: 'signup',
         email,
+        options: { emailRedirectTo: getAuthCallbackUrl() },
       });
       if (linkError) throw linkError;
       setTimer(RESEND_SECONDS);

@@ -21,11 +21,12 @@ import { Card } from '../../../src/components/common/Card';
 import { Logo } from '../../../src/components/common/Logo';
 import { colors } from '../../../src/theme/colors';
 import { loginWithSupabase, Role, getWebSupabaseClient } from '../../../src/services/authService';
-import { loginCustomer, resendCustomerVerification } from '../../../src/services/customerAuthService';
+import { loginCustomer, sendCustomerVerificationLink } from '../../../src/services/customerAuthService';
 import { signInWithGoogle as signInWithGoogleFarmer } from '../../../src/api/googleAuth';
 import { signInWithGoogle as signInWithGoogleCustomer } from '../../../src/services/customer/authService';
 import {
   getSession,
+  getAuthCallbackUrl,
   isEmailNotConfirmedText,
   EMAIL_NOT_CONFIRMED_MESSAGE,
 } from '../../../src/api/client';
@@ -160,11 +161,12 @@ export default function LoginScreen() {
     setLinkSending(true);
     try {
       if (role === 'customer') {
-        await resendCustomerVerification(clean);
+        await sendCustomerVerificationLink(clean);
       } else {
         const { error: resendError } = await getWebSupabaseClient().auth.resend({
           type: 'signup',
           email: clean,
+          options: { emailRedirectTo: getAuthCallbackUrl() },
         });
         if (resendError) throw resendError;
       }

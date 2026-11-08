@@ -21,6 +21,7 @@ import { colors } from '../../../src/theme/colors';
 import {
   verifyCustomerEmail,
   resendCustomerVerification,
+  sendCustomerVerificationLink,
 } from '../../../src/services/customerAuthService';
 
 const CODE_LENGTH = 6;
@@ -111,7 +112,7 @@ export default function VerifyCustomerEmailScreen() {
     setInfo(null);
     setLinkSending(true);
     try {
-      await resendCustomerVerification(email);
+      await sendCustomerVerificationLink(email);
       setTimer(RESEND_SECONDS);
       setLinkSent(true);
       setInfo('Verification link sent — check your email and tap the link. Your account will be verified automatically, then log in.');

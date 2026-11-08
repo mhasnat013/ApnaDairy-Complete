@@ -9,8 +9,14 @@
 // Flow:
 //   1. supabase.auth.signInWithOAuth({ provider: 'google',
 //      options: { redirectTo, skipBrowserRedirect: true } })
-//   2. WebBrowser.openAuthSessionAsync(oauthUrl, redirectTo) — system browser
-//   3. Supabase redirects to apnadairy://auth/callback?code=...
+//   2. Native: WebBrowser.openAuthSessionAsync(oauthUrl, redirectTo),
+//      the system browser, then exchangeCodeForSession(code) in-app.
+//      Web: full-page redirect to Google (the popup flow cannot return
+//      from the apnadairy:// deep link); the browser lands on
+//      /auth/callback and app/auth/callback.tsx exchanges the code.
+//   3. Supabase redirects to the platform-aware callback URL
+//      (apnadairy://auth/callback on native, this deployment's origin +
+//      /auth/callback on web) with ?code=...
 //   4. exchangeCodeForSession(code) -> real Supabase session (no mocks)
 //   5. Role lookup: farmer backend POST /api/v1/auth/me -> 'farmer';
 //      otherwise -> 'needs-role' -> the Continue-as screen (role is
@@ -37,8 +43,10 @@
 //   - Google Cloud console: the SAME callback URL in Authorized redirect URIs
 import * as WebBrowser from 'expo-web-browser';
 import { makeRedirectUri } from 'expo-auth-session';
+import { Platform } from 'react-native';
 import {
   getApiBaseUrl,
+  getAuthCallbackUrl,
   saveSession,
   savePendingAuthRole,
   clearPendingAuthRole,
@@ -53,8 +61,14 @@ WebBrowser.maybeCompleteAuthSession();
 /** Deep-link path Supabase redirects to after Google consent. */
 export const GOOGLE_CALLBACK_PATH = 'auth/callback';
 
-/** The exact redirect URI registered in Supabase + Google Cloud dashboards. */
+/** The exact redirect URI Supabase returns to after Google consent.
+ *  Native: the apnadairy:// deep link, built with makeRedirectUri
+ *  (unchanged). Web: this deployment's origin + /auth/callback, so the
+ *  browser lands back in the app. The web origin must be allowlisted in
+ *  the web Supabase project (Authentication -> URL Configuration ->
+ *  Redirect URLs). */
 export function googleRedirectUri(): string {
+  if (Platform.OS === 'web') return getAuthCallbackUrl();
   return makeRedirectUri({ scheme: 'apnadairy', path: GOOGLE_CALLBACK_PATH });
 }
 
@@ -155,6 +169,23 @@ export async function startGoogleOAuth(): Promise<GoogleOAuthOutcome> {
     if (error) throw new Error(error.message || 'Google sign-in could not start.');
     if (!data?.url) throw new Error('Google sign-in could not start.');
 
+    if (Platform.OS === 'web') {
+      // Web: full-page redirect to Google. The popup flow cannot return
+      // from the apnadairy:// deep link, and a popup would race the
+      // /auth/callback route for the one-time PKCE code. With a full
+      // redirect the browser lands on /auth/callback and that route
+      // alone exchanges the code (the PKCE verifier survives in
+      // localStorage). This function never returns on web (the page
+      // navigates away), so the pending role stays stored for the
+      // callback route and the login screen never routes on a stale page.
+      if (typeof window === 'undefined' || !window.location) {
+        throw new Error('Google sign-in is not available in this browser. Please try again.');
+      }
+      window.location.assign(data.url);
+      await new Promise<void>(() => {});
+      throw new Error('Google sign-in could not start.'); // Unreachable: the page is navigating away.
+    }
+
     const result = await WebBrowser.openAuthSessionAsync(data.url, redirectTo);
     if (result.type === 'dismiss' || result.type === 'cancel') {
       throw new Error('Google sign-in was cancelled.');
@@ -220,10 +251,11 @@ export async function signInWithGoogle(): Promise<void> {
 
 /**
  * (Re-)send the Supabase signup confirmation LINK to a farmer email.
- * The link points at apnadairy://auth/callback; clicking it verifies the
- * account (email ownership) automatically in Supabase. It never grants
- * SuperAdmin KYC verification and never changes the farmer profile
- * status (which stays 'pending' until SuperAdmin approval).
+ * The link points at the platform-aware callback URL (see
+ * getAuthCallbackUrl); clicking it verifies the account (email
+ * ownership) automatically in Supabase. It never grants SuperAdmin KYC
+ * verification and never changes the farmer profile status (which stays
+ * 'pending' until SuperAdmin approval).
  *
  * This is the "send it again" path. The confirmation email sent at signup
  * comes from the farmer backend (which passes the same deep link to

@@ -7,6 +7,15 @@
 //   COLD-START flow: Android kills the app while the system browser is
 //   open (or the user taps an email link from their mail app), the
 //   redirect re-launches the app fresh and Expo Router lands here.
+//   WEB flow: on the web build the browser does a full-page redirect to
+//   Google (openAuthSessionAsync cannot return from the deep link); the
+//   browser lands on /auth/callback?code=... (or ?token_hash=... for
+//   email links) and this screen exchanges the code. The PKCE verifier
+//   survives the navigation in localStorage, and the pending role
+//   (saved before the redirect) picks the right Supabase project. The
+//   web redirect URL is this deployment's origin + /auth/callback (see
+//   getAuthCallbackUrl) and must be allowlisted in both Supabase
+//   projects (Authentication -> URL Configuration -> Redirect URLs).
 //
 // LINK KINDS handled (all English messages, no mocks):
 //   - Google OAuth:            ?code=...                    (PKCE code)

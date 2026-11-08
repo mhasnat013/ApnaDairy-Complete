@@ -14,12 +14,14 @@
 // verification services.
 import * as WebBrowser from 'expo-web-browser';
 import { makeRedirectUri } from 'expo-auth-session';
+import { Platform } from 'react-native';
 import { b2cPost, getB2CBaseUrl } from '../../api/b2cClient';
 import {
   saveSession,
   clearSession,
   getSession,
   getSupabaseClient,
+  getAuthCallbackUrl,
   savePendingAuthRole,
   clearPendingAuthRole,
   sendEmailVerificationLink,
@@ -33,8 +35,14 @@ import type { CustomerProfile } from '../../types/customerModels';
 // it too.
 WebBrowser.maybeCompleteAuthSession();
 
-/** The exact redirect URI Supabase returns to after Google consent. */
+/** The exact redirect URI Supabase returns to after Google consent.
+ *  Native: the apnadairy:// deep link, built with makeRedirectUri
+ *  (unchanged). Web: this deployment's origin + /auth/callback, so the
+ *  browser lands back in the app. The web origin must be allowlisted in
+ *  the mobile Supabase project (Authentication -> URL Configuration ->
+ *  Redirect URLs). */
 function customerRedirectUri(): string {
+  if (Platform.OS === 'web') return getAuthCallbackUrl();
   return makeRedirectUri({ scheme: 'apnadairy', path: 'auth/callback' });
 }
 
@@ -81,9 +89,13 @@ async function hasCustomerProfile(accessToken: string): Promise<boolean> {
  * enabled there, Supabase returns a readable error ("Provider not enabled")
  * which is thrown as-is.
  *
- * Flow: signInWithOAuth -> system browser -> apnadairy://auth/callback
- * -> exchangeCodeForSession -> real Supabase session. Google verifies the
- * email, so no confirmation link is needed for Google users.
+ * Flow: signInWithOAuth -> system browser -> platform-aware callback URL
+ * (apnadairy://auth/callback on native, this deployment's origin +
+ * /auth/callback on web) -> exchangeCodeForSession -> real Supabase
+ * session. Google verifies the email, so no confirmation link is needed
+ * for Google users. On web the browser does a full-page redirect (the
+ * popup flow cannot return from the deep link); the /auth/callback route
+ * exchanges the code.
  *
  * Contract is Promise<void> (Track 1 screens own routing):
  * - Existing customer profile -> the app session is saved (role='customer')
@@ -108,6 +120,23 @@ export async function signInWithGoogle(): Promise<void> {
     });
     if (error) throw new Error(error.message || 'Google sign-in could not start.');
     if (!data?.url) throw new Error('Google sign-in could not start.');
+
+    if (Platform.OS === 'web') {
+      // Web: full-page redirect to Google. The popup flow cannot return
+      // from the apnadairy:// deep link, and a popup would race the
+      // /auth/callback route for the one-time PKCE code. With a full
+      // redirect the browser lands on /auth/callback and that route
+      // alone exchanges the code (the PKCE verifier survives in
+      // localStorage). This function never returns on web (the page
+      // navigates away), so the pending role stays stored for the
+      // callback route and the login screen never routes on a stale page.
+      if (typeof window === 'undefined' || !window.location) {
+        throw new Error('Google sign-in is not available in this browser. Please try again.');
+      }
+      window.location.assign(data.url);
+      await new Promise<void>(() => {});
+      throw new Error('Google sign-in could not start.'); // Unreachable: the page is navigating away.
+    }
 
     const result = await WebBrowser.openAuthSessionAsync(data.url, redirectTo);
     if (result.type === 'dismiss' || result.type === 'cancel') {
@@ -144,9 +173,10 @@ export async function signInWithGoogle(): Promise<void> {
 
 /**
  * (Re-)send the Supabase signup confirmation LINK to a customer email.
- * The link points at apnadairy://auth/callback; clicking it verifies the
- * account (email ownership) automatically in Supabase. It never grants
- * SuperAdmin KYC verification and never changes verification_status.
+ * The link points at the platform-aware callback URL (see
+ * getAuthCallbackUrl); clicking it verifies the account (email
+ * ownership) automatically in Supabase. It never grants SuperAdmin KYC
+ * verification and never changes verification_status.
  *
  * This is the "send it again" path. The confirmation email sent at signup
  * comes from the customer backend (which passes the same deep link to
