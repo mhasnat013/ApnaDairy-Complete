@@ -60,6 +60,10 @@ class OrderOut(BaseModel):
     total_amount: float = 0.0
     currency: str = "PKR"
     created_at: Optional[str] = None
+    # Per-customer order number: this customer's Nth order across all shops
+    # (first order ever is #1). manager_name is the shop's center_name.
+    order_number: Optional[int] = None
+    manager_name: Optional[str] = None
     items: list[OrderItemOut] = Field(default_factory=list)
     timeline: list[TimelineEvent] = Field(default_factory=list)
 

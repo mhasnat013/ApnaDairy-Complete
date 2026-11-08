@@ -139,8 +139,11 @@ class _FakeClient:
 
 
 def make_clients(products, cart_rows, addresses, orders=None, items=None,
-                 deliveries=None, notifications=None):
-    web = _FakeClient({"products": _FakeTable([dict(p) for p in products])})
+                 deliveries=None, notifications=None, managers=None):
+    web = _FakeClient({
+        "products": _FakeTable([dict(p) for p in products]),
+        "area_managers": _FakeTable([dict(m) for m in (managers or [])]),
+    })
     mobile = _FakeClient(
         {
             "customer_carts": _FakeTable(
@@ -196,6 +199,11 @@ ADDRESSES = [
      "address_line": "12 Main St"},
     {"id": "addr-X", "customer_id": "cust-2", "city": "Karachi",
      "address_line": "9 Other St"},
+]
+
+MANAGERS = [
+    {"id": "m-1", "center_name": "Faisal milk shop", "city": "Islamabad"},
+    {"id": "m-2", "center_name": "Amna dairy shop", "city": "Islamabad"},
 ]
 
 
@@ -472,3 +480,56 @@ def test_reorder_foreign_order_404(client):
     with pw, pm, _pcm:
         r = client.post("/api/v1/orders/o-X/reorder")
     assert r.status_code == 404
+
+
+# ---------- order number + shop name ----------
+
+def test_list_orders_have_per_customer_number_and_shop_name(client):
+    web, mobile = make_clients(PRODUCTS, [], ADDRESSES, orders=_order_rows(),
+                               managers=MANAGERS)
+    pw, pm, _pcm = patch_clients(web, mobile)
+    with pw, pm, _pcm:
+        r = client.get("/api/v1/orders/")
+    assert r.status_code == 200
+    orders = r.json()["orders"]
+    assert [o["id"] for o in orders] == ["o-2", "o-1"]  # newest first
+    assert orders[0]["order_number"] == 2  # second order ever
+    assert orders[0]["manager_name"] == "Amna dairy shop"
+    assert orders[1]["order_number"] == 1  # first order ever
+    assert orders[1]["manager_name"] == "Faisal milk shop"
+
+
+def test_order_detail_number_counts_all_orders(client):
+    web, mobile = make_clients(PRODUCTS, [], ADDRESSES, orders=_order_rows(),
+                               items=_item_rows(), managers=MANAGERS)
+    pw, pm, _pcm = patch_clients(web, mobile)
+    with pw, pm, _pcm:
+        r = client.get("/api/v1/orders/o-2")
+    assert r.status_code == 200
+    assert r.json()["order_number"] == 2
+    assert r.json()["manager_name"] == "Amna dairy shop"
+
+
+def test_order_number_ignores_status_filter(client):
+    # Only o-2 is delivered, but it is still the customer's 2nd order overall.
+    web, mobile = make_clients(PRODUCTS, [], ADDRESSES, orders=_order_rows(),
+                               managers=MANAGERS)
+    pw, pm, _pcm = patch_clients(web, mobile)
+    with pw, pm, _pcm:
+        r = client.get("/api/v1/orders/", params={"status": "delivered"})
+    assert r.status_code == 200
+    orders = r.json()["orders"]
+    assert len(orders) == 1
+    assert orders[0]["id"] == "o-2"
+    assert orders[0]["order_number"] == 2
+
+
+def test_cancel_returns_number_and_shop(client):
+    web, mobile = make_clients(PRODUCTS, [], ADDRESSES, orders=_order_rows(),
+                               managers=MANAGERS)
+    pw, pm, _pcm = patch_clients(web, mobile)
+    with pw, pm, _pcm:
+        r = client.post("/api/v1/orders/o-1/cancel")
+    assert r.status_code == 200
+    assert r.json()["order_number"] == 1
+    assert r.json()["manager_name"] == "Faisal milk shop"

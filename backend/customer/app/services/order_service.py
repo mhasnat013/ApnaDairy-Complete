@@ -168,7 +168,55 @@ def _delivery_timeline(order_id: str) -> list[TimelineEvent]:
     return [_timeline_event(e) for e in events]
 
 
-def _order_out(row: dict, with_items: bool = True, with_timeline: bool = True) -> OrderOut:
+def _order_ranks(rows: list[dict]) -> dict[str, int]:
+    """Per-customer order number for each row: rank by creation time, oldest first.
+
+    First order ever is #1; every status counts and every shop counts.
+    (created_at, id) is the tie-break so the rank is stable across calls.
+    """
+    ordered = sorted(
+        rows, key=lambda r: (str(r.get("created_at") or ""), str(r.get("id") or ""))
+    )
+    return {str(r.get("id")): i + 1 for i, r in enumerate(ordered)}
+
+
+def customer_order_number(customer_id: str, order_id: str) -> int | None:
+    """This customer's order number for one order (None when not found)."""
+    mobile = get_mobile_client()
+    res = (
+        mobile.table(_ORDERS)
+        .select("id,created_at")
+        .eq("customer_id", customer_id)
+        .execute()
+    )
+    return _order_ranks(res.data or []).get(str(order_id))
+
+
+def _manager_names(manager_ids: list) -> dict[str, str]:
+    """center_name per area_manager_id, from the WEB project (read-only).
+
+    Display-only: a lookup failure returns {} instead of breaking orders.
+    """
+    ids = [str(i) for i in dict.fromkeys(manager_ids) if i]
+    if not ids:
+        return {}
+    try:
+        rows = (
+            get_web_client()
+            .table("area_managers")
+            .select("id,center_name")
+            .in_("id", ids)
+            .execute()
+            .data
+            or []
+        )
+    except Exception as exc:  # noqa: BLE001 - shop name must not break orders
+        logger.warning("manager name lookup failed: %s", exc)
+        return {}
+    return {str(r.get("id")): str(r.get("center_name") or "") for r in rows}
+
+
+def _order_out(row: dict, with_items: bool = True, with_timeline: bool = True, order_number: int | None = None, manager_name: str | None = None) -> OrderOut:
     checkout = row.get("customer_checkout") or {}
     order_id = str(row.get("id", ""))
     items = [_item_out(r) for r in _order_items(order_id)] if with_items else []
@@ -184,6 +232,8 @@ def _order_out(row: dict, with_items: bool = True, with_timeline: bool = True) -
         total_amount=float(row.get("total_amount") or 0),
         currency=str(row.get("currency") or "PKR"),
         created_at=row.get("created_at"),
+        order_number=order_number,
+        manager_name=manager_name,
         items=items,
         timeline=timeline,
     )
@@ -612,15 +662,25 @@ def list_orders(
         .execute()
     )
     rows = res.data or []
+    # Numbers rank ALL the customer's orders (oldest first), so they are
+    # computed before the status filter: a filtered list keeps the overall number.
+    ranks = _order_ranks(rows)
     if status:
         rows = [r for r in rows if str(r.get("status")) == status]
     rows.sort(key=lambda r: str(r.get("created_at") or ""), reverse=True)
     total = len(rows)
     start = (page - 1) * page_size
     page_rows = rows[start : start + page_size]
+    names = _manager_names([r.get("area_manager_id") for r in page_rows])
     return OrderListOut(
         orders=[
-            _order_out(r, with_items=True, with_timeline=False)
+            _order_out(
+                r,
+                with_items=True,
+                with_timeline=False,
+                order_number=ranks.get(str(r.get("id"))),
+                manager_name=names.get(str(r.get("area_manager_id"))) or None,
+            )
             for r in page_rows
         ],
         page=page,
@@ -631,7 +691,14 @@ def list_orders(
 
 def get_order_detail(customer_id: str, order_id: str) -> OrderOut:
     row = _get_order_or_404(customer_id, order_id)
-    return _order_out(row, with_items=True, with_timeline=True)
+    names = _manager_names([row.get("area_manager_id")])
+    return _order_out(
+        row,
+        with_items=True,
+        with_timeline=True,
+        order_number=customer_order_number(customer_id, order_id),
+        manager_name=names.get(str(row.get("area_manager_id"))) or None,
+    )
 
 
 def cancel_order(customer_id: str, order_id: str) -> OrderOut:
@@ -657,7 +724,14 @@ def cancel_order(customer_id: str, order_id: str) -> OrderOut:
         f"Your order of Rs {float(row.get('total_amount') or 0)} was cancelled.",
         kind="order",
     )
-    return _order_out(updated, with_items=True, with_timeline=False)
+    names = _manager_names([updated.get("area_manager_id")])
+    return _order_out(
+        updated,
+        with_items=True,
+        with_timeline=False,
+        order_number=customer_order_number(customer_id, order_id),
+        manager_name=names.get(str(updated.get("area_manager_id"))) or None,
+    )
 
 
 def reorder(customer_id: str, order_id: str) -> ReorderOut:
