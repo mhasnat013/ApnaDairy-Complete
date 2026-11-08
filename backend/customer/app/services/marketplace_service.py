@@ -16,6 +16,24 @@ from app.services import batch_service
 
 WISHLIST_TABLE = "customer_wishlist_items"
 
+# Sale-time IoT test results live on the WEB project's milk_collections
+# table (one row per farmer sale; the manager's IoT test at sale time).
+# A milk listing (products row) carries no reading of its own, so the
+# reading for a listing is the latest ACCEPTED collection for the same
+# area manager + milk_type. Columns are the live ones documented in
+# database/farmer/tables/milk_collections.sql (verified 2026-10-08).
+# Only accepted collections count: offered/rejected milk was never sold.
+MILK_COLLECTIONS_TABLE = "milk_collections"
+MILK_COLLECTION_COLUMNS = (
+    "id,area_manager_id,milk_type,collected_at,reading_at,temperature_c,"
+    "ph,ec_ms,tds_ppm,quality,model_quality,freshness_score,freshness_hours,"
+    "spoilage_pct,adulteration_risk,adulteration_score,ai_price_per_l,"
+    "device_serial,status"
+)
+# One reading lookup serves a whole product page (page_size <= 100), so
+# this cap is far above the distinct manager+milk_type pairs on a page.
+READING_LOOKBACK_LIMIT = 500
+
 PRODUCT_COLUMNS = (
     "id,area_manager_id,name,category,milk_type,unit,price,discount_pct,"
     "stock_qty,listed_l,made_on,expires_on,is_available,is_sample,description,created_at"
@@ -81,6 +99,117 @@ def normalize_category(category):
     if mapped is not None and mapped in VALID_CATEGORIES:
         return mapped, True
     return None, False
+
+
+def _safe_float(value: Any) -> Optional[float]:
+    try:
+        return float(value) if value is not None else None
+    except (TypeError, ValueError):
+        return None
+
+
+def _safe_int(value: Any) -> Optional[int]:
+    try:
+        return int(value) if value is not None else None
+    except (TypeError, ValueError):
+        return None
+
+
+def _reading_key(area_manager_id: Any, milk_type: Any) -> tuple:
+    return (
+        str(area_manager_id or ""),
+        str(milk_type or "").strip().lower(),
+    )
+
+
+def _ai_reading_from_collection(row: Dict[str, Any]) -> Dict[str, Any]:
+    """One sale-time IoT test result, as the app shows it.
+
+    grade is the sale grade (premium / fresh / standard); model_quality
+    is Model 1's own class (Good / Acceptable / Poor / Spoiled).
+    ai_price_per_l is the AI-suggested price from the test, not the
+    near-expiry ai_price on the product (see batch_service).
+    """
+    return {
+        "grade": (str(row.get("quality")).strip().lower() or None)
+        if row.get("quality") is not None
+        else None,
+        "model_quality": (str(row.get("model_quality")).strip() or None)
+        if row.get("model_quality") is not None
+        else None,
+        "freshness_score": _safe_int(row.get("freshness_score")),
+        "freshness_hours": _safe_float(row.get("freshness_hours")),
+        "spoilage_pct": _safe_float(row.get("spoilage_pct")),
+        "adulteration_risk": (str(row.get("adulteration_risk")).strip().lower() or None)
+        if row.get("adulteration_risk") is not None
+        else None,
+        "water_pct": _safe_float(row.get("adulteration_score")),
+        "ai_price_per_l": _safe_float(row.get("ai_price_per_l")),
+        "temperature_c": _safe_float(row.get("temperature_c")),
+        "ph": _safe_float(row.get("ph")),
+        "ec_ms": _safe_float(row.get("ec_ms")),
+        "tds_ppm": _safe_float(row.get("tds_ppm")),
+        "tested_at": row.get("reading_at") or row.get("collected_at"),
+        "device_serial": row.get("device_serial"),
+    }
+
+
+def _latest_ai_readings(rows: List[Dict[str, Any]]) -> Dict[tuple, Dict[str, Any]]:
+    """Latest accepted IoT test per (area_manager_id, milk_type).
+
+    One query for the whole page: the newest accepted collection first
+    per pair wins (the query orders by collected_at desc). Non-milk
+    products never get a reading, and a pair with no accepted
+    collection simply has no entry, so the product shows no test yet.
+    A failure here must never break the marketplace: the reading is
+    enrichment, so an unavailable source degrades to "no test yet".
+    """
+    pairs = {
+        _reading_key(r.get("area_manager_id"), r.get("milk_type"))
+        for r in rows
+        if str(r.get("category") or "").strip().lower() == "milk"
+        and r.get("area_manager_id")
+        and r.get("milk_type")
+    }
+    if not pairs:
+        return {}
+    try:
+        collected = (
+            get_web_client()
+            .table(MILK_COLLECTIONS_TABLE)
+            .select(MILK_COLLECTION_COLUMNS)
+            .eq("status", "accepted")
+            .in_("area_manager_id", sorted({p[0] for p in pairs}))
+            .order("collected_at", desc=True)
+            .limit(READING_LOOKBACK_LIMIT)
+            .execute()
+            .data
+            or []
+        )
+    except Exception:
+        return {}
+    readings: Dict[tuple, Dict[str, Any]] = {}
+    for row in collected:
+        if str(row.get("status") or "").strip().lower() != "accepted":
+            continue
+        key = _reading_key(row.get("area_manager_id"), row.get("milk_type"))
+        if key not in pairs or key in readings:
+            continue
+        readings[key] = _ai_reading_from_collection(row)
+    return readings
+
+
+def _reading_for_row(
+    row: Dict[str, Any], readings: Dict[tuple, Dict[str, Any]]
+) -> Optional[Dict[str, Any]]:
+    """The AI reading for one product row, or None.
+
+    Milk only: byproducts (ghee, yogurt, butter, cheese, cream) are
+    never IoT-tested and get no reading.
+    """
+    if str(row.get("category") or "").strip().lower() != "milk":
+        return None
+    return readings.get(_reading_key(row.get("area_manager_id"), row.get("milk_type")))
 
 
 def _final_price(price: Any, discount_pct: Any) -> float:
@@ -172,7 +301,9 @@ def _managers_by_id(manager_ids: List[Any]) -> Dict[str, Dict[str, Any]]:
 
 
 def serialize_product(
-    row: Dict[str, Any], manager_row: Optional[Dict[str, Any]] = None
+    row: Dict[str, Any],
+    manager_row: Optional[Dict[str, Any]] = None,
+    ai_reading: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Any]:
     mgr = manager_row or {}
     batch = batch_service.categorize_product(
@@ -198,6 +329,10 @@ def serialize_product(
         "freshness_days": _freshness_days(row.get("expires_on")),
         "freshness_category": batch["freshness_category"],
         "ai_price": batch["ai_price"],
+        # Sale-time IoT test result for this milk (None for byproducts
+        # and for milk with no accepted test yet). freshness_category /
+        # ai_price above are expiry math, not this test.
+        "ai_reading": ai_reading,
         "is_available": bool(row.get("is_available")),
         "description": row.get("description"),
         "manager": {
@@ -293,8 +428,14 @@ def list_products(
     total = resp.count if resp.count is not None else len(rows)
 
     managers = _managers_by_id([r.get("area_manager_id") for r in rows])
+    readings = _latest_ai_readings(rows)
     items = [
-        serialize_product(r, managers.get(str(r.get("area_manager_id")))) for r in rows
+        serialize_product(
+            r,
+            managers.get(str(r.get("area_manager_id"))),
+            _reading_for_row(r, readings),
+        )
+        for r in rows
     ]
     return {"items": items, "page": page, "page_size": page_size, "total": total}
 
@@ -314,7 +455,12 @@ def get_product(product_id: str) -> Optional[Dict[str, Any]]:
         return None
     row = rows[0]
     managers = _managers_by_id([row.get("area_manager_id")])
-    return serialize_product(row, managers.get(str(row.get("area_manager_id"))))
+    readings = _latest_ai_readings([row])
+    return serialize_product(
+        row,
+        managers.get(str(row.get("area_manager_id"))),
+        _reading_for_row(row, readings),
+    )
 
 
 def get_wishlist(customer_id: str) -> Dict[str, Any]:

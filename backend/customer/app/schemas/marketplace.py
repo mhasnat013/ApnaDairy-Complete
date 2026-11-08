@@ -10,6 +10,32 @@ class ManagerOut(BaseModel):
     city: Optional[str] = None
 
 
+class AiReadingOut(BaseModel):
+    """Sale-time IoT test result for one milk product.
+
+    From the WEB project's milk_collections table: the latest ACCEPTED
+    collection for the product's area manager + milk_type. All fields
+    are None when there is no accepted test yet. This is the AI result
+    the web side shows at sale time; freshness_category / ai_price on
+    ProductOut are expiry math, not this test.
+    """
+
+    grade: Optional[str] = None  # premium | fresh | standard
+    model_quality: Optional[str] = None  # Good | Acceptable | Poor | Spoiled
+    freshness_score: Optional[int] = None  # 0-100
+    freshness_hours: Optional[float] = None
+    spoilage_pct: Optional[float] = None
+    adulteration_risk: Optional[str] = None  # low | medium | high
+    water_pct: Optional[float] = None  # chance of added water, 0-100
+    ai_price_per_l: Optional[float] = None  # AI-suggested price, Rs per litre
+    temperature_c: Optional[float] = None
+    ph: Optional[float] = None
+    ec_ms: Optional[float] = None
+    tds_ppm: Optional[float] = None
+    tested_at: Optional[str] = None
+    device_serial: Optional[str] = None
+
+
 class ProductOut(BaseModel):
     id: Optional[str] = None
     name: Optional[str] = None
@@ -25,6 +51,9 @@ class ProductOut(BaseModel):
     freshness_days: Optional[int] = None
     freshness_category: Optional[str] = None
     ai_price: Optional[float] = None
+    # Sale-time IoT test result; milk only, None for byproducts and
+    # for milk with no accepted test yet.
+    ai_reading: Optional[AiReadingOut] = None
     is_available: Optional[bool] = None
     description: Optional[str] = None
     # Optional: a product whose area_manager row is missing must not 500

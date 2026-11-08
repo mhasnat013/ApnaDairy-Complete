@@ -57,6 +57,30 @@ MANAGERS = [
     {"id": "mgr-1", "center_name": "Farooq and Sons", "city": "Islamabad"},
     {"id": "mgr-2", "center_name": "Lahore Dairy", "city": "Lahore"},
 ]
+# Latest accepted sale-time IoT test for mgr-1 cow milk (freshness 92,
+# premium grade, AI price Rs 212/L). Columns per
+# database/farmer/tables/milk_collections.sql.
+COLLECTION_A = {
+    "id": "col-1",
+    "area_manager_id": "mgr-1",
+    "milk_type": "cow",
+    "collected_at": "2026-10-03T08:15:00",
+    "reading_at": "2026-10-03T08:15:00",
+    "temperature_c": 4.2,
+    "ph": 6.7,
+    "ec_ms": 0.8,
+    "tds_ppm": 512,
+    "quality": "premium",
+    "model_quality": "Good",
+    "freshness_score": 92,
+    "freshness_hours": 36,
+    "spoilage_pct": 8.5,
+    "adulteration_risk": "low",
+    "adulteration_score": 12.0,
+    "ai_price_per_l": 212.0,
+    "device_serial": "ESP32-01",
+    "status": "accepted",
+}
 
 
 class ChainBuilder:
@@ -80,11 +104,12 @@ class ChainBuilder:
         return _call
 
 
-def _clients(products=None, managers=None, product_count=None, wishlist=None):
+def _clients(products=None, managers=None, product_count=None, wishlist=None, collections=None):
     """Build (web_mock, mobile_mock, builders) with table() side effects."""
     products = products if products is not None else [PRODUCT_A, PRODUCT_B]
     managers = managers if managers is not None else MANAGERS
     wishlist = wishlist if wishlist is not None else []
+    collections = collections if collections is not None else []
 
     builders = {}
 
@@ -93,6 +118,8 @@ def _clients(products=None, managers=None, product_count=None, wishlist=None):
         if key not in builders:
             if name == "products":
                 builders[key] = ChainBuilder(list(products), count=product_count)
+            elif name == "milk_collections":
+                builders[key] = ChainBuilder(list(collections))
             else:
                 builders[key] = ChainBuilder(list(managers))
         return builders[key]
@@ -267,6 +294,83 @@ def test_product_detail_404_unavailable(client):
     with pw, pm:
         r = client.get("/api/v1/marketplace/products/prod-1")
     assert r.status_code == 404
+
+
+# ---------- AI milk reading (sale-time IoT test) ----------
+
+
+def test_list_milk_product_carries_ai_reading_byproduct_does_not(client):
+    web, mobile, _ = _clients(collections=[COLLECTION_A])
+    pw, pm = _patch(web, mobile)
+    with pw, pm:
+        r = client.get("/api/v1/marketplace/products/")
+    assert r.status_code == 200
+    items = {i["id"]: i for i in r.json()["items"]}
+    milk = items["prod-1"]["ai_reading"]
+    assert milk["grade"] == "premium"
+    assert milk["model_quality"] == "Good"
+    assert milk["freshness_score"] == 92
+    assert milk["freshness_hours"] == 36
+    assert milk["spoilage_pct"] == 8.5
+    assert milk["adulteration_risk"] == "low"
+    assert milk["water_pct"] == 12.0
+    assert milk["ai_price_per_l"] == 212.0
+    assert milk["temperature_c"] == 4.2
+    assert milk["ph"] == 6.7
+    assert milk["ec_ms"] == 0.8
+    assert milk["tds_ppm"] == 512
+    assert milk["tested_at"] == "2026-10-03T08:15:00"
+    assert milk["device_serial"] == "ESP32-01"
+    # Byproducts are never IoT-tested: no reading, even with a
+    # collection row present for another manager/milk_type.
+    assert items["prod-2"]["ai_reading"] is None
+
+
+def test_list_milk_without_accepted_collection_has_no_ai_reading(client):
+    web, mobile, _ = _clients(collections=[])
+    pw, pm = _patch(web, mobile)
+    with pw, pm:
+        r = client.get("/api/v1/marketplace/products/")
+    assert r.status_code == 200
+    items = {i["id"]: i for i in r.json()["items"]}
+    assert items["prod-1"]["ai_reading"] is None
+    assert items["prod-2"]["ai_reading"] is None
+
+
+def test_list_rejected_collection_is_not_an_ai_reading(client):
+    web, mobile, _ = _clients(
+        collections=[{**COLLECTION_A, "id": "col-2", "status": "rejected"}]
+    )
+    pw, pm = _patch(web, mobile)
+    with pw, pm:
+        r = client.get("/api/v1/marketplace/products/")
+    assert r.status_code == 200
+    items = {i["id"]: i for i in r.json()["items"]}
+    assert items["prod-1"]["ai_reading"] is None
+
+
+def test_list_latest_accepted_collection_wins(client):
+    older = {**COLLECTION_A, "id": "col-old", "collected_at": "2026-10-01T08:15:00", "freshness_score": 70}
+    newer = {**COLLECTION_A, "id": "col-new", "collected_at": "2026-10-03T08:15:00", "freshness_score": 92}
+    # Rows arrive newest-first, as the query's ORDER BY collected_at
+    # DESC returns them; the first accepted row per pair wins.
+    web, mobile, _ = _clients(collections=[newer, older])
+    pw, pm = _patch(web, mobile)
+    with pw, pm:
+        r = client.get("/api/v1/marketplace/products/")
+    assert r.status_code == 200
+    items = {i["id"]: i for i in r.json()["items"]}
+    assert items["prod-1"]["ai_reading"]["freshness_score"] == 92
+
+
+def test_product_detail_carries_ai_reading(client):
+    web, mobile, _ = _clients(collections=[COLLECTION_A])
+    pw, pm = _patch(web, mobile)
+    with pw, pm:
+        r = client.get("/api/v1/marketplace/products/prod-1")
+    assert r.status_code == 200
+    assert r.json()["ai_reading"]["grade"] == "premium"
+    assert r.json()["ai_reading"]["freshness_score"] == 92
 
 
 # ---------- wishlist ----------
