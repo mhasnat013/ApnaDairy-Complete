@@ -12,6 +12,14 @@
 # is_active.
 # Every query is filtered by the token's farmer_id — a farmer can only ever
 # read or update their OWN row.
+#
+# P0 ONBOARDING FIX: a brand-new farmer has no `farmers` row yet (the row is
+# created by the Step 2 onboarding submit, or by a manager accept), so the
+# farmers-id functions below 404 for them. The `*_by_profile` functions work
+# from the caller's profiles.id instead. The override upsert is keyed by
+# profiles.id either way, so both paths write the SAME row; only the
+# read-back base differs (farmers row when linked, profiles row otherwise).
+# Neither path creates a `farmers` row.
 
 from app.db.supabase_client import first_row, get_web_client, table
 from app.schemas.farmer.profile import FarmUpdate, PersonalUpdate, ProfileOut
@@ -51,12 +59,7 @@ def update_personal(farmer_id: str, data: PersonalUpdate) -> ProfileOut:
     written to here.
     """
     _require_profile(farmer_id)
-    patch = {
-        _PERSONAL_FIELDS[k]: v
-        for k, v in data.model_dump(exclude_none=True).items()
-        if k in _PERSONAL_FIELDS
-    }
-    _upsert_override(_profile_user_id(farmer_id), patch)
+    _upsert_override(_profile_user_id(farmer_id), _personal_patch(data))
     return get_profile(farmer_id)
 
 
@@ -68,13 +71,96 @@ def update_farm(farmer_id: str, data: FarmUpdate) -> ProfileOut:
     written to here.
     """
     _require_profile(farmer_id)
-    patch = {
+    _upsert_override(_profile_user_id(farmer_id), _farm_patch(data))
+    return get_profile(farmer_id)
+
+
+def update_personal_by_profile(profile_id: str, data: PersonalUpdate) -> ProfileOut:
+    """Apply a partial personal update for a farmer with no `farmers` row yet.
+
+    Same write as update_personal (upsert the farmer_profiles override row
+    keyed by user_id = profiles.id) but the read-back merges over the
+    `profiles` row instead of the web `farmers` row, so onboarding Step 1
+    works before the Step 2 submit creates the registry row. Never creates
+    a `farmers` row.
+    """
+    _upsert_override(profile_id, _personal_patch(data))
+    return _get_profile_for_user(profile_id)
+
+
+def update_farm_by_profile(profile_id: str, data: FarmUpdate) -> ProfileOut:
+    """Apply a partial farm update for a farmer with no `farmers` row yet.
+
+    Same write as update_farm (upsert the farmer_profiles override row keyed
+    by user_id = profiles.id) with the read-back merged over the `profiles`
+    row. Never creates a `farmers` row.
+    """
+    _upsert_override(profile_id, _farm_patch(data))
+    return _get_profile_for_user(profile_id)
+
+
+def _personal_patch(data: PersonalUpdate) -> dict:
+    """Map a PersonalUpdate body to farmer_profiles columns (name/phone only)."""
+    return {
+        _PERSONAL_FIELDS[k]: v
+        for k, v in data.model_dump(exclude_none=True).items()
+        if k in _PERSONAL_FIELDS
+    }
+
+
+def _farm_patch(data: FarmUpdate) -> dict:
+    """Map a FarmUpdate body to farmer_profiles columns (village/farm_name only).
+
+    NOTE: FarmUpdate also carries city/tehsil/district/cow_count/
+    buffalo_count/daily_capacity_litres, which this mapping drops, same as
+    before this fix. Those fields are re-sent authoritatively by the Step 2
+    onboarding submit (OnboardingIn), so nothing is lost permanently.
+    """
+    return {
         _FARM_FIELDS[k]: v
         for k, v in data.model_dump(exclude_none=True).items()
         if k in _FARM_FIELDS
     }
-    _upsert_override(_profile_user_id(farmer_id), patch)
-    return get_profile(farmer_id)
+
+
+def _get_profile_for_user(profile_id: str) -> ProfileOut:
+    """Return the merged profile for a profiles.id with no `farmers` row.
+
+    Base is the web `profiles` row; the farmer_profiles override row (keyed
+    by user_id = profiles.id) overrides name/phone/village/farm_name.
+    Mirrors the GET fallback in the profile router: verification is
+    INCOMPLETE until the Step 2 submit / manager accept creates the
+    registry row. KeyError when the profiles row is missing.
+    """
+    res = (
+        table(get_web_client(), "profiles")
+        .select("*")
+        .eq("id", profile_id)
+        .limit(1)
+        .execute()
+    )
+    profile = first_row(res)
+    if profile is None:
+        raise KeyError(f"unknown profile: {profile_id}")
+    override = _get_override(profile_id) or {}
+    return ProfileOut(
+        id=profile["id"],
+        name=override.get("full_name") or profile.get("full_name") or "",
+        phone=override.get("phone") or profile.get("phone") or "",
+        email=profile.get("email"),
+        profile_photo_url=None,  # no photo column on web farmers
+        farm_name=override.get("farm_name"),
+        address=None,  # no address column on web farmers
+        village=override.get("village"),
+        city=None,  # no city column on web farmers
+        tehsil=None,  # no tehsil column on web farmers
+        district=None,  # no district column on web farmers
+        cow_count=0,  # no farmers row yet, so no cattle_count
+        buffalo_count=0,  # no farmers row yet, so no cattle split
+        daily_capacity_litres=0.0,  # no capacity column on web farmers
+        verification_status="INCOMPLETE",
+        role="farmer",
+    )
 
 
 def _profile_user_id(farmer_id: str) -> str:
