@@ -6,7 +6,7 @@ export default function Logo({ light = false }) {
     <img
       src={light ? '/logo-dark.png' : '/logo-light.png'}
       alt="ApnaDairy"
-      className="h-auto w-40"
+      className="h-auto w-48"
     />
   )
 }
