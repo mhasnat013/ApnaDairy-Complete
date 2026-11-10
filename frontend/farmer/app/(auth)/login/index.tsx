@@ -193,7 +193,6 @@ export default function LoginScreen() {
         <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
           <View style={styles.brand}>
             <Logo size={96} />
-            <Text style={styles.brandName}>ApnaDairy</Text>
             <Text style={styles.brandTag}>Pure milk, sold fairly</Text>
           </View>
 
