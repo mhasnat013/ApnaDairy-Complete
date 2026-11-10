@@ -1,14 +1,12 @@
-import { MilkChurn } from './Farm'
-
+// ApnaDairy brand lockup (cow + barn + milk splash, theme colors).
+// Dark lockup on dark backgrounds (sidebar), light lockup on light
+// backgrounds (landing header, auth pages).
 export default function Logo({ light = false }) {
   return (
-    <div className="flex items-center gap-2">
-      <span className={`grid h-9 w-9 place-items-center rounded-xl ${light ? 'bg-cream/10' : 'bg-forest'}`}>
-        <MilkChurn size={26} body="#fffcf4" band="#e2a93b" stroke={light ? '#fffcf4' : '#173a28'} />
-      </span>
-      <span className={`display text-[22px] ${light ? 'text-cream' : 'text-forest-deep'}`}>
-        ApnaDairy
-      </span>
-    </div>
+    <img
+      src={light ? '/logo-dark.png' : '/logo-light.png'}
+      alt="ApnaDairy"
+      className="h-auto w-40"
+    />
   )
 }
