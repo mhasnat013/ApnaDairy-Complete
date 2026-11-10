@@ -7,6 +7,8 @@ import { Card } from '../../../src/components/common/Card';
 import { AppButton } from '../../../src/components/common/AppButton';
 import { colors } from '../../../src/theme/colors';
 import { OrderStatusChip, statusCardStyle } from '../../../src/components/customer/OrderStatusChip';
+import { RiderLiveLine } from '../../../src/components/customer/RiderLiveLine';
+import { RateDelivery } from '../../../src/components/customer/RateDelivery';
 import {
   trackOrder,
   getOrder,
@@ -191,6 +193,13 @@ export default function TrackOrderScreen() {
                 </View>
               ) : null}
             </View>
+            {delivery ? (
+              <RiderLiveLine
+                latitude={delivery.live.latitude}
+                longitude={delivery.live.longitude}
+                updatedAt={delivery.live_updated_at}
+              />
+            ) : null}
           </Card>
         ) : (
           <Card>
@@ -245,6 +254,15 @@ export default function TrackOrderScreen() {
                   </View>
                 );
               })}
+            </Card>
+          </>
+        ) : null}
+
+        {orderStatus === 'delivered' && delivery?.delivery_id ? (
+          <>
+            <Text style={styles.sectionTitle}>Rate delivery</Text>
+            <Card>
+              <RateDelivery deliveryId={delivery.delivery_id} />
             </Card>
           </>
         ) : null}

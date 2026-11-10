@@ -8,9 +8,13 @@ export interface CheckoutInput {
   address_id: string;
   payment_method: PaymentMethod;
   note?: string;
+  // Direct (Order Now) mode: order these items instead of the cart.
+  // Absent means cart mode. Prices stay server-side.
+  items?: Array<{ product_id: string; quantity: number }>;
 }
 
-/** Place the order. Returns one Order per area manager in the cart. */
+/** Place the order. Returns one Order per area manager — from the cart,
+or from `input.items` in direct (Order Now) mode. */
 export async function checkout(
   input: CheckoutInput,
   idempotencyKey?: string,

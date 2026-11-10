@@ -135,7 +135,7 @@ export interface Order {
   items: OrderItem[];
   timeline: TimelineEvent[];
   // Per-customer order number (#1 = first order ever, across all shops)
-  // and the shop name; absent on older responses (e.g. checkout).
+  // and the shop name; present on list, detail, and checkout responses.
   order_number?: number | null;
   manager_name?: string | null;
 }

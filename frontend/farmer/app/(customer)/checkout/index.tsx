@@ -1,7 +1,7 @@
 // Customer checkout: address selector, payment method, server-priced summary.
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, Pressable, ActivityIndicator, Alert } from 'react-native';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { Screen } from '../../../src/components/common/Screen';
 import { Card } from '../../../src/components/common/Card';
 import { AppButton } from '../../../src/components/common/AppButton';
@@ -10,6 +10,7 @@ import {
   listAddresses,
 } from '../../../src/services/customer/addressService';
 import { getCart } from '../../../src/services/customer/cartService';
+import { getProduct } from '../../../src/services/customer/marketplaceService';
 import { checkout } from '../../../src/services/customer/checkoutService';
 import { newIdempotencyKey } from '../../../src/services/customer/orderService';
 import { clearSession } from '../../../src/api/client';
@@ -17,6 +18,7 @@ import type {
   Address,
   Cart,
   PaymentMethod,
+  Product,
 } from '../../../src/types/customerModels';
 
 const PAYMENT_OPTIONS: Array<{ value: PaymentMethod; label: string; hint: string }> = [
@@ -34,10 +36,19 @@ function isUnauthorized(e: unknown): boolean {
 }
 
 export default function CheckoutScreen() {
+  // Direct (Order Now) mode: ?direct=1&productId=…&quantity=… from the
+  // product detail screen. The cart is never read or touched; the summary
+  // shows the single product (display only — the server prices at place
+  // time) and Place Order sends items instead of the cart.
+  const params = useLocalSearchParams<{ direct?: string; productId?: string; quantity?: string }>();
+  const direct = params.direct === '1' && typeof params.productId === 'string';
+  const directProductId = direct ? (params.productId as string) : '';
+  const directQty = Math.min(99, Math.max(1, Number(params.quantity) || 1));
   const [addresses, setAddresses] = useState<Address[]>([]);
   const [selectedAddress, setSelectedAddress] = useState<string | null>(null);
   const [payment, setPayment] = useState<PaymentMethod>('cod');
   const [cart, setCart] = useState<Cart | null>(null);
+  const [directProduct, setDirectProduct] = useState<Product | null>(null);
   const [loading, setLoading] = useState(true);
   const [placing, setPlacing] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -51,9 +62,17 @@ export default function CheckoutScreen() {
     setLoading(true);
     setError(null);
     try {
-      const [addrs, summary] = await Promise.all([listAddresses(), getCart()]);
+      let addrs: Address[];
+      if (direct) {
+        const [a, product] = await Promise.all([listAddresses(), getProduct(directProductId)]);
+        addrs = a;
+        setDirectProduct(product);
+      } else {
+        const [a, summary] = await Promise.all([listAddresses(), getCart()]);
+        addrs = a;
+        setCart(summary);
+      }
       setAddresses(addrs);
-      setCart(summary);
       const def = addrs.find((a) => a.is_default) ?? addrs[0];
       setSelectedAddress(def ? def.id : null);
     } catch (e) {
@@ -62,7 +81,7 @@ export default function CheckoutScreen() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [direct, directProductId]);
 
   useEffect(() => {
     load();
@@ -73,14 +92,22 @@ export default function CheckoutScreen() {
       Alert.alert('Select address', 'Please select a delivery address first.');
       return;
     }
-    if (!cart || cart.total_items === 0) {
+    if (direct) {
+      if (!directProduct) {
+        Alert.alert('Product unavailable', 'The product could not be loaded.');
+        return;
+      }
+    } else if (!cart || cart.total_items === 0) {
       Alert.alert('Your cart is empty', 'Your cart is empty.');
       return;
     }
     setPlacing(true);
     try {
       const res = await checkout(
-        { address_id: selectedAddress, payment_method: payment },
+        direct
+          ? { address_id: selectedAddress, payment_method: payment,
+              items: [{ product_id: directProductId, quantity: directQty }] }
+          : { address_id: selectedAddress, payment_method: payment },
         idempotencyKey.current,
       );
       const orders = res.orders ?? [];
@@ -92,6 +119,7 @@ export default function CheckoutScreen() {
         pathname: '/(customer)/checkout/success' as never,
         params: {
           orderId: first ? first.id : '',
+          orderNumber: first?.order_number != null ? String(first.order_number) : '',
           count: String(orders.length),
           total: String(orders.reduce((s, o) => s + (o.total_amount ?? 0), 0)),
         },
@@ -102,7 +130,7 @@ export default function CheckoutScreen() {
     } finally {
       setPlacing(false);
     }
-  }, [selectedAddress, payment, cart]);
+  }, [selectedAddress, payment, cart, direct, directProduct, directProductId, directQty]);
 
   if (loading) {
     return (
@@ -180,20 +208,45 @@ export default function CheckoutScreen() {
 
         <Text style={styles.sectionTitle}>Order summary</Text>
         <Card>
-          {(cart?.items ?? []).map((it, i) => (
-            <View key={i} style={styles.lineRow}>
-              <Text style={styles.lineName}>
-                {it.product_name} × {it.quantity}
-              </Text>
-              <Text style={styles.lineAmount}>Rs {it.line_total.toFixed(2)}</Text>
-            </View>
-          ))}
-          <View style={styles.divider} />
-          <View style={styles.lineRow}>
-            <Text style={styles.totalLabel}>Total (server-calculated)</Text>
-            <Text style={styles.totalAmount}>Rs {(cart?.total_amount ?? 0).toFixed(2)}</Text>
-          </View>
-          <Text style={styles.muted}>Prices are calculated by the server — never edited on device.</Text>
+          {direct ? (
+            directProduct ? (
+              <>
+                <View style={styles.lineRow}>
+                  <Text style={styles.lineName}>
+                    {directProduct.name} × {directQty}
+                  </Text>
+                  <Text style={styles.lineAmount}>
+                    Rs {(((directProduct.final_price ?? directProduct.price) ?? 0) * directQty).toFixed(2)}
+                  </Text>
+                </View>
+                <View style={styles.divider} />
+                <View style={styles.lineRow}>
+                  <Text style={styles.totalLabel}>Total (server-calculated)</Text>
+                  <Text style={styles.totalAmount}>
+                    Rs {(((directProduct.final_price ?? directProduct.price) ?? 0) * directQty).toFixed(2)}
+                  </Text>
+                </View>
+                <Text style={styles.muted}>Prices are calculated by the server — never edited on device.</Text>
+              </>
+            ) : null
+          ) : (
+            <>
+              {(cart?.items ?? []).map((it, i) => (
+                <View key={i} style={styles.lineRow}>
+                  <Text style={styles.lineName}>
+                    {it.product_name} × {it.quantity}
+                  </Text>
+                  <Text style={styles.lineAmount}>Rs {it.line_total.toFixed(2)}</Text>
+                </View>
+              ))}
+              <View style={styles.divider} />
+              <View style={styles.lineRow}>
+                <Text style={styles.totalLabel}>Total (server-calculated)</Text>
+                <Text style={styles.totalAmount}>Rs {(cart?.total_amount ?? 0).toFixed(2)}</Text>
+              </View>
+              <Text style={styles.muted}>Prices are calculated by the server — never edited on device.</Text>
+            </>
+          )}
         </Card>
 
         <View style={styles.cta}>
@@ -201,7 +254,7 @@ export default function CheckoutScreen() {
             label={placing ? 'Placing order...' : 'Place Order'}
             onPress={onPlaceOrder}
             loading={placing}
-            disabled={!selectedAddress || (cart?.total_items ?? 0) === 0}
+            disabled={!selectedAddress || (direct ? !directProduct : (cart?.total_items ?? 0) === 0)}
           />
         </View>
       </ScrollView>

@@ -174,6 +174,16 @@ export default function ProductDetailScreen(): React.JSX.Element {
     router.push('/(customer)/cart');
   }, []);
 
+  // Order Now: direct checkout for this product + quantity. The cart is
+  // never touched — the checkout screen opens in direct mode.
+  const handleOrderNow = useCallback(() => {
+    if (!product?.id) return;
+    router.push({
+      pathname: '/(customer)/checkout' as never,
+      params: { direct: '1', productId: product.id, quantity: String(qty) },
+    });
+  }, [product, qty]);
+
   if (loading || !product) {
     return (
       <View style={{ flex: 1, backgroundColor: colors.cream, alignItems: 'center', justifyContent: 'center' }}>
@@ -309,13 +319,23 @@ export default function ProductDetailScreen(): React.JSX.Element {
           </Text>
         </View>
 
-        <View style={{ marginTop: 16 }}>
-          <AppButton
-            label={outOfStock ? 'Out of stock' : added ? 'Added to cart' : 'Add to cart'}
-            onPress={handleAddToCart}
-            loading={adding}
-            disabled={outOfStock}
-          />
+        <View style={{ marginTop: 16, flexDirection: 'row', columnGap: 12 }}>
+          <View style={{ flex: 1 }}>
+            <AppButton
+              label={outOfStock ? 'Out of stock' : added ? 'Added to cart' : 'Add to cart'}
+              onPress={handleAddToCart}
+              loading={adding}
+              disabled={outOfStock}
+            />
+          </View>
+          <View style={{ flex: 1 }}>
+            <AppButton
+              label="Order Now"
+              variant="outline"
+              onPress={handleOrderNow}
+              disabled={outOfStock}
+            />
+          </View>
         </View>
         {added ? (
           <TouchableOpacity onPress={goToCart} style={{ marginTop: 12, alignItems: 'center', minHeight: 44, justifyContent: 'center' }}>

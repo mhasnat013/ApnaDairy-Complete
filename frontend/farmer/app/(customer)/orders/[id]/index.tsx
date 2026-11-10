@@ -7,12 +7,14 @@ import { Card } from '../../../../src/components/common/Card';
 import { AppButton } from '../../../../src/components/common/AppButton';
 import { colors } from '../../../../src/theme/colors';
 import { OrderStatusChip, statusCardStyle } from '../../../../src/components/customer/OrderStatusChip';
+import { RateDelivery } from '../../../../src/components/customer/RateDelivery';
 import {
   CANCELLABLE,
   cancelOrder,
   getOrder,
   reorder,
   statusLabel,
+  trackOrder,
   type TimelineEvent,
 } from '../../../../src/services/customer/orderService';
 import { clearSession } from '../../../../src/api/client';
@@ -52,6 +54,10 @@ export default function OrderDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const orderId = Array.isArray(id) ? id[0] : id;
   const [order, setOrder] = useState<Order | null>(null);
+  // Delivery id for the Rate delivery action (delivered orders only).
+  // Loaded best-effort like the Rider tab: a missing delivery never
+  // blocks the order detail.
+  const [deliveryId, setDeliveryId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [acting, setActing] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -68,6 +74,12 @@ export default function OrderDetailScreen() {
     setError(null);
     try {
       setOrder(await getOrder(orderId));
+      try {
+        const del = await trackOrder(orderId);
+        setDeliveryId(del.delivery_id ?? null);
+      } catch {
+        setDeliveryId(null);
+      }
     } catch (e) {
       if (isUnauthorized(e)) { void clearSession(); router.replace('/(auth)/login'); return; }
       setError(e instanceof Error ? e.message : 'Failed to load order.');
@@ -215,6 +227,15 @@ export default function OrderDetailScreen() {
             </>
           ) : null}
         </View>
+
+        {order.status === 'delivered' && deliveryId ? (
+          <>
+            <Text style={styles.sectionTitle}>Rate delivery</Text>
+            <Card>
+              <RateDelivery deliveryId={deliveryId} />
+            </Card>
+          </>
+        ) : null}
       </ScrollView>
     </Screen>
   );

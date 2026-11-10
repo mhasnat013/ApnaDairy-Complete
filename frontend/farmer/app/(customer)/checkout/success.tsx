@@ -8,8 +8,13 @@ import { AppButton } from '../../../src/components/common/AppButton';
 import { colors } from '../../../src/theme/colors';
 
 export default function CheckoutSuccessScreen() {
-  const params = useLocalSearchParams<{ orderId?: string; count?: string; total?: string }>();
+  const params = useLocalSearchParams<{ orderId?: string; orderNumber?: string; count?: string; total?: string }>();
+  // orderId is kept only for Track Order navigation — it is never shown.
   const orderId = typeof params.orderId === 'string' ? params.orderId : '';
+  // The per-customer order number from the checkout response (#1 = the
+  // customer's first order ever). Shown instead of the hash id.
+  const orderNumberRaw = typeof params.orderNumber === 'string' ? Number(params.orderNumber) : NaN;
+  const hasOrderNumber = Number.isFinite(orderNumberRaw) && orderNumberRaw > 0;
   // Params are only trusted when actually present and numeric: the old
   // defaults ('1' / '0') fabricated "1 order placed for Rs 0.00" when this
   // screen was opened without checkout params.
@@ -27,10 +32,10 @@ export default function CheckoutSuccessScreen() {
               ? `${countRaw} order${countRaw === 1 ? '' : 's'} placed for Rs ${totalRaw.toFixed(2)}. The area manager will confirm shortly.`
               : 'Your order has been received. The area manager will confirm shortly.'}
           </Text>
-          {orderId ? (
+          {hasOrderNumber ? (
             <View style={styles.idBox}>
-              <Text style={styles.idLabel}>Order ID</Text>
-              <Text style={styles.idValue} selectable>{orderId}</Text>
+              <Text style={styles.idLabel}>Order number</Text>
+              <Text style={styles.idValue} selectable>Order #{orderNumberRaw}</Text>
             </View>
           ) : null}
         </Card>

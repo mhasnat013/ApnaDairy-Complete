@@ -11,7 +11,7 @@ import { listOrders } from '../../../src/services/customer/orderService';
 import { clearSession } from '../../../src/api/client';
 import type { Order, OrderStatus } from '../../../src/types/customerModels';
 
-const FILTERS = ['all', 'pending', 'accepted', 'preparing', 'dispatched', 'delivered', 'cancelled'] as const;
+const FILTERS = ['all', 'pending', 'accepted', 'preparing', 'dispatched', 'delivered', 'cancelled', 'rejected'] as const;
 
 const ACTIVE_STATUSES = new Set(['pending', 'accepted', 'preparing', 'dispatched']);
 

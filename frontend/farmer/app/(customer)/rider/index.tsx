@@ -17,6 +17,7 @@ import {
 import { router } from 'expo-router';
 import { fetchOrders, trackOrder, type Order, type Delivery } from '../../../src/services/customer/orderService';
 import { AppButton } from '../../../src/components/common/AppButton';
+import { RiderLiveLine } from '../../../src/components/customer/RiderLiveLine';
 import { clearSession } from '../../../src/api/client';
 import { colors } from '../../../src/theme/colors';
 import { font } from '../../../src/theme/theme';
@@ -76,6 +77,19 @@ export default function RiderScreen(): React.JSX.Element {
     if (phone) Linking.openURL(`tel:${phone}`);
   }, [delivery]);
 
+  const messageRider = useCallback(() => {
+    if (!order) return;
+    // Typed routes manifest regenerates on next `expo start`; cast keeps tsc green meanwhile.
+    router.push({
+      pathname: '/(customer)/orders/[id]/chat' as '/(customer)/orders/[id]',
+      params: {
+        id: order.id,
+        deliveryId: delivery?.delivery_id ?? '',
+        riderName: delivery?.rider?.name ?? '',
+      },
+    });
+  }, [order, delivery]);
+
   if (loading) {
     return (
       <View style={{ flex: 1, backgroundColor: colors.cream, alignItems: 'center', justifyContent: 'center' }}>
@@ -115,7 +129,7 @@ export default function RiderScreen(): React.JSX.Element {
         </View>
       ) : (
         <View style={{ backgroundColor: colors.ivory, borderRadius: 20, padding: 20 }}>
-          <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 13, color: colors.sage }}>Order #{order.id.slice(0, 8)}</Text>
+          <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 13, color: colors.sage }}>Order #{order.order_number ?? order.id.slice(0, 8)}</Text>
           {delivery?.rider ? (
             <View style={{ marginTop: 12 }}>
               <View style={{ flexDirection: 'row', alignItems: 'center' }}>
@@ -150,6 +164,23 @@ export default function RiderScreen(): React.JSX.Element {
                     Call rider
                   </Text>
                 </TouchableOpacity>
+              ) : null}
+              {delivery?.delivery_id ? (
+                <TouchableOpacity
+                  onPress={messageRider}
+                  style={{ marginTop: 12, alignItems: 'center', minHeight: 44, justifyContent: 'center' }}
+                >
+                  <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 15, color: colors.forest }}>
+                    Message rider →
+                  </Text>
+                </TouchableOpacity>
+              ) : null}
+              {delivery ? (
+                <RiderLiveLine
+                  latitude={delivery.live.latitude}
+                  longitude={delivery.live.longitude}
+                  updatedAt={delivery.live_updated_at}
+                />
               ) : null}
             </View>
           ) : (

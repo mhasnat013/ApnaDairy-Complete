@@ -32,6 +32,9 @@ export interface Delivery {
   rider: RiderInfo | null;
   message: string | null;
   live: { latitude: number | null; longitude: number | null };
+  // Stamp of the latest live-location update; null until the backend
+  // migration adds it (the live line then shows no time).
+  live_updated_at: string | null;
   messages: Array<{ from: string; text: string; created_at: string }>;
   events: TimelineEvent[];
 }
@@ -114,6 +117,7 @@ export async function trackOrder(orderId: string): Promise<Delivery> {
       latitude: typeof live?.latitude === 'number' ? live.latitude : null,
       longitude: typeof live?.longitude === 'number' ? live.longitude : null,
     },
+    live_updated_at: typeof d.live_updated_at === 'string' ? d.live_updated_at : null,
     messages: Array.isArray(d.messages) ? d.messages : [],
     events: Array.isArray(d.events) ? d.events : [],
   };
