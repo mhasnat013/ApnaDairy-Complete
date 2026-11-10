@@ -51,7 +51,7 @@ function StepOneArt() {
     <View style={styles.artWrap}>
       <View style={styles.outerCircle}>
         <View style={styles.innerCircle}>
-          <Logo size={44} />
+          <Logo size={54} />
         </View>
       </View>
     </View>
@@ -63,7 +63,7 @@ function StepTwoArt() {
   return (
     <View style={styles.artWrap}>
       <View style={styles.outerCircle}>
-        <Logo size={44} />
+        <Logo size={54} />
       </View>
       <View style={styles.badge}>
         <Text style={styles.badgeText}>95%</Text>
@@ -78,7 +78,7 @@ function StepThreeArt() {
     <View style={styles.artWrap}>
       <View style={styles.cardBack} />
       <View style={styles.cardFront}>
-        <Logo size={40} />
+        <Logo size={50} />
       </View>
     </View>
   );
@@ -184,9 +184,9 @@ const styles = StyleSheet.create({
   // Illustrations
   artWrap: { width: 232, height: 232, alignItems: 'center', justifyContent: 'center' },
   outerCircle: {
-    width: 216,
-    height: 216,
-    borderRadius: 108,
+    width: 232,
+    height: 232,
+    borderRadius: 116,
     backgroundColor: colors.amberTint,
     borderWidth: 3,
     borderColor: colors.amber,
@@ -194,9 +194,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   innerCircle: {
-    width: 140,
-    height: 140,
-    borderRadius: 70,
+    width: 168,
+    height: 168,
+    borderRadius: 84,
     backgroundColor: colors.ivory,
     alignItems: 'center',
     justifyContent: 'center',
