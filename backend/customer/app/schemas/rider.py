@@ -20,6 +20,13 @@ class MessageIn(BaseModel):
     text: str = Field(..., min_length=1)
 
 
+class LocationIn(BaseModel):
+    """Live coordinates posted by the rider's device (staff-keyed)."""
+
+    latitude: float = Field(..., ge=-90, le=90)
+    longitude: float = Field(..., ge=-180, le=180)
+
+
 class RateIn(BaseModel):
     rating: int = Field(..., ge=1, le=5)
     comment: Optional[str] = None
@@ -32,5 +39,9 @@ class DeliveryOut(BaseModel):
     rider: Optional[RiderInfo] = None
     message: Optional[str] = None  # e.g. "Rider not assigned yet." when rider is None
     live: dict[str, Optional[float]] = {"latitude": None, "longitude": None}
+    # Stamp of the latest live-location update (None until migration 09
+    # adds customer_deliveries.updated_at); the app shows "updated HH:MM"
+    # only when this is present.
+    live_updated_at: Optional[str] = None
     messages: list[dict[str, Any]] = Field(default_factory=list)
     events: list[dict[str, Any]] = Field(default_factory=list)  # timeline

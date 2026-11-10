@@ -139,10 +139,12 @@ class _FakeClient:
 
 
 def make_clients(products, cart_rows, addresses, orders=None, items=None,
-                 deliveries=None, notifications=None, managers=None):
+                 deliveries=None, notifications=None, managers=None,
+                 profiles=None, shop_orders=None):
     web = _FakeClient({
         "products": _FakeTable([dict(p) for p in products]),
         "area_managers": _FakeTable([dict(m) for m in (managers or [])]),
+        "shop_orders": _FakeTable([dict(s) for s in (shop_orders or [])]),
     })
     mobile = _FakeClient(
         {
@@ -157,6 +159,10 @@ def make_clients(products, cart_rows, addresses, orders=None, items=None,
             "customer_notifications": _FakeTable(
                 [dict(r) for r in (notifications or [])]
             ),
+            # Checkout gate inputs: empty unless the test seeds them.
+            "customer_profiles": _FakeTable([dict(r) for r in (profiles or [])]),
+            "customer_payments": _FakeTable([]),
+            "customer_ledger": _FakeTable([]),
         }
     )
     return web, mobile
@@ -183,6 +189,23 @@ def patch_clients(web, mobile):
         patch.object(order_service, "get_mobile_client", return_value=mobile),
         patch.object(cart_service, "get_mobile_client", return_value=mobile),
     )
+
+
+def patch_clients_with_ledger(web, mobile):
+    """patch_clients plus the ledger client: the checkout gate reads the
+    ledger through ledger_service's own import binding, not the one the
+    order service uses."""
+    from app.services import ledger_service
+
+    pw, pm, pcm = patch_clients(web, mobile)
+    pl = patch.object(ledger_service, "get_mobile_client", return_value=mobile)
+    return pw, pm, pcm, pl
+
+
+def _approved_profiles():
+    """One SuperAdmin-approved customer profile, so the checkout gate
+    (verification + dues) lets the order through."""
+    return [{"id": "cust-1", "verification_status": "approved"}]
 
 
 PRODUCTS = [
@@ -533,3 +556,133 @@ def test_cancel_returns_number_and_shop(client):
     assert r.status_code == 200
     assert r.json()["order_number"] == 1
     assert r.json()["manager_name"] == "Faisal milk shop"
+
+
+# -------------------------------------------------- direct checkout (Order Now)
+
+
+def test_checkout_direct_items_create_orders_with_numbers(client):
+    # Empty cart: direct mode never reads the cart, so it must not 404.
+    web, mobile = make_clients(PRODUCTS, [], ADDRESSES,
+                               profiles=_approved_profiles())
+    pw, pm, pcm, pl = patch_clients_with_ledger(web, mobile)
+    body = {
+        "address_id": "addr-1",
+        "payment_method": "cod",
+        "items": [
+            {"product_id": "p-1", "quantity": 2},
+            {"product_id": "p-2", "quantity": 1},
+        ],
+    }
+    with pw, pm, pcm, pl:
+        r = client.post("/api/v1/checkout/", json=body)
+    assert r.status_code == 200, r.text
+    orders = r.json()["orders"]
+    assert len(orders) == 2  # one order per manager, same as cart checkout
+    by_mgr = {o["area_manager_id"]: o for o in orders}
+    assert by_mgr["m-1"]["total_amount"] == 200.0
+    assert by_mgr["m-2"]["total_amount"] == 240.0
+    assert by_mgr["m-1"]["order_number"] == 1
+    assert by_mgr["m-2"]["order_number"] == 2
+    assert len(mobile.table("customer_orders").rows) == 2
+
+
+def test_checkout_direct_leaves_cart_untouched(client):
+    # The cart holds a p-3 row: direct mode must neither read nor clear it.
+    cart = [{"id": "c9", "cart_id": "cart-1", "product_id": "p-3",
+             "quantity": 2, "unit_price": 50.0}]
+    web, mobile = make_clients(PRODUCTS, cart, ADDRESSES,
+                               profiles=_approved_profiles())
+    pw, pm, pcm, pl = patch_clients_with_ledger(web, mobile)
+    body = {"address_id": "addr-1", "payment_method": "cod",
+            "items": [{"product_id": "p-1", "quantity": 1}]}
+    with pw, pm, pcm, pl:
+        r = client.post("/api/v1/checkout/", json=body)
+    assert r.status_code == 200, r.text
+    assert r.json()["orders"][0]["order_number"] == 1
+    rows = [row for row in mobile.table("customer_cart_items").rows
+            if row["cart_id"] == "cart-1"]
+    assert len(rows) == 1 and rows[0]["product_id"] == "p-3"
+
+
+def test_checkout_cart_response_includes_order_numbers(client):
+    # The known gap: checkout used to return orders without order_number.
+    web, mobile = make_clients(PRODUCTS, cart_state(), ADDRESSES,
+                               profiles=_approved_profiles())
+    pw, pm, pcm, pl = patch_clients_with_ledger(web, mobile)
+    with pw, pm, pcm, pl:
+        r = client.post("/api/v1/checkout/", json=CHECKOUT_BODY)
+    assert r.status_code == 200, r.text
+    orders = r.json()["orders"]
+    assert len(orders) == 2
+    assert {o["order_number"] for o in orders} == {1, 2}
+
+
+def test_checkout_direct_missing_product_404(client):
+    web, mobile = make_clients(PRODUCTS, [], ADDRESSES,
+                               profiles=_approved_profiles())
+    pw, pm, pcm, pl = patch_clients_with_ledger(web, mobile)
+    body = {"address_id": "addr-1", "payment_method": "cod",
+            "items": [{"product_id": "p-nope", "quantity": 1}]}
+    with pw, pm, pcm, pl:
+        r = client.post("/api/v1/checkout/", json=body)
+    assert r.status_code == 404, r.text
+    assert len(mobile.table("customer_orders").rows) == 0
+
+
+def test_checkout_direct_unavailable_product_400(client):
+    products = PRODUCTS + [{"id": "p-off", "name": "Off Milk", "price": 10.0,
+                            "discount_pct": 0, "area_manager_id": "m-1",
+                            "is_available": False}]
+    web, mobile = make_clients(products, [], ADDRESSES,
+                               profiles=_approved_profiles())
+    pw, pm, pcm, pl = patch_clients_with_ledger(web, mobile)
+    body = {"address_id": "addr-1", "payment_method": "cod",
+            "items": [{"product_id": "p-off", "quantity": 1}]}
+    with pw, pm, pcm, pl:
+        r = client.post("/api/v1/checkout/", json=body)
+    assert r.status_code == 400, r.text
+    assert len(mobile.table("customer_orders").rows) == 0
+
+
+def test_checkout_direct_bad_quantity_422(client):
+    web, mobile = make_clients(PRODUCTS, [], ADDRESSES,
+                               profiles=_approved_profiles())
+    pw, pm, pcm, pl = patch_clients_with_ledger(web, mobile)
+    with pw, pm, pcm, pl:
+        r = client.post("/api/v1/checkout/", json={
+            "address_id": "addr-1", "payment_method": "cod",
+            "items": [{"product_id": "p-1", "quantity": 0}]})
+    assert r.status_code == 422, r.text
+    with pw, pm, pcm, pl:
+        r = client.post("/api/v1/checkout/", json={
+            "address_id": "addr-1", "payment_method": "cod", "items": []})
+    assert r.status_code == 422, r.text
+
+
+# ------------------------------------------------------- mirror status sync
+
+
+def test_cancel_mirrors_cancelled_to_web(client):
+    shop_orders = [{"id": "shop-1", "area_manager_id": "m-1",
+                    "status": "pending", "total_amount": 350.0}]
+    orders = [dict(_order_rows()[0], web_order_id="shop-1")]
+    web, mobile = make_clients(PRODUCTS, [], ADDRESSES, orders=orders,
+                               managers=MANAGERS, shop_orders=shop_orders)
+    pw, pm, _pcm = patch_clients(web, mobile)
+    with pw, pm, _pcm:
+        r = client.post("/api/v1/orders/o-1/cancel")
+    assert r.status_code == 200, r.text
+    assert r.json()["status"] == "cancelled"
+    assert web.table("shop_orders").rows[0]["status"] == "cancelled"
+
+
+def test_cancel_without_mirror_still_succeeds(client):
+    # No web_order_id on the order: the mirror sync is a no-op, not an error.
+    web, mobile = make_clients(PRODUCTS, [], ADDRESSES, orders=_order_rows(),
+                               managers=MANAGERS)
+    pw, pm, _pcm = patch_clients(web, mobile)
+    with pw, pm, _pcm:
+        r = client.post("/api/v1/orders/o-1/cancel")
+    assert r.status_code == 200, r.text
+    assert r.json()["status"] == "cancelled"

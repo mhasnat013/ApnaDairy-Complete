@@ -1,6 +1,10 @@
-"""/checkout — place orders from the cart (one order per area manager).
+"""/checkout — place orders from the cart, or directly for one product
+(Order Now).
 
-POST /checkout/ {address_id, payment_method, note?}
+POST /checkout/ {address_id, payment_method, note?, items?}
+- Cart mode (no items): lines come from the caller's cart, cleared after.
+- Direct mode (items: [{product_id, quantity}]): the cart is never
+  read or touched.
 Optional Idempotency-Key header: repeating a request with the same key
 returns the already-created orders instead of duplicating them.
 """
@@ -27,5 +31,8 @@ def place_order(
         payment_method=payload.payment_method,
         note=payload.note,
         idempotency_key=idempotency_key,
+        items=[item.model_dump() for item in payload.items]
+        if payload.items is not None
+        else None,
     )
     return CheckoutOut(orders=orders)

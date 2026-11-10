@@ -27,7 +27,7 @@ import logging
 from fastapi import HTTPException
 
 from app.db.supabase_client import get_mobile_client, get_web_client
-from app.services.cart_service import _resolve_cart_id
+from app.services.cart_service import _is_available, _resolve_cart_id
 from app.services import ledger_service, payment_service
 from app.schemas.orders import (
     OrderItemOut,
@@ -252,6 +252,47 @@ def _get_order_or_404(customer_id: str, order_id: str) -> dict:
     if not res.data:
         raise HTTPException(status_code=404, detail="Order not found.")
     return res.data[0]
+
+
+# Web shop order statuses use a different vocabulary from the mobile one:
+# the web Board has no accepted/rejected columns. accepted maps to pending
+# (the Board's first column) and rejected maps to cancelled (a dead order).
+_WEB_STATUS_MAP = {
+    "pending": "pending",
+    "accepted": "pending",
+    "preparing": "preparing",
+    "dispatched": "out_for_delivery",
+    "delivered": "delivered",
+    "cancelled": "cancelled",
+    "rejected": "cancelled",
+}
+
+
+def _sync_mirror_status(web_order_id: str | None, mobile_status: str) -> None:
+    """Update the mirrored web shop_orders row to the mapped web status.
+
+    Fail-open by design: ANY failure is logged and swallowed — the
+    mobile status change must never fail because the web mirror did.
+    No-op when the order has no web mirror or the status has no mapping.
+    Called after set_order_status (staff) and cancel_order (customer).
+    """
+    if not web_order_id:
+        return
+    web_status = _WEB_STATUS_MAP.get(str(mobile_status))
+    if web_status is None:
+        logger.info(
+            "shop_orders status sync skipped: no web mapping for %s",
+            mobile_status,
+        )
+        return
+    try:
+        get_web_client().table(_SHOP_ORDERS).update({"status": web_status}).eq(
+            "id", str(web_order_id)
+        ).execute()
+    except Exception as exc:  # noqa: BLE001 - fail-open: never break the caller
+        logger.warning(
+            "shop_orders status sync failed for %s: %s", web_order_id, exc
+        )
 
 
 # ---------- checkout ----------
@@ -512,8 +553,16 @@ def checkout(
     payment_method: str,
     note: str | None,
     idempotency_key: str | None = None,
+    items: list[dict] | None = None,
 ) -> list[OrderOut]:
-    """Create ONE customer_orders row per area manager from the caller's cart.
+    """Create ONE customer_orders row per area manager.
+
+    Cart mode (items is None): lines come from the caller's cart, which
+    is cleared after every order row is created. Direct mode (items is a
+    list of {product_id, quantity}, Order Now): the cart is never read
+    and never touched. Both modes share the same per-manager grouping,
+    web mirror, idempotency, and unverified/dues 403 gates, and the
+    returned orders carry the per-customer order_number.
 
     Each new order is also mirrored into the WEB shop_orders tables
     (fail-open: a mirror failure never fails the customer's order).
@@ -522,6 +571,7 @@ def checkout(
     this customer, the existing orders are returned (200) without duplicating.
     """
     mobile = get_mobile_client()
+    direct = items is not None
 
     # 0. Idempotency check comes FIRST: a retried request has an empty cart
     #    (the first attempt cleared it), so the cart-empty 404 must not fire.
@@ -533,24 +583,46 @@ def checkout(
             for row in existing:
                 if not row.get("web_order_id"):
                     _sync_order_row_to_web(row)
-            return [_order_out(r) for r in existing]
+            return [
+                _order_out(
+                    r,
+                    order_number=customer_order_number(customer_id, str(r.get("id"))),
+                )
+                for r in existing
+            ]
 
     # 0b. Story gates run before any new order is created (but after the
     #     idempotency check, so retrying an already-placed order still
     #     returns the existing orders).
     _require_verified_and_clear_dues(customer_id)
 
-    # 1. Cart must be non-empty.
-    cart_id = _resolve_cart_id(customer_id)
-    cart = (
-        mobile.table(_CART)
-        .select("*")
-        .eq("cart_id", cart_id)
-        .execute()
-    )
-    cart_rows = cart.data or []
-    if not cart_rows:
-        raise HTTPException(status_code=404, detail="Cart is empty.")
+    # 1. Source lines: direct items (Order Now) or the cart.
+    if direct:
+        if not items:
+            raise HTTPException(status_code=400, detail="No items to order.")
+        raw_lines = [
+            {"product_id": str(item["product_id"]), "quantity": int(item["quantity"])}
+            for item in items
+        ]
+    else:
+        cart_id = _resolve_cart_id(customer_id)
+        cart = (
+            mobile.table(_CART)
+            .select("*")
+            .eq("cart_id", cart_id)
+            .execute()
+        )
+        cart_rows = cart.data or []
+        if not cart_rows:
+            raise HTTPException(status_code=404, detail="Cart is empty.")
+        raw_lines = [
+            {
+                "product_id": str(line["product_id"]),
+                "quantity": int(line.get("quantity") or 0),
+                "unit_price": line.get("unit_price"),
+            }
+            for line in cart_rows
+        ]
 
     # 2. Address must belong to the caller.
     addr = (
@@ -565,15 +637,22 @@ def checkout(
         raise HTTPException(status_code=404, detail="Address not found.")
     address_snapshot = addr.data[0]
 
-    # 3. Resolve each cart line against the WEB catalog (read-only) and
-    #    group lines BY area_manager_id — never merge managers.
+    # 3. Resolve each line against the WEB catalog (read-only) and
+    #    group lines BY area_manager_id — never merge managers. Direct
+    #    lines are availability-checked here (cart lines were validated
+    #    at add time); the price always comes from the catalog snapshot.
     groups: dict[str, list[dict]] = {}
-    for line in cart_rows:
+    for line in raw_lines:
         product = _fetch_product(str(line["product_id"]))
         if not product:
             raise HTTPException(
                 status_code=404,
                 detail=f"Product {line['product_id']} not available.",
+            )
+        if direct and not _is_available(product):
+            raise HTTPException(
+                status_code=400,
+                detail=f"Product {line['product_id']} is not available.",
             )
         manager_id = product.get("area_manager_id")
         if not manager_id:
@@ -640,10 +719,17 @@ def checkout(
             kind="order",
         )
 
-    # 5. Clear the cart only after every order row was created.
-    mobile.table(_CART).delete().eq("cart_id", cart_id).execute()
+    # 5. Clear the cart only after every order row was created — and only
+    #    in cart mode. A direct (Order Now) checkout never touches the cart.
+    if not direct:
+        mobile.table(_CART).delete().eq("cart_id", cart_id).execute()
 
-    return [_order_out(r) for r in placed]
+    return [
+        _order_out(
+            r, order_number=customer_order_number(customer_id, str(r.get("id")))
+        )
+        for r in placed
+    ]
 
 
 # ---------- orders ----------
@@ -718,6 +804,8 @@ def cancel_order(customer_id: str, order_id: str) -> OrderOut:
         .execute()
     )
     updated = upd.data[0] if upd.data else {**row, "status": "cancelled"}
+    # Mirror the cancellation to the web shop order (fail-open).
+    _sync_mirror_status(row.get("web_order_id"), "cancelled")
     _notify(
         customer_id,
         "Order cancelled",

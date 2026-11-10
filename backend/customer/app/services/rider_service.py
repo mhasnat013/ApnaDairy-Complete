@@ -15,9 +15,12 @@ All JSON access is defensive (.get with defaults) since rows come from the
 real database.
 """
 from datetime import datetime, timezone
+import logging
 from typing import Any, Optional
 
 from app.db.supabase_client import get_mobile_client
+
+logger = logging.getLogger(__name__)
 
 _TABLE = "customer_deliveries"
 
@@ -100,6 +103,39 @@ def append_rider_message(delivery_id: str, text: str) -> Optional[list[dict[str,
     client = get_mobile_client()
     client.table(_TABLE).update({"messages": messages}).eq("id", delivery_id).execute()
     return messages
+
+
+def update_location(
+    delivery_id: str, latitude: float, longitude: float
+) -> Optional[dict[str, Any]]:
+    """Update a delivery's live coordinates (staff/rider use).
+
+    Returns the updated row, or None if the delivery does not exist.
+    The updated_at stamp is best-effort: the column is added by
+    migration 09 (database/customer/09_customer_deliveries_updated_at.sql)
+    and may not exist yet — the coordinates are always saved either way.
+    """
+    row = get_delivery_by_id(delivery_id)
+    if row is None:
+        return None
+    client = get_mobile_client()
+    resp = (
+        client.table(_TABLE)
+        .update({"current_latitude": latitude, "current_longitude": longitude})
+        .eq("id", delivery_id)
+        .execute()
+    )
+    rows = resp.data or []
+    updated = rows[0] if rows else row
+    try:
+        client.table(_TABLE).update({"updated_at": _now_iso()}).eq(
+            "id", delivery_id
+        ).execute()
+    except Exception as exc:  # noqa: BLE001 - column may not exist yet
+        logger.warning(
+            "delivery updated_at stamp skipped for %s: %s", delivery_id, exc
+        )
+    return updated
 
 
 def rate_delivery(

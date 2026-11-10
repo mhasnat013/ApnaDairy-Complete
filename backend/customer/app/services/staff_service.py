@@ -9,6 +9,7 @@ from datetime import datetime, timezone
 from fastapi import HTTPException
 
 from app.db.supabase_client import get_mobile_client
+from app.services.order_service import _sync_mirror_status
 
 STAFF_ACTOR = "staff"
 
@@ -136,6 +137,10 @@ def set_order_status(order_id: str, status: str, note: str | None) -> dict:
         .execute()
     )
     updated = (upd.data or [order])[0]
+
+    # Mirror the new status to the web shop order (fail-open: a mirror
+    # failure never fails the staff status change).
+    _sync_mirror_status(order.get("web_order_id"), status)
 
     # Append a staff event to the order's delivery timeline (graceful if none).
     delivery = _latest_delivery(order_id)

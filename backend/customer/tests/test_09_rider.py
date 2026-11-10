@@ -226,3 +226,66 @@ def test_rating_bounds_422(client, rating):
 def test_rate_foreign_delivery_404(client):
     r = client.post("/api/v1/rider/deliveries/del-3/rate", json={"rating": 5})
     assert r.status_code == 404
+
+
+# ------------------------------------------------------------- live location
+
+STAFF_HEADERS = {"X-Staff-Key": "test-staff-key"}
+
+
+def test_location_updates_coords_with_staff_key(client):
+    r = client.post(
+        "/api/v1/rider/deliveries/del-1/location",
+        json={"latitude": 33.7000, "longitude": 73.0600},
+        headers=STAFF_HEADERS,
+    )
+    assert r.status_code == 200, r.text
+    assert r.json() == {"ok": True}
+    # The saved coords show on the delivery detail (the app's live line).
+    r2 = client.get("/api/v1/rider/order/ord-1")
+    assert r2.status_code == 200, r2.text
+    assert r2.json()["live"] == {"latitude": 33.7, "longitude": 73.06}
+    assert r2.json()["live_updated_at"] is not None
+
+
+def test_location_missing_key_401(client):
+    r = client.post(
+        "/api/v1/rider/deliveries/del-1/location",
+        json={"latitude": 33.7, "longitude": 73.06},
+    )
+    assert r.status_code == 401
+
+
+def test_location_wrong_key_403(client):
+    r = client.post(
+        "/api/v1/rider/deliveries/del-1/location",
+        json={"latitude": 33.7, "longitude": 73.06},
+        headers={"X-Staff-Key": "wrong"},
+    )
+    assert r.status_code == 403
+
+
+def test_location_unknown_delivery_404(client):
+    r = client.post(
+        "/api/v1/rider/deliveries/nope/location",
+        json={"latitude": 33.7, "longitude": 73.06},
+        headers=STAFF_HEADERS,
+    )
+    assert r.status_code == 404
+
+
+@pytest.mark.parametrize("lat,lng", [(91, 0), (-91, 0), (0, 181), (0, -181)])
+def test_location_bad_coords_422(client, lat, lng):
+    r = client.post(
+        "/api/v1/rider/deliveries/del-1/location",
+        json={"latitude": lat, "longitude": lng},
+        headers=STAFF_HEADERS,
+    )
+    assert r.status_code == 422
+
+
+def test_delivery_detail_live_updated_at_none_before_location(client):
+    # No location post yet: the app shows "Rider is here" without a time.
+    r = client.get("/api/v1/rider/order/ord-1")
+    assert r.status_code == 200, r.text
+    assert r.json()["live_updated_at"] is None

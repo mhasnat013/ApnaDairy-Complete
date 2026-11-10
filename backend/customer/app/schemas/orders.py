@@ -8,8 +8,9 @@ Binds to the real mobile tables:
   quantity, unit_price
 - customer_deliveries: id, order_id, customer_id, ..., events (JSON), status
 
-Statuses: pending, confirmed, approved, packed, out_for_delivery,
-delivered, cancelled, rejected.
+Statuses: pending, accepted, preparing, dispatched, delivered,
+cancelled, rejected. (The web Board maps accepted -> pending,
+dispatched -> out_for_delivery, rejected -> cancelled.)
 """
 
 from typing import Literal, Optional

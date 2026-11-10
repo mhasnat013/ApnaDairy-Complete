@@ -1,8 +1,8 @@
 """/rider — active delivery for an order: rider card, live location, chat, rating."""
 from fastapi import APIRouter, Depends, HTTPException
 
-from app.core.deps import get_current_customer
-from app.schemas.rider import DeliveryOut, MessageIn, RateIn, RiderInfo
+from app.core.deps import get_current_customer, require_staff
+from app.schemas.rider import DeliveryOut, LocationIn, MessageIn, RateIn, RiderInfo
 from app.services import rider_service
 
 router = APIRouter(prefix="/rider", tags=["rider"])
@@ -62,6 +62,7 @@ def _delivery_out(row: dict) -> DeliveryOut:
         rider=rider,
         message=message,
         live={"latitude": row.get("current_latitude"), "longitude": row.get("current_longitude")},
+        live_updated_at=row.get("updated_at"),
         messages=_normalize_messages(row.get("messages")),
         events=[_normalize_event(e) for e in row.get("events")]
         if isinstance(row.get("events"), list)
@@ -75,6 +76,22 @@ def delivery_for_order(order_id: str, customer_id: str = Depends(get_current_cus
     if row is None:
         raise HTTPException(status_code=404, detail="Delivery not found for this order.")
     return _delivery_out(row)
+
+
+@router.post(
+    "/deliveries/{delivery_id}/location",
+    dependencies=[Depends(require_staff)],
+)
+def update_location(delivery_id: str, payload: LocationIn):
+    """Live coordinates from the rider's device (staff-keyed, same
+    X-Staff-Key pattern as the other staff endpoints). No GPS sender
+    client exists yet; the rider app posts here when it has one."""
+    row = rider_service.update_location(
+        delivery_id, payload.latitude, payload.longitude
+    )
+    if row is None:
+        raise HTTPException(status_code=404, detail="Delivery not found.")
+    return {"ok": True}
 
 
 @router.post("/deliveries/{delivery_id}/message")

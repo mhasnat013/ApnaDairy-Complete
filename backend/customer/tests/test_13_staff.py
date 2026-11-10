@@ -532,3 +532,75 @@ def test_customer_verify_unknown_is_404():
             json={"approved": True},
         )
     assert r.status_code == 404
+
+
+# ------------------------------------------------- web mirror status sync
+
+
+def _web_client_with_shop_orders(rows):
+    """Fake WEB client holding shop_orders rows (the mirror side)."""
+    from app.services import order_service
+
+    web_store = {"shop_orders": [dict(r) for r in rows]}
+    fake = FakeClient(web_store)
+    return patch.object(order_service, "get_web_client", lambda: fake), web_store
+
+
+def test_status_change_mirrors_accepted_as_pending_on_web():
+    # o1 is pending with a web mirror (shop-1, pending). Accepting it on
+    # the app side must keep the web Board on "pending" (no accepted column).
+    store = make_store()
+    store["customer_orders"][0]["web_order_id"] = "shop-1"
+    client, ctx = make_client(store)
+    wctx, web_store = _web_client_with_shop_orders(
+        [{"id": "shop-1", "status": "pending"}]
+    )
+    with ctx, wctx:
+        r = client.post(
+            "/staff/orders/o1/status",
+            headers=STAFF_HEADERS,
+            json={"status": "accepted"},
+        )
+    assert r.status_code == 200, r.text
+    assert r.json()["status"] == "accepted"
+    assert web_store["shop_orders"][0]["status"] == "pending"
+
+
+def test_status_change_mirrors_dispatched_as_out_for_delivery():
+    # o2 is accepted; move it to preparing then dispatched. The web mirror
+    # must read "out_for_delivery".
+    store = make_store()
+    store["customer_orders"][1]["web_order_id"] = "shop-2"
+    client, ctx = make_client(store)
+    wctx, web_store = _web_client_with_shop_orders(
+        [{"id": "shop-2", "status": "pending"}]
+    )
+    with ctx, wctx:
+        r1 = client.post(
+            "/staff/orders/o2/status",
+            headers=STAFF_HEADERS,
+            json={"status": "preparing"},
+        )
+        assert r1.status_code == 200, r1.text
+        r2 = client.post(
+            "/staff/orders/o2/status",
+            headers=STAFF_HEADERS,
+            json={"status": "dispatched"},
+        )
+    assert r2.status_code == 200, r2.text
+    assert r2.json()["status"] == "dispatched"
+    assert web_store["shop_orders"][0]["status"] == "out_for_delivery"
+
+
+def test_status_change_without_mirror_still_succeeds():
+    # o1 has no web_order_id: the mirror sync is a no-op, not an error.
+    store = make_store()
+    client, ctx = make_client(store)
+    with ctx:
+        r = client.post(
+            "/staff/orders/o1/status",
+            headers=STAFF_HEADERS,
+            json={"status": "accepted"},
+        )
+    assert r.status_code == 200, r.text
+    assert r.json()["status"] == "accepted"
