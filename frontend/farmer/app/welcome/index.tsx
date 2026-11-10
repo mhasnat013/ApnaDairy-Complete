@@ -2,8 +2,8 @@
 // Single screen with an internal pager: dots indicator, "Skip" top-right and a
 // primary AppButton ("Next" on steps 1-2, "Get started" on step 3). Illustrations
 // are pure View styling around the brand Logo — no external images.
-import React, { useState } from 'react';
-import { View, Text, Pressable, StyleSheet, Platform } from 'react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import { Animated, View, Text, Pressable, StyleSheet, Platform } from 'react-native';
 import { useRouter } from 'expo-router';
 import { colors } from '../../src/theme/colors';
 import { AppButton } from '../../src/components/common/AppButton';
@@ -89,6 +89,13 @@ export default function Welcome() {
   const [index, setIndex] = useState(0);
   const last = index === STEPS.length - 1;
 
+  // Logo entrance: the brand mark fades + grows in on every welcome step.
+  const artAnim = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    artAnim.setValue(0);
+    Animated.timing(artAnim, { toValue: 1, duration: 500, useNativeDriver: true }).start();
+  }, [index, artAnim]);
+
   async function finish() {
     await markWelcomeSeen();
     router.replace('/(auth)/login');
@@ -110,9 +117,23 @@ export default function Welcome() {
       </View>
 
       <View style={styles.content}>
-        {index === 0 && <StepOneArt />}
-        {index === 1 && <StepTwoArt />}
-        {index === 2 && <StepThreeArt />}
+        <Animated.View
+          style={{
+            opacity: artAnim,
+            transform: [
+              {
+                scale: artAnim.interpolate({
+                  inputRange: [0, 1],
+                  outputRange: [0.85, 1],
+                }),
+              },
+            ],
+          }}
+        >
+          {index === 0 && <StepOneArt />}
+          {index === 1 && <StepTwoArt />}
+          {index === 2 && <StepThreeArt />}
+        </Animated.View>
         <Text style={styles.headline}>{STEPS[index].headline}</Text>
         <Text style={styles.body}>{STEPS[index].body}</Text>
 
