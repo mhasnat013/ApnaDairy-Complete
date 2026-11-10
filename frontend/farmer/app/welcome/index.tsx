@@ -51,7 +51,7 @@ function StepOneArt() {
     <View style={styles.artWrap}>
       <View style={styles.outerCircle}>
         <View style={styles.innerCircle}>
-          <Logo size={92} />
+          <Logo size={44} />
         </View>
       </View>
     </View>
@@ -63,7 +63,7 @@ function StepTwoArt() {
   return (
     <View style={styles.artWrap}>
       <View style={styles.outerCircle}>
-        <Logo size={92} />
+        <Logo size={44} />
       </View>
       <View style={styles.badge}>
         <Text style={styles.badgeText}>95%</Text>
@@ -78,7 +78,7 @@ function StepThreeArt() {
     <View style={styles.artWrap}>
       <View style={styles.cardBack} />
       <View style={styles.cardFront}>
-        <Logo size={84} />
+        <Logo size={40} />
       </View>
     </View>
   );
