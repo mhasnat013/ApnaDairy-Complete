@@ -192,7 +192,7 @@ export default function LoginScreen() {
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.flex}>
         <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
           <View style={styles.brand}>
-            <Logo size={115} />
+            <Logo size={100} />
             <Text style={styles.brandTag}>Pure milk, sold fairly</Text>
           </View>
 

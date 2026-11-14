@@ -21,6 +21,7 @@
 // FastAPI backend validates the JWT server-side on each request.
 
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import { supabaseSecureStoreAdapter, isWeb } from '../api/supabaseStorage';
 import {
   apiPost,
   clearSession,
@@ -67,7 +68,14 @@ export function getWebSupabaseClient(): SupabaseClient {
         'EXPO_PUBLIC_WEB_SUPABASE_ANON_KEY in mobile/.env (see .env.example).',
     );
   }
-  _web = createClient(url, anonKey);
+  _web = createClient(url, anonKey, {
+    auth: {
+      storage: isWeb ? undefined : supabaseSecureStoreAdapter,
+      autoRefreshToken: true,
+      persistSession: true,
+      detectSessionInUrl: false, // native: the callback route owns the URL, not supabase-js
+    },
+  });
   return _web;
 }
 

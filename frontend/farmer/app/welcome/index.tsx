@@ -1,13 +1,13 @@
 // Welcome — 3-step onboarding shown once after the native splash, before auth.
 // Single screen with an internal pager: dots indicator, "Skip" top-right and a
 // primary AppButton ("Next" on steps 1-2, "Get started" on step 3). Illustrations
-// are pure View styling around the brand Logo — no external images.
+// are pure View styling around the square brand mark (IconMark) — no external images.
 import React, { useEffect, useRef, useState } from 'react';
 import { Animated, View, Text, Pressable, StyleSheet, Platform } from 'react-native';
 import { useRouter } from 'expo-router';
 import { colors } from '../../src/theme/colors';
 import { AppButton } from '../../src/components/common/AppButton';
-import { Logo } from '../../src/components/common/Logo';
+import { IconMark } from '../../src/components/common/IconMark';
 
 // Lazy require follows src/api/client.ts: the SecureStore native module throws
 // on web, so it is loaded lazily and localStorage is used there instead.
@@ -45,25 +45,27 @@ async function markWelcomeSeen(): Promise<void> {
   }
 }
 
-/** Step 1 illustration: Logo inside layered cream/amber circles. */
+/** Step 1 illustration: square brand mark inside layered cream/amber circles.
+ *  The mark is 112 px so it fits inside the 168 px inner circle
+ *  (inscribed square of a 168 px circle is ~119 px). */
 function StepOneArt() {
   return (
     <View style={styles.artWrap}>
       <View style={styles.outerCircle}>
         <View style={styles.innerCircle}>
-          <Logo size={54} />
+          <IconMark size={112} />
         </View>
       </View>
     </View>
   );
 }
 
-/** Step 2 illustration: Logo with a freshness-score badge ("95%"). */
+/** Step 2 illustration: square brand mark with a freshness-score badge ("95%"). */
 function StepTwoArt() {
   return (
     <View style={styles.artWrap}>
       <View style={styles.outerCircle}>
-        <Logo size={54} />
+        <IconMark size={140} />
       </View>
       <View style={styles.badge}>
         <Text style={styles.badgeText}>95%</Text>
@@ -72,13 +74,13 @@ function StepTwoArt() {
   );
 }
 
-/** Step 3 illustration: Logo over two offset rounded card rectangles. */
+/** Step 3 illustration: square brand mark over two offset rounded card rectangles. */
 function StepThreeArt() {
   return (
     <View style={styles.artWrap}>
       <View style={styles.cardBack} />
       <View style={styles.cardFront}>
-        <Logo size={50} />
+        <IconMark size={96} />
       </View>
     </View>
   );

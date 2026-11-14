@@ -22,7 +22,8 @@
       "adaptiveIcon": {
         "foregroundImage": "./assets/icon.png",
         "backgroundColor": "#173a28"
-      }
+      },
+      "package": "com.hasnatfakhar.apnadairy"
     },
     "web": {
       "favicon": "./assets/favicon.png"

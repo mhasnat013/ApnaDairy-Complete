@@ -47,6 +47,7 @@ export function setOnUnauthorized(cb: UnauthorizedHandler | null): void {
 declare const require: { (id: string): any } | undefined;
 
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import { supabaseSecureStoreAdapter, isWeb } from './supabaseStorage';
 
 // Session storage: SecureStore when available, localStorage on web, memory fallback.
 import { Platform } from 'react-native';
@@ -304,7 +305,14 @@ function supabaseClient(): SupabaseClient {
         'EXPO_PUBLIC_SUPABASE_ANON_KEY in mobile/.env (see .env.example).',
     );
   }
-  _sb = createClient(url, anonKey);
+  _sb = createClient(url, anonKey, {
+    auth: {
+      storage: isWeb ? undefined : supabaseSecureStoreAdapter,
+      autoRefreshToken: true,
+      persistSession: true,
+      detectSessionInUrl: false, // native: the callback route owns the URL, not supabase-js
+    },
+  });
   return _sb;
 }
 

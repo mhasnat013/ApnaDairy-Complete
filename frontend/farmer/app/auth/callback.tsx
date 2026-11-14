@@ -48,16 +48,13 @@
 //     Continue-as screen, where the user picks the role (immutable)
 //
 // NOTE (cold start on native): supabase-js keeps the PKCE verifier in
-// memory unless a persistent storage adapter is configured, so a
-// cold-start ?code= exchange can fail on a physical phone even though it
-// works on web. The failure surfaces as a readable message with a
-// return to login ("please try signing in with Google again"). The
-// permanent fix is a persistent auth storage adapter on both Supabase
-// clients (needs @react-native-async-storage/async-storage, not
-// currently a dependency) — see the Track 2 report.
-import React, { useEffect, useState } from 'react';
+// memory unless a persistent storage adapter is configured. Both Supabase
+// clients now pass the SecureStore-backed adapter from
+// src/api/supabaseStorage.ts, so the verifier survives an app kill and a
+// cold-start ?code= exchange can succeed on a physical phone.
+import React, { useEffect, useRef, useState } from 'react';
 import { View, Text, ActivityIndicator, StyleSheet } from 'react-native';
-import { useRouter, useLocalSearchParams } from 'expo-router';
+import { useRouter, useLocalSearchParams, useGlobalSearchParams } from 'expo-router';
 import * as Linking from 'expo-linking';
 import type { SupabaseClient, Session, User } from '@supabase/supabase-js';
 import { Screen } from '../../src/components/common/Screen';
@@ -265,6 +262,19 @@ export default function AuthCallbackScreen() {
     error?: string;
     error_description?: string;
   }>();
+  // Third param source: on an Android cold start the route params can
+  // hydrate after this screen mounts, so the global params are read again
+  // inside the effect alongside the local params and the launch URL.
+  const globalParams = useGlobalSearchParams<{
+    code?: string;
+    token_hash?: string;
+    type?: string;
+    error?: string;
+    error_description?: string;
+  }>();
+  // Guard so the code is exchanged exactly once, even if the URL arrives
+  // through more than one source (initial URL + 'url' event).
+  const handledRef = useRef(false);
   const isEmailLink =
     firstParam(params.type) === 'signup' ||
     firstParam(params.type) === 'email' ||
@@ -282,35 +292,19 @@ export default function AuthCallbackScreen() {
         if (alive) router.replace('/(auth)/login');
       }, 2500);
     };
-    (async () => {
-      try {
-        // Merge router params with the raw launch URL (which also carries
-        // the #fragment for implicit-flow links). Router params win.
-        let merged: CallbackParams = {
-          code: firstParam(params.code),
-          tokenHash: firstParam(params.token_hash),
-          type: firstParam(params.type),
-          error: firstParam(params.error),
-          errorDescription: firstParam(params.error_description),
-        };
-        try {
-          const initialUrl = await Linking.getInitialURL();
-          if (initialUrl) {
-            const fromUrl = parseCallbackUrl(initialUrl);
-            merged = {
-              code: merged.code ?? fromUrl.code,
-              tokenHash: merged.tokenHash ?? fromUrl.tokenHash,
-              type: merged.type ?? fromUrl.type,
-              error: merged.error ?? fromUrl.error,
-              errorDescription: merged.errorDescription ?? fromUrl.errorDescription,
-              accessToken: fromUrl.accessToken,
-              refreshToken: fromUrl.refreshToken,
-            };
-          }
-        } catch {
-          // No launch URL available — router params alone are enough.
-        }
 
+    // True when the merged params carry something this screen can act on
+    // (a code / token, a provider error, or a recovery link to stand aside for).
+    const hasSignal = (m: CallbackParams): boolean =>
+      Boolean(m.code || m.tokenHash || m.accessToken || m.error || m.type === 'recovery');
+
+    // Handle one complete set of callback params. Runs exactly once per
+    // mount (handledRef): the URL can arrive through the initial read AND
+    // a late 'url' event, and the code must be exchanged only once.
+    const handleCallback = async (merged: CallbackParams) => {
+      if (handledRef.current) return;
+      handledRef.current = true;
+      try {
         if (merged.error) {
           throw new Error(
             merged.errorDescription && merged.errorDescription.length > 0
@@ -420,9 +414,88 @@ export default function AuthCallbackScreen() {
       } catch (e) {
         fail(e);
       }
+    };
+
+    // Merge router params (local + global) with the raw launch URL (which
+    // also carries the #fragment for implicit-flow links). Router params win.
+    const collectMerged = async (): Promise<CallbackParams> => {
+      const merged: CallbackParams = {
+        code: firstParam(params.code) ?? firstParam(globalParams.code),
+        tokenHash: firstParam(params.token_hash) ?? firstParam(globalParams.token_hash),
+        type: firstParam(params.type) ?? firstParam(globalParams.type),
+        error: firstParam(params.error) ?? firstParam(globalParams.error),
+        errorDescription:
+          firstParam(params.error_description) ?? firstParam(globalParams.error_description),
+      };
+      try {
+        const initialUrl = await Linking.getInitialURL();
+        if (initialUrl) {
+          const fromUrl = parseCallbackUrl(initialUrl);
+          return {
+            code: merged.code ?? fromUrl.code,
+            tokenHash: merged.tokenHash ?? fromUrl.tokenHash,
+            type: merged.type ?? fromUrl.type,
+            error: merged.error ?? fromUrl.error,
+            errorDescription: merged.errorDescription ?? fromUrl.errorDescription,
+            accessToken: fromUrl.accessToken,
+            refreshToken: fromUrl.refreshToken,
+          };
+        }
+      } catch {
+        // No launch URL available — router params alone are enough.
+      }
+      return merged;
+    };
+
+    // Wait for a late deep link before giving up: only fail with
+    // "No authorization code received" once this wait expires with nothing.
+    const waitTimer = setTimeout(() => {
+      if (!handledRef.current) {
+        void handleCallback({});
+      }
+    }, 10000);
+
+    // A deep link can arrive AFTER this screen mounts (Android cold start:
+    // Expo Router hydrates the route params asynchronously and the
+    // redirect can land while the first read is still empty). Listen for
+    // it instead of failing on the first empty read.
+    const subscription = Linking.addEventListener('url', ({ url }) => {
+      if (handledRef.current) return;
+      const fromUrl = parseCallbackUrl(url);
+      const merged: CallbackParams = {
+        code: firstParam(params.code) ?? firstParam(globalParams.code) ?? fromUrl.code,
+        tokenHash:
+          firstParam(params.token_hash) ??
+          firstParam(globalParams.token_hash) ??
+          fromUrl.tokenHash,
+        type: firstParam(params.type) ?? firstParam(globalParams.type) ?? fromUrl.type,
+        error: firstParam(params.error) ?? firstParam(globalParams.error) ?? fromUrl.error,
+        errorDescription:
+          firstParam(params.error_description) ??
+          firstParam(globalParams.error_description) ??
+          fromUrl.errorDescription,
+        accessToken: fromUrl.accessToken,
+        refreshToken: fromUrl.refreshToken,
+      };
+      if (hasSignal(merged)) {
+        clearTimeout(waitTimer);
+        void handleCallback(merged);
+      }
+    });
+
+    void (async () => {
+      const merged = await collectMerged();
+      if (hasSignal(merged)) {
+        clearTimeout(waitTimer);
+        await handleCallback(merged);
+      }
+      // Otherwise the 'url' listener (or the wait timer) finishes the job.
     })();
+
     return () => {
       alive = false;
+      clearTimeout(waitTimer);
+      subscription.remove();
     };
   }, []);
 
