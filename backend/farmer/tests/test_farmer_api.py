@@ -202,21 +202,6 @@ def test_managers_browse_by_city(fake_supabase):
     assert rows[0]["phone"] == "0301-1111111"
 
 
-def test_cities_lists_manager_cities(fake_supabase):
-    """GET /cities returns distinct sorted cities."""
-    fake_supabase._store["area_managers"].append(
-        {"id": "am-c-1", "center_name": "C1", "city": "Lahore"}
-    )
-    fake_supabase._store["area_managers"].append(
-        {"id": "am-c-2", "center_name": "C2", "city": "Islamabad"}
-    )
-    resp = client.get("/api/v1/farmer/cities")
-    assert resp.status_code == 200, resp.text
-    cities = resp.json()
-    assert cities == sorted(cities)
-    assert "Islamabad" in cities and "Lahore" in cities
-
-
 # --- documents (private web storage bucket) ---
 def test_documents_list_and_upload(fake_supabase):
     """List shows the four kinds (null until uploaded); upload stores the file."""

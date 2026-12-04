@@ -4,8 +4,7 @@
 # farmer data: profiles, farmer_profiles, farmers, farmer_requests,
 # area_managers, milk_collections, farmer_payouts.
 # The mobile project ("ApnaDairy Mobile App") is NO LONGER used for farmer
-# flows — get_mobile_client() is neutralized and raises, so stale callers
-# fail loudly instead of hitting the wrong project. Credentials come from
+# flows. Credentials come from
 # backend/.env as SUPABASE_WEB_URL / SUPABASE_WEB_SERVICE_KEY and are only
 # ever read transiently via os.environ.
 # The service_role key bypasses Row Level Security, so it MUST stay on the
@@ -62,26 +61,6 @@ def get_web_client():
             _require_env("SUPABASE_WEB_SERVICE_KEY"),
         )
     return _web_client
-
-
-def get_mobile_client():
-    """DECOMMISSIONED for farmer flows (farmer portal v2).
-
-    Kept import-safe only — all farmer data now lives in the WEB project
-    (get_web_client()). Raises RuntimeError so stale callers fail loudly
-    instead of silently hitting the wrong project.
-    """
-    raise RuntimeError(
-        "get_mobile_client() is decommissioned: the mobile Supabase project "
-        "is no longer used for farmer data. Use get_web_client() "
-        "(the apnadairy-web project) instead."
-    )
-
-
-def reset_clients() -> None:
-    """Drop the cached web client (used by tests to switch fake/real)."""
-    global _web_client
-    _web_client = None
 
 
 def _is_missing_relation(exc: Exception) -> bool:

@@ -19,7 +19,6 @@ import { b2cPost, getB2CBaseUrl } from '../../api/b2cClient';
 import {
   saveSession,
   clearSession,
-  getSession,
   getSupabaseClient,
   getAuthCallbackUrl,
   savePendingAuthRole,
@@ -103,9 +102,9 @@ async function hasCustomerProfile(accessToken: string): Promise<boolean> {
  * - Brand-new Google user (no customer profile row yet) -> resolves with
  *   NO app session saved; the Supabase (Google) session is established and
  *   the pending role stays stored as 'customer'. The caller detects this
- *   with isLoggedIn() === false after the call and routes to
+ *   by checking the Supabase session directly (see
  *   /(auth)/continue-as, which creates the profile row via
- *   linkCustomerGoogleProfile().
+ *   linkCustomerGoogleProfile()).
  */
 export async function signInWithGoogle(): Promise<void> {
   const redirectTo = customerRedirectUri();
@@ -258,14 +257,6 @@ export async function verifyEmail(email: string, token: string): Promise<Custome
   return profile;
 }
 
-/** Re-send the signup confirmation email. Always succeeds (no enumeration). */
-export async function resendVerification(email: string): Promise<void> {
-  if (!email.trim()) throw new Error('Enter your email.');
-  await b2cPost<{ sent: boolean }>('/api/v1/auth/resend-verification', {
-    email: email.trim(),
-  });
-}
-
 /**
  * Email+password login through the backend (returns Supabase session tokens).
  * Saves the access + refresh tokens so all later B2C calls are authenticated,
@@ -301,25 +292,4 @@ export async function loginCustomer(email: string, password: string): Promise<Cu
 /** Current customer profile derived from the stored JWT (never a passed id). */
 export async function getMyProfile(): Promise<CustomerProfile> {
   return b2cPost<CustomerProfile>('/api/v1/auth/me', {});
-}
-
-/** Send a password-reset email. Always succeeds (no account enumeration). */
-export async function forgotPassword(email: string): Promise<void> {
-  if (!email.trim()) throw new Error('Enter your email.');
-  await b2cPost<{ sent: boolean }>('/api/v1/auth/forgot-password', { email });
-}
-
-/** Sign out — clears the stored session. */
-export async function logoutCustomer(): Promise<void> {
-  try {
-    await b2cPost<{ logged_out: boolean }>('/api/v1/auth/logout', {});
-  } finally {
-    await clearSession();
-  }
-}
-
-/** True when a customer session token is stored. */
-export async function isLoggedIn(): Promise<boolean> {
-  const sess = await getSession();
-  return !!sess?.token;
 }

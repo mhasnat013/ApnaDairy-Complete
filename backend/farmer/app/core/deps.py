@@ -21,7 +21,6 @@ from fastapi import Depends, Header, HTTPException  # noqa: F401  (Depends re-ex
 from app.core.security import validate_supabase_jwt
 from app.db.supabase_client import (
     first_row,
-    get_mobile_client,  # noqa: F401  (kept import-safe; decommissioned for farmer flows)
     get_web_client,
     table,  # noqa: F401  (re-exported: web-bound table(name) helper, used by routers)
     table_on,  # noqa: F401  (re-exported for explicit-client queries)

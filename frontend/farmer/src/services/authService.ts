@@ -266,13 +266,3 @@ export async function forgotPasswordFarmer(email: string): Promise<void> {
   const { error } = await getWebSupabaseClient().auth.resetPasswordForEmail(clean);
   if (error) throw new Error(error.message);
 }
-
-/**
- * OTP verification is no longer part of farmer signup in v2.
- * @deprecated Kept only so the old verify-otp screen still type-checks.
- */
-export async function verifyOtp(_phone: string, _code: string, _role: Role): Promise<AuthResult> {
-  throw new Error(
-    'Verification codes are no longer used. Please sign up again with your email.',
-  );
-}

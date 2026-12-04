@@ -3,8 +3,6 @@
 // server-side from the JWT; the client never sends it.
 import { b2cGet, b2cPost, qs } from '../../api/b2cClient';
 import type {
-  Address,
-  Cart,
   CheckoutResult,
   Order,
   OrderItem,
@@ -186,34 +184,6 @@ export function statusTone(status: string): 'warning' | 'accepted' | 'preparing'
 // New code should use listOrders/getOrder/trackOrder/checkout/addressService.
 // ---------------------------------------------------------------------------
 
-/** @deprecated Use listAddresses() from addressService. */
-export async function fetchAddresses(): Promise<Address[]> {
-  const { listAddresses } = await import('./addressService');
-  return listAddresses();
-}
-
-/** Cart summary shape used by the checkout screen. */
-export interface CartSummary {
-  items: Array<{ product_name: string; quantity: number; line_total: number }>;
-  total_items: number;
-  total_amount: number;
-}
-
-/** @deprecated Use getCart() from cartService. */
-export async function fetchCartSummary(): Promise<CartSummary> {
-  const { getCart } = await import('./cartService');
-  const cart: Cart = await getCart();
-  return {
-    items: (cart.items ?? []).map((i) => ({
-      product_name: i.product_name,
-      quantity: i.quantity,
-      line_total: i.line_total,
-    })),
-    total_items: cart.total_items,
-    total_amount: cart.total_amount,
-  };
-}
-
 export type { PaymentMethod };
 
 /** @deprecated Use checkout() from checkoutService. */
@@ -231,9 +201,3 @@ export async function fetchOrders(status?: OrderStatus): Promise<Order[]> {
   const res = await listOrders(status);
   return res.orders;
 }
-
-/** @deprecated Use getOrder(). */
-export const fetchOrderDetail = getOrder;
-
-/** @deprecated Use trackOrder(). */
-export const fetchDelivery = trackOrder;

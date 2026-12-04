@@ -19,22 +19,6 @@ export interface StartSaleResult {
   sale_id: string;
 }
 
-/** IoT sensor readings submitted for a sale. */
-export interface IotReading {
-  temperature_c: number;
-  ph: number;
-  tds_ppm: number;
-  ec_ms: number;
-}
-
-/** AI result for the submitted IoT readings. */
-export interface IotResult {
-  freshness_score: number;
-  discount_pct: number;
-  price_per_l: number;
-  total_amount: number;
-}
-
 /** The price offer the farmer accepts or refuses. */
 export interface SaleOffer {
   sale_id: string;
@@ -77,13 +61,6 @@ export async function startSale(farmerId: string, quantityL: number): Promise<St
     farmer_id: farmerId,
     quantity_l: quantityL,
   });
-}
-
-/** Submit the IoT test readings; returns the AI freshness score and price.
- * MANAGER-ONLY on the backend (the manager runs the IoT test). */
-export async function submitIotResult(saleId: string, reading: IotReading): Promise<IotResult> {
-  if (!saleId) throw new Error('The sale is not identified. Please start again.');
-  return post<IotResult>(`/api/v1/farmer/sales/${encodeURIComponent(saleId)}/iot-result`, reading);
 }
 
 /** Fetch the offer summary for a sale. MANAGER-ONLY on the backend; the

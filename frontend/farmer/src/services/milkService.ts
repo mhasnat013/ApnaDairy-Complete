@@ -17,8 +17,7 @@
 //   fields are set to 0 / a display-only band (see toCategory) until a
 //   farmer-visible endpoint returns them.
 // - There is no farmer-initiated "new request" endpoint in v2: sales are
-//   started by the area manager. createRequest() explains this instead of
-//   calling an endpoint that would reject the farmer's token.
+//   started by the area manager.
 import { apiGet } from '../api/client';
 import { getManagers as getLinkedManagers } from './managerService';
 import { acceptSale, refuseSale } from './salesService';
@@ -120,37 +119,10 @@ export async function getRequests(): Promise<MilkRequest[]> {
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 }
 
-/** Returns sales that carry an offer (offered), newest first. */
-export async function getOffers(): Promise<Offer[]> {
-  const sales = await listSales();
-  return sales
-    .filter((s) => (s.status ?? '').toLowerCase() === 'offered')
-    .map(mapOffer)
-    .sort((a, b) => b.id.localeCompare(a.id));
-}
-
 /** Returns the managers assigned to this farmer (the linked manager). */
 export async function getManagers(): Promise<Manager[]> {
   return getLinkedManagers();
 }
-
-/**
- * No farmer-facing endpoint exists for this in v2: the daily sale is
- * started by the area manager (manager selects farmer -> IoT test -> offer).
- * This throws a readable message instead of hitting an endpoint that would
- * reject the farmer's token.
- */
-export async function createRequest(
-  _litres: number,
-  _managerId: string,
-): Promise<MilkRequest> {
-  throw new Error(
-    'Sales are started by your area manager. Please contact your manager to begin a sale.',
-  );
-}
-
-/** Refusal reasons shown as chips on the offer detail screen. */
-export const REFUSE_REASONS = ['The price is too low', 'I do not have time', 'Another reason'];
 
 /** Format a number as "Rs 3,700". */
 export function formatRs(n: number): string {
@@ -176,37 +148,6 @@ export async function getRequest(id: string): Promise<MilkRequest> {
 }
 
 /** One step of the request status timeline. */
-export interface RequestTimelineEvent {
-  status: string;
-  at: string;
-  note: string;
-}
-
-/** Status timeline for one sale, derived from its real timestamps. */
-export async function getRequestTimeline(id: string): Promise<RequestTimelineEvent[]> {
-  if (!id) throw new Error('The request is not identified.');
-  const sales = await listSales();
-  const s = sales.find((x) => x.id === id);
-  if (!s) throw new Error('Request not found');
-  const timeline: RequestTimelineEvent[] = [];
-  if (s.collected_at) {
-    timeline.push({
-      status: 'OFFERED',
-      at: s.collected_at,
-      note: 'Sale started — the offer is ready.',
-    });
-  }
-  if (s.decided_at) {
-    const decided = (s.status ?? '').toLowerCase() === 'accepted';
-    timeline.push({
-      status: decided ? 'ACCEPTED' : 'REFUSED',
-      at: s.decided_at,
-      note: decided ? 'You accepted the offer.' : 'You refused the offer.',
-    });
-  }
-  return timeline;
-}
-
 /** Find the offer linked to a request (same id in v2), or null when none. */
 export async function getOfferForRequest(requestId: string): Promise<Offer | null> {
   if (!requestId) return null;

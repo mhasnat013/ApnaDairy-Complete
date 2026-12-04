@@ -87,7 +87,6 @@ export default function CustomerTabsLayout() {
       <Tabs.Screen name="cart" options={{ href: null }} />
       <Tabs.Screen name="search" options={{ href: null }} />
       <Tabs.Screen name="section" options={{ href: null }} />
-      <Tabs.Screen name="chat" options={{ href: null }} />
       <Tabs.Screen name="checkout" options={{ href: null }} />
       <Tabs.Screen name="checkout/success" options={{ href: null }} />
       <Tabs.Screen name="marketplace/[id]" options={{ href: null }} />
@@ -106,7 +105,6 @@ export default function CustomerTabsLayout() {
       <Tabs.Screen name="profile/security" options={{ href: null }} />
       <Tabs.Screen name="profile/appearance" options={{ href: null }} />
       <Tabs.Screen name="verification" options={{ href: null }} />
-      <Tabs.Screen name="wishlist" options={{ href: null }} />
     </Tabs>
   );
 }

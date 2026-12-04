@@ -36,10 +36,9 @@ import { useTheme } from '../theme/ThemeContext';
 /** Fixed white for the splash's headline/body/button text (brand surface). */
 const SPLASH_WHITE = '#ffffff';
 
-/** One art key per splash screen. The ART map below only lists images that
- *  exist in assets/ — a key with no file yet falls back to the v3 cow so
- *  the bundle never breaks. When a missing image is generated, add its
- *  require line to ART (see the TODO there) and the screen picks it up. */
+/** One art key per splash screen. The ART map below lists every image in
+ *  assets/ — a key with no file falls back to the v3 cow so the bundle
+ *  never breaks. */
 export type SplashArtKey =
   | 'cow'
   | 'customer-1'

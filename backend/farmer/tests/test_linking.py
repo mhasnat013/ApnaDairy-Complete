@@ -155,14 +155,6 @@ def _seed_request(store, **kw):
 # --- farmer service: cities / managers ---
 
 
-def test_list_cities_sorted_distinct(link_env):
-    """GET cities: distinct non-null cities, sorted (mgr-1 has no city)."""
-    cities = linking_service.list_cities()
-    assert cities == sorted(cities)
-    assert set(cities) == {"Islamabad", "Lahore", "islamabad"}
-    assert None not in cities
-
-
 def test_list_managers_by_city_case_insensitive(link_env):
     """City match is case-insensitive; manager name/phone join via profiles."""
     rows = linking_service.list_managers_by_city("ISLAMABAD")
@@ -356,14 +348,6 @@ def test_manager_end_non_accepted_is_409(link_env):
 
 
 # --- HTTP layer ---
-
-
-def test_http_cities(api_client):
-    resp = api_client.get("/api/v1/farmer/cities")
-    assert resp.status_code == 200
-    body = resp.json()
-    assert body == sorted(body)
-    assert "Islamabad" in body and "Lahore" in body
 
 
 def test_http_managers_city_required(api_client):

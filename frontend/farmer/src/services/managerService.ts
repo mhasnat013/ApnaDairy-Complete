@@ -28,9 +28,3 @@ export async function getManagers(): Promise<Manager[]> {
     },
   ];
 }
-
-/** The linked manager, or null when the farmer has none yet. */
-export async function getLinkedManager(): Promise<Manager | null> {
-  const managers = await getManagers();
-  return managers[0] ?? null;
-}

@@ -1,7 +1,7 @@
 // ShopCarousel — horizontal shop cards for the customer home ("Nearby
-// shops"). Same language as ManagerCard: initial avatar, centre name,
-// city. Tapping a shop opens the marketplace filtered to that city,
-// the same behaviour the old home used for its shop rows.
+// shops"): initial avatar, centre name, city. Tapping a shop opens the
+// marketplace filtered to that city, the same behaviour the old home
+// used for its shop rows.
 import React from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useTheme } from '../../theme/ThemeContext';

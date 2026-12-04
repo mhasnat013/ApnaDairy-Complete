@@ -4,7 +4,6 @@
 
 import { get } from './http';
 import { getMe } from './authService';
-import { submitOnboarding, type OnboardingInput } from './onboardingService';
 import type { Farmer, VerificationStatus } from '../types/farmerModels';
 
 /** Backend verification state. */
@@ -43,24 +42,4 @@ export async function getFarmer(): Promise<Farmer> {
     animalCount: 0,
     verificationStatus: await getStatus(),
   };
-}
-
-/** Farm details collected during the detail-entry screens (legacy name). */
-export type FarmDetailsInput = OnboardingInput;
-
-/**
- * Submit the farm details (legacy wrapper around the onboarding endpoint).
- * Returns the refreshed farmer profile.
- */
-export async function submitDetails(input: FarmDetailsInput): Promise<Farmer> {
-  await submitOnboarding(input);
-  return getFarmer();
-}
-
-/**
- * Legacy finish-step after documents are uploaded (documents are now
- * uploaded individually through documentsService). Refreshes the profile.
- */
-export async function submitDocuments(): Promise<Farmer> {
-  return getFarmer();
 }

@@ -34,16 +34,6 @@ const TIMEOUT_MS = 20000;
 
 export { setOnUnauthorized };
 
-/** Callback fired on HTTP 401 (token expired/invalid) — app redirects to login. */
-type UnauthorizedHandler = () => void;
-let onUnauthorized: UnauthorizedHandler | null = null;
-
-/** Register the 401 handler (pass null to clear). Shared with client.ts. */
-export function setB2COnUnauthorized(cb: UnauthorizedHandler | null): void {
-  onUnauthorized = cb;
-  setOnUnauthorized(cb);
-}
-
 /** Build the Authorization header from the stored Supabase session. */
 async function authHeaders(): Promise<Record<string, string>> {
   const sess = await getSession();
@@ -79,23 +69,15 @@ function detailText(body: ErrorBody): string {
 }
 
 /** Endpoints where a 401 is a normal login/signup failure — never a session
- *  invalidation. Firing onUnauthorized here would clear the (nonexistent)
- *  session and bounce the user during the login attempt itself. */
+ *  invalidation. A 401 here must not bounce the user during the login
+ *  attempt itself. */
 function isAuthEndpoint(path: string): boolean {
   return path === '/api/v1/auth/login' || path === '/api/v1/auth/signup';
 }
 
-/** Throw on HTTP error. 204 No Content resolves to null. Fires the 401
- *  handler — except for auth endpoints (see isAuthEndpoint). */
+/** Throw on HTTP error. 204 No Content resolves to null. */
 async function handleResponse<T>(res: Response, method: string, path: string): Promise<T> {
   if (res.status === 204) return null as unknown as T;
-  if (res.status === 401 && onUnauthorized && !isAuthEndpoint(path)) {
-    try {
-      onUnauthorized();
-    } catch {
-      // A failing handler must never break the API call itself.
-    }
-  }
   if (!res.ok) {
     let detail = '';
     try {
@@ -116,7 +98,7 @@ async function handleResponse<T>(res: Response, method: string, path: string): P
 
 /** Core request: fetch, then on 401 (non-auth endpoints only) attempt ONE
  *  silent token refresh and retry with the fresh token before surfacing
- *  the error. The 401 handler fires only if the retry also fails. */
+ *  the error. Screens surface 401s themselves (clear session, back to login). */
 async function request<T>(method: string, path: string, init: RequestInit): Promise<T> {
   let res = await fetchWithTimeout(getB2CBaseUrl() + path, init);
   if (res.status === 401 && !isAuthEndpoint(path)) {

@@ -1,12 +1,10 @@
 // ApnaDairy API client — the ONLY place that touches fetch.
 // HTTP layer + session. Screens never call fetch directly — they use services,
-// services use apiGet/apiPost/apiPut/apiPostForm below.
+// services use apiGet/apiPost/apiPut below.
 //
 // Wiring: set EXPO_PUBLIC_API_URL in mobile/.env (see .env.example).
-// Flip USE_MOCK_API to false to talk to the real FastAPI backend.
 // LIVE by default (per Hasnat 2026-10-07): the app talks to the real backend.
 // Set EXPO_PUBLIC_API_URL in mobile/.env to the backend URL.
-export const USE_MOCK_API = false;
 
 /** Base URL of the FastAPI backend. Direct `process.env.EXPO_PUBLIC_*`
  *  access is REQUIRED — Expo's babel transform only inlines this exact
@@ -223,10 +221,6 @@ export function getAuthCallbackUrl(): string {
   return 'apnadairy://auth/callback';
 }
 
-/** Same value as getAuthCallbackUrl() at module load. Kept for existing
- *  importers; new code should call getAuthCallbackUrl(). */
-export const AUTH_CALLBACK_URL = getAuthCallbackUrl();
-
 /**
  * Ask Supabase to (re-)send the signup confirmation LINK to an email.
  *
@@ -407,16 +401,4 @@ export async function apiPut<T>(path: string, body: unknown): Promise<T> {
     body: JSON.stringify(body),
   });
   return handleResponse<T>(res, 'PUT', path);
-}
-
-/** Authenticated POST with urlencoded form fields (for Form-based endpoints). */
-export async function apiPostForm<T>(path: string, fields: Record<string, string>): Promise<T> {
-  const form = new URLSearchParams();
-  for (const key of Object.keys(fields)) form.append(key, fields[key]);
-  const res = await fetchWithTimeout(resolveBaseUrl() + path, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/x-www-form-urlencoded', ...(await authHeaders()) },
-    body: form.toString(),
-  });
-  return handleResponse<T>(res, 'POST', path);
 }

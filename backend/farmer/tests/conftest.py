@@ -35,9 +35,6 @@ _SERVICE_MODULES = [
     "app.db.supabase_client",
     "app.services.farmer.dashboard_service",
     "app.services.farmer.profile_service",
-    "app.services.farmer.verification_service",
-    "app.services.farmer.milk_service",
-    "app.services.farmer.offer_service",
     "app.services.farmer.payment_service",
     "app.services.farmer.notification_service",
     "app.services.farmer.complaint_service",
@@ -353,81 +350,6 @@ def seed_store() -> dict:
                 "is_sample": False,
             },
         ],
-        # ---- MOBILE project (portal tables we own) ----
-        "milk_requests": [
-            {
-                "id": "MR-AAA111",
-                "farmer_id": "farmer-001",
-                "manager_id": "mgr-1",
-                "litres": 20.0,
-                "status": "OFFERED",
-                "created_at": day(4),
-            },
-            {
-                "id": "MR-BBB222",
-                "farmer_id": "farmer-001",
-                "manager_id": "mgr-1",
-                "litres": 15.0,
-                "status": "SENT",
-                "created_at": day(5),
-            },
-        ],
-        "offers": [
-            {
-                "id": "OF-1001",
-                "request_id": "MR-AAA111",
-                "farmer_id": "farmer-001",
-                "manager_id": "mgr-1",
-                "litres": 20.0,
-                "temperature": 6.2,
-                "ph": 6.7,
-                "tds": 720.0,
-                "ec": 1.12,
-                "ai_score": 92.0,
-                "ai_category": "A",
-                "price_per_litre": 180.0,
-                "total_amount": 3600.0,
-                "status": "PENDING",
-                "expires_at": "2099-01-01T00:00:00+00:00",
-                "created_at": day(4),
-            },
-            {
-                "id": "OF-1002",  # past expiry -> must read as EXPIRED
-                "request_id": "MR-AAA111",
-                "farmer_id": "farmer-001",
-                "manager_id": "mgr-1",
-                "litres": 10.0,
-                "temperature": 7.0,
-                "ph": 6.5,
-                "tds": 700.0,
-                "ec": 1.10,
-                "ai_score": 80.0,
-                "ai_category": "B",
-                "price_per_litre": 170.0,
-                "total_amount": 1700.0,
-                "status": "PENDING",
-                "expires_at": "2000-01-01T00:00:00+00:00",
-                "created_at": day(3),
-            },
-        ],
-        "farmer_verifications": [
-            {
-                "farmer_id": "farmer-001",
-                "status": "APPROVED",
-                "rejection_reason": None,
-                "updated_at": day(1),
-            }
-        ],
-        "farmer_documents": [
-            {
-                "id": "doc-0001",
-                "farmer_id": "farmer-001",
-                "doc_type": "cnic_front",
-                "file_path": "farmer-001/cnic_front.jpg",
-                "status": "APPROVED",
-                "rejection_reason": None,
-            }
-        ],
         "notifications": [
             {
                 "id": "NTF-1",
@@ -467,7 +389,7 @@ def seed_store() -> dict:
 
 @pytest.fixture(autouse=True)
 def fake_supabase(monkeypatch):
-    """Patch get_web_client()/get_mobile_client() in every farmer module.
+    """Patch get_web_client() in every farmer module.
 
     Runs automatically for every test — no test touches the network.
     Both clients return the same in-memory fake (table names do not collide
@@ -478,8 +400,5 @@ def fake_supabase(monkeypatch):
     for module in _SERVICE_MODULES:
         monkeypatch.setattr(
             f"{module}.get_web_client", lambda _f=fake: _f, raising=False
-        )
-        monkeypatch.setattr(
-            f"{module}.get_mobile_client", lambda _f=fake: _f, raising=False
         )
     yield fake
