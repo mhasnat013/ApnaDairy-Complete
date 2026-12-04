@@ -100,11 +100,26 @@ export function prefetchSplashArt(art: SplashArtKey) {
   }
 }
 
+/** One "Continue as" role choice (generic welcome only): a white card
+ *  with an amber icon circle, name + short desc, chevron — the same
+ *  visual language as the CategorySelector cards. */
+export interface SplashRoleOption {
+  role: string;
+  icon: React.ComponentProps<typeof Ionicons>['name'];
+  name: string;
+  desc: string;
+  onPick: () => void;
+}
+
 export interface SplashScreenProps {
   headline: string;
   body: string;
-  buttonLabel: string;
-  onButton: () => void;
+  /** Single amber CTA; omit when roleOptions are shown instead. */
+  buttonLabel?: string;
+  onButton?: () => void;
+  /** "Continue as" role choices, rendered in place of the CTA button. */
+  roleOptionsLabel?: string;
+  roleOptions?: SplashRoleOption[];
   /** Which illustration to show; defaults to the v3 cow. */
   art?: SplashArtKey;
   /** Accessibility label for the illustration. */
@@ -128,6 +143,8 @@ export function SplashScreen({
   body,
   buttonLabel,
   onButton,
+  roleOptionsLabel,
+  roleOptions,
   art = 'cow',
   artLabel,
   eyebrow,
@@ -139,7 +156,7 @@ export function SplashScreen({
 }: SplashScreenProps): React.JSX.Element {
   const { colors: c } = useTheme();
   const { width, height } = useWindowDimensions();
-  const S = makeStyles(c, width, height);
+  const S = makeStyles(c, width, height, (roleOptions?.length ?? 0) > 0);
   // Loading state: show a spinner in the art area until the image
   // arrives, so the screen is never blank green. `loadedArt` records
   // WHICH art has reported loaded (see the header comment for the race
@@ -230,13 +247,41 @@ export function SplashScreen({
       <View style={S.breather} />
 
       <View style={S.cta}>
-        <Pressable
-          onPress={onButton}
-          accessibilityRole="button"
-          style={({ pressed }) => [S.button, pressed && S.pressed]}
-        >
-          <Text style={S.buttonText}>{buttonLabel}</Text>
-        </Pressable>
+        {roleOptions && roleOptions.length > 0 ? (
+          <View style={S.roleOptions}>
+            {roleOptionsLabel ? (
+              <Text style={S.roleOptionsLabel}>{roleOptionsLabel}</Text>
+            ) : null}
+            {roleOptions.map((opt) => (
+              <Pressable
+                key={opt.role}
+                onPress={opt.onPick}
+                accessibilityRole="button"
+                accessibilityLabel={`Continue as ${opt.name}`}
+                style={({ pressed }) => [S.roleCard, pressed && S.pressed]}
+              >
+                <View style={S.roleIconCircle}>
+                  <Ionicons name={opt.icon} size={24} color={c.primaryDeep} />
+                </View>
+                <View style={S.roleCardText}>
+                  <Text style={S.roleCardName}>{opt.name}</Text>
+                  <Text style={S.roleCardDesc} numberOfLines={1}>
+                    {opt.desc}
+                  </Text>
+                </View>
+                <Ionicons name="chevron-forward" size={22} color={c.amberDark} />
+              </Pressable>
+            ))}
+          </View>
+        ) : buttonLabel && onButton ? (
+          <Pressable
+            onPress={onButton}
+            accessibilityRole="button"
+            style={({ pressed }) => [S.button, pressed && S.pressed]}
+          >
+            <Text style={S.buttonText}>{buttonLabel}</Text>
+          </Pressable>
+        ) : null}
       </View>
     </View>
   );
@@ -246,12 +291,17 @@ const makeStyles = (
   c: ReturnType<typeof useTheme>['colors'],
   width: number,
   height: number,
+  hasRoleOptions = false,
 ) => {
   // Art: as wide as the screen (edge-to-edge on phones), capped at
   // 640px on wide screens; on very short screens it shrinks so the
   // headline + CTA still fit without scrolling. 360x800 -> 360 (full
-  // bleed); 1920x1080 -> 640; 360x640 -> 300.
-  const artSide = Math.round(Math.min(width, Math.max(260, height - 340), 640));
+  // bleed); 1920x1080 -> 640; 360x640 -> 300. With role options the
+  // three cards need the room, so the art shrinks further (360x800 ->
+  // 320; 360x640 -> 200) and the CTA area holds the cards instead.
+  const artSide = Math.round(
+    Math.min(width, Math.max(hasRoleOptions ? 200 : 260, height - (hasRoleOptions ? 480 : 340)), 640),
+  );
   const narrow = width < 380;
   const short = height < 700;
   return StyleSheet.create({
@@ -385,5 +435,50 @@ const makeStyles = (
       elevation: 6,
     },
     buttonText: { fontSize: 17, fontFamily: 'BricolageGrotesque_700Bold', color: c.primaryDeep },
+    // "Continue as" role choices: white cards with amber icon circles,
+    // same language as the CategorySelector cards, compact (icon 48,
+    // single-line desc) so all three fit under the art at 360px.
+    roleOptions: { gap: short ? 8 : 10 },
+    roleOptionsLabel: {
+      fontSize: 15,
+      fontFamily: 'BricolageGrotesque_700Bold',
+      color: SPLASH_WHITE,
+      textAlign: 'center',
+      marginBottom: 2,
+    },
+    roleCard: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      backgroundColor: '#ffffff',
+      borderRadius: 18,
+      padding: short ? 10 : 12,
+      paddingHorizontal: 14,
+      gap: 12,
+      shadowColor: '#000000',
+      shadowOpacity: 0.18,
+      shadowRadius: 10,
+      shadowOffset: { width: 0, height: 4 },
+      elevation: 4,
+    },
+    roleIconCircle: {
+      width: short ? 44 : 48,
+      height: short ? 44 : 48,
+      borderRadius: short ? 22 : 24,
+      backgroundColor: c.crimson,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    roleCardText: { flex: 1 },
+    roleCardName: {
+      fontSize: 17,
+      fontFamily: 'BricolageGrotesque_700Bold',
+      color: c.splashGreen,
+    },
+    roleCardDesc: {
+      fontSize: 13,
+      fontFamily: 'BricolageGrotesque_400Regular',
+      color: '#475569',
+      marginTop: 1,
+    },
   });
 };

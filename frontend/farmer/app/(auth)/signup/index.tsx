@@ -1,7 +1,12 @@
 // REDESIGN v2 (2026-12-04): premium restyle — theme tokens via useTheme(),
 // EN/UR strings via useLanguage(). Logic, routes, service calls unchanged.
 // Signup screen for the ApnaDairy unified app (v2).
-// Same role-first pattern as login. Role hint card changes with selection.
+// Role-first when reached WITHOUT a role (e.g. from the login screen's
+// signup link): the three role cards show and tapping one plays that
+// role's splash screens, then returns here with the role pre-selected.
+// When a role IS pre-selected (arrived from the welcome/category flow
+// with ?role=), the role step is SKIPPED entirely — no cards, straight
+// to that role's signup form. The hint card still names the role.
 // Farmer success -> onboarding (detail entry), or the verify screen when
 // the email is unconfirmed. Google -> Continue-as.
 // Customer success -> email OTP verification, then customer home.
@@ -108,6 +113,9 @@ export default function SignupScreen() {
   const [pickedRole, setPickedRole] = useState<PickedRole | null>(
     params.role === 'rider' ? 'rider' : initialRole,
   );
+  /** Arrived with a role already chosen (welcome/category flow): the
+   *  role step is skipped — the cards below are hidden. */
+  const preselected = pickedRole !== null;
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
@@ -263,27 +271,31 @@ export default function SignupScreen() {
             <Text style={S.brandTag}>{t(STR.brandTag)}</Text>
           </View>
 
-          <Text style={S.label}>{t(STR.whoAreYou)}</Text>
-          <View style={S.list}>
-            <RoleCard
-              title={t(STR.farmer)}
-              desc={t(STR.farmerDesc)}
-              selected={pickedRole === 'farmer'}
-              onPress={() => handleRolePick('farmer')}
-            />
-            <RoleCard
-              title={t(STR.customer)}
-              desc={t(STR.customerDesc)}
-              selected={pickedRole === 'customer'}
-              onPress={() => handleRolePick('customer')}
-            />
-            <RoleCard
-              title={t(STR.rider)}
-              desc={t(STR.riderDesc)}
-              selected={pickedRole === 'rider'}
-              onPress={() => handleRolePick('rider')}
-            />
-          </View>
+          {!preselected ? (
+            <>
+              <Text style={S.label}>{t(STR.whoAreYou)}</Text>
+              <View style={S.list}>
+                <RoleCard
+                  title={t(STR.farmer)}
+                  desc={t(STR.farmerDesc)}
+                  selected={pickedRole === 'farmer'}
+                  onPress={() => handleRolePick('farmer')}
+                />
+                <RoleCard
+                  title={t(STR.customer)}
+                  desc={t(STR.customerDesc)}
+                  selected={pickedRole === 'customer'}
+                  onPress={() => handleRolePick('customer')}
+                />
+                <RoleCard
+                  title={t(STR.rider)}
+                  desc={t(STR.riderDesc)}
+                  selected={pickedRole === 'rider'}
+                  onPress={() => handleRolePick('rider')}
+                />
+              </View>
+            </>
+          ) : null}
 
           {pickedRole ? (
             <Card style={S.hint}>

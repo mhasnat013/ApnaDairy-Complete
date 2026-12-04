@@ -13,7 +13,10 @@
 //   Quitting mid-flow shows the category screen again next cold start
 //   (the flag is set only on finish or Skip).
 //   RETURNING (flag set, no role): the single generic welcome screen
-//   (cow). "Get started" goes to signup (role picked there); Skip to login.
+//   (cow) with "Continue as" — Customer / Farmer / Rider cards. The
+//   person picks their role THEMSELVES; tapping one plays that role's
+//   4 story screens, then signup with that role preselected. Skip to
+//   login.
 //   ROLE (?role=customer|farmer, from the signup role cards): the story
 //   screens are skipped when the flag is already set (they were seen on
 //   first install) — straight to the signup form with the role
@@ -47,6 +50,10 @@ const STR = {
     { en: 'Verified managers', ur: 'تصدیق شدہ مینیجرز' },
     { en: 'Fast delivery', ur: 'تیز ڈیلیوری' },
   ],
+  continueAs: { en: 'Continue as', ur: 'بطور جاری رکھیں' },
+  roleCustomerShort: { en: 'Buy fresh AI-tested milk.', ur: 'تازہ اے آئی سے جانچا گیا دودھ خریدیں۔' },
+  roleFarmerShort: { en: 'Sell your milk daily.', ur: 'اپنا دودھ روزانہ بیچیں۔' },
+  roleRiderShort: { en: 'Deliver orders and earn.', ur: 'آرڈر پہنچائیں اور کمائیں۔' },
   categoryH: {
     en: 'How will you use ApnaDairy?',
     ur: 'آپ اپنا ڈیری کیسے استعمال کریں گے؟',
@@ -181,8 +188,9 @@ const SCREENS: Record<Role, SplashCopy[]> = {
 };
 
 /** Welcome — category selector, generic entry screen, or a role's splash
- *  sequence. No role picker and no slider here beyond the category cards:
- *  the role is picked on the category screen or at signup. */
+ *  sequence. No role picker and no slider here beyond the role cards:
+ *  the role is picked on the category screen, on the generic welcome
+ *  ("Continue as"), or at signup. */
 export default function Welcome() {
   const { t } = useLanguage();
   const { colors: c } = useTheme();
@@ -255,9 +263,16 @@ export default function Welcome() {
     }
   }
 
-  /** Last screen of a category-picked role's story: mark seen, to signup
-   *  with that role pre-selected. */
-  async function finishCategoryRole(pickedRole: Role) {
+  /** A role picked by the person (category screen or generic welcome):
+   *  start that role's story from screen 0. */
+  function pickRole(r: Role) {
+    setPickedRole(r);
+    setStep(0);
+  }
+
+  /** Last screen of a picked role's story: mark seen, to signup with
+   *  that role pre-selected. */
+  async function finishPickedRole(pickedRole: Role) {
     await markWelcomeSeen();
     router.replace({ pathname: '/(auth)/signup', params: { role: pickedRole } });
   }
@@ -287,10 +302,7 @@ export default function Welcome() {
           body={t(STR.categoryB)}
           cards={cards}
           skipLabel={t(STR.skip)}
-          onPick={(r: CategoryRole) => {
-            setPickedRole(r);
-            setStep(0);
-          }}
+          onPick={(r: CategoryRole) => pickRole(r)}
           onSkip={() => finish(null)}
         />
       );
@@ -301,9 +313,30 @@ export default function Welcome() {
         artLabel="Cow"
         headline={t(STR.welcomeH)}
         body={t(STR.welcomeB)}
-        chips={STR.chips.map((chip) => t(chip))}
-        buttonLabel={t(STR.getStarted)}
-        onButton={() => router.push('/(auth)/signup')}
+        roleOptionsLabel={t(STR.continueAs)}
+        roleOptions={[
+          {
+            role: 'customer',
+            icon: 'basket',
+            name: t(STR.roleCustomer.name),
+            desc: t(STR.roleCustomerShort),
+            onPick: () => pickRole('customer'),
+          },
+          {
+            role: 'farmer',
+            icon: 'leaf',
+            name: t(STR.roleFarmer.name),
+            desc: t(STR.roleFarmerShort),
+            onPick: () => pickRole('farmer'),
+          },
+          {
+            role: 'rider',
+            icon: 'bicycle',
+            name: t(STR.roleRider.name),
+            desc: t(STR.roleRiderShort),
+            onPick: () => pickRole('rider'),
+          },
+        ]}
         skipLabel={t(STR.skip)}
         onSkip={() => finish(null)}
       />
@@ -315,7 +348,7 @@ export default function Welcome() {
   const screens = SCREENS[effectiveRole];
   const last = step >= screens.length - 1;
   const copy = screens[Math.min(step, screens.length - 1)];
-  const fromCategory = pickedRole !== null;
+  const fromPickedRole = pickedRole !== null;
   const roleName = { customer: STR.roleCustomer, farmer: STR.roleFarmer, rider: STR.roleRider }[
     effectiveRole
   ];
@@ -330,8 +363,8 @@ export default function Welcome() {
       buttonLabel={t(last ? STR.getStarted : STR.next)}
       onButton={() =>
         last
-          ? fromCategory
-            ? finishCategoryRole(effectiveRole)
+          ? fromPickedRole
+            ? finishPickedRole(effectiveRole)
             : finish(effectiveRole)
           : setStep(step + 1)
       }
