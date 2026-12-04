@@ -1,3 +1,5 @@
+// REDESIGN v2 (2026-12-04): premium restyle — theme tokens via useTheme(),
+// EN/UR strings via useLanguage(). Logic, routes, service calls unchanged.
 // Continue-as screen: shown ONCE after a real Google sign-in when the Google
 // user has NO role yet (no farmer profile row and no customer profile row).
 // The user picks Farmer or Customer; the role is IMMUTABLE once saved.
@@ -12,13 +14,30 @@ import { View, Text, TextInput, Pressable, StyleSheet, ActivityIndicator } from 
 import { useRouter } from 'expo-router';
 import { Screen } from '../../src/components/common/Screen';
 import { AppButton } from '../../src/components/common/AppButton';
-import { colors } from '../../src/theme/colors';
+import { useTheme } from '../../src/theme/ThemeContext';
+import { useLanguage } from '../../src/i18n/LanguageContext';
 import { ErrorPopup } from '../../src/components/common/ErrorPopup';
 import { clearSession, saveSession, getSupabaseClient } from '../../src/api/client';
 import { linkGoogleProfile } from '../../src/api/googleAuth';
 import { linkCustomerGoogleProfile } from '../../src/services/customerAuthService';
 import { Role, getWebSupabaseClient } from '../../src/services/authService';
 import type { Session, User } from '@supabase/supabase-js';
+
+// User-visible strings (English + Urdu) for this screen.
+const STR = {
+  title: { en: 'Continue as?', ur: 'کس طور پر جاری رکھیں؟' },
+  subtitle: { en: 'What is your role in ApnaDairy?', ur: 'اپنا ڈیری میں آپ کا کردار کیا ہے؟' },
+  yourName: { en: 'Your name', ur: 'آپ کا نام' },
+  phone: { en: 'Phone number (optional)', ur: 'فون نمبر (اختیاری)' },
+  continue: { en: 'Continue', ur: 'جاری رکھیں' },
+  goBack: { en: 'Go back', ur: 'واپس جائیں' },
+  note: { en: 'This selection is permanent. If you need the other role, create a separate account.', ur: 'یہ انتخاب مستقل ہے۔ اگر آپ کو دوسرا کردار چاہیے تو الگ اکاؤنٹ بنائیں۔' },
+  farmer: { en: 'Farmer', ur: 'کسان' },
+  customer: { en: 'Customer', ur: 'گاہک' },
+  farmerDesc: { en: 'Sell your milk to area managers', ur: 'اپنا دودھ ایریا مینیجرز کو بیچیں' },
+  customerDesc: { en: 'Buy pure milk', ur: 'خالص دودھ خریدیں' },
+};
+
 
 /** One big selectable role card. The selected card uses the landing-page
  *  yellow (amber token) so the choice is unmistakable. */
@@ -27,10 +46,12 @@ function RoleCard({
 }: {
   role: Role; title: string; desc: string; selected: boolean; onPress: (r: Role) => void;
 }) {
+  const { colors: c } = useTheme();
+  const S = makeStyles(c);
   return (
-    <Pressable onPress={() => onPress(role)} style={[styles.card, selected && styles.cardSelected]}>
-      <Text style={styles.cardTitle}>{title}</Text>
-      <Text style={styles.cardDesc}>{desc}</Text>
+    <Pressable onPress={() => onPress(role)} style={[S.card, selected && S.cardSelected]}>
+      <Text style={S.cardTitle}>{title}</Text>
+      <Text style={S.cardDesc}>{desc}</Text>
     </Pressable>
   );
 }
@@ -67,6 +88,9 @@ async function findGoogleSession(): Promise<{
 
 /** Post-Google role picker (real flow — no mock tokens). */
 export default function ContinueAsScreen() {
+  const { colors: c } = useTheme();
+  const { t } = useLanguage();
+  const S = makeStyles(c);
   const router = useRouter();
   const [selected, setSelected] = useState<Role | null>(null);
   const [fullName, setFullName] = useState('');
@@ -166,91 +190,91 @@ export default function ContinueAsScreen() {
 
   if (loadingUser) {
     return (
-      <Screen title="Continue as?" subtitle="What is your role in ApnaDairy?">
-        <View style={styles.center}>
-          <ActivityIndicator size="large" color={colors.forest} />
+      <Screen title={t(STR.title)} subtitle={t(STR.subtitle)}>
+        <View style={S.center}>
+          <ActivityIndicator size="large" color={c.primary} />
         </View>
       </Screen>
     );
   }
 
   return (
-    <Screen title="Continue as?" subtitle="What is your role in ApnaDairy?">
-      {email ? <Text style={styles.email}>{email}</Text> : null}
+    <Screen title={t(STR.title)} subtitle={t(STR.subtitle)}>
+      {email ? <Text style={S.email}>{email}</Text> : null}
 
-      <Text style={styles.label}>Your name</Text>
+      <Text style={S.label}>{t(STR.yourName)}</Text>
       <TextInput
-        style={styles.input}
+        style={S.input}
         value={fullName}
         onChangeText={setFullName}
         placeholder="Full name"
-        placeholderTextColor={colors.sage}
+        placeholderTextColor={c.textMuted}
       />
 
-      <Text style={styles.label}>Phone number (optional)</Text>
+      <Text style={S.label}>{t(STR.phone)}</Text>
       <TextInput
-        style={styles.input}
+        style={S.input}
         value={phone}
         onChangeText={setPhone}
         placeholder="03xx-xxxxxxx"
-        placeholderTextColor={colors.sage}
+        placeholderTextColor={c.textMuted}
         keyboardType="phone-pad"
       />
 
-      <View style={styles.list}>
+      <View style={S.list}>
         <RoleCard
           role="farmer"
-          title="Farmer"
-          desc="Sell your milk to area managers"
+          title={t(STR.farmer)}
+          desc={t(STR.farmerDesc)}
           selected={selected === 'farmer'}
           onPress={(r) => { setSelected(r); setError(null); }}
         />
         <RoleCard
           role="customer"
-          title="Customer"
-          desc="Buy pure milk"
+          title={t(STR.customer)}
+          desc={t(STR.customerDesc)}
           selected={selected === 'customer'}
           onPress={(r) => { setSelected(r); setError(null); }}
         />
       </View>
 
-      <Text style={styles.note}>
+      <Text style={S.note}>
         This selection is permanent. If you need the other role, create a separate account.
       </Text>
 
       <ErrorPopup visible={!!error} message={error} onClose={() => setError(null)} />
 
-      <View style={styles.gap}>
-        <AppButton label="Continue" onPress={handleContinue} loading={saving} />
+      <View style={S.gap}>
+        <AppButton label={t(STR.continue)} onPress={handleContinue} loading={saving} />
       </View>
-      <Pressable onPress={handleBack} style={styles.linkRow}>
-        <Text style={styles.link}>Go back</Text>
+      <Pressable onPress={handleBack} style={S.linkRow}>
+        <Text style={S.link}>{t(STR.goBack)}</Text>
       </Pressable>
     </Screen>
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.create({
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: 60 },
-  email: { fontSize: 14, color: colors.sage, textAlign: 'center', marginTop: 4 },
-  label: { fontSize: 15, fontWeight: '700', color: colors.ink, marginTop: 16, marginBottom: 8 },
+  email: { fontSize: 14, color: c.textMuted, textAlign: 'center', marginTop: 4 },
+  label: { fontSize: 15, fontWeight: '700', color: c.text, marginTop: 16, marginBottom: 8 },
   input: {
-    backgroundColor: colors.ivory, borderRadius: 14,
-    paddingHorizontal: 16, height: 52, fontSize: 16, color: colors.ink,
-    borderWidth: 1, borderColor: colors.line,
+    backgroundColor: c.surface, borderRadius: 16,
+    paddingHorizontal: 16, height: 56, fontSize: 16, color: c.text,
+    borderWidth: 1, borderColor: c.line,
   },
   list: { marginTop: 8 },
   card: {
-    minHeight: 110, backgroundColor: colors.ivory, borderRadius: 20, padding: 16,
-    marginTop: 12, borderWidth: 2, borderColor: colors.line,
+    minHeight: 110, backgroundColor: c.surface, borderRadius: 20, padding: 16,
+    marginTop: 12, borderWidth: 2, borderColor: c.line,
     justifyContent: 'center',
   },
-  cardSelected: { borderColor: colors.amber, backgroundColor: colors.amberTint },
-  cardTitle: { fontSize: 22, fontWeight: '700', color: colors.ink },
-  cardDesc: { fontSize: 15, color: colors.sage, marginTop: 6 },
-  note: { fontSize: 13, color: colors.sage, marginTop: 16, textAlign: 'center', lineHeight: 19 },
-  error: { color: colors.danger, fontSize: 14, marginTop: 12, fontWeight: '600', textAlign: 'center' },
+  cardSelected: { borderColor: c.accent, backgroundColor: c.amberTint },
+  cardTitle: { fontSize: 22, fontWeight: '700', color: c.text },
+  cardDesc: { fontSize: 15, color: c.textMuted, marginTop: 6 },
+  note: { fontSize: 13, color: c.textMuted, marginTop: 16, textAlign: 'center', lineHeight: 19 },
+  error: { color: c.danger, fontSize: 14, marginTop: 12, fontWeight: '600', textAlign: 'center' },
   gap: { marginTop: 12 },
   linkRow: { alignItems: 'center', marginTop: 16 },
-  link: { color: colors.forest, fontWeight: '700', fontSize: 15 },
+  link: { color: c.primary, fontWeight: '700', fontSize: 15 },
 });

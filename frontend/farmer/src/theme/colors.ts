@@ -1,23 +1,115 @@
 // ApnaDairy theme — single source of truth. Hex values synced to the official
 // landing page (https://apnadairy-psi.vercel.app/, CSS vars --color-*).
 // Token names are stable — do not rename. Never hardcode hex in screens.
-export const colors = {
-  cream: '#f7f1e3', // page background (landing --color-cream)
-  ivory: '#fffcf4', // cards / surfaces (landing --color-surface)
-  forest: '#1f4d36', // brand primary, buttons (landing --color-forest)
-  forestDeep: '#173a28', // dark brand green: logo mark, overlays (landing --color-forest-deep)
-  amber: '#e2a93b', // accent, badges, warnings (landing --color-haldi)
-  ink: '#1e2b22', // primary text (landing --color-ink)
-  sage: '#6a6f5f', // secondary text (landing --color-muted)
+//
+// Two palettes share one key set (`Palette`): `lightPalette` is the boosted
+// -contrast light theme, `darkPalette` is true-black dark mode. `colors`
+// keeps the legacy token names and always equals the light theme, so
+// existing importers keep working unchanged.
+export interface Palette {
+  background: string;
+  surface: string;
+  surfaceAlt: string;
+  text: string;
+  textMuted: string;
+  border: string;
+  primary: string;
+  primaryDeep: string;
+  accent: string;
+  accentText: string;
+  success: string;
+  danger: string;
+  dangerTint: string;
+  successTint: string;
+  accentTint: string;
+  amberTint: string;
+  amberDark: string;
+  chatTint: string;
+  line: string;
+  verifiedBlue: string;
+  gradientStart: string;
+  gradientEnd: string;
+  card: string;
+  input: string;
+}
+
+/** Light theme — boosted contrast (the old look was dull/washed-out). */
+export const lightPalette: Palette = {
+  background: '#fffdf6', // warm near-white page background
+  surface: '#ffffff', // pure-white cards / surfaces
+  surfaceAlt: '#f7f1e3', // cream alt surface (old page background)
+  text: '#14231a', // near-black primary text (16.1:1 on background)
+  textMuted: '#4d5a50', // secondary text (7.1:1 on background)
+  border: '#d8cdb2', // visible borders / dividers
+  primary: '#1f4d36', // brand forest, buttons
+  primaryDeep: '#173a28', // dark brand green: logo mark, overlays
+  accent: '#e2a93b', // amber accent, badges, warnings
+  accentText: '#6b4a00', // dark amber, readable on light (7.9:1)
   success: '#2e7d4f',
-  danger: '#a8402b', // landing --color-danger
-  dangerTint: '#f7dcd4', // light tint for danger chips / banners (no landing token; kept)
-  successTint: '#dcefe3', // light tint for success chips / badges (no landing token; kept)
-  amberTint: '#f8e7bf', // light tint for amber chips (landing --color-haldi-soft)
-  amberDark: '#9a6511', // dark amber for text on light tints (landing --color-amber)
-  chatTint: '#cfe3d4', // pale green for timestamps on forest chat bubbles (no landing token; kept)
-  line: '#e6dbc2', // dividers (landing --color-line)
+  danger: '#a8402b',
+  dangerTint: '#f7dcd4', // light tint for danger chips / banners
+  successTint: '#dcefe3', // light tint for success chips / badges
+  accentTint: '#f8e7bf', // light tint for amber chips
+  amberTint: '#f8e7bf',
+  amberDark: '#9a6511', // dark amber for text on light tints
+  chatTint: '#cfe3d4', // pale green for timestamps on forest chat bubbles
+  line: '#d8cdb2',
   verifiedBlue: '#1D9BF0', // verified blue tick (ShopBadge)
-  gradientStart: '#2e7d4f', // gradient start: green gradient cards (matches success)
-  gradientEnd: '#173a28', // gradient end: green gradient cards (matches forestDeep)
+  gradientStart: '#2e7d4f', // gradient start: green gradient cards
+  gradientEnd: '#173a28', // gradient end: green gradient cards
+  card: '#ffffff',
+  input: '#ffffff',
+};
+
+/** Dark theme — TRUE BLACK whole-app. Body text is pure white / #c9c9c9
+ *  on #000000 (21:1 / 12.7:1), well above the 4.5:1 minimum. */
+export const darkPalette: Palette = {
+  background: '#000000',
+  surface: '#121212',
+  surfaceAlt: '#1e1e1e',
+  text: '#ffffff',
+  textMuted: '#c9c9c9',
+  border: '#2e2e2e',
+  primary: '#2e7d4f',
+  primaryDeep: '#173a28',
+  accent: '#e2a93b',
+  accentText: '#f5c95c',
+  success: '#4caf7d',
+  danger: '#e57373',
+  dangerTint: '#3d1a15',
+  successTint: '#123524',
+  accentTint: '#3a2f10',
+  amberTint: '#3a2f10',
+  amberDark: '#f5c95c',
+  chatTint: '#cfe3d4',
+  line: '#2e2e2e',
+  verifiedBlue: '#1D9BF0',
+  gradientStart: '#2e7d4f',
+  gradientEnd: '#173a28',
+  card: '#121212',
+  input: '#1e1e1e',
+};
+
+/** Legacy token names — always the LIGHT palette. Values boosted for
+ *  contrast where the light palette differs from the old tokens
+ *  (cream, ivory, ink, sage, line); everything else unchanged. */
+export const colors = {
+  cream: '#fffdf6', // page background (boosted from #f7f1e3)
+  ivory: '#ffffff', // cards / surfaces
+  forest: '#1f4d36', // brand primary, buttons
+  forestDeep: '#173a28', // dark brand green: logo mark, overlays
+  amber: '#e2a93b', // accent, badges, warnings
+  ink: '#14231a', // primary text
+  sage: '#4d5a50', // secondary text
+  success: '#2e7d4f',
+  danger: '#a8402b',
+  dangerTint: '#f7dcd4',
+  successTint: '#dcefe3',
+  amberTint: '#f8e7bf',
+  amberDark: '#9a6511',
+  chatTint: '#cfe3d4',
+  line: '#d8cdb2', // dividers
+  verifiedBlue: '#1D9BF0',
+  gradientStart: '#2e7d4f',
+  gradientEnd: '#173a28',
 };

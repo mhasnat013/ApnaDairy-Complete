@@ -1,3 +1,5 @@
+// REDESIGN v2 (2026-12-04): premium restyle — theme tokens via useTheme(),
+// EN/UR strings via useLanguage(). Logic, routes, service calls unchanged.
 // Customer email OTP verification: 6-box code input with 60s resend timer.
 // Called after customer signup; the B2C backend emails a 6-digit code.
 // On success the session is saved (role='customer') and the user goes to
@@ -17,13 +19,28 @@ import { useRouter, useLocalSearchParams } from 'expo-router';
 import { Screen } from '../../../src/components/common/Screen';
 import { AppButton } from '../../../src/components/common/AppButton';
 import { Card } from '../../../src/components/common/Card';
-import { colors } from '../../../src/theme/colors';
+import { useTheme } from '../../../src/theme/ThemeContext';
+import { useLanguage } from '../../../src/i18n/LanguageContext';
 import { ErrorPopup } from '../../../src/components/common/ErrorPopup';
 import {
   verifyCustomerEmail,
   resendCustomerVerification,
   sendCustomerVerificationLink,
 } from '../../../src/services/customerAuthService';
+
+// User-visible strings (English + Urdu) for this screen.
+const STR = {
+  title: { en: 'Verify email', ur: 'ای میل تصدیق کریں' },
+  subtitle: { en: 'Enter the code we sent you', ur: 'وہ کوڈ درج کریں جو ہم نے آپ کو بھیجا ہے' },
+  verify: { en: 'Verify', ur: 'تصدیق کریں' },
+  resendCode: { en: 'Resend code', ur: 'کوڈ دوبارہ بھیجیں' },
+  sending: { en: 'Sending...', ur: 'بھیج رہا ہے…' },
+  divider: { en: 'Or verify with a link', ur: 'یا لنک سے تصدیق کریں' },
+  sendLink: { en: 'Send verification link', ur: 'تصدیق کا لنک بھیجیں' },
+  backLogin: { en: 'Back to login', ur: 'لاگ ان پر واپس جائیں' },
+  didNotGet: { en: 'Did not get the code? ', ur: 'کوڈ نہیں ملا؟ ' },
+  linkSentInfo: { en: 'Link sent. Open it from your email — no code needed. After the link opens, log in with your password.', ur: 'لنک بھیج دیا گیا۔ اپنے ای میل سے اسے کھولیں — کوڈ کی ضرورت نہیں۔ لنک کھلنے کے بعد اپنے پاس ورڈ سے لاگ ان کریں۔' },
+};
 
 const CODE_LENGTH = 6;
 const RESEND_SECONDS = 60;
@@ -35,6 +52,9 @@ function asString(v: string | string[] | undefined): string {
 
 /** 6-box email OTP entry with auto-advance and resend timer. */
 export default function VerifyCustomerEmailScreen() {
+  const { colors: c } = useTheme();
+  const { t } = useLanguage();
+  const S = makeStyles(c);
   const router = useRouter();
   const params = useLocalSearchParams<{ email?: string }>();
   const email = asString(params.email);
@@ -142,22 +162,22 @@ export default function VerifyCustomerEmailScreen() {
   };
 
   return (
-    <Screen title="Verify email" subtitle="Enter the code we sent you">
-      <Card style={styles.info}>
-        <Text style={styles.infoText}>
+    <Screen title={t(STR.title)} subtitle={t(STR.subtitle)}>
+      <Card style={S.info}>
+        <Text style={S.infoText}>
           We sent a 6-digit verification code to{'\n'}
-          <Text style={styles.infoEmail}>{email || 'your email'}</Text>
+          <Text style={S.infoEmail}>{email || 'your email'}</Text>
         </Text>
       </Card>
 
-      <View style={styles.boxes}>
+      <View style={S.boxes}>
         {digits.map((d, i) => (
           <TextInput
             key={i}
             ref={(r) => {
               inputs.current[i] = r;
             }}
-            style={[styles.box, d ? styles.boxFilled : null]}
+            style={[S.box, d ? S.boxFilled : null]}
             value={d}
             onChangeText={(t) => handleChange(t, i)}
             onKeyPress={(e) => handleKeyPress(e, i)}
@@ -169,44 +189,44 @@ export default function VerifyCustomerEmailScreen() {
       </View>
 
       <ErrorPopup visible={!!error} message={error} onClose={() => setError(null)} />
-      {info ? <Text style={styles.notice}>{info}</Text> : null}
+      {info ? <Text style={S.notice}>{info}</Text> : null}
 
-      <View style={styles.gap}>
-        <AppButton label="Verify" onPress={handleVerify} loading={verifying} />
+      <View style={S.gap}>
+        <AppButton label={t(STR.verify)} onPress={handleVerify} loading={verifying} />
       </View>
 
-      <View style={styles.resendRow}>
-        <Text style={styles.resendText}>Did not get the code? </Text>
+      <View style={S.resendRow}>
+        <Text style={S.resendText}>{t(STR.didNotGet)}</Text>
         {timer > 0 ? (
-          <Text style={styles.resendText}>Resend in {timer}s</Text>
+          <Text style={S.resendText}>Resend in {timer}s</Text>
         ) : (
-          <Text style={styles.resendLink} onPress={handleResend}>
+          <Text style={S.resendLink} onPress={handleResend}>
             {resending ? 'Sending...' : 'Resend code'}
           </Text>
         )}
       </View>
 
-      <Text style={styles.divider}>Or verify with a link</Text>
-      <View style={styles.gap}>
-        <AppButton label="Send verification link" variant="outline" onPress={handleSendLink} loading={linkSending} />
+      <Text style={S.divider}>{t(STR.divider)}</Text>
+      <View style={S.gap}>
+        <AppButton label={t(STR.sendLink)} variant="outline" onPress={handleSendLink} loading={linkSending} />
       </View>
       {linkSent ? (
-        <Text style={styles.notice}>Link sent. Open it from your email — no code needed. After the link opens, log in with your password.</Text>
+        <Text style={S.notice}>{t(STR.linkSentInfo)}</Text>
       ) : null}
       <Pressable
         onPress={() => router.replace({ pathname: '/(auth)/login', params: { role: 'customer' } })}
-        style={styles.resendRow}
+        style={S.resendRow}
       >
-        <Text style={styles.link}>Back to login</Text>
+        <Text style={S.link}>{t(STR.backLogin)}</Text>
       </Pressable>
     </Screen>
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.create({
   info: { marginTop: 8 },
-  infoText: { fontSize: 14, color: colors.ink, lineHeight: 21, textAlign: 'center' },
-  infoEmail: { fontWeight: '700', color: colors.forest },
+  infoText: { fontSize: 14, color: c.text, lineHeight: 21, textAlign: 'center' },
+  infoEmail: { fontWeight: '700', color: c.primary },
   boxes: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -216,22 +236,22 @@ const styles = StyleSheet.create({
   box: {
     width: 48,
     height: 56,
-    borderRadius: 14,
+    borderRadius: 16,
     borderWidth: 1,
-    borderColor: colors.line,
-    backgroundColor: colors.ivory,
+    borderColor: c.line,
+    backgroundColor: c.surface,
     fontSize: 22,
     fontWeight: '700',
-    color: colors.ink,
+    color: c.text,
     textAlign: 'center',
   },
-  boxFilled: { borderColor: colors.forest, borderWidth: 2 },
-  error: { color: colors.danger, fontSize: 14, marginTop: 16, fontWeight: '600', textAlign: 'center' },
-  notice: { color: colors.forest, fontSize: 14, marginTop: 16, fontWeight: '600', textAlign: 'center' },
-  divider: { fontSize: 14, color: colors.sage, textAlign: 'center', marginTop: 20 },
-  link: { color: colors.forest, fontWeight: '700', fontSize: 15 },
+  boxFilled: { borderColor: c.primary, borderWidth: 2 },
+  error: { color: c.danger, fontSize: 14, marginTop: 16, fontWeight: '600', textAlign: 'center' },
+  notice: { color: c.primary, fontSize: 14, marginTop: 16, fontWeight: '600', textAlign: 'center' },
+  divider: { fontSize: 14, color: c.textMuted, textAlign: 'center', marginTop: 20 },
+  link: { color: c.primary, fontWeight: '700', fontSize: 15 },
   gap: { marginTop: 24 },
   resendRow: { flexDirection: 'row', justifyContent: 'center', marginTop: 20 },
-  resendText: { fontSize: 14, color: colors.sage },
-  resendLink: { fontSize: 14, color: colors.forest, fontWeight: '700' },
+  resendText: { fontSize: 14, color: c.textMuted },
+  resendLink: { fontSize: 14, color: c.primary, fontWeight: '700' },
 });

@@ -1,3 +1,5 @@
+// REDESIGN v2 (2026-12-04): premium restyle — theme tokens via useTheme(),
+// EN/UR strings via useLanguage(). Logic, routes, service calls unchanged.
 // app/verification/index.tsx
 // SuperAdmin verification status tracker.
 // Reads the REAL status from verificationService.getVerificationStatus():
@@ -14,16 +16,36 @@ import { Screen } from '../../src/components/common/Screen';
 import { AppButton } from '../../src/components/common/AppButton';
 import { Card } from '../../src/components/common/Card';
 import { StatusBadge } from '../../src/components/common/StatusBadge';
-import { colors } from '../../src/theme/colors';
+import { useTheme } from '../../src/theme/ThemeContext';
+import { useLanguage } from '../../src/i18n/LanguageContext';
 import { ErrorPopup } from '../../src/components/common/ErrorPopup';
-import { font } from '../../src/theme/theme';
 import {
   getVerificationStatus,
   type VerificationResult,
 } from '../../src/services/verificationService';
 
-/** The three onboarding stages shown in the tracker. */
-const STAGES = ['Details', 'Verification', 'Approval'];
+// User-visible strings (English + Urdu) for this screen.
+const STR = {
+  verificationStatus: { en: 'Verification status', ur: 'تصدیق کی صورتحال' },
+  pleaseWait: { en: 'Please wait', ur: 'براہ کرم انتظار کریں' },
+  waitText: { en: 'The SuperAdmin is reviewing your details. This may take 24-48 hours. You will be notified as soon as you are approved.', ur: 'سپر ایڈمن آپ کی تفصیلات کا جائزہ لے رہا ہے۔ اس میں 24 سے 48 گھنٹے لگ سکتے ہیں۔ منظوری ملتے ہی آپ کو اطلاع دی جائے گی۔' },
+  congratulations: { en: 'Congratulations', ur: 'مبارک ہو' },
+  verifiedText: { en: 'Your verification is complete. Now choose the area manager you will sell your milk to.', ur: 'آپ کی تصدیق مکمل ہو گئی۔ اب وہ ایریا مینیجر منتخب کریں جسے آپ دودھ بیچیں گے۔' },
+  selectManager: { en: 'Select your manager', ur: 'اپنا مینیجر منتخب کریں' },
+  getStarted: { en: 'Get started', ur: 'شروع کریں' },
+  reason: { en: 'Reason', ur: 'وجہ' },
+  resubmit: { en: 'Resubmit details', ur: 'تفصیلات دوبارہ جمع کرائیں' },
+  refreshStatus: { en: 'Refresh status', ur: 'اسٹیٹس تازہ کریں' },
+  approved: { en: 'Approved', ur: 'منظور شدہ' },
+  rejected: { en: 'Rejected', ur: 'مسترد' },
+  inProgress: { en: 'Verification in progress', ur: 'تصدیق جاری ہے' },
+  stageDetails: { en: 'Details', ur: 'تفصیلات' },
+  stageVerification: { en: 'Verification', ur: 'تصدیق' },
+  stageApproval: { en: 'Approval', ur: 'منظوری' },
+};
+
+/** The three onboarding stages shown in the tracker (STR keys). */
+const STAGES = ['stageDetails', 'stageVerification', 'stageApproval'] as const;
 
 /** Map a backend verification state to the active tracker stage index. */
 function stageIndexFor(status: VerificationResult['status']): number {
@@ -40,29 +62,34 @@ function stageIndexFor(status: VerificationResult['status']): number {
 /** Horizontal 3-stage progress tracker: check marks for finished stages,
  *  an amber ring for the current stage, and center-to-center connectors. */
 function StageTracker({ active }: { active: number }): React.JSX.Element {
+  const { colors: c } = useTheme();
+  const { t } = useLanguage();
+  const S = makeStyles(c);
   return (
-    <View style={styles.tracker}>
-      {STAGES.map((label, i) => {
+    <View style={S.tracker}>
+      {STAGES.map((labelKey, i) => {
+        const label = t(STR[labelKey]);
         const done = i < active;
         const current = i === active;
         return (
-          <View key={label} style={styles.stage}>
+          <View key={label} style={S.stage}>
             {i < STAGES.length - 1 ? (
-              <View style={[styles.connector, done && styles.connectorDone]} />
+              <View style={[S.connector, done && S.connectorDone]} />
             ) : null}
             <View
               style={[
-                styles.dot,
-                done && styles.dotDone,
-                current && styles.dotCurrent,
+                S.dot,
+                done && S.dotDone,
+                current && S.dotCurrent,
               ]}
             >
-              {done ? <Text style={styles.dotCheck}>✓</Text> : null}
-              {current ? <View style={styles.dotInner} /> : null}
+              {done ? <Text style={S.dotCheck}>✓</Text> : null}
+              {current ? <View style={S.dotInner} /> : null}
             </View>
-            <Text style={[styles.stageLabel, (done || current) && styles.stageLabelOn]}>
+            <Text style={[S.stageLabel, (done || current) && S.stageLabelOn]}>
               {label}
             </Text>
+            {/* label is t(STR[labelKey]) from above */}
           </View>
         );
       })}
@@ -72,6 +99,9 @@ function StageTracker({ active }: { active: number }): React.JSX.Element {
 
 /** Verification status screen. */
 export default function VerificationStatusScreen(): React.JSX.Element {
+  const { colors: c } = useTheme();
+  const { t } = useLanguage();
+  const S = makeStyles(c);
   const [result, setResult] = useState<VerificationResult | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -105,8 +135,8 @@ export default function VerificationStatusScreen(): React.JSX.Element {
 
   if (loading || !result) {
     return (
-      <Screen title="Verification status">
-        <View style={styles.center}>
+      <Screen title={t(STR.verificationStatus)}>
+        <View style={S.center}>
           {error ? (
             <ErrorPopup
               visible
@@ -121,7 +151,7 @@ export default function VerificationStatusScreen(): React.JSX.Element {
               dismissable={false}
             />
           ) : (
-            <ActivityIndicator size="large" color={colors.forest} />
+            <ActivityIndicator size="large" color={c.primary} />
           )}
         </View>
       </Screen>
@@ -132,57 +162,57 @@ export default function VerificationStatusScreen(): React.JSX.Element {
   const badgeLabel = result.status === 'verified' ? 'Approved' : result.status === 'rejected' ? 'Rejected' : 'Verification in progress';
 
   return (
-    <Screen title="Verification status">
+    <Screen title={t(STR.verificationStatus)}>
       <StageTracker active={stageIndexFor(result.status)} />
       <View style={{ height: 20 }} />
 
       {result.status === 'pending' ? (
-        <Card style={[styles.statusCard, styles.cardPending]}>
-          <View style={styles.badgeRow}>
+        <Card style={[S.statusCard, S.cardPending]}>
+          <View style={S.badgeRow}>
             <StatusBadge status={badgeStatus} label={badgeLabel} />
           </View>
-          <Text style={styles.cardTitle}>Please wait</Text>
-          <Text style={styles.cardText}>
+          <Text style={S.cardTitle}>{t(STR.pleaseWait)}</Text>
+          <Text style={S.cardText}>
             The SuperAdmin is reviewing your details. This may take 24-48 hours.
             You will be notified as soon as you are approved.
           </Text>
-          <View style={styles.action}>
-            <AppButton label="Refresh status" onPress={refresh} loading={refreshing} variant="outline" />
+          <View style={S.action}>
+            <AppButton label={t(STR.refreshStatus)} onPress={refresh} loading={refreshing} variant="outline" />
           </View>
         </Card>
       ) : null}
 
       {result.status === 'verified' ? (
-        <Card style={[styles.statusCard, styles.cardVerified]}>
-          <View style={styles.badgeRow}>
+        <Card style={[S.statusCard, S.cardVerified]}>
+          <View style={S.badgeRow}>
             <StatusBadge status={badgeStatus} label={badgeLabel} />
           </View>
-          <Text style={styles.cardTitle}>Congratulations</Text>
-          <Text style={styles.cardText}>
+          <Text style={S.cardTitle}>{t(STR.congratulations)}</Text>
+          <Text style={S.cardText}>
             Your verification is complete. Now choose the area manager you will sell your milk to.
           </Text>
-          <View style={styles.action}>
-            <AppButton label="Select your manager" onPress={() => router.replace('/(tabs)/managers')} />
+          <View style={S.action}>
+            <AppButton label={t(STR.selectManager)} onPress={() => router.replace('/(tabs)/managers')} />
           </View>
-          <View style={styles.action}>
-            <AppButton label="Get started" onPress={() => router.replace('/(tabs)/home')} variant="outline" />
+          <View style={S.action}>
+            <AppButton label={t(STR.getStarted)} onPress={() => router.replace('/(tabs)/home')} variant="outline" />
           </View>
         </Card>
       ) : null}
 
       {result.status === 'rejected' ? (
-        <Card style={[styles.statusCard, styles.cardRejected]}>
-          <View style={styles.badgeRow}>
+        <Card style={[S.statusCard, S.cardRejected]}>
+          <View style={S.badgeRow}>
             <StatusBadge status={badgeStatus} label={badgeLabel} />
           </View>
-          <Text style={styles.cardTitle}>Reason</Text>
-          <Text style={styles.cardText}>
+          <Text style={S.cardTitle}>{t(STR.reason)}</Text>
+          <Text style={S.cardText}>
             {result.rejection_reason?.trim()
               ? result.rejection_reason
               : 'Your details were not approved. Please check them and submit again.'}
           </Text>
-          <View style={styles.action}>
-            <AppButton label="Resubmit details" onPress={() => router.push('/onboarding/personal')} />
+          <View style={S.action}>
+            <AppButton label={t(STR.resubmit)} onPress={() => router.push('/onboarding/personal')} />
           </View>
         </Card>
       ) : null}
@@ -192,7 +222,7 @@ export default function VerificationStatusScreen(): React.JSX.Element {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.create({
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   errorBox: { width: '100%', alignItems: 'center' },
   tracker: { flexDirection: 'row', marginTop: 8, marginBottom: 8 },
@@ -204,47 +234,47 @@ const styles = StyleSheet.create({
     right: '-50%',
     height: 3,
     borderRadius: 2,
-    backgroundColor: colors.line,
+    backgroundColor: c.line,
   },
-  connectorDone: { backgroundColor: colors.forest },
+  connectorDone: { backgroundColor: c.primary },
   dot: {
     width: 40,
     height: 40,
     borderRadius: 20,
-    backgroundColor: colors.line,
+    backgroundColor: c.line,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  dotDone: { backgroundColor: colors.forest },
-  dotCurrent: { backgroundColor: colors.amber, borderWidth: 4, borderColor: colors.amberTint },
-  dotCheck: { color: colors.cream, fontSize: 18, fontFamily: font.bold },
-  dotInner: { width: 10, height: 10, borderRadius: 5, backgroundColor: colors.forestDeep },
+  dotDone: { backgroundColor: c.primary },
+  dotCurrent: { backgroundColor: c.accent, borderWidth: 4, borderColor: c.amberTint },
+  dotCheck: { color: c.background, fontSize: 18, fontFamily: 'BricolageGrotesque_700Bold' },
+  dotInner: { width: 10, height: 10, borderRadius: 5, backgroundColor: c.primaryDeep },
   stageLabel: {
     fontSize: 13,
-    color: colors.sage,
+    color: c.textMuted,
     marginTop: 8,
-    fontFamily: font.semibold,
+    fontFamily: 'BricolageGrotesque_600SemiBold',
     textAlign: 'center',
   },
-  stageLabelOn: { color: colors.ink, fontFamily: font.bold },
+  stageLabelOn: { color: c.text, fontFamily: 'BricolageGrotesque_700Bold' },
   statusCard: { marginTop: 8, padding: 24 },
-  cardPending: { borderWidth: 2, borderColor: colors.amber, backgroundColor: colors.amberTint },
-  cardVerified: { borderWidth: 2, borderColor: colors.success, backgroundColor: colors.successTint },
-  cardRejected: { borderWidth: 2, borderColor: colors.danger, backgroundColor: colors.dangerTint },
+  cardPending: { borderWidth: 2, borderColor: c.accent, backgroundColor: c.amberTint },
+  cardVerified: { borderWidth: 2, borderColor: c.success, backgroundColor: c.successTint },
+  cardRejected: { borderWidth: 2, borderColor: c.danger, backgroundColor: c.dangerTint },
   badgeRow: { alignItems: 'flex-start', marginBottom: 4 },
   cardTitle: {
     fontSize: 28,
-    color: colors.ink,
+    color: c.text,
     marginTop: 12,
-    fontFamily: font.bold,
+    fontFamily: 'BricolageGrotesque_700Bold',
   },
   cardText: {
     fontSize: 17,
-    color: colors.ink,
+    color: c.text,
     marginTop: 10,
     lineHeight: 26,
-    fontFamily: font.regular,
+    fontFamily: 'BricolageGrotesque_400Regular',
   },
   action: { marginTop: 20 },
-  error: { color: colors.danger, fontSize: 14, marginTop: 12, textAlign: 'center', fontFamily: font.regular },
+  error: { color: c.danger, fontSize: 14, marginTop: 12, textAlign: 'center', fontFamily: 'BricolageGrotesque_400Regular' },
 });

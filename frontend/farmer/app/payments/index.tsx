@@ -1,3 +1,5 @@
+// REDESIGN v2 (2026-12-04): premium restyle — theme tokens via useTheme(),
+// EN/UR strings via useLanguage(). Logic, routes, service calls unchanged.
 // Payments tab — total received + pending summary, filter chips
 // (All / Received / Pending), and the payment history list.
 // Tapping a payment opens its receipt detail screen.
@@ -20,7 +22,8 @@ import { StatCard } from '../../src/components/common/StatCard';
 import { StatusBadge } from '../../src/components/common/StatusBadge';
 import { ErrorRetry } from '../../src/components/common/ErrorRetry';
 import { EmptyState } from '../../src/components/common/EmptyState';
-import { colors } from '../../src/theme/colors';
+import { useTheme } from '../../src/theme/ThemeContext';
+import { useLanguage } from '../../src/i18n/LanguageContext';
 import {
   PaymentRecord,
   PaymentSummary,
@@ -28,12 +31,25 @@ import {
   getSummary,
 } from '../../src/services/paymentService';
 
-// Filter chip options on top of the history list.
+// User-visible strings (English + Urdu) for this screen.
+const STR = {
+  payments: { en: 'Payments', ur: 'ادائیگیاں' },
+  totalReceived: { en: 'Total received', ur: 'کل وصول شدہ' },
+  pending: { en: 'Pending', ur: 'زیر التوا' },
+  history: { en: 'History', ur: 'تاریخ' },
+  noPayments: { en: 'No payments', ur: 'کوئی ادائیگی نہیں' },
+  noPaymentsMsg: { en: 'No payments found for this filter.', ur: 'اس فلٹر کے لیے کوئی ادائیگی نہیں ملی۔' },
+  all: { en: 'All', ur: 'تمام' },
+  received: { en: 'Received', ur: 'وصول شدہ' },
+  partial: { en: 'Partially received', ur: 'جزوی طور پر موصول ہوئی' },
+};
+
+// Filter chip options on top of the history list (labels are STR keys).
 type Filter = 'ALL' | 'PAID' | 'DUE';
-const FILTERS: { key: Filter; label: string }[] = [
-  { key: 'ALL', label: 'All' },
-  { key: 'PAID', label: 'Received' },
-  { key: 'DUE', label: 'Pending' },
+const FILTERS: { key: Filter; labelKey: 'all' | 'received' | 'pending' }[] = [
+  { key: 'ALL', labelKey: 'all' },
+  { key: 'PAID', labelKey: 'received' },
+  { key: 'DUE', labelKey: 'pending' },
 ];
 
 // Formats a number with thousands separators for Rs values.
@@ -41,37 +57,40 @@ function formatRs(value: number): string {
   return value.toLocaleString('en-PK');
 }
 
-// English label for a payment status.
-function statusLabel(status: PaymentRecord['status']): string {
-  if (status === 'PAID') return 'Received';
-  if (status === 'PENDING') return 'Pending';
-  return 'Partially received';
+// Label for a payment status.
+function statusLabel(status: PaymentRecord['status'], t: (e: { en: string; ur: string }) => string): string {
+  if (status === 'PAID') return t(STR.received);
+  if (status === 'PENDING') return t(STR.pending);
+  return t(STR.partial);
 }
 
 // One payment card row: purchase ref, date, litres x rate, amount, status.
 function PaymentCard({ payment }: { payment: PaymentRecord }): React.JSX.Element {
+  const { colors: c } = useTheme();
+  const { t } = useLanguage();
+  const S = makeStyles(c);
   // Opens the receipt detail screen for this payment.
   const openDetail = useCallback(() => {
     router.push(`/payments/detail?id=${encodeURIComponent(payment.id)}`);
   }, [payment.id]);
 
   return (
-    <Pressable onPress={openDetail} style={styles.cardPress}>
+    <Pressable onPress={openDetail} style={S.cardPress}>
       <Card>
-        <View style={styles.rowBetween}>
-          <Text style={styles.ref}>{payment.purchaseRef}</Text>
-          <StatusBadge status={payment.status} label={statusLabel(payment.status)} />
+        <View style={S.rowBetween}>
+          <Text style={S.ref}>{payment.purchaseRef}</Text>
+          <StatusBadge status={payment.status} label={statusLabel(payment.status, t)} />
         </View>
-        <Text style={styles.sub}>
+        <Text style={S.sub}>
           {payment.date} — {payment.managerName}
         </Text>
-        <View style={styles.rowDivider} />
-        <View style={styles.rowBetween}>
-          <Text style={styles.meta}>
+        <View style={S.rowDivider} />
+        <View style={S.rowBetween}>
+          <Text style={S.meta}>
             {payment.litres} L x Rs {payment.ratePerLitre}
             {payment.method ? ` — ${payment.method}` : ''}
           </Text>
-          <Text style={styles.amount}>Rs {formatRs(payment.amount)}</Text>
+          <Text style={S.amount}>Rs {formatRs(payment.amount)}</Text>
         </View>
       </Card>
     </Pressable>
@@ -80,6 +99,9 @@ function PaymentCard({ payment }: { payment: PaymentRecord }): React.JSX.Element
 
 // Farmer Payments tab screen.
 export default function FarmerPaymentsScreen(): React.JSX.Element {
+  const { colors: c } = useTheme();
+  const { t } = useLanguage();
+  const S = makeStyles(c);
   const [summary, setSummary] = useState<PaymentSummary | null>(null);
   const [payments, setPayments] = useState<PaymentRecord[]>([]);
   const [filter, setFilter] = useState<Filter>('ALL');
@@ -120,9 +142,9 @@ export default function FarmerPaymentsScreen(): React.JSX.Element {
 
   if (loading) {
     return (
-      <Screen title="Payments">
-        <View style={styles.center}>
-          <ActivityIndicator size="large" color={colors.forest} />
+      <Screen title={t(STR.payments)}>
+        <View style={S.center}>
+          <ActivityIndicator size="large" color={c.primary} />
         </View>
       </Screen>
     );
@@ -130,7 +152,7 @@ export default function FarmerPaymentsScreen(): React.JSX.Element {
 
   if (error || !summary) {
     return (
-      <Screen title="Payments">
+      <Screen title={t(STR.payments)}>
         <ErrorRetry
           message={error ?? 'Data could not be loaded.'}
           onRetry={() => {
@@ -143,48 +165,48 @@ export default function FarmerPaymentsScreen(): React.JSX.Element {
   }
 
   return (
-    <Screen title="Payments">
+    <Screen title={t(STR.payments)}>
       <ScrollView
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={styles.list}
+        contentContainerStyle={S.list}
         refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.forest} />
+          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={c.primary} />
         }
       >
         {/* Summary cards: total received + pending */}
-        <View style={styles.summaryRow}>
+        <View style={S.summaryRow}>
           <StatCard
-            label="Total received"
+            label={t(STR.totalReceived)}
             value={`Rs ${formatRs(summary.totalReceived)}`}
             caption="so far"
           />
           <StatCard
-            label="Pending"
+            label={t(STR.pending)}
             value={`Rs ${formatRs(summary.pending)}`}
             caption="still to be received"
           />
         </View>
 
         {/* Filter chips */}
-        <View style={styles.chips}>
+        <View style={S.chips}>
           {FILTERS.map((f) => {
             const active = filter === f.key;
             return (
               <Pressable
                 key={f.key}
                 onPress={() => setFilter(f.key)}
-                style={[styles.chip, active && styles.chipActive]}
+                style={[S.chip, active && S.chipActive]}
               >
-                <Text style={[styles.chipText, active && styles.chipTextActive]}>{f.label}</Text>
+                <Text style={[S.chipText, active && S.chipTextActive]}>{t(STR[f.labelKey])}</Text>
               </Pressable>
             );
           })}
         </View>
 
         {/* History section */}
-        <Text style={styles.sectionTitle}>History</Text>
+        <Text style={S.sectionTitle}>{t(STR.history)}</Text>
         {filtered.length === 0 ? (
-          <EmptyState title="No payments" message="No payments found for this filter." />
+          <EmptyState title={t(STR.noPayments)} message={t(STR.noPaymentsMsg)} />
         ) : (
           filtered.map((p) => <PaymentCard key={p.id} payment={p} />)
         )}
@@ -193,7 +215,7 @@ export default function FarmerPaymentsScreen(): React.JSX.Element {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.create({
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: 48 },
   list: { paddingBottom: 24 },
   summaryRow: { flexDirection: 'row', gap: 12, marginBottom: 4 },
@@ -204,25 +226,25 @@ const styles = StyleSheet.create({
     minHeight: 44,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: colors.ivory,
+    backgroundColor: c.surface,
     borderWidth: 1,
-    borderColor: colors.line,
+    borderColor: c.line,
   },
-  chipActive: { backgroundColor: colors.forest, borderColor: colors.forest },
-  chipText: { fontSize: 14, color: colors.ink, fontFamily: 'BricolageGrotesque_600SemiBold' },
-  chipTextActive: { color: colors.cream },
+  chipActive: { backgroundColor: c.primary, borderColor: c.primary },
+  chipText: { fontSize: 14, color: c.text, fontFamily: 'BricolageGrotesque_600SemiBold' },
+  chipTextActive: { color: c.background },
   sectionTitle: {
     fontSize: 16,
-    color: colors.ink,
+    color: c.text,
     fontFamily: 'BricolageGrotesque_700Bold',
     marginTop: 4,
     marginBottom: 12,
   },
   cardPress: { marginBottom: 12 },
   rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  rowDivider: { height: 1, backgroundColor: colors.line, marginTop: 10, marginBottom: 10 },
-  ref: { fontSize: 15, color: colors.ink, fontFamily: 'BricolageGrotesque_700Bold' },
-  sub: { fontSize: 12, color: colors.sage, fontFamily: 'BricolageGrotesque_400Regular', marginTop: 2 },
-  meta: { fontSize: 13, color: colors.sage, fontFamily: 'BricolageGrotesque_400Regular' },
-  amount: { fontSize: 18, color: colors.forest, fontFamily: 'BricolageGrotesque_800ExtraBold' },
+  rowDivider: { height: 1, backgroundColor: c.line, marginTop: 10, marginBottom: 10 },
+  ref: { fontSize: 15, color: c.text, fontFamily: 'BricolageGrotesque_700Bold' },
+  sub: { fontSize: 12, color: c.textMuted, fontFamily: 'BricolageGrotesque_400Regular', marginTop: 2 },
+  meta: { fontSize: 13, color: c.textMuted, fontFamily: 'BricolageGrotesque_400Regular' },
+  amount: { fontSize: 18, color: c.primary, fontFamily: 'BricolageGrotesque_800ExtraBold' },
 });

@@ -7,10 +7,22 @@ import React, { useState } from 'react';
 import { Alert, Text, TouchableOpacity, View } from 'react-native';
 import { rateDelivery } from '../../services/customer/riderService';
 import { AppButton } from '../common/AppButton';
-import { colors } from '../../theme/colors';
+import { useTheme } from '../../theme/ThemeContext';
+import { useLanguage } from '../../i18n/LanguageContext';
 import { friendlyErrorMessage } from '../common/ErrorPopup';
 
+const STR = {
+  question: { en: 'How was your delivery?', ur: 'آپ کی ڈیلیوری کیسی رہی؟' },
+  thanks: { en: 'Thanks for your rating.', ur: 'آپ کی رائے کا شکریہ۔' },
+  submit: { en: 'Submit rating', ur: 'رائے بھیجیں' },
+  submitting: { en: 'Submitting…', ur: 'بھیجا جا رہا ہے…' },
+  failed: { en: 'Rating failed', ur: 'رائے بھیجنے میں ناکامی' },
+  tryAgain: { en: 'Please try again.', ur: 'براہ کرم دوبارہ کوشش کریں۔' },
+};
+
 export function RateDelivery({ deliveryId }: { deliveryId: string }): React.JSX.Element {
+  const { colors: c } = useTheme();
+  const { t } = useLanguage();
   const [rating, setRating] = useState(0);
   const [submitted, setSubmitted] = useState(false);
   const [sending, setSending] = useState(false);
@@ -22,7 +34,7 @@ export function RateDelivery({ deliveryId }: { deliveryId: string }): React.JSX.
       await rateDelivery(deliveryId, rating);
       setSubmitted(true);
     } catch (e) {
-      Alert.alert('Rating failed', friendlyErrorMessage(e, 'Please try again.'));
+      Alert.alert(t(STR.failed), friendlyErrorMessage(e, t(STR.tryAgain)));
     } finally {
       setSending(false);
     }
@@ -30,14 +42,14 @@ export function RateDelivery({ deliveryId }: { deliveryId: string }): React.JSX.
 
   if (submitted) {
     return (
-      <Text style={{ fontSize: 15, color: colors.ink }}>Thanks for your rating.</Text>
+      <Text style={{ fontSize: 15, color: c.text }}>{t(STR.thanks)}</Text>
     );
   }
 
   return (
     <View>
-      <Text style={{ fontSize: 15, color: colors.ink, marginBottom: 12 }}>
-        How was your delivery?
+      <Text style={{ fontSize: 15, color: c.text, marginBottom: 12 }}>
+        {t(STR.question)}
       </Text>
       <View style={{ flexDirection: 'row', columnGap: 8 }}>
         {[1, 2, 3, 4, 5].map((n) => (
@@ -47,17 +59,17 @@ export function RateDelivery({ deliveryId }: { deliveryId: string }): React.JSX.
             accessibilityLabel={`Rate ${n} out of 5`}
             style={{
               width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center',
-              backgroundColor: n <= rating ? colors.amber : colors.cream,
-              borderWidth: 1, borderColor: colors.amber,
+              backgroundColor: n <= rating ? c.accent : c.surfaceAlt,
+              borderWidth: 1, borderColor: c.accent,
             }}
           >
-            <Text style={{ fontSize: 20, color: n <= rating ? colors.ink : colors.sage }}>★</Text>
+            <Text style={{ fontSize: 20, color: n <= rating ? c.accentText : c.textMuted }}>★</Text>
           </TouchableOpacity>
         ))}
       </View>
       <View style={{ marginTop: 16 }}>
         <AppButton
-          label={sending ? 'Submitting...' : 'Submit rating'}
+          label={sending ? t(STR.submitting) : t(STR.submit)}
           onPress={submit}
           loading={sending}
           disabled={rating === 0}

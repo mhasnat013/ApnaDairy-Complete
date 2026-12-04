@@ -1,23 +1,63 @@
 // My Orders — list of the customer's orders with status chips.
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+//
+// BILAL BUG FIX (2026-12-04): Bilal Ahmed has 14 real rows in
+// customer_orders (9 delivered, 1 pending, 1 preparing, 1 dispatched, 1
+// cancelled, 1 rejected) but My Orders showed 0/0/0 with an endless
+// spinner. Root cause, from the old code:
+//  1. load() fired TWO requests in one Promise.all — the unfiltered list
+//     (dashboard counts) AND the status-filtered list. One failure
+//     discarded BOTH, so even the dashboard died with the list.
+//  2. listOrders() read ONLY res.orders: any other envelope silently
+//     became [] — 0/0/0 with "No orders yet" and no error at all.
+//  3. On a 401 the client awaits a silent token refresh with NO timeout,
+//     so a stalled refresh left loading=true forever (spinner + 0/0/0).
+// Fix: ONE unfiltered fetch is the single source of truth (dashboard
+// counts + all status filters derive from it client-side); the service
+// accepts alternate envelopes; and the load races a 25s deadline so the
+// spinner can never hang — a late response is ignored via runId.
+import React, { useCallback, useMemo, useRef, useState } from 'react';
 import { View, Text, StyleSheet, FlatList, Pressable, ActivityIndicator, RefreshControl } from 'react-native';
-import { router } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { Screen } from '../../../src/components/common/Screen';
 import { Card } from '../../../src/components/common/Card';
-import { colors } from '../../../src/theme/colors';
-import { gradientBackground } from '../../../src/theme/gradient';
+import { useTheme } from '../../../src/theme/ThemeContext';
+import { useLanguage } from '../../../src/i18n/LanguageContext';
 import { ErrorPopup } from '../../../src/components/common/ErrorPopup';
 import { OrderStatusChip, statusCardStyle, statusColors } from '../../../src/components/customer/OrderStatusChip';
 import { listOrders } from '../../../src/services/customer/orderService';
 import { ShopBadge } from '../../../src/components/common/ShopBadge';
 import { clearSession } from '../../../src/api/client';
-import type { Order, OrderStatus } from '../../../src/types/customerModels';
+import type { Order } from '../../../src/types/customerModels';
+
+const STR = {
+  title: { en: 'My Orders', ur: 'میرے آرڈرز' },
+  subtitle: { en: 'Track your milk orders', ur: 'اپنے دودھ کے آرڈرز کی صورتحال دیکھیں' },
+  cart: { en: 'Cart', ur: 'کارٹ' },
+  totalOrders: { en: 'Total orders', ur: 'کل آرڈرز' },
+  pending: { en: 'Pending', ur: 'زیر التواء' },
+  paid: { en: 'Paid', ur: 'ادا شدہ' },
+  all: { en: 'All', ur: 'سب' },
+  noOrders: { en: 'No orders yet.', ur: 'ابھی کوئی آرڈر نہیں ہے۔' },
+  activeDelivery: { en: 'Active delivery', ur: 'جاری ڈیلیوری' },
+  trackDelivery: { en: 'Track delivery →', ur: 'ڈیلیوری دیکھیں ←' },
+  failedLoad: { en: 'Failed to load orders.', ur: 'آرڈرز لوڈ نہیں ہو سکے۔' },
+  timedOut: { en: 'The request timed out. Please try again.', ur: 'درخواست کا وقت ختم ہو گیا۔ براہ کرم دوبارہ کوشش کریں۔' },
+};
 
 const FILTERS = ['all', 'pending', 'accepted', 'preparing', 'dispatched', 'delivered', 'cancelled', 'rejected'] as const;
 
 const ACTIVE_STATUSES = new Set(['pending', 'accepted', 'preparing', 'dispatched']);
 
+// One unfiltered fetch covers the dashboard and every filter for any
+// realistic order count. (If a customer ever passes 100 orders, only the
+// latest 100 are counted/shown — the backend pages newest first.)
+const PAGE_SIZE = 100;
+
+// The spinner must never hang: the fetch already aborts at 20s, but a
+// stalled silent token refresh has no timeout of its own, so the load
+// races this deadline and surfaces a retryable error instead.
+const LOAD_TIMEOUT_MS = 25000;
 
 // 401 after the client's silent token-refresh retry means the session is
 // dead: clear it and send the user back to login instead of rendering
@@ -27,44 +67,55 @@ function isUnauthorized(e: unknown): boolean {
 }
 
 export default function OrdersScreen() {
-  const [orders, setOrders] = useState<Order[]>([]);
-  // Unfiltered list for the dashboard counts (total / pending / paid),
-  // so a status filter never shrinks them.
+  const { colors: c } = useTheme();
+  const { t } = useLanguage();
+  // Unfiltered list: the single source of truth for the dashboard counts
+  // AND the filtered rows, so a status filter never shrinks the counts
+  // and one failed request cannot zero both.
   const [allOrders, setAllOrders] = useState<Order[]>([]);
   const [filter, setFilter] = useState<(typeof FILTERS)[number]>('all');
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const runId = useRef(0);
 
-  const load = useCallback(async (status?: OrderStatus) => {
+  const load = useCallback(async () => {
+    const myRun = ++runId.current;
     setError(null);
     try {
-      // The dashboard counts always come from the unfiltered list; the
-      // displayed rows come from the filtered one.
-      const [allList, filteredList] = await Promise.all([
-        listOrders(undefined),
-        status === undefined ? Promise.resolve(null) : listOrders(status),
+      const res = await Promise.race([
+        listOrders(undefined, 1, PAGE_SIZE),
+        new Promise<never>((_, reject) =>
+          setTimeout(() => reject(new Error('timeout')), LOAD_TIMEOUT_MS),
+        ),
       ]);
-      setAllOrders(allList.orders);
-      setOrders((filteredList ?? allList).orders);
+      if (runId.current !== myRun) return; // a newer load already owns the screen
+      setAllOrders(res.orders);
     } catch (e) {
+      if (runId.current !== myRun) return;
       if (isUnauthorized(e)) { void clearSession(); router.replace('/(auth)/login'); return; }
-      setError(e instanceof Error ? e.message : 'Failed to load orders.');
+      setError(e instanceof Error && e.message === 'timeout' ? t(STR.timedOut) : e instanceof Error ? e.message : t(STR.failedLoad));
     } finally {
-      setLoading(false);
-      setRefreshing(false);
+      if (runId.current === myRun) {
+        setLoading(false);
+        setRefreshing(false);
+      }
     }
-  }, []);
+  }, [t]);
 
-  useEffect(() => {
-    setLoading(true);
-    load(filter === 'all' ? undefined : filter);
-  }, [filter, load]);
+  // Reload every time the screen gains focus (returning from a detail,
+  // checkout, or cancel), not just on mount.
+  useFocusEffect(
+    useCallback(() => {
+      setLoading(true);
+      void load();
+    }, [load]),
+  );
 
   const onRefresh = useCallback(() => {
     setRefreshing(true);
-    load(filter === 'all' ? undefined : filter);
-  }, [filter, load]);
+    void load();
+  }, [load]);
 
   // Dashboard counts from the unfiltered list, so a status filter never
   // shrinks them. The Order type has no payment_status field, so "Paid"
@@ -74,6 +125,13 @@ export default function OrdersScreen() {
     pending: allOrders.filter((o) => o.status === 'pending').length,
     paid: allOrders.filter((o) => o.status === 'delivered').length,
   }), [allOrders]);
+
+  // Rows come from the same unfiltered list — no second request, so the
+  // list can never disagree with the dashboard.
+  const orders = useMemo(
+    () => (filter === 'all' ? allOrders : allOrders.filter((o) => o.status === filter)),
+    [allOrders, filter],
+  );
 
   const activeOrder = orders.find((o) => ACTIVE_STATUSES.has(o.status));
 
@@ -86,25 +144,25 @@ export default function OrdersScreen() {
   const renderItem = ({ item }: { item: Order }) => {
     return (
     <Pressable onPress={() => router.push(`/(customer)/orders/${item.id}` as never)}>
-      <Card style={[styles.card, statusCardStyle(item.status)]}>
+      <Card style={[styles.card, statusCardStyle(item.status, c)]}>
         <View style={styles.row}>
           <View style={styles.flex}>
-            <Text style={styles.orderId} numberOfLines={1}>
+            <Text style={[styles.orderId, { color: c.text }]} numberOfLines={1}>
               {orderTitle(item)}
             </Text>
             {item.manager_name ? (
               <View style={styles.shopRow}>
-                <Text style={styles.meta} numberOfLines={1}>{item.manager_name}</Text>
+                <Text style={[styles.meta, { color: c.text }]} numberOfLines={1}>{item.manager_name}</Text>
                 <ShopBadge isVerified={item.manager_is_verified} hasIot={item.manager_has_iot_device} />
               </View>
             ) : null}
-            <Text style={styles.date}>
+            <Text style={[styles.date, { color: c.textMuted }]}>
               {item.created_at ? new Date(item.created_at).toLocaleDateString() : ''}
               {item.payment_method ? ` · ${item.payment_method.replace('_', ' ').toUpperCase()}` : ''}
             </Text>
           </View>
           <View style={styles.rightCol}>
-            <Text style={styles.total}>Rs {(item.total_amount ?? 0).toFixed(2)}</Text>
+            <Text style={[styles.total, { color: c.text }]}>Rs {(item.total_amount ?? 0).toFixed(2)}</Text>
             <OrderStatusChip status={item.status} />
           </View>
         </View>
@@ -114,34 +172,34 @@ export default function OrdersScreen() {
   };
 
   return (
-    <Screen>
+    <Screen backgroundColor={c.background}>
       <View style={styles.header}>
         <View style={styles.flex}>
-          <Text style={styles.title}>My Orders</Text>
-          <Text style={styles.subtitle}>Track your milk orders</Text>
+          <Text style={[styles.title, { color: c.text }]}>{t(STR.title)}</Text>
+          <Text style={[styles.subtitle, { color: c.textMuted }]}>{t(STR.subtitle)}</Text>
         </View>
         <Pressable
           onPress={() => router.push('/(customer)/cart' as never)}
-          style={styles.cartButton}
+          style={[styles.cartButton, { backgroundColor: c.surface, borderColor: c.border }]}
           accessibilityLabel="Open cart"
           accessibilityRole="button"
         >
-          <Ionicons name="cart-outline" size={24} color={colors.forest} />
-          <Text style={styles.cartLabel}>Cart</Text>
+          <Ionicons name="cart-outline" size={24} color={c.primary} />
+          <Text style={[styles.cartLabel, { color: c.primary }]}>{t(STR.cart)}</Text>
         </Pressable>
       </View>
       <View style={styles.dashboard}>
-        <View style={[styles.statCard, gradientBackground]}>
-          <Text style={styles.statValueLight}>{stats.total}</Text>
-          <Text style={styles.statLabelLight}>Total orders</Text>
+        <View style={[styles.statCard, { backgroundColor: c.primaryDeep }]}>
+          <Text style={[styles.statValue, { color: c.card }]}>{stats.total}</Text>
+          <Text style={[styles.statLabel, { color: c.card }]}>{t(STR.totalOrders)}</Text>
         </View>
         <Card style={styles.statCard}>
-          <Text style={styles.statValue}>{stats.pending}</Text>
-          <Text style={styles.statLabel}>Pending</Text>
+          <Text style={[styles.statValue, { color: c.text }]}>{stats.pending}</Text>
+          <Text style={[styles.statLabel, { color: c.textMuted }]}>{t(STR.pending)}</Text>
         </Card>
         <Card style={styles.statCard}>
-          <Text style={styles.statValue}>{stats.paid}</Text>
-          <Text style={styles.statLabel}>Paid</Text>
+          <Text style={[styles.statValue, { color: c.text }]}>{stats.paid}</Text>
+          <Text style={[styles.statLabel, { color: c.textMuted }]}>{t(STR.paid)}</Text>
         </Card>
       </View>
       <View style={styles.filters}>
@@ -151,20 +209,20 @@ export default function OrdersScreen() {
           keyExtractor={(f) => f}
           showsHorizontalScrollIndicator={false}
           renderItem={({ item: f }) => {
-            const c = statusColors(f);
+            const tone = statusColors(f, c);
             const selected = filter === f;
-            const selectedBg = f === 'all' ? colors.forest : c.fg;
+            const selectedBg = f === 'all' ? c.primary : tone.fg;
             return (
               <Pressable
                 onPress={() => setFilter(f as (typeof FILTERS)[number])}
                 style={[
                   styles.filterPill,
-                  { backgroundColor: c.bg, borderColor: c.fg },
+                  { backgroundColor: tone.bg, borderColor: tone.fg },
                   selected && { backgroundColor: selectedBg, borderColor: selectedBg },
                 ]}
               >
-                <Text style={[styles.filterText, { color: c.fg }, selected && styles.filterTextActive]}>
-                  {f === 'all' ? 'All' : f.charAt(0).toUpperCase() + f.slice(1)}
+                <Text style={[styles.filterText, { color: tone.fg }, selected && { color: c.card }]}>
+                  {f === 'all' ? t(STR.all) : f.charAt(0).toUpperCase() + f.slice(1)}
                 </Text>
               </Pressable>
             );
@@ -173,16 +231,16 @@ export default function OrdersScreen() {
       </View>
       {loading ? (
         <View style={styles.center}>
-          <ActivityIndicator size="large" color={colors.forest} />
+          <ActivityIndicator size="large" color={c.primary} />
         </View>
       ) : (
         <>
           {activeOrder ? (
-            <Card style={[styles.activeCard, statusCardStyle(activeOrder.status)]}>
+            <Card style={[styles.activeCard, statusCardStyle(activeOrder.status, c)]}>
               <View style={styles.row}>
                 <View style={styles.flex}>
-                  <Text style={styles.activeTitle}>Active delivery</Text>
-                  <Text style={styles.meta}>
+                  <Text style={[styles.activeTitle, { color: c.text }]}>{t(STR.activeDelivery)}</Text>
+                  <Text style={[styles.meta, { color: c.text }]}>
                     {orderTitle(activeOrder)} · {(activeOrder.status ?? '').charAt(0).toUpperCase() + (activeOrder.status ?? '').slice(1)}
                   </Text>
                 </View>
@@ -192,7 +250,7 @@ export default function OrdersScreen() {
                 onPress={() => router.push(`/(customer)/orders/track?orderId=${encodeURIComponent(activeOrder.id)}` as never)}
                 style={styles.trackButton}
               >
-                <Text style={[styles.trackText, { color: statusColors(activeOrder.status).fg }]}>Track delivery →</Text>
+                <Text style={[styles.trackText, { color: statusColors(activeOrder.status, c).fg }]}>{t(STR.trackDelivery)}</Text>
               </Pressable>
             </Card>
           ) : null}
@@ -201,10 +259,10 @@ export default function OrdersScreen() {
           keyExtractor={(o) => o.id}
           renderItem={renderItem}
           contentContainerStyle={styles.list}
-          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
+          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={c.primary} />}
           ListEmptyComponent={
             <View style={styles.center}>
-              <Text style={styles.muted}>No orders yet.</Text>
+              <Text style={[styles.muted, { color: c.textMuted }]}>{t(STR.noOrders)}</Text>
             </View>
           }
         />
@@ -214,7 +272,7 @@ export default function OrdersScreen() {
         visible={!!error}
         message={error}
         onClose={() => setError(null)}
-        onRetry={() => { setLoading(true); load(filter === 'all' ? undefined : filter); }}
+        onRetry={() => { setLoading(true); void load(); }}
       />
     </Screen>
   );
@@ -222,42 +280,38 @@ export default function OrdersScreen() {
 
 const styles = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', paddingTop: 12, paddingBottom: 8 },
-  title: { fontSize: 24, color: colors.ink, fontFamily: 'BricolageGrotesque_700Bold' },
-  subtitle: { fontSize: 14, color: colors.sage, marginTop: 4 },
+  title: { fontSize: 24, fontFamily: 'BricolageGrotesque_700Bold' },
+  subtitle: { fontSize: 14, marginTop: 4 },
   cartButton: {
     flexDirection: 'row', alignItems: 'center', gap: 4,
-    backgroundColor: colors.ivory, borderWidth: 1, borderColor: colors.line,
+    borderWidth: 1,
     borderRadius: 999, paddingHorizontal: 12, paddingVertical: 8, minHeight: 44,
   },
-  cartLabel: { fontSize: 14, fontWeight: '600', color: colors.forest },
+  cartLabel: { fontSize: 14, fontWeight: '600' },
   dashboard: { flexDirection: 'row', gap: 8, marginTop: 8 },
   statCard: { flex: 1, alignItems: 'center', paddingVertical: 12, borderRadius: 12, marginBottom: 0 },
-  statValue: { fontSize: 20, color: colors.ink, fontFamily: 'BricolageGrotesque_700Bold' },
-  statLabel: { fontSize: 12, color: colors.sage, marginTop: 2 },
-  statValueLight: { fontSize: 20, color: colors.ivory, fontFamily: 'BricolageGrotesque_700Bold' },
-  statLabelLight: { fontSize: 12, color: colors.ivory, marginTop: 2 },
+  statValue: { fontSize: 20, fontFamily: 'BricolageGrotesque_700Bold' },
+  statLabel: { fontSize: 12, marginTop: 2 },
   filters: { marginVertical: 8 },
   filterPill: {
     borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8,
-    backgroundColor: colors.ivory, marginRight: 8, borderWidth: 1, borderColor: colors.line,
+    marginRight: 8, borderWidth: 1,
   },
-  filterText: { fontSize: 13, fontWeight: '600', color: colors.ink },
-  filterTextActive: { color: colors.ivory },
+  filterText: { fontSize: 13, fontWeight: '600' },
   list: { paddingBottom: 24 },
   card: { marginBottom: 10 },
   activeCard: { marginBottom: 12 },
-  activeTitle: { fontSize: 16, color: colors.ink, fontFamily: 'BricolageGrotesque_700Bold' },
+  activeTitle: { fontSize: 16, fontFamily: 'BricolageGrotesque_700Bold' },
   trackButton: { marginTop: 12, alignItems: 'center', minHeight: 44, justifyContent: 'center' },
-  trackText: { fontSize: 15, color: colors.forest, fontFamily: 'BricolageGrotesque_700Bold' },
+  trackText: { fontSize: 15, fontFamily: 'BricolageGrotesque_700Bold' },
   row: { flexDirection: 'row', alignItems: 'center' },
   shopRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   flex: { flex: 1, marginRight: 8 },
-  orderId: { fontSize: 16, color: colors.ink, fontFamily: 'BricolageGrotesque_700Bold' },
-  meta: { fontSize: 14, color: colors.ink, marginTop: 4 },
-  date: { fontSize: 12, color: colors.sage, marginTop: 2 },
+  orderId: { fontSize: 16, fontFamily: 'BricolageGrotesque_700Bold' },
+  meta: { fontSize: 14, marginTop: 4 },
+  date: { fontSize: 12, marginTop: 2 },
   rightCol: { alignItems: 'flex-end', gap: 8 },
-  total: { fontSize: 15, fontWeight: '700', color: colors.ink },
+  total: { fontSize: 15, fontWeight: '700' },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingTop: 60 },
-  muted: { fontSize: 14, color: colors.sage },
-  errorText: { color: colors.danger, marginBottom: 12, textAlign: 'center' },
+  muted: { fontSize: 14 },
 });

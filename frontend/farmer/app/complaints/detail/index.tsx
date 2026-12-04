@@ -1,3 +1,5 @@
+// REDESIGN v2 (2026-12-04): premium restyle — theme tokens via useTheme(),
+// EN/UR strings via useLanguage(). Logic, routes, service calls unchanged.
 // Complaint detail: full message, status timeline, admin reply card.
 import React, { useCallback, useState } from 'react';
 import { View, Text, ScrollView, StyleSheet, ActivityIndicator } from 'react-native';
@@ -6,16 +8,30 @@ import { Screen } from '../../../src/components/common/Screen';
 import { Card } from '../../../src/components/common/Card';
 import { StatusBadge } from '../../../src/components/common/StatusBadge';
 import { ErrorRetry } from '../../../src/components/common/ErrorRetry';
-import { colors } from '../../../src/theme/colors';
+import { useTheme } from '../../../src/theme/ThemeContext';
+import { useLanguage } from '../../../src/i18n/LanguageContext';
 import type { Complaint } from '../../../src/types/farmerModels';
 import { getComplaint } from '../../../src/services/engagementService';
 
-/** English label per complaint status. */
-const STATUS_LABEL: Record<Complaint['status'], string> = {
-  OPEN: 'Open',
-  IN_REVIEW: 'Under review',
-  RESOLVED: 'Resolved',
+// User-visible strings (English + Urdu) for this screen.
+const STR = {
+  complaintDetails: { en: 'Complaint details', ur: 'شکایت کی تفصیل' },
+  progress: { en: 'Progress', ur: 'پیش رفت' },
+  adminResponse: { en: 'Admin response', ur: 'ایڈمن کا جواب' },
+  open: { en: 'Open', ur: 'کھلی ہوئی' },
+  inReview: { en: 'Under review', ur: 'زیر جائزہ' },
+  resolved: { en: 'Resolved', ur: 'حل ہو گئی' },
+  submitted: { en: 'Submitted', ur: 'جمع کر دی گئی' },
+  review: { en: 'Review', ur: 'جائزہ' },
 };
+
+
+/** Label per complaint status. */
+function statusLabel(status: Complaint['status'], t: (e: { en: string; ur: string }) => string): string {
+  if (status === 'OPEN') return t(STR.open);
+  if (status === 'IN_REVIEW') return t(STR.inReview);
+  return t(STR.resolved);
+}
 
 /** Timeline step index for a complaint status. */
 function stepIndex(status: Complaint['status']): number {
@@ -26,26 +42,29 @@ function stepIndex(status: Complaint['status']): number {
 
 /** Three-step horizontal status timeline: Submitted > Review > Resolved. */
 function Timeline({ status }: { status: Complaint['status'] }) {
-  const steps = ['Submitted', 'Review', 'Resolved'];
+  const { colors: c } = useTheme();
+  const { t } = useLanguage();
+  const S = makeStyles(c);
+  const steps = [t(STR.submitted), t(STR.review), t(STR.resolved)];
   const active = stepIndex(status);
   return (
-    <View style={styles.timeline}>
+    <View style={S.timeline}>
       {steps.map((label, i) => (
         <React.Fragment key={label}>
-          <View style={styles.step}>
+          <View style={S.step}>
             <View
               style={[
-                styles.dot,
-                i < active && styles.dotDone,
-                i === active && styles.dotActive,
+                S.dot,
+                i < active && S.dotDone,
+                i === active && S.dotActive,
               ]}
             >
-              {i < active ? <Text style={styles.dotCheck}>✓</Text> : null}
+              {i < active ? <Text style={S.dotCheck}>✓</Text> : null}
             </View>
-            <Text style={[styles.stepLabel, i <= active && styles.stepLabelActive]}>{label}</Text>
+            <Text style={[S.stepLabel, i <= active && S.stepLabelActive]}>{label}</Text>
           </View>
           {i < steps.length - 1 && (
-            <View style={[styles.connector, i < active && styles.connectorDone]} />
+            <View style={[S.connector, i < active && S.connectorDone]} />
           )}
         </React.Fragment>
       ))}
@@ -55,6 +74,9 @@ function Timeline({ status }: { status: Complaint['status'] }) {
 
 /** Complaint detail screen. */
 export default function ComplaintDetailScreen() {
+  const { colors: c } = useTheme();
+  const { t } = useLanguage();
+  const S = makeStyles(c);
   const { id } = useLocalSearchParams<{ id: string }>();
   const [complaint, setComplaint] = useState<Complaint | null>(null);
   const [loading, setLoading] = useState(true);
@@ -77,42 +99,42 @@ export default function ComplaintDetailScreen() {
 
   if (loading) {
     return (
-      <Screen title="Complaint details">
-        <View style={styles.center}><ActivityIndicator size="large" color={colors.forest} /></View>
+      <Screen title={t(STR.complaintDetails)}>
+        <View style={S.center}><ActivityIndicator size="large" color={c.primary} /></View>
       </Screen>
     );
   }
 
   if (error || !complaint) {
     return (
-      <Screen title="Complaint details">
+      <Screen title={t(STR.complaintDetails)}>
         <ErrorRetry message={error ?? 'Complaint not found.'} onRetry={load} />
       </Screen>
     );
   }
 
   return (
-    <Screen title="Complaint details">
-      <ScrollView contentContainerStyle={styles.body}>
+    <Screen title={t(STR.complaintDetails)}>
+      <ScrollView contentContainerStyle={S.body}>
         <Card>
-          <View style={styles.rowTop}>
-            <Text style={styles.category}>{complaint.category}</Text>
-            <StatusBadge status={complaint.status} label={STATUS_LABEL[complaint.status]} />
+          <View style={S.rowTop}>
+            <Text style={S.category}>{complaint.category}</Text>
+            <StatusBadge status={complaint.status} label={statusLabel(complaint.status, t)} />
           </View>
-          <Text style={styles.message}>{complaint.message}</Text>
-          <Text style={styles.date}>{complaint.date}</Text>
+          <Text style={S.message}>{complaint.message}</Text>
+          <Text style={S.date}>{complaint.date}</Text>
         </Card>
 
-        <Text style={styles.section}>Progress</Text>
+        <Text style={S.section}>{t(STR.progress)}</Text>
         <Card>
           <Timeline status={complaint.status} />
         </Card>
 
         {complaint.adminReply && (
           <>
-            <Text style={styles.section}>Admin response</Text>
-            <Card style={styles.replyCard}>
-              <Text style={styles.reply}>{complaint.adminReply}</Text>
+            <Text style={S.section}>{t(STR.adminResponse)}</Text>
+            <Card style={S.replyCard}>
+              <Text style={S.reply}>{complaint.adminReply}</Text>
             </Card>
           </>
         )}
@@ -121,31 +143,31 @@ export default function ComplaintDetailScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.create({
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: 48 },
   body: { paddingBottom: 24 },
   rowTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 },
-  category: { fontSize: 13, color: colors.sage, fontFamily: 'BricolageGrotesque_700Bold' },
-  message: { fontSize: 16, color: colors.ink, lineHeight: 24, fontFamily: 'BricolageGrotesque_400Regular' },
-  date: { fontSize: 12, color: colors.sage, marginTop: 10, fontFamily: 'BricolageGrotesque_400Regular' },
-  section: { fontSize: 16, color: colors.ink, marginTop: 20, marginBottom: 12, fontFamily: 'BricolageGrotesque_700Bold' },
+  category: { fontSize: 13, color: c.textMuted, fontFamily: 'BricolageGrotesque_700Bold' },
+  message: { fontSize: 16, color: c.text, lineHeight: 24, fontFamily: 'BricolageGrotesque_400Regular' },
+  date: { fontSize: 12, color: c.textMuted, marginTop: 10, fontFamily: 'BricolageGrotesque_400Regular' },
+  section: { fontSize: 16, color: c.text, marginTop: 20, marginBottom: 12, fontFamily: 'BricolageGrotesque_700Bold' },
   timeline: { flexDirection: 'row', alignItems: 'flex-start', paddingVertical: 10 },
   step: { alignItems: 'center', width: 72 },
   dot: {
     width: 28,
     height: 28,
-    borderRadius: 14,
-    backgroundColor: colors.line,
+    borderRadius: 16,
+    backgroundColor: c.line,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  dotDone: { backgroundColor: colors.forest },
-  dotActive: { backgroundColor: colors.amber, borderWidth: 4, borderColor: colors.amberTint },
-  dotCheck: { color: colors.cream, fontSize: 15, fontFamily: 'BricolageGrotesque_700Bold' },
-  stepLabel: { fontSize: 12, color: colors.sage, marginTop: 8, fontFamily: 'BricolageGrotesque_600SemiBold' },
-  stepLabelActive: { color: colors.ink, fontFamily: 'BricolageGrotesque_700Bold' },
-  connector: { flex: 1, height: 3, borderRadius: 2, backgroundColor: colors.line, marginTop: 13 },
-  connectorDone: { backgroundColor: colors.forest },
-  replyCard: { borderLeftWidth: 4, borderLeftColor: colors.amber },
-  reply: { fontSize: 15, color: colors.ink, lineHeight: 23 },
+  dotDone: { backgroundColor: c.primary },
+  dotActive: { backgroundColor: c.accent, borderWidth: 4, borderColor: c.amberTint },
+  dotCheck: { color: c.background, fontSize: 15, fontFamily: 'BricolageGrotesque_700Bold' },
+  stepLabel: { fontSize: 12, color: c.textMuted, marginTop: 8, fontFamily: 'BricolageGrotesque_600SemiBold' },
+  stepLabelActive: { color: c.text, fontFamily: 'BricolageGrotesque_700Bold' },
+  connector: { flex: 1, height: 3, borderRadius: 2, backgroundColor: c.line, marginTop: 13 },
+  connectorDone: { backgroundColor: c.primary },
+  replyCard: { borderLeftWidth: 4, borderLeftColor: c.accent },
+  reply: { fontSize: 15, color: c.text, lineHeight: 23 },
 });

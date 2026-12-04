@@ -1,3 +1,5 @@
+// REDESIGN v2 (2026-12-04): premium restyle — theme tokens via useTheme(),
+// EN/UR strings via useLanguage(). Logic, routes, service calls unchanged.
 // AI Assistant chat tab: simple question-and-answer help for the farmer.
 // The reply comes from the backend endpoint /api/v1/farmer/assistant —
 // nothing here is generated on the device.
@@ -14,8 +16,22 @@ import {
   View,
 } from 'react-native';
 import { Screen } from '../../../src/components/common/Screen';
-import { colors } from '../../../src/theme/colors';
+import { useTheme } from '../../../src/theme/ThemeContext';
+import { useLanguage } from '../../../src/i18n/LanguageContext';
 import { askAssistant } from '../../../src/services/assistantService';
+
+// User-visible strings (English + Urdu) for this screen.
+const STR = {
+  title: { en: 'ApnaDairy Assistant', ur: 'اپنا ڈیری اسسٹنٹ' },
+  typeQuestion: { en: 'Type your question', ur: 'اپنا سوال لکھیں' },
+  send: { en: 'Send', ur: 'بھیجیں' },
+  greeting: { en: 'Hello! I am the ApnaDairy Assistant. Ask me how to register with a manager, sell your milk, or how the AI price works.', ur: 'ہیلو! میں اپنا ڈیری اسسٹنٹ ہوں۔ مجھ سے پوچھیں کہ مینیجر کے ساتھ رجسٹر کیسے ہوں، دودھ کیسے بیچیں، یا اے آئی قیمت کیسے بنتی ہے۔' },
+  s1: { en: 'How do I register with a manager?', ur: 'میں مینیجر کے ساتھ کیسے رجسٹر ہوں؟' },
+  s2: { en: 'How is the AI price calculated?', ur: 'اے آئی قیمت کیسے بنتی ہے؟' },
+  s3: { en: 'How do I get verified?', ur: 'میں تصدیق کیسے کرواؤں؟' },
+  errorText: { en: 'Could not reach the assistant. Please try again.', ur: 'اسسٹنٹ سے رابطہ نہیں ہو سکا۔ براہ کرم دوبارہ کوشش کریں۔' },
+};
+
 
 interface ChatMessage {
   id: string;
@@ -23,14 +39,8 @@ interface ChatMessage {
   text: string;
 }
 
-const GREETING_TEXT =
-  'Hello! I am the ApnaDairy Assistant. Ask me how to register with a manager, sell your milk, or how the AI price works.';
-const GREETING_SUGGESTIONS = [
-  'How do I register with a manager?',
-  'How is the AI price calculated?',
-  'How do I get verified?',
-];
-const ERROR_TEXT = 'Could not reach the assistant. Please try again.';
+// Greeting / suggestions / error live in STR (translated at render); the
+// backend's own reply suggestions stay as the backend sends them.
 
 let nextId = 0;
 function makeId() {
@@ -39,10 +49,13 @@ function makeId() {
 }
 
 export default function AssistantScreen() {
+  const { colors: c } = useTheme();
+  const { t } = useLanguage();
+  const S = makeStyles(c);
   const [messages, setMessages] = useState<ChatMessage[]>([
-    { id: makeId(), role: 'assistant', text: GREETING_TEXT },
+    { id: makeId(), role: 'assistant', text: t(STR.greeting) },
   ]);
-  const [suggestions, setSuggestions] = useState<string[]>(GREETING_SUGGESTIONS);
+  const [suggestions, setSuggestions] = useState<string[]>([t(STR.s1), t(STR.s2), t(STR.s3)]);
   const [input, setInput] = useState('');
   const [sending, setSending] = useState(false);
   const listRef = useRef<FlatList<ChatMessage>>(null);
@@ -77,7 +90,7 @@ export default function AssistantScreen() {
         // The input stays usable; the failure is shown honestly as a reply.
         setMessages((prev) => [
           ...prev,
-          { id: makeId(), role: 'assistant', text: ERROR_TEXT },
+          { id: makeId(), role: 'assistant', text: t(STR.errorText) },
         ]);
       } finally {
         setSending(false);
@@ -90,19 +103,19 @@ export default function AssistantScreen() {
     const isUser = item.role === 'user';
     return (
       <View
-        style={[styles.messageRow, isUser ? styles.userRow : styles.assistantRow]}
+        style={[S.messageRow, isUser ? S.userRow : S.assistantRow]}
       >
         {!isUser ? (
-          <Text style={styles.assistantLabel}>ApnaDairy Assistant</Text>
+          <Text style={S.assistantLabel}>{t(STR.title)}</Text>
         ) : null}
         <View
           style={[
-            styles.bubble,
-            isUser ? styles.userBubble : styles.assistantBubble,
+            S.bubble,
+            isUser ? S.userBubble : S.assistantBubble,
           ]}
         >
           <Text
-            style={[styles.bubbleText, isUser ? styles.userText : styles.assistantText]}
+            style={[S.bubbleText, isUser ? S.userText : S.assistantText]}
           >
             {item.text}
           </Text>
@@ -112,9 +125,9 @@ export default function AssistantScreen() {
   };
 
   return (
-    <Screen title="ApnaDairy Assistant">
+    <Screen title={t(STR.title)}>
       <KeyboardAvoidingView
-        style={styles.keyboard}
+        style={S.keyboard}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         keyboardVerticalOffset={Platform.OS === 'ios' ? 80 : 0}
       >
@@ -123,14 +136,14 @@ export default function AssistantScreen() {
           data={messages}
           keyExtractor={(m) => m.id}
           renderItem={renderItem}
-          contentContainerStyle={styles.list}
+          contentContainerStyle={S.list}
           showsVerticalScrollIndicator={false}
           ListFooterComponent={
             sending ? (
-              <View style={[styles.messageRow, styles.assistantRow]}>
-                <Text style={styles.assistantLabel}>ApnaDairy Assistant</Text>
-                <View style={[styles.bubble, styles.assistantBubble]}>
-                  <Text style={[styles.bubbleText, styles.assistantText]}>
+              <View style={[S.messageRow, S.assistantRow]}>
+                <Text style={S.assistantLabel}>{t(STR.title)}</Text>
+                <View style={[S.bubble, S.assistantBubble]}>
+                  <Text style={[S.bubbleText, S.assistantText]}>
                     …
                   </Text>
                 </View>
@@ -139,40 +152,40 @@ export default function AssistantScreen() {
           }
         />
         {suggestions.length > 0 && !sending ? (
-          <View style={styles.chipsRow}>
+          <View style={S.chipsRow}>
             {suggestions.map((s) => (
               <TouchableOpacity
                 key={s}
-                style={styles.chip}
+                style={S.chip}
                 onPress={() => send(s)}
                 activeOpacity={0.7}
               >
-                <Text style={styles.chipText}>{s}</Text>
+                <Text style={S.chipText}>{s}</Text>
               </TouchableOpacity>
             ))}
           </View>
         ) : null}
-        <View style={styles.inputRow}>
+        <View style={S.inputRow}>
           <TextInput
-            style={styles.input}
+            style={S.input}
             value={input}
             onChangeText={setInput}
-            placeholder="Type your question"
-            placeholderTextColor={colors.sage}
+            placeholder={t(STR.typeQuestion)}
+            placeholderTextColor={c.textMuted}
             returnKeyType="send"
             onSubmitEditing={() => send(input)}
             editable={!sending}
           />
           <TouchableOpacity
             style={[
-              styles.sendButton,
-              (!input.trim() || sending) && styles.sendButtonDisabled,
+              S.sendButton,
+              (!input.trim() || sending) && S.sendButtonDisabled,
             ]}
             onPress={() => send(input)}
             disabled={!input.trim() || sending}
             activeOpacity={0.7}
           >
-            <Text style={styles.sendText}>Send</Text>
+            <Text style={S.sendText}>{t(STR.send)}</Text>
           </TouchableOpacity>
         </View>
       </KeyboardAvoidingView>
@@ -180,7 +193,7 @@ export default function AssistantScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.create({
   keyboard: { flex: 1 },
   list: { paddingVertical: 12 },
   messageRow: { marginBottom: 12, maxWidth: '85%' },
@@ -188,19 +201,19 @@ const styles = StyleSheet.create({
   assistantRow: { alignSelf: 'flex-start', alignItems: 'flex-start' },
   assistantLabel: {
     fontSize: 11,
-    color: colors.sage,
+    color: c.textMuted,
     fontFamily: 'BricolageGrotesque_600SemiBold',
     marginBottom: 4,
   },
   bubble: { borderRadius: 16, paddingHorizontal: 14, paddingVertical: 10 },
-  userBubble: { backgroundColor: colors.forest },
-  assistantBubble: { backgroundColor: colors.ivory },
+  userBubble: { backgroundColor: c.primary },
+  assistantBubble: { backgroundColor: c.surface },
   bubbleText: { fontSize: 14, lineHeight: 20 },
-  userText: { color: colors.ivory, fontFamily: 'BricolageGrotesque_400Regular' },
-  assistantText: { color: colors.ink, fontFamily: 'BricolageGrotesque_400Regular' },
+  userText: { color: c.surface, fontFamily: 'BricolageGrotesque_400Regular' },
+  assistantText: { color: c.text, fontFamily: 'BricolageGrotesque_400Regular' },
   chipsRow: { flexDirection: 'row', flexWrap: 'wrap', marginBottom: 10 },
   chip: {
-    backgroundColor: colors.amberTint,
+    backgroundColor: c.amberTint,
     borderRadius: 16,
     paddingHorizontal: 14,
     paddingVertical: 8,
@@ -208,35 +221,35 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   chipText: {
-    color: colors.ink,
+    color: c.text,
     fontSize: 13,
     fontFamily: 'BricolageGrotesque_600SemiBold',
   },
   inputRow: { flexDirection: 'row', alignItems: 'center', marginBottom: 8 },
   input: {
     flex: 1,
-    backgroundColor: colors.ivory,
-    borderRadius: 14,
+    backgroundColor: c.surface,
+    borderRadius: 16,
     paddingHorizontal: 14,
     paddingVertical: 12,
     fontSize: 14,
-    color: colors.ink,
+    color: c.text,
     fontFamily: 'BricolageGrotesque_400Regular',
     borderWidth: 1,
-    borderColor: colors.line,
+    borderColor: c.line,
   },
   sendButton: {
     width: 52,
-    height: 52,
+    height: 56,
     borderRadius: 26,
-    backgroundColor: colors.forest,
+    backgroundColor: c.primary,
     alignItems: 'center',
     justifyContent: 'center',
     marginLeft: 10,
   },
   sendButtonDisabled: { opacity: 0.5 },
   sendText: {
-    color: colors.ivory,
+    color: c.surface,
     fontSize: 12,
     fontFamily: 'BricolageGrotesque_600SemiBold',
   },

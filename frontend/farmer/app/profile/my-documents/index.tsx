@@ -1,3 +1,5 @@
+// REDESIGN v2 (2026-12-04): premium restyle — theme tokens via useTheme(),
+// EN/UR strings via useLanguage(). Logic, routes, service calls unchanged.
 // My documents: the farmer's uploaded verification documents, from the backend.
 import React, { useCallback, useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, ActivityIndicator } from 'react-native';
@@ -8,25 +10,43 @@ import { Card } from '../../../src/components/common/Card';
 import { StatusBadge } from '../../../src/components/common/StatusBadge';
 import { EmptyState } from '../../../src/components/common/EmptyState';
 import { ErrorRetry } from '../../../src/components/common/ErrorRetry';
-import { colors } from '../../../src/theme/colors';
-import { font } from '../../../src/theme/theme';
+import { useTheme } from '../../../src/theme/ThemeContext';
+import { useLanguage } from '../../../src/i18n/LanguageContext';
 import { listDocuments, type DocumentInfo } from '../../../src/services/documentsService';
 
-/** English label per document kind. */
-const KIND_LABEL: Record<string, string> = {
-  cnic_front: 'CNIC (Front)',
-  cnic_back: 'CNIC (Back)',
-  profile_photo: 'Profile Photo',
-  farm_photo: 'Farm Photo',
+// User-visible strings (English + Urdu) for this screen.
+const STR = {
+  myDocuments: { en: 'My Documents', ur: 'میری دستاویزات' },
+  subtitle: { en: 'Documents you uploaded for verification', ur: 'وہ دستاویزات جو آپ نے تصدیق کے لیے اپ لوڈ کیں' },
+  noDocs: { en: 'No documents yet', ur: 'ابھی تک کوئی دستاویز نہیں' },
+  noDocsMsg: { en: 'Your uploaded photos will appear here.', ur: 'آپ کی اپ لوڈ کردہ تصاویر یہاں نظر آئیں گی۔' },
+  submitted: { en: 'Submitted', ur: 'جمع کر دی گئی' },
+  hint: { en: 'The SuperAdmin reviews your documents and approves your verification.', ur: 'سپر ایڈمن آپ کی دستاویزات کا جائزہ لے کر آپ کی تصدیق منظور کرتا ہے۔' },
+  cnicFront: { en: 'CNIC (Front)', ur: 'شناختی کارڈ (سامنے)' },
+  cnicBack: { en: 'CNIC (Back)', ur: 'شناختی کارڈ (پیچھے)' },
+  profilePhoto: { en: 'Profile Photo', ur: 'پروفائل تصویر' },
+  farmPhoto: { en: 'Farm Photo', ur: 'فارم کی تصویر' },
+};
+
+
+/** Label per document kind (STR keys). */
+const KIND_LABEL_KEY: Record<string, 'cnicFront' | 'cnicBack' | 'profilePhoto' | 'farmPhoto'> = {
+  cnic_front: 'cnicFront',
+  cnic_back: 'cnicBack',
+  profile_photo: 'profilePhoto',
+  farm_photo: 'farmPhoto',
 };
 
 /** Single document row. */
 function DocRow({ doc }: { doc: DocumentInfo }) {
+  const { colors: c } = useTheme();
+  const { t } = useLanguage();
+  const S = makeStyles(c);
   return (
-    <Card style={styles.docCard}>
-      <View style={styles.row}>
-        <Text style={styles.label}>{KIND_LABEL[doc.kind] ?? doc.kind}</Text>
-        <StatusBadge status="SUBMITTED" label="Submitted" />
+    <Card style={S.docCard}>
+      <View style={S.row}>
+        <Text style={S.label}>{KIND_LABEL_KEY[doc.kind] ? t(STR[KIND_LABEL_KEY[doc.kind]]) : doc.kind}</Text>
+        <StatusBadge status="SUBMITTED" label={t(STR.submitted)} />
       </View>
     </Card>
   );
@@ -34,6 +54,9 @@ function DocRow({ doc }: { doc: DocumentInfo }) {
 
 /** My documents screen. */
 export default function MyDocumentsScreen() {
+  const { colors: c } = useTheme();
+  const { t } = useLanguage();
+  const S = makeStyles(c);
   const [docs, setDocs] = useState<DocumentInfo[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -60,33 +83,33 @@ export default function MyDocumentsScreen() {
 
   if (loading) {
     return (
-      <Screen title="My Documents">
-        <View style={styles.center}><ActivityIndicator size="large" color={colors.forest} /></View>
+      <Screen title={t(STR.myDocuments)}>
+        <View style={S.center}><ActivityIndicator size="large" color={c.primary} /></View>
       </Screen>
     );
   }
 
   if (error) {
     return (
-      <Screen title="My Documents">
+      <Screen title={t(STR.myDocuments)}>
         <ErrorRetry message={error} onRetry={load} />
       </Screen>
     );
   }
 
   return (
-    <Screen title="My Documents" subtitle="Documents you uploaded for verification">
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.list}>
+    <Screen title={t(STR.myDocuments)} subtitle={t(STR.subtitle)}>
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={S.list}>
         {docs.length === 0 ? (
           <EmptyState
-            title="No documents yet"
-            message="Your uploaded photos will appear here."
+            title={t(STR.noDocs)}
+            message={t(STR.noDocsMsg)}
           />
         ) : (
           docs.map((doc) => <DocRow key={doc.kind} doc={doc} />)
         )}
-        <Card style={styles.hintCard}>
-          <Text style={styles.hint}>
+        <Card style={S.hintCard}>
+          <Text style={S.hint}>
             The SuperAdmin reviews your documents and approves your verification.
           </Text>
         </Card>
@@ -95,12 +118,12 @@ export default function MyDocumentsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.create({
   list: { paddingBottom: 32, gap: 12 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: 48, gap: 12 },
   docCard: { paddingVertical: 14 },
   row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  label: { fontSize: 17, color: colors.ink, fontFamily: font.semibold },
-  hintCard: { backgroundColor: colors.amberTint, borderWidth: 0 },
-  hint: { fontSize: 14, color: colors.amberDark, textAlign: 'center', fontFamily: font.regular },
+  label: { fontSize: 17, color: c.text, fontFamily: 'BricolageGrotesque_600SemiBold' },
+  hintCard: { backgroundColor: c.amberTint, borderWidth: 0 },
+  hint: { fontSize: 14, color: c.amberDark, textAlign: 'center', fontFamily: 'BricolageGrotesque_400Regular' },
 });

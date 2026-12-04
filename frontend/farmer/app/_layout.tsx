@@ -23,9 +23,17 @@ import {
 } from '@expo-google-fonts/bricolage-grotesque';
 import { setOnUnauthorized, clearSession, getSupabaseClient } from '../src/api/client';
 import * as Linking from 'expo-linking';
+import { ThemeProvider, useTheme } from '../src/theme/ThemeContext';
+import { LanguageProvider } from '../src/i18n/LanguageContext';
 
 // Keep the splash screen up until fonts are ready (or have failed).
 SplashScreen.preventAutoHideAsync().catch(() => {});
+
+/** Status bar follows the active theme (must sit inside ThemeProvider). */
+function ThemedStatusBar() {
+  const { dark } = useTheme();
+  return <StatusBar style={dark ? 'light' : 'dark'} />;
+}
 
 /** Registers the invalid-token handler once the router is ready. */
 function UnauthorizedWatcher() {
@@ -114,24 +122,26 @@ export default function RootLayout() {
   if (!fontsLoaded && !fontError) return null;
 
   return (
-    <>
-      <StatusBar style="dark" />
-      <UnauthorizedWatcher />
-      <RecoveryLinkHandler />
-      {/* Flat farmer-only routes. Headers stay hidden; screens render their own UI.
-          The five tabbed sections (home, milk, managers, assistant, profile)
-          live inside the "(tabs)" group. */}
-      <Stack screenOptions={{ headerShown: false }}>
-        <Stack.Screen name="index" />
-        <Stack.Screen name="(auth)" />
-        <Stack.Screen name="(tabs)" />
-        <Stack.Screen name="onboarding" />
-        <Stack.Screen name="verification" />
-        <Stack.Screen name="documents" />
-        <Stack.Screen name="notifications" />
-        <Stack.Screen name="payments" />
-        <Stack.Screen name="complaints" />
-      </Stack>
-    </>
+    <ThemeProvider>
+      <LanguageProvider>
+        <ThemedStatusBar />
+        <UnauthorizedWatcher />
+        <RecoveryLinkHandler />
+        {/* Flat farmer-only routes. Headers stay hidden; screens render their own UI.
+            The five tabbed sections (home, milk, managers, assistant, profile)
+            live inside the "(tabs)" group. */}
+        <Stack screenOptions={{ headerShown: false }}>
+          <Stack.Screen name="index" />
+          <Stack.Screen name="(auth)" />
+          <Stack.Screen name="(tabs)" />
+          <Stack.Screen name="onboarding" />
+          <Stack.Screen name="verification" />
+          <Stack.Screen name="documents" />
+          <Stack.Screen name="notifications" />
+          <Stack.Screen name="payments" />
+          <Stack.Screen name="complaints" />
+        </Stack>
+      </LanguageProvider>
+    </ThemeProvider>
   );
 }

@@ -3,15 +3,41 @@
 // tagline, no profile data dump (email/phone live on the Profile tab).
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
-import { colors } from '../../theme/colors';
+import { useTheme } from '../../theme/ThemeContext';
+import { useLanguage } from '../../i18n/LanguageContext';
 import { IconMark } from '../common/IconMark';
 import { StatusBadge } from '../common/StatusBadge';
 
-function greetingForHour(hour: number): string {
-  if (hour < 12) return 'Good morning';
-  if (hour < 17) return 'Good afternoon';
-  return 'Good evening';
-}
+const STR = {
+  morning: { en: 'Good morning', ur: 'صبح بخیر' },
+  afternoon: { en: 'Good afternoon', ur: 'دوپہر بخیر' },
+  evening: { en: 'Good evening', ur: 'شام بخیر' },
+  verified: { en: 'Verified', ur: 'تصدیق شدہ' },
+  unverified: { en: 'Unverified', ur: 'غیر تصدیق شدہ' },
+  verifyHint: {
+    en: 'Complete verification to start ordering fresh milk.',
+    ur: 'تازہ دودھ آرڈر کرنے کے لیے اپنی تصدیق مکمل کریں۔',
+  },
+};
+
+type Palette = ReturnType<typeof useTheme>['colors'];
+const makeStyles = (c: Palette) =>
+  StyleSheet.create({
+    wrap: { paddingHorizontal: 20, paddingTop: 12, paddingBottom: 4 },
+    row: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+    textCol: { flex: 1 },
+    greeting: {
+      fontSize: 19,
+      color: c.text,
+      fontFamily: 'BricolageGrotesque_700Bold',
+    },
+    hint: {
+      fontSize: 13,
+      color: c.textMuted,
+      marginTop: 8,
+      fontFamily: 'BricolageGrotesque_400Regular',
+    },
+  });
 
 interface Props {
   name: string | null;
@@ -20,43 +46,28 @@ interface Props {
 
 /** Compact home header: square mark + "Good morning, Bilal" + chip. */
 export function CompactHeader({ name, isVerified }: Props) {
-  const greeting = greetingForHour(new Date().getHours());
+  const { colors: c } = useTheme();
+  const { t } = useLanguage();
+  const s = makeStyles(c);
+  const hour = new Date().getHours();
+  const greeting = t(hour < 12 ? STR.morning : hour < 17 ? STR.afternoon : STR.evening);
   const firstName =
     typeof name === 'string' && name.trim() ? name.trim().split(/\s+/)[0] : '';
   return (
-    <View style={styles.wrap}>
-      <View style={styles.row}>
+    <View style={s.wrap}>
+      <View style={s.row}>
         <IconMark size={44} />
-        <View style={styles.textCol}>
-          <Text style={styles.greeting} numberOfLines={1}>
+        <View style={s.textCol}>
+          <Text style={s.greeting} numberOfLines={1}>
             {firstName ? `${greeting}, ${firstName}` : greeting}
           </Text>
         </View>
         <StatusBadge
           status={isVerified ? 'APPROVED' : 'PENDING'}
-          label={isVerified ? 'Verified' : 'Unverified'}
+          label={isVerified ? t(STR.verified) : t(STR.unverified)}
         />
       </View>
-      {!isVerified ? (
-        <Text style={styles.hint}>Complete verification to start ordering fresh milk.</Text>
-      ) : null}
+      {!isVerified ? <Text style={s.hint}>{t(STR.verifyHint)}</Text> : null}
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  wrap: { paddingHorizontal: 20, paddingTop: 12, paddingBottom: 4 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  textCol: { flex: 1 },
-  greeting: {
-    fontSize: 19,
-    color: colors.ink,
-    fontFamily: 'BricolageGrotesque_700Bold',
-  },
-  hint: {
-    fontSize: 13,
-    color: colors.sage,
-    marginTop: 8,
-    fontFamily: 'BricolageGrotesque_400Regular',
-  },
-});

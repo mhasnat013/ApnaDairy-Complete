@@ -1,3 +1,5 @@
+// REDESIGN v2 (2026-12-04): premium restyle — theme tokens via useTheme(),
+// EN/UR strings via useLanguage(). Logic, routes, service calls unchanged.
 // Milk tab home: "My milk sales" list (sales/collections from the
 // manager-driven daily flow) + "My offers" list (offers awaiting the farmer's
 // decision). Tap a sale -> /milk/request-detail, tap an offer -> /milk/offer-detail.
@@ -14,11 +16,29 @@ import { AppButton } from '../../../src/components/common/AppButton';
 import { StatusBadge } from '../../../src/components/common/StatusBadge';
 import { EmptyState } from '../../../src/components/common/EmptyState';
 import { ErrorRetry } from '../../../src/components/common/ErrorRetry';
-import { colors } from '../../../src/theme/colors';
-import { font } from '../../../src/theme/theme';
+import { useTheme } from '../../../src/theme/ThemeContext';
+import { useLanguage } from '../../../src/i18n/LanguageContext';
 import type { MilkRequest } from '../../../src/types/farmerModels';
 import * as milkService from '../../../src/services/milkService';
 import { listSales, type SaleRecord } from '../../../src/services/salesService';
+
+// User-visible strings (English + Urdu) for this screen.
+const STR = {
+  milk: { en: 'Milk', ur: 'دودھ' },
+  sellMilk: { en: 'Sell your milk', ur: 'اپنا دودھ بیچیں' },
+  mySales: { en: 'My milk sales', ur: 'میری دودھ کی فروخت' },
+  myOffers: { en: 'My offers', ur: 'میری آفرز' },
+  noSales: { en: 'No milk sales yet', ur: 'ابھی تک کوئی دودھ فروخت نہیں ہوا' },
+  noSalesMsg: { en: 'Take your milk to your manager — they will test it and send you an offer here.', ur: 'اپنا دودھ اپنے مینیجر کے پاس لے جائیں — وہ اس کی جانچ کر کے یہاں آفر بھیجیں گے۔' },
+  noOffers: { en: 'No offers waiting', ur: 'کوئی آفر منتظر نہیں' },
+  noOffersMsg: { en: 'New price offers from your manager will appear here.', ur: 'آپ کے مینیجر کی نئی قیمت کی آفرز یہاں نظر آئیں گی۔' },
+  viewAll: { en: 'View all offers', ur: 'تمام آفرز دیکھیں' },
+  tapDetails: { en: 'Tap to view details', ur: 'تفصیل دیکھنے کے لیے تھپتھپائیں' },
+  tapDecide: { en: 'Tap to accept or refuse', ur: 'قبول یا مسترد کرنے کے لیے تھپتھپائیں' },
+  pricePending: { en: 'Price pending', ur: 'قیمت زیر التوا' },
+  awaiting: { en: 'Awaiting decision', ur: 'فیصلے کا انتظار' },
+};
+
 
 /** Formats an ISO date string into a short readable date. */
 function formatDate(iso: string): string {
@@ -34,16 +54,22 @@ function formatRs(n: number): string {
 }
 
 /** Display label for each milk request status. */
-function requestStatusLabel(s: MilkRequest['status']): string {
-  const map: Record<MilkRequest['status'], string> = {
-    SENT: 'Sent', VIEWED: 'Viewed', TESTING: 'Testing',
-    OFFERED: 'Offer received', CLOSED: 'Closed',
+function requestStatusLabel(s: MilkRequest['status'], t: (e: { en: string; ur: string }) => string): string {
+  const map: Record<MilkRequest['status'], { en: string; ur: string }> = {
+    SENT: { en: 'Sent', ur: 'بھیج دی گئی' },
+    VIEWED: { en: 'Viewed', ur: 'دیکھ لی گئی' },
+    TESTING: { en: 'Testing', ur: 'جانچ جاری ہے' },
+    OFFERED: { en: 'Offer received', ur: 'آفر موصول ہو گئی' },
+    CLOSED: { en: 'Closed', ur: 'بند ہو گئی' },
   };
-  return map[s];
+  return t(map[s]);
 }
 
 /** Milk tab home screen. */
 export default function MilkTab() {
+  const { colors: c } = useTheme();
+  const { t } = useLanguage();
+  const S = makeStyles(c);
   const router = useRouter();
   const [requests, setRequests] = useState<MilkRequest[]>([]);
   const [offers, setOffers] = useState<SaleRecord[]>([]);
@@ -79,74 +105,74 @@ export default function MilkTab() {
 
   if (loading) {
     return (
-      <Screen title="Milk" subtitle="Sell your milk">
-        <View style={styles.center}><ActivityIndicator size="large" color={colors.forest} /></View>
+      <Screen title={t(STR.milk)} subtitle={t(STR.sellMilk)}>
+        <View style={S.center}><ActivityIndicator size="large" color={c.primary} /></View>
       </Screen>
     );
   }
 
   return (
-    <Screen title="Milk" subtitle="Sell your milk">
+    <Screen title={t(STR.milk)} subtitle={t(STR.sellMilk)}>
       <ScrollView
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={styles.list}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[colors.forest]} />}
+        contentContainerStyle={S.list}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[c.primary]} />}
       >
         {error ? (
           <ErrorRetry message={error} onRetry={load} />
         ) : (
           <>
-            <Text style={styles.sectionTitle}>My milk sales</Text>
+            <Text style={S.sectionTitle}>{t(STR.mySales)}</Text>
             {requests.length === 0 ? (
               <EmptyState
-                title="No milk sales yet"
-                message="Take your milk to your manager — they will test it and send you an offer here."
+                title={t(STR.noSales)}
+                message={t(STR.noSalesMsg)}
               />
             ) : (
               requests.map((r) => (
                 <Pressable key={r.id} onPress={() => router.push(`/milk/request-detail?id=${r.id}`)}>
                   <Card>
-                    <View style={styles.rowTop}>
-                      <Text style={styles.litres}>{r.litres} L</Text>
-                      <StatusBadge status={r.status} label={requestStatusLabel(r.status)} />
+                    <View style={S.rowTop}>
+                      <Text style={S.litres}>{r.litres} L</Text>
+                      <StatusBadge status={r.status} label={requestStatusLabel(r.status, t)} />
                     </View>
-                    <Text style={styles.sub}>{[r.managerName, formatDate(r.createdAt)].filter(Boolean).join(' · ')}</Text>
-                    <Text style={styles.hint}>Tap to view details</Text>
+                    <Text style={S.sub}>{[r.managerName, formatDate(r.createdAt)].filter(Boolean).join(' · ')}</Text>
+                    <Text style={S.hint}>{t(STR.tapDetails)}</Text>
                   </Card>
                 </Pressable>
               ))
             )}
 
-            <Text style={styles.sectionTitle}>My offers</Text>
+            <Text style={S.sectionTitle}>{t(STR.myOffers)}</Text>
             {offers.length === 0 ? (
               <EmptyState
-                title="No offers waiting"
-                message="New price offers from your manager will appear here."
+                title={t(STR.noOffers)}
+                message={t(STR.noOffersMsg)}
               />
             ) : (
               offers.map((o) => (
                 <Pressable key={o.id} onPress={() => router.push(`/milk/offer-detail?id=${o.id}`)}>
                   <Card>
-                    <View style={styles.rowTop}>
-                      <Text style={styles.litres}>
+                    <View style={S.rowTop}>
+                      <Text style={S.litres}>
                         {o.quantity_l} L · {o.price_per_l != null ? `${formatRs(o.price_per_l)}/L` : 'Price pending'}
                       </Text>
-                      <StatusBadge status="OFFERED" label="Awaiting decision" />
+                      <StatusBadge status="OFFERED" label={t(STR.awaiting)} />
                     </View>
-                    <Text style={styles.sub}>
+                    <Text style={S.sub}>
                       {o.manager_name ?? 'Your manager'}
                       {o.freshness_score != null ? ` · AI score ${Math.round(o.freshness_score)}` : ''}
                     </Text>
                     {o.total_amount != null ? (
-                      <Text style={styles.total}>Total: {formatRs(o.total_amount)}</Text>
+                      <Text style={S.total}>Total: {formatRs(o.total_amount)}</Text>
                     ) : null}
-                    <Text style={styles.hint}>Tap to accept or refuse</Text>
+                    <Text style={S.hint}>{t(STR.tapDecide)}</Text>
                   </Card>
                 </Pressable>
               ))
             )}
-            <View style={styles.allOffers}>
-              <AppButton label="View all offers" variant="outline" onPress={() => router.push('/milk/offers')} />
+            <View style={S.allOffers}>
+              <AppButton label={t(STR.viewAll)} variant="outline" onPress={() => router.push('/milk/offers')} />
             </View>
           </>
         )}
@@ -155,14 +181,14 @@ export default function MilkTab() {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.create({
   list: { paddingBottom: 32, gap: 12 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  sectionTitle: { fontSize: font.h3, color: colors.ink, fontFamily: font.bold, marginTop: 16 },
+  sectionTitle: { fontSize: 18, color: c.text, fontFamily: 'BricolageGrotesque_700Bold', marginTop: 16 },
   rowTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
-  litres: { fontSize: 24, color: colors.ink, fontFamily: font.extrabold, flexShrink: 1 },
-  sub: { fontSize: font.small, color: colors.sage, fontFamily: font.regular, marginTop: 6 },
-  total: { fontSize: font.h3, color: colors.forest, fontFamily: font.extrabold, marginTop: 8 },
-  hint: { fontSize: font.tiny, color: colors.sage, fontFamily: font.semibold, marginTop: 10 },
+  litres: { fontSize: 24, color: c.text, fontFamily: 'BricolageGrotesque_800ExtraBold', flexShrink: 1 },
+  sub: { fontSize: 14, color: c.textMuted, fontFamily: 'BricolageGrotesque_400Regular', marginTop: 6 },
+  total: { fontSize: 18, color: c.primary, fontFamily: 'BricolageGrotesque_800ExtraBold', marginTop: 8 },
+  hint: { fontSize: 12, color: c.textMuted, fontFamily: 'BricolageGrotesque_600SemiBold', marginTop: 10 },
   allOffers: { marginTop: 8 },
 });

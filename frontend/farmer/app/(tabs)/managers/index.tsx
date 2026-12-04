@@ -1,3 +1,5 @@
+// REDESIGN v2 (2026-12-04): premium restyle — theme tokens via useTheme(),
+// EN/UR strings via useLanguage(). Logic, routes, service calls unchanged.
 // Managers — the farmer links with exactly ONE area manager (v2 flow).
 // Pick a city -> browse that city's area managers -> send a registration
 // request to ONE manager -> the manager accepts -> the farmer then sells
@@ -18,9 +20,9 @@ import { Card } from '../../../src/components/common/Card';
 import { AppButton } from '../../../src/components/common/AppButton';
 import { StatusBadge } from '../../../src/components/common/StatusBadge';
 import { EmptyState } from '../../../src/components/common/EmptyState';
-import { colors } from '../../../src/theme/colors';
+import { useTheme } from '../../../src/theme/ThemeContext';
+import { useLanguage } from '../../../src/i18n/LanguageContext';
 import { ErrorPopup } from '../../../src/components/common/ErrorPopup';
-import { font } from '../../../src/theme/theme';
 import {
   cancelManagerRequest,
   getCities,
@@ -31,6 +33,31 @@ import {
   type CityInfo,
   type ManagerRequest,
 } from '../../../src/services/linkingService';
+
+// User-visible strings (English + Urdu) for this screen.
+const STR = {
+  myManager: { en: 'My Manager', ur: 'میرا مینیجر' },
+  subtitle: { en: 'Register with one area manager', ur: 'ایک ایریا مینیجر کے ساتھ رجسٹر ہوں' },
+  yourManager: { en: 'Your manager', ur: 'آپ کا مینیجر' },
+  requestPending: { en: 'Request pending', ur: 'درخواست زیر التوا' },
+  chooseManager: { en: 'Choose your manager', ur: 'اپنا مینیجر منتخب کریں' },
+  chooseSub: { en: 'Pick your city, then send a request to one area manager.', ur: 'اپنا شہر منتخب کریں، پھر ایک ایریا مینیجر کو درخواست بھیجیں۔' },
+  step1: { en: '1. Choose your city', ur: '۱۔ اپنا شہر منتخب کریں' },
+  step2: { en: '2. Send a request to one manager', ur: '۲۔ ایک مینیجر کو درخواست بھیجیں' },
+  sendRequest: { en: 'Send request', ur: 'درخواست بھیجیں' },
+  refreshStatus: { en: 'Refresh status', ur: 'اسٹیٹس تازہ کریں' },
+  withdraw: { en: 'Withdraw this request', ur: 'یہ درخواست واپس لیں' },
+  viewAll: { en: 'View all managers', ur: 'تمام مینیجر دیکھیں' },
+  backToManager: { en: 'Back to your manager', ur: 'اپنے مینیجر پر واپس جائیں' },
+  noCities: { en: 'No cities available', ur: 'کوئی شہر دستیاب نہیں' },
+  checkLater: { en: 'Please check back later.', ur: 'براہ کرم بعد میں دوبارہ دیکھیں۔' },
+  registered: { en: 'Registered', ur: 'رجسٹرڈ' },
+  pending: { en: 'Pending', ur: 'زیر التوا' },
+  sellOnly: { en: 'You sell your milk only to this manager. To change managers, please contact the SuperAdmin.', ur: 'آپ اپنا دودھ صرف اسی مینیجر کو بیچتے ہیں۔ مینیجر بدلنے کے لیے سپر ایڈمن سے رابطہ کریں۔' },
+  waiting: { en: 'Waiting for the manager\'s decision. The manager will answer on their own screen — you cannot accept or reject anything here.', ur: 'مینجر کے فیصلے کا انتظار ہے۔ مینیجر اپنی اسکرین پر جواب دے گا — آپ یہاں کچھ قبول یا مسترد نہیں کر سکتے۔' },
+  declined: { en: 'Your last request was declined. You can send a request to another manager.', ur: 'آپ کی پچھلی درخواست مسترد کر دی گئی۔ آپ کسی اور مینیجر کو درخواست بھیج سکتے ہیں۔' },
+  cancelling: { en: 'Cancelling…', ur: 'منسوخ ہو رہی ہے…' },
+};
 
 type Phase = 'loading' | 'linked' | 'pending' | 'pick';
 
@@ -45,6 +72,7 @@ function initials(name: string | null | undefined): string {
 
 /** City rows from getCities() carry names in .city; the pick list uses plain names. */
 function toCityNames(list: CityInfo[]): string[] {
+  const { colors: c } = useTheme();
   return list
     .map((ci) => ci.city)
     .filter((c): c is string => typeof c === 'string' && c.length > 0);
@@ -52,6 +80,9 @@ function toCityNames(list: CityInfo[]): string[] {
 
 /** Managers tab screen. */
 export default function ManagersScreen() {
+  const { colors: c } = useTheme();
+  const { t } = useLanguage();
+  const S = makeStyles(c);
   const [phase, setPhase] = useState<Phase>('loading');
   const [request, setRequest] = useState<ManagerRequest | null>(null);
   const [cities, setCities] = useState<string[]>([]);
@@ -197,27 +228,27 @@ export default function ManagersScreen() {
   const renderLinked = (req: ManagerRequest) => (
     <ScrollView
       showsVerticalScrollIndicator={false}
-      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => load(true)} colors={[colors.forest]} />}
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => load(true)} colors={[c.primary]} />}
     >
       <Card>
-        <View style={styles.rowBetween}>
-          <Text style={styles.cardTitle}>Your manager</Text>
-          <StatusBadge status="ACCEPTED" label="Registered" />
+        <View style={S.rowBetween}>
+          <Text style={S.cardTitle}>{t(STR.yourManager)}</Text>
+          <StatusBadge status="ACCEPTED" label={t(STR.registered)} />
         </View>
-        <Text style={styles.bigName}>{req.manager?.center_name ?? 'Area manager'}</Text>
-        {req.manager?.city ? <Text style={styles.sub}>{req.manager.city}</Text> : null}
-        <View style={styles.gap} />
+        <Text style={S.bigName}>{req.manager?.center_name ?? 'Area manager'}</Text>
+        {req.manager?.city ? <Text style={S.sub}>{req.manager.city}</Text> : null}
+        <View style={S.gap} />
         <Pressable onPress={startBrowsing} hitSlop={8}>
-          <Text style={styles.linkText}>View all managers</Text>
+          <Text style={S.linkText}>{t(STR.viewAll)}</Text>
         </Pressable>
       </Card>
-      <Card style={styles.noteCard}>
-        <Text style={styles.noteText}>
+      <Card style={S.noteCard}>
+        <Text style={S.noteText}>
           You sell your milk only to this manager. To change managers, please contact the SuperAdmin.
         </Text>
       </Card>
       {browsing ? renderPick(true) : null}
-      <View style={styles.spacer} />
+      <View style={S.spacer} />
     </ScrollView>
   );
 
@@ -228,27 +259,27 @@ export default function ManagersScreen() {
   const renderPending = (req: ManagerRequest) => (
     <ScrollView
       showsVerticalScrollIndicator={false}
-      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => load(true)} colors={[colors.forest]} />}
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => load(true)} colors={[c.primary]} />}
     >
       <Card>
-        <View style={styles.rowBetween}>
-          <Text style={styles.cardTitle}>Request pending</Text>
-          <StatusBadge status="PENDING" label="Pending" />
+        <View style={S.rowBetween}>
+          <Text style={S.cardTitle}>{t(STR.requestPending)}</Text>
+          <StatusBadge status="PENDING" label={t(STR.pending)} />
         </View>
-        <Text style={styles.bigName}>{req.manager?.center_name ?? 'Area manager'}</Text>
-        {req.manager?.city ? <Text style={styles.sub}>{req.manager.city}</Text> : null}
-        <View style={styles.gap} />
-        <Text style={styles.noteText}>
+        <Text style={S.bigName}>{req.manager?.center_name ?? 'Area manager'}</Text>
+        {req.manager?.city ? <Text style={S.sub}>{req.manager.city}</Text> : null}
+        <View style={S.gap} />
+        <Text style={S.noteText}>
           Waiting for the manager's decision. The manager will answer on their own screen — you cannot accept or reject anything here.
         </Text>
-        <View style={styles.gap} />
-        <AppButton label="Refresh status" variant="outline" onPress={() => load(true)} loading={refreshing} />
-        <View style={styles.gap} />
+        <View style={S.gap} />
+        <AppButton label={t(STR.refreshStatus)} variant="outline" onPress={() => load(true)} loading={refreshing} />
+        <View style={S.gap} />
         <Pressable onPress={cancelRequest} hitSlop={8} disabled={busy}>
-          <Text style={styles.linkText}>{busy ? 'Cancelling…' : 'Withdraw this request'}</Text>
+          <Text style={S.linkText}>{busy ? 'Cancelling…' : 'Withdraw this request'}</Text>
         </Pressable>
       </Card>
-      <View style={styles.spacer} />
+      <View style={S.spacer} />
     </ScrollView>
   );
 
@@ -257,29 +288,29 @@ export default function ManagersScreen() {
   // journey renders inline inside the linked ScrollView with a back link.
   const renderPick = (nested = false) => {
     const content = (
-      <View style={styles.pickInner}>
+      <View style={S.pickInner}>
         {notice ? (
-          <Card style={styles.noteCard}>
-            <Text style={styles.noteText}>{notice}</Text>
+          <Card style={S.noteCard}>
+            <Text style={S.noteText}>{notice}</Text>
           </Card>
         ) : null}
         {!nested ? (
           <>
-            <Text style={styles.heroTitle}>Choose your manager</Text>
-            <Text style={styles.heroSub}>Pick your city, then send a request to one area manager.</Text>
+            <Text style={S.heroTitle}>{t(STR.chooseManager)}</Text>
+            <Text style={S.heroSub}>{t(STR.chooseSub)}</Text>
           </>
         ) : (
           <Pressable onPress={() => { setBrowsing(false); setCity(null); setManagers([]); }} hitSlop={8}>
-            <Text style={styles.linkText}>Back to your manager</Text>
+            <Text style={S.linkText}>{t(STR.backToManager)}</Text>
           </Pressable>
         )}
-        <Text style={styles.sectionTitle}>1. Choose your city</Text>
+        <Text style={S.sectionTitle}>{t(STR.step1)}</Text>
         {loadingCities ? (
-          <ActivityIndicator size="large" color={colors.forest} />
+          <ActivityIndicator size="large" color={c.primary} />
         ) : cities.length === 0 ? (
-          <EmptyState title="No cities available" message="Please check back later." />
+          <EmptyState title={t(STR.noCities)} message={t(STR.checkLater)} />
         ) : (
-          <View style={styles.cityList}>
+          <View style={S.cityList}>
             {cities.map((c) => (
               <AppButton
                 key={c}
@@ -293,9 +324,9 @@ export default function ManagersScreen() {
 
         {city ? (
           <>
-            <Text style={styles.sectionTitle}>2. Send a request to one manager</Text>
+            <Text style={S.sectionTitle}>{t(STR.step2)}</Text>
             {loadingManagers ? (
-              <ActivityIndicator size="large" color={colors.forest} />
+              <ActivityIndicator size="large" color={c.primary} />
             ) : managers.length === 0 ? (
               <EmptyState
                 title={`No managers in ${city}`}
@@ -303,21 +334,21 @@ export default function ManagersScreen() {
               />
             ) : (
               managers.map((m) => (
-                <Card key={m.id} style={styles.managerCard}>
-                  <View style={styles.managerTop}>
-                    <View style={styles.avatar}>
-                      <Text style={styles.avatarText}>{initials(m.manager_name)}</Text>
+                <Card key={m.id} style={S.managerCard}>
+                  <View style={S.managerTop}>
+                    <View style={S.avatar}>
+                      <Text style={S.avatarText}>{initials(m.manager_name)}</Text>
                     </View>
-                    <View style={styles.managerInfo}>
-                      <Text style={styles.managerName}>{m.manager_name}</Text>
-                      <Text style={styles.sub}>{m.center_name}</Text>
+                    <View style={S.managerInfo}>
+                      <Text style={S.managerName}>{m.manager_name}</Text>
+                      <Text style={S.sub}>{m.center_name}</Text>
                     </View>
                   </View>
-                  {m.address ? <Text style={styles.sub}>{m.address}</Text> : null}
-                  {m.phone ? <Text style={styles.sub}>{m.phone}</Text> : null}
-                  <View style={styles.gap} />
+                  {m.address ? <Text style={S.sub}>{m.address}</Text> : null}
+                  {m.phone ? <Text style={S.sub}>{m.phone}</Text> : null}
+                  <View style={S.gap} />
                   <AppButton
-                    label="Send request"
+                    label={t(STR.sendRequest)}
                     onPress={() => sendRequest(m)}
                     loading={sendingId === m.id}
                     disabled={sendingId !== null}
@@ -333,20 +364,20 @@ export default function ManagersScreen() {
     return (
       <ScrollView
         showsVerticalScrollIndicator={false}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => load(true)} colors={[colors.forest]} />}
-        contentContainerStyle={styles.list}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => load(true)} colors={[c.primary]} />}
+        contentContainerStyle={S.list}
       >
         {content}
-        <View style={styles.spacer} />
+        <View style={S.spacer} />
       </ScrollView>
     );
   };
 
   return (
-    <Screen title="My Manager" subtitle="Register with one area manager">
+    <Screen title={t(STR.myManager)} subtitle={t(STR.subtitle)}>
       {phase === 'loading' ? (
-        <View style={styles.center}>
-          <ActivityIndicator size="large" color={colors.forest} />
+        <View style={S.center}>
+          <ActivityIndicator size="large" color={c.primary} />
         </View>
       ) : (
         <>
@@ -360,31 +391,31 @@ export default function ManagersScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.create({
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   list: { paddingBottom: 32 },
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 },
-  cardTitle: { fontSize: font.body, color: colors.ink, fontFamily: font.bold },
-  bigName: { fontSize: font.h2, color: colors.ink, fontFamily: font.bold, marginTop: 4 },
-  sub: { fontSize: font.small, color: colors.sage, fontFamily: font.regular, marginTop: 4 },
-  sectionTitle: { fontSize: font.h3, color: colors.ink, fontFamily: font.bold, marginTop: 16, marginBottom: 12 },
+  cardTitle: { fontSize: 16, color: c.text, fontFamily: 'BricolageGrotesque_700Bold' },
+  bigName: { fontSize: 22, color: c.text, fontFamily: 'BricolageGrotesque_700Bold', marginTop: 4 },
+  sub: { fontSize: 14, color: c.textMuted, fontFamily: 'BricolageGrotesque_400Regular', marginTop: 4 },
+  sectionTitle: { fontSize: 18, color: c.text, fontFamily: 'BricolageGrotesque_700Bold', marginTop: 16, marginBottom: 12 },
   cityList: { gap: 12 },
-  heroTitle: { fontSize: font.h1, color: colors.ink, fontFamily: font.extrabold, marginTop: 8 },
-  heroSub: { fontSize: font.body, color: colors.sage, fontFamily: font.regular, marginTop: 6 },
-  linkText: { fontSize: font.body, color: colors.forest, fontFamily: font.bold, textDecorationLine: 'underline' },
+  heroTitle: { fontSize: 28, color: c.text, fontFamily: 'BricolageGrotesque_800ExtraBold', marginTop: 8 },
+  heroSub: { fontSize: 16, color: c.textMuted, fontFamily: 'BricolageGrotesque_400Regular', marginTop: 6 },
+  linkText: { fontSize: 16, color: c.primary, fontFamily: 'BricolageGrotesque_700Bold', textDecorationLine: 'underline' },
   pickInner: { gap: 0 },
   managerCard: { marginBottom: 12 },
   managerTop: { flexDirection: 'row', alignItems: 'center', gap: 14 },
   avatar: {
     width: 64, height: 64, borderRadius: 32,
-    backgroundColor: colors.forest, alignItems: 'center', justifyContent: 'center',
+    backgroundColor: c.primary, alignItems: 'center', justifyContent: 'center',
   },
-  avatarText: { color: colors.ivory, fontSize: 22, fontFamily: font.extrabold },
+  avatarText: { color: c.surface, fontSize: 22, fontFamily: 'BricolageGrotesque_800ExtraBold' },
   managerInfo: { flex: 1 },
-  managerName: { fontSize: 19, color: colors.ink, fontFamily: font.bold },
+  managerName: { fontSize: 19, color: c.text, fontFamily: 'BricolageGrotesque_700Bold' },
   gap: { height: 12 },
-  errorText: { fontSize: font.small, color: colors.danger, textAlign: 'center', marginBottom: 8, fontFamily: font.regular },
-  noteCard: { backgroundColor: colors.amberTint, marginTop: 12 },
-  noteText: { fontSize: font.small, color: colors.ink, lineHeight: 22, fontFamily: font.regular },
+  errorText: { fontSize: 14, color: c.danger, textAlign: 'center', marginBottom: 8, fontFamily: 'BricolageGrotesque_400Regular' },
+  noteCard: { backgroundColor: c.amberTint, marginTop: 12 },
+  noteText: { fontSize: 14, color: c.text, lineHeight: 22, fontFamily: 'BricolageGrotesque_400Regular' },
   spacer: { height: 24 },
 });

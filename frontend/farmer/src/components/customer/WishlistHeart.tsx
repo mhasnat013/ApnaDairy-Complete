@@ -2,7 +2,7 @@
 // Used on product cards, product detail, and marketplace rows.
 import React, { useState } from 'react';
 import { Pressable, Text, StyleSheet } from 'react-native';
-import { colors } from '../../theme/colors';
+import { useTheme } from '../../theme/ThemeContext';
 import { addToWishlist, removeFromWishlist } from '../../services/customer/marketplaceService';
 
 interface Props {
@@ -12,8 +12,20 @@ interface Props {
   size?: number;
 }
 
+type Palette = ReturnType<typeof useTheme>['colors'];
+const makeStyles = (c: Palette) =>
+  StyleSheet.create({
+    hit: { padding: 6 },
+    dim: { opacity: 0.5 },
+    heart: { fontWeight: '700' },
+    filled: { color: c.accent },
+    outline: { color: c.border },
+  });
+
 /** Heart button: filled amber when wishlisted, outline otherwise. */
 export function WishlistHeart({ productId, initialWishlisted, onToggle, size = 22 }: Props) {
+  const { colors: c } = useTheme();
+  const s = makeStyles(c);
   const [wishlisted, setWishlisted] = useState(initialWishlisted);
   const [busy, setBusy] = useState(false);
 
@@ -43,19 +55,11 @@ export function WishlistHeart({ productId, initialWishlisted, onToggle, size = 2
       disabled={busy}
       accessibilityRole="button"
       accessibilityLabel={wishlisted ? 'Remove from wishlist' : 'Add to wishlist'}
-      style={[styles.hit, busy && styles.dim]}
+      style={[s.hit, busy && s.dim]}
     >
-      <Text style={[styles.heart, { fontSize: size }, wishlisted ? styles.filled : styles.outline]}>
+      <Text style={[s.heart, { fontSize: size }, wishlisted ? s.filled : s.outline]}>
         {'\u2665'}
       </Text>
     </Pressable>
   );
 }
-
-const styles = StyleSheet.create({
-  hit: { padding: 6 },
-  dim: { opacity: 0.5 },
-  heart: { fontWeight: '700' },
-  filled: { color: colors.amber },
-  outline: { color: colors.line },
-});

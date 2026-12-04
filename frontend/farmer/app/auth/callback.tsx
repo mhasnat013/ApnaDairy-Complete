@@ -1,3 +1,5 @@
+// REDESIGN v2 (2026-12-04): premium restyle — theme tokens via useTheme(),
+// EN/UR strings via useLanguage(). Logic, routes, service calls unchanged.
 // OAuth + email-link callback route: handles apnadairy://auth/callback
 //
 // TWO entry points lead here:
@@ -58,7 +60,8 @@ import { useRouter, useLocalSearchParams, useGlobalSearchParams } from 'expo-rou
 import * as Linking from 'expo-linking';
 import type { SupabaseClient, Session, User } from '@supabase/supabase-js';
 import { Screen } from '../../src/components/common/Screen';
-import { colors } from '../../src/theme/colors';
+import { useTheme } from '../../src/theme/ThemeContext';
+import { useLanguage } from '../../src/i18n/LanguageContext';
 import { getWebSupabaseClient } from '../../src/services/authService';
 import {
   getApiBaseUrl,
@@ -70,6 +73,13 @@ import {
 } from '../../src/api/client';
 import { getB2CBaseUrl } from '../../src/api/b2cClient';
 import { linkCustomerGoogleProfile } from '../../src/services/customerAuthService';
+
+// User-visible strings (English + Urdu) for this screen.
+const STR = {
+  title: { en: 'Signing in', ur: 'سائن ان ہو رہا ہے' },
+  subtitle: { en: 'Please wait', ur: 'براہ کرم انتظار کریں' },
+};
+
 
 /** One query/fragment value; expo-router may give string | string[]. */
 function firstParam(v: string | string[] | undefined): string | undefined {
@@ -254,6 +264,9 @@ async function hasCustomerProfile(accessToken: string): Promise<boolean> {
 }
 
 export default function AuthCallbackScreen() {
+  const { colors: c } = useTheme();
+  const { t } = useLanguage();
+  const S = makeStyles(c);
   const router = useRouter();
   const params = useLocalSearchParams<{
     code?: string;
@@ -500,16 +513,16 @@ export default function AuthCallbackScreen() {
   }, []);
 
   return (
-    <Screen title="Signing in" subtitle="Please wait">
-      <View style={styles.center}>
-        <ActivityIndicator size="large" color={colors.forest} />
-        <Text style={styles.message}>{message}</Text>
+    <Screen title={t(STR.title)} subtitle={t(STR.subtitle)}>
+      <View style={S.center}>
+        <ActivityIndicator size="large" color={c.primary} />
+        <Text style={S.message}>{message}</Text>
       </View>
     </Screen>
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.create({
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: 60 },
-  message: { fontSize: 15, color: colors.sage, marginTop: 16, textAlign: 'center' },
+  message: { fontSize: 15, color: c.textMuted, marginTop: 16, textAlign: 'center' },
 });

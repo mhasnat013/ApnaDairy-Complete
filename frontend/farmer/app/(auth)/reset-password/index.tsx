@@ -1,3 +1,5 @@
+// REDESIGN v2 (2026-12-04): premium restyle — theme tokens via useTheme(),
+// EN/UR strings via useLanguage(). Logic, routes, service calls unchanged.
 // Reset-password screen: set a new password after the forgot-password flow.
 // REAL: uses the Supabase recovery session (the user tapped the email link
 // and the app exchanged it for a session) and calls auth.updateUser().
@@ -12,10 +14,27 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { Screen } from '../../../src/components/common/Screen';
 import { AppButton } from '../../../src/components/common/AppButton';
 import { Card } from '../../../src/components/common/Card';
-import { colors } from '../../../src/theme/colors';
+import { useTheme } from '../../../src/theme/ThemeContext';
+import { useLanguage } from '../../../src/i18n/LanguageContext';
 import { ErrorPopup } from '../../../src/components/common/ErrorPopup';
 import { getSupabaseClient } from '../../../src/api/client';
 import { getWebSupabaseClient } from '../../../src/services/authService';
+
+// User-visible strings (English + Urdu) for this screen.
+const STR = {
+  title: { en: 'New password', ur: 'نیا پاس ورڈ' },
+  subtitle: { en: 'Choose a secure password', ur: 'محفوظ پاس ورڈ منتخب کریں' },
+  newPw: { en: 'New password (min 8 characters)', ur: 'نیا پاس ورڈ (کم از کم 8 حروف)' },
+  confirmPw: { en: 'Confirm your password', ur: 'اپنے پاس ورڈ کی تصدیق کریں' },
+  savePw: { en: 'Save password', ur: 'پاس ورڈ محفوظ کریں' },
+  linkExpired: { en: 'Link expired', ur: 'لنک ختم ہو گیا' },
+  getNewLink: { en: 'Get a new link', ur: 'نیا لنک حاصل کریں' },
+  pwChanged: { en: 'Password changed', ur: 'پاس ورڈ تبدیل ہو گیا' },
+  loginNow: { en: 'Log in with your new password now.', ur: 'اب اپنے نئے پاس ورڈ سے لاگ ان کریں۔' },
+  goLogin: { en: 'Go to login', ur: 'لاگ ان پر جائیں' },
+  checking: { en: 'Checking link…', ur: 'لنک چیک ہو رہا ہے…' },
+};
+
 
 /** Return the Supabase client that currently holds a recovery session
  *  (web project first = farmer lane, then the mobile project), or null. */
@@ -44,6 +63,9 @@ async function findRecoveryClient(): Promise<SupabaseClient | null> {
 
 /** Set a new password (min 8 chars, must match confirmation). */
 export default function ResetPasswordScreen() {
+  const { colors: c } = useTheme();
+  const { t } = useLanguage();
+  const S = makeStyles(c);
   const router = useRouter();
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
@@ -97,23 +119,23 @@ export default function ResetPasswordScreen() {
 
   if (recoveryClient === undefined) {
     return (
-      <Screen title="New password" subtitle="Choose a secure password">
-        <Text style={styles.checking}>Checking link…</Text>
+      <Screen title={t(STR.title)} subtitle={t(STR.subtitle)}>
+        <Text style={S.checking}>{t(STR.checking)}</Text>
       </Screen>
     );
   }
 
   if (recoveryClient === null) {
     return (
-      <Screen title="New password" subtitle="Choose a secure password">
-        <Card style={styles.card}>
-          <Text style={styles.successTitle}>Link expired</Text>
-          <Text style={styles.successText}>
+      <Screen title={t(STR.title)} subtitle={t(STR.subtitle)}>
+        <Card style={S.card}>
+          <Text style={S.successTitle}>{t(STR.linkExpired)}</Text>
+          <Text style={S.successText}>
             The reset link is invalid or has expired. Tap the link in your email, or get a new link.
           </Text>
-          <View style={styles.gap}>
+          <View style={S.gap}>
             <AppButton
-              label="Get a new link"
+              label={t(STR.getNewLink)}
               onPress={() => router.replace('/(auth)/forgot-password')}
             />
           </View>
@@ -123,38 +145,38 @@ export default function ResetPasswordScreen() {
   }
 
   return (
-    <Screen title="New password" subtitle="Choose a secure password">
+    <Screen title={t(STR.title)} subtitle={t(STR.subtitle)}>
       {!done ? (
         <View>
-          <Text style={styles.label}>New password (min 8 characters)</Text>
+          <Text style={S.label}>{t(STR.newPw)}</Text>
           <TextInput
-            style={styles.input}
+            style={S.input}
             value={password}
             onChangeText={setPassword}
-            placeholder="New password"
-            placeholderTextColor={colors.sage}
+            placeholder={t(STR.title)}
+            placeholderTextColor={c.textMuted}
             secureTextEntry
           />
-          <Text style={styles.label}>Confirm your password</Text>
+          <Text style={S.label}>{t(STR.confirmPw)}</Text>
           <TextInput
-            style={styles.input}
+            style={S.input}
             value={confirm}
             onChangeText={setConfirm}
             placeholder="Confirm password"
-            placeholderTextColor={colors.sage}
+            placeholderTextColor={c.textMuted}
             secureTextEntry
           />
           <ErrorPopup visible={!!error} message={error} onClose={() => setError(null)} />
-          <View style={styles.gap}>
-            <AppButton label="Save password" onPress={handleReset} loading={saving} />
+          <View style={S.gap}>
+            <AppButton label={t(STR.savePw)} onPress={handleReset} loading={saving} />
           </View>
         </View>
       ) : (
-        <Card style={styles.card}>
-          <Text style={styles.successTitle}>Password changed</Text>
-          <Text style={styles.successText}>Log in with your new password now.</Text>
-          <View style={styles.gap}>
-            <AppButton label="Go to login" onPress={() => router.replace('/(auth)/login')} />
+        <Card style={S.card}>
+          <Text style={S.successTitle}>{t(STR.pwChanged)}</Text>
+          <Text style={S.successText}>{t(STR.loginNow)}</Text>
+          <View style={S.gap}>
+            <AppButton label={t(STR.goLogin)} onPress={() => router.replace('/(auth)/login')} />
           </View>
         </Card>
       )}
@@ -162,16 +184,16 @@ export default function ResetPasswordScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  label: { fontSize: 15, fontWeight: '700', color: colors.ink, marginTop: 16, marginBottom: 8 },
+const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.create({
+  label: { fontSize: 15, fontWeight: '700', color: c.text, marginTop: 16, marginBottom: 8 },
   input: {
-    height: 52, backgroundColor: colors.ivory, borderRadius: 14, paddingHorizontal: 16,
-    fontSize: 16, color: colors.ink, borderWidth: 1, borderColor: colors.line,
+    height: 56, backgroundColor: c.surface, borderRadius: 16, paddingHorizontal: 16,
+    fontSize: 16, color: c.text, borderWidth: 1, borderColor: c.line,
   },
-  error: { color: colors.danger, fontSize: 14, marginTop: 12, fontWeight: '600' },
+  error: { color: c.danger, fontSize: 14, marginTop: 12, fontWeight: '600' },
   gap: { marginTop: 12 },
   card: { marginTop: 16 },
-  successTitle: { fontSize: 20, fontWeight: '700', color: colors.forest },
-  successText: { fontSize: 15, color: colors.ink, marginTop: 8, lineHeight: 22 },
-  checking: { fontSize: 15, color: colors.sage, marginTop: 24, textAlign: 'center' },
+  successTitle: { fontSize: 20, fontWeight: '700', color: c.primary },
+  successText: { fontSize: 15, color: c.text, marginTop: 8, lineHeight: 22 },
+  checking: { fontSize: 15, color: c.textMuted, marginTop: 24, textAlign: 'center' },
 });

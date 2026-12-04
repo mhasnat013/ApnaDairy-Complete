@@ -1,44 +1,56 @@
-// Order status chip — theme colors, no emojis.
+// Order status chip — themed through ThemeContext, no emojis, no hardcoded hex.
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
-import { colors } from '../../../src/theme/colors';
-import { statusLabel, statusTone } from '../../../src/services/customer/orderService';
+import { useTheme } from '../../theme/ThemeContext';
+import { statusLabel, statusTone } from '../../services/customer/orderService';
 
-const TONE: Record<string, { bg: string; fg: string }> = {
-  warning: { bg: colors.amberTint, fg: colors.amberDark },
-  accepted: { bg: colors.chatTint, fg: colors.forest },
-  preparing: { bg: colors.line, fg: colors.ink },
-  info: { bg: '#dbe9f4', fg: '#1d5c8a' },
-  success: { bg: '#dcefe3', fg: colors.success },
-  danger: { bg: colors.dangerTint, fg: colors.danger },
-  muted: { bg: '#e8e2d2', fg: colors.sage },
-};
+type Palette = ReturnType<typeof useTheme>['colors'];
+
+type Tone = { bg: string; fg: string };
+
+// Tone colors are built from the theme palette at call time (dark = true
+// black background, light = bright forest + amber), never hardcoded.
+export function statusColors(status: string, c: Palette): Tone {
+  const s = typeof status === 'string' ? status : '';
+  switch (statusTone(s)) {
+    case 'warning':
+      return { bg: c.amberTint, fg: c.amberDark };
+    case 'accepted':
+      return { bg: c.chatTint, fg: c.primary };
+    case 'preparing':
+      return { bg: c.surfaceAlt, fg: c.text };
+    case 'info':
+      return { bg: c.surfaceAlt, fg: c.verifiedBlue };
+    case 'success':
+      return { bg: c.successTint, fg: c.success };
+    case 'danger':
+      return { bg: c.dangerTint, fg: c.danger };
+    default:
+      return { bg: c.surfaceAlt, fg: c.textMuted };
+  }
+}
 
 // Card tint for an order status: the same tone colors as the chip — the
 // light tone background for the whole card and the tone foreground as its
-// border — so the box matches its status pill without any new hex values.
-export function statusColors(status: string): { bg: string; fg: string } {
-  const s = typeof status === 'string' ? status : '';
-  return TONE[statusTone(s)] ?? TONE.muted;
-}
-
-export function statusCardStyle(status: string): {
+// border — so the box matches its status pill.
+export function statusCardStyle(status: string, c: Palette): {
   backgroundColor: string;
   borderColor: string;
   borderWidth: number;
 } {
-  const c = statusColors(status);
-  return { backgroundColor: c.bg, borderColor: c.fg, borderWidth: 1 };
+  const tone = statusColors(status, c);
+  return { backgroundColor: tone.bg, borderColor: tone.fg, borderWidth: 1 };
 }
 
 // FIX: a non-string status falls through statusLabel to the raw value,
 // which crashes <Text> when it is an object. Coerce first.
 export function OrderStatusChip({ status }: { status: string }) {
+  const { colors: c } = useTheme();
   const s = typeof status === 'string' ? status : '';
-  const c = TONE[statusTone(s)] ?? TONE.muted;
+  const tone = statusColors(s, c);
   return (
-    <View style={[styles.pill, { backgroundColor: c.bg }]}>
-      <Text style={[styles.text, { color: c.fg }]}>{statusLabel(s)}</Text>
+    <View style={[styles.pill, { backgroundColor: tone.bg }]}>
+      <Text style={[styles.text, { color: tone.fg }]}>{statusLabel(s)}</Text>
     </View>
   );
 }

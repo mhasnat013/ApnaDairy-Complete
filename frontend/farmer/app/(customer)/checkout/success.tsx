@@ -5,9 +5,23 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { Screen } from '../../../src/components/common/Screen';
 import { Card } from '../../../src/components/common/Card';
 import { AppButton } from '../../../src/components/common/AppButton';
-import { colors } from '../../../src/theme/colors';
+import { useTheme } from '../../../src/theme/ThemeContext';
+import { useLanguage } from '../../../src/i18n/LanguageContext';
+
+const STR = {
+  title: { en: 'Order placed', ur: 'آرڈر مکمل ہو گیا' },
+  heading: { en: 'Thank you! Order received.', ur: 'شکریہ! آپ کا آرڈر موصول ہو گیا۔' },
+  bodyWithSummary: { en: 'orders placed for Rs', ur: 'آرڈرز کی کل رقم' },
+  bodyFallback: { en: 'Your order has been received. The area manager will confirm shortly.', ur: 'آپ کا آرڈر موصول ہو گیا ہے۔ ایریا مینیجر جلد تصدیق کرے گا۔' },
+  orderNumber: { en: 'Order number', ur: 'آرڈر نمبر' },
+  track: { en: 'Track Order', ur: 'آرڈر دیکھیں' },
+  viewOrders: { en: 'View Orders', ur: 'آرڈرز دیکھیں' },
+  continue: { en: 'Continue Shopping', ur: 'خریداری جاری رکھیں' },
+};
 
 export default function CheckoutSuccessScreen() {
+  const { colors: c } = useTheme();
+  const { t } = useLanguage();
   const params = useLocalSearchParams<{ orderId?: string; orderNumber?: string; count?: string; total?: string }>();
   // orderId is kept only for Track Order navigation — it is never shown.
   const orderId = typeof params.orderId === 'string' ? params.orderId : '';
@@ -23,25 +37,25 @@ export default function CheckoutSuccessScreen() {
   const hasSummary = Number.isFinite(countRaw) && countRaw > 0 && Number.isFinite(totalRaw);
 
   return (
-    <Screen title="Order placed">
+    <Screen title={t(STR.title)} backgroundColor={c.background}>
       <View style={styles.wrap}>
         <Card style={styles.card}>
-          <Text style={styles.heading}>Thank you! Order received.</Text>
-          <Text style={styles.body}>
+          <Text style={[styles.heading, { color: c.primary }]}>{t(STR.heading)}</Text>
+          <Text style={[styles.body, { color: c.text }]}>
             {hasSummary
-              ? `${countRaw} order${countRaw === 1 ? '' : 's'} placed for Rs ${totalRaw.toFixed(2)}. The area manager will confirm shortly.`
-              : 'Your order has been received. The area manager will confirm shortly.'}
+              ? `${countRaw} ${t(STR.bodyWithSummary)} ${totalRaw.toFixed(2)}.`
+              : t(STR.bodyFallback)}
           </Text>
           {hasOrderNumber ? (
-            <View style={styles.idBox}>
-              <Text style={styles.idLabel}>Order number</Text>
-              <Text style={styles.idValue} selectable>Order #{orderNumberRaw}</Text>
+            <View style={[styles.idBox, { backgroundColor: c.surfaceAlt }]}>
+              <Text style={[styles.idLabel, { color: c.textMuted }]}>{t(STR.orderNumber)}</Text>
+              <Text style={[styles.idValue, { color: c.text }]} selectable>Order #{orderNumberRaw}</Text>
             </View>
           ) : null}
         </Card>
         <View style={styles.cta}>
           <AppButton
-            label={orderId ? 'Track Order' : 'View Orders'}
+            label={orderId ? t(STR.track) : t(STR.viewOrders)}
             onPress={() =>
               orderId
                 ? router.replace({
@@ -53,7 +67,7 @@ export default function CheckoutSuccessScreen() {
           />
           <View style={styles.gap} />
           <AppButton
-            label="Continue Shopping"
+            label={t(STR.continue)}
             variant="outline"
             onPress={() => router.replace('/(customer)/marketplace' as never)}
           />
@@ -67,15 +81,15 @@ const styles = StyleSheet.create({
   wrap: { flex: 1, justifyContent: 'center' },
   card: { alignItems: 'center', paddingVertical: 28 },
   heading: {
-    fontSize: 22, color: colors.forest,
+    fontSize: 22,
     fontFamily: 'BricolageGrotesque_700Bold', marginBottom: 10, textAlign: 'center' },
-  body: { fontSize: 15, color: colors.ink, textAlign: 'center', lineHeight: 22 },
+  body: { fontSize: 15, textAlign: 'center', lineHeight: 22 },
   idBox: {
-    marginTop: 16, backgroundColor: colors.cream, borderRadius: 12,
+    marginTop: 16, borderRadius: 12,
     padding: 12, width: '100%',
   },
-  idLabel: { fontSize: 12, color: colors.sage, marginBottom: 4 },
-  idValue: { fontSize: 13, color: colors.ink, fontWeight: '600' },
+  idLabel: { fontSize: 12, marginBottom: 4 },
+  idValue: { fontSize: 13, fontWeight: '600' },
   cta: { marginTop: 24 },
   gap: { height: 12 },
 });

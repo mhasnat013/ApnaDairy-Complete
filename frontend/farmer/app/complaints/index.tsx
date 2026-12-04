@@ -1,3 +1,5 @@
+// REDESIGN v2 (2026-12-04): premium restyle — theme tokens via useTheme(),
+// EN/UR strings via useLanguage(). Logic, routes, service calls unchanged.
 // Farmer complaints list: category, snippet, date, status -> detail screen.
 import React, { useCallback, useState } from 'react';
 import { View, Text, FlatList, Pressable, StyleSheet, ActivityIndicator } from 'react-native';
@@ -9,28 +11,46 @@ import { AppButton } from '../../src/components/common/AppButton';
 import { StatusBadge } from '../../src/components/common/StatusBadge';
 import { EmptyState } from '../../src/components/common/EmptyState';
 import { ErrorRetry } from '../../src/components/common/ErrorRetry';
-import { colors } from '../../src/theme/colors';
+import { useTheme } from '../../src/theme/ThemeContext';
+import { useLanguage } from '../../src/i18n/LanguageContext';
 import type { Complaint } from '../../src/types/farmerModels';
 import { getComplaints } from '../../src/services/engagementService';
 
-/** English label per complaint status. */
-const STATUS_LABEL: Record<Complaint['status'], string> = {
-  OPEN: 'Open',
-  IN_REVIEW: 'Under review',
-  RESOLVED: 'Resolved',
+// User-visible strings (English + Urdu) for this screen.
+const STR = {
+  complaints: { en: 'Complaints', ur: 'شکایات' },
+  subtitle: { en: 'Report any issue here', ur: 'اپنی شکایت یہاں درج کریں' },
+  newComplaint: { en: 'New complaint', ur: 'نئی شکایت' },
+  submitted: { en: 'Your complaint has been submitted', ur: 'آپ کی شکایت جمع کر دی گئی ہے' },
+  noComplaints: { en: 'No complaints yet', ur: 'ابھی تک کوئی شکایت نہیں' },
+  noComplaintsMsg: { en: 'When you report an issue, it will appear here.', ur: 'جب آپ کوئی مسئلہ بتائیں گے تو وہ یہاں نظر آئے گا۔' },
+  open: { en: 'Open', ur: 'کھلی ہوئی' },
+  inReview: { en: 'Under review', ur: 'زیر جائزہ' },
+  resolved: { en: 'Resolved', ur: 'حل ہو گئی' },
 };
+
+
+/** Label per complaint status. */
+function statusLabel(status: Complaint['status'], t: (e: { en: string; ur: string }) => string): string {
+  if (status === 'OPEN') return t(STR.open);
+  if (status === 'IN_REVIEW') return t(STR.inReview);
+  return t(STR.resolved);
+}
 
 /** Single complaint card row. */
 function ComplaintRow({ item, onPress }: { item: Complaint; onPress: () => void }) {
+  const { colors: c } = useTheme();
+  const { t } = useLanguage();
+  const S = makeStyles(c);
   return (
-    <Pressable onPress={onPress} style={styles.rowPress}>
-      <Card style={styles.rowCard}>
-        <View style={styles.rowTop}>
-          <Text style={styles.category}>{item.category}</Text>
-          <StatusBadge status={item.status} label={STATUS_LABEL[item.status]} />
+    <Pressable onPress={onPress} style={S.rowPress}>
+      <Card style={S.rowCard}>
+        <View style={S.rowTop}>
+          <Text style={S.category}>{item.category}</Text>
+          <StatusBadge status={item.status} label={statusLabel(item.status, t)} />
         </View>
-        <Text style={styles.snippet} numberOfLines={2}>{item.message}</Text>
-        <Text style={styles.date}>{item.date}</Text>
+        <Text style={S.snippet} numberOfLines={2}>{item.message}</Text>
+        <Text style={S.date}>{item.date}</Text>
       </Card>
     </Pressable>
   );
@@ -38,6 +58,9 @@ function ComplaintRow({ item, onPress }: { item: Complaint; onPress: () => void 
 
 /** Complaints list screen. */
 export default function ComplaintsScreen() {
+  const { colors: c } = useTheme();
+  const { t } = useLanguage();
+  const S = makeStyles(c);
   const router = useRouter();
   const params = useLocalSearchParams<{ created?: string }>();
   const [items, setItems] = useState<Complaint[]>([]);
@@ -75,28 +98,28 @@ export default function ComplaintsScreen() {
 
   if (loading) {
     return (
-      <Screen title="Complaints">
-        <View style={styles.center}><ActivityIndicator size="large" color={colors.forest} /></View>
+      <Screen title={t(STR.complaints)}>
+        <View style={S.center}><ActivityIndicator size="large" color={c.primary} /></View>
       </Screen>
     );
   }
 
   if (error) {
     return (
-      <Screen title="Complaints">
+      <Screen title={t(STR.complaints)}>
         <ErrorRetry message={error} onRetry={load} />
       </Screen>
     );
   }
 
   return (
-    <Screen title="Complaints" subtitle="Report any issue here">
-      <View style={styles.topButton}>
-        <AppButton label="New complaint" onPress={() => router.push('/complaints/new')} />
+    <Screen title={t(STR.complaints)} subtitle={t(STR.subtitle)}>
+      <View style={S.topButton}>
+        <AppButton label={t(STR.newComplaint)} onPress={() => router.push('/complaints/new')} />
       </View>
       {showCreated && (
-        <Pressable onPress={() => setShowCreated(false)} style={styles.success}>
-          <Text style={styles.successText}>Your complaint has been submitted</Text>
+        <Pressable onPress={() => setShowCreated(false)} style={S.success}>
+          <Text style={S.successText}>{t(STR.submitted)}</Text>
         </Pressable>
       )}
       <FlatList
@@ -110,35 +133,35 @@ export default function ComplaintsScreen() {
         )}
         ListEmptyComponent={
           <EmptyState
-            title="No complaints yet"
-            message="When you report an issue, it will appear here."
+            title={t(STR.noComplaints)}
+            message={t(STR.noComplaintsMsg)}
           />
         }
-        contentContainerStyle={items.length === 0 ? styles.emptyWrap : styles.list}
+        contentContainerStyle={items.length === 0 ? S.emptyWrap : S.list}
       />
     </Screen>
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.create({
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: 48 },
   topButton: { marginBottom: 16 },
   success: {
-    backgroundColor: colors.successTint,
+    backgroundColor: c.successTint,
     borderRadius: 18,
     borderLeftWidth: 4,
-    borderLeftColor: colors.success,
+    borderLeftColor: c.success,
     paddingHorizontal: 16,
     paddingVertical: 14,
     marginBottom: 12,
   },
-  successText: { color: colors.success, fontSize: 14, fontFamily: 'BricolageGrotesque_700Bold', textAlign: 'center' },
+  successText: { color: c.success, fontSize: 14, fontFamily: 'BricolageGrotesque_700Bold', textAlign: 'center' },
   list: { paddingBottom: 24 },
   emptyWrap: { flexGrow: 1, justifyContent: 'center' },
   rowPress: { marginBottom: 12 },
   rowCard: { padding: 14 },
   rowTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 },
-  category: { fontSize: 13, color: colors.sage, fontFamily: 'BricolageGrotesque_700Bold' },
-  snippet: { fontSize: 15, color: colors.ink, fontFamily: 'BricolageGrotesque_400Regular', lineHeight: 21 },
-  date: { fontSize: 12, color: colors.sage, marginTop: 8, fontFamily: 'BricolageGrotesque_400Regular' },
+  category: { fontSize: 13, color: c.textMuted, fontFamily: 'BricolageGrotesque_700Bold' },
+  snippet: { fontSize: 15, color: c.text, fontFamily: 'BricolageGrotesque_400Regular', lineHeight: 21 },
+  date: { fontSize: 12, color: c.textMuted, marginTop: 8, fontFamily: 'BricolageGrotesque_400Regular' },
 });

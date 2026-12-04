@@ -14,8 +14,8 @@ import {
 } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Screen } from '../../../../src/components/common/Screen';
-import { Card } from '../../../../src/components/common/Card';
-import { colors } from '../../../../src/theme/colors';
+import { useTheme } from '../../../../src/theme/ThemeContext';
+import { useLanguage } from '../../../../src/i18n/LanguageContext';
 import { ErrorPopup } from '../../../../src/components/common/ErrorPopup';
 import {
   sendRiderMessage,
@@ -23,6 +23,18 @@ import {
 } from '../../../../src/services/customer/riderService';
 import { clearSession } from '../../../../src/api/client';
 import { trackOrder } from '../../../../src/services/customer/orderService';
+
+const STR = {
+  title: { en: 'Rider chat', ur: 'رائیڈر سے بات چیت' },
+  yourRider: { en: 'Your rider', ur: 'آپ کا رائیڈر' },
+  empty: { en: 'No messages yet. Say hello to your rider.', ur: 'ابھی کوئی پیغام نہیں ہے۔ اپنے رائیڈر کو سلام کہیں۔' },
+  placeholder: { en: 'Type a message…', ur: 'پیغام لکھیں…' },
+  send: { en: 'Send', ur: 'بھیجیں' },
+  noOrder: { en: 'No order was selected. Please open an order from My Orders.', ur: 'کوئی آرڈر منتخب نہیں ہوا۔ براہ کرم میرے آرڈرز سے آرڈر کھولیں۔' },
+  failedLoad: { en: 'Failed to load chat.', ur: 'چیٹ لوڈ نہیں ہو سکی۔' },
+  notSent: { en: 'Message not sent. Try again.', ur: 'پیغام نہیں بھیجا جا سکا۔ دوبارہ کوشش کریں۔' },
+  noDelivery: { en: 'No delivery assigned yet. Please try again once a rider is assigned.', ur: 'ابھی ڈیلیوری مقرر نہیں ہوئی۔ رائیڈر مقرر ہونے کے بعد دوبارہ کوشش کریں۔' },
+};
 
 
 // 401 after the client's silent token-refresh retry means the session is
@@ -33,6 +45,8 @@ function isUnauthorized(e: unknown): boolean {
 }
 
 export default function RiderChatScreen() {
+  const { colors: c } = useTheme();
+  const { t } = useLanguage();
   const { id, deliveryId, riderName } = useLocalSearchParams<{
     id: string;
     deliveryId: string;
@@ -55,7 +69,7 @@ export default function RiderChatScreen() {
     // spinner on screen forever.
     if (!orderId) {
       setLoading(false);
-      setError('No order was selected. Please open an order from My Orders.');
+      setError(t(STR.noOrder));
       return;
     }
     try {
@@ -64,11 +78,11 @@ export default function RiderChatScreen() {
       setError(null);
     } catch (e) {
       if (isUnauthorized(e)) { void clearSession(); router.replace('/(auth)/login'); return; }
-      if (loading) setError(e instanceof Error ? e.message : 'Failed to load chat.');
+      if (loading) setError(e instanceof Error ? e.message : t(STR.failedLoad));
     } finally {
       setLoading(false);
     }
-  }, [orderId, loading, router]);
+  }, [orderId, loading, router, t]);
 
   // Initial load + poll every 10s (Phase 1: no realtime).
   useEffect(() => {
@@ -83,7 +97,7 @@ export default function RiderChatScreen() {
     // No delivery yet: previously a silent no-op. Say so instead of
     // leaving the user wondering why nothing was sent.
     if (!did) {
-      setError('No delivery assigned yet. Please try again once a rider is assigned.');
+      setError(t(STR.noDelivery));
       return;
     }
     setSending(true);
@@ -94,27 +108,27 @@ export default function RiderChatScreen() {
       setTimeout(() => listRef.current?.scrollToEnd({ animated: true }), 100);
     } catch (e) {
       if (isUnauthorized(e)) { void clearSession(); router.replace('/(auth)/login'); return; }
-      setError(e instanceof Error ? e.message : 'Message not sent. Try again.');
+      setError(e instanceof Error ? e.message : t(STR.notSent));
     } finally {
       setSending(false);
     }
-  }, [did, draft, sending, router]);
+  }, [did, draft, sending, router, t]);
 
   const renderItem = ({ item }: { item: RiderMessage }) => {
     const mine = item.from === 'customer';
     return (
       <View style={[styles.bubbleRow, mine ? styles.mineRow : styles.theirsRow]}>
         {!mine ? (
-          <View style={styles.avatar}>
-            <Text style={styles.avatarText}>{(rider ?? 'R').charAt(0).toUpperCase()}</Text>
+          <View style={[styles.avatar, { backgroundColor: c.primary }]}>
+            <Text style={[styles.avatarText, { color: c.card }]}>{(rider ?? 'R').charAt(0).toUpperCase()}</Text>
           </View>
         ) : null}
-        <View style={[styles.bubble, mine ? styles.mine : styles.theirs]}>
-          <Text style={[styles.msgText, mine ? styles.mineText : styles.theirsText]}>
+        <View style={[styles.bubble, mine ? { backgroundColor: c.primary, borderBottomRightRadius: 4 } : { backgroundColor: c.surface, borderBottomLeftRadius: 4, borderWidth: 1, borderColor: c.border }]}>
+          <Text style={[styles.msgText, { color: mine ? c.card : c.text }]}>
             {item.text}
           </Text>
           {item.created_at ? (
-            <Text style={[styles.time, mine ? styles.mineTime : styles.theirsTime]}>
+            <Text style={[styles.time, { color: mine ? c.chatTint : c.textMuted }]}>
               {new Date(item.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
             </Text>
           ) : null}
@@ -125,9 +139,9 @@ export default function RiderChatScreen() {
 
   if (loading) {
     return (
-      <Screen title="Rider chat">
+      <Screen title={t(STR.title)} backgroundColor={c.background}>
         <View style={styles.center}>
-          <ActivityIndicator size="large" color={colors.forest} />
+          <ActivityIndicator size="large" color={c.primary} />
         </View>
       </Screen>
     );
@@ -135,7 +149,7 @@ export default function RiderChatScreen() {
 
   return (
     <Screen
-      title="Rider chat"
+      title={t(STR.title)}
       subtitle={
         rider
           ? `with ${rider}${orderId ? ` · Order #${orderId.slice(0, 8)}` : ''}`
@@ -143,6 +157,7 @@ export default function RiderChatScreen() {
             ? `Order #${orderId.slice(0, 8)}`
             : undefined
       }
+      backgroundColor={c.background}
     >
       <KeyboardAvoidingView
         style={styles.flex}
@@ -157,17 +172,17 @@ export default function RiderChatScreen() {
         />
 
         {rider ? (
-          <View style={styles.headerCard}>
-            <View style={styles.headerAvatar}>
-              <Text style={styles.headerAvatarText}>{rider.charAt(0).toUpperCase()}</Text>
+          <View style={[styles.headerCard, { backgroundColor: c.surface, borderColor: c.border }]}>
+            <View style={[styles.headerAvatar, { backgroundColor: c.primary }]}>
+              <Text style={[styles.headerAvatarText, { color: c.card }]}>{rider.charAt(0).toUpperCase()}</Text>
             </View>
             <View style={{ flex: 1 }}>
-              <Text style={styles.headerName}>{rider}</Text>
-              <Text style={styles.headerSub}>
-                {orderId ? `Order #${orderId.slice(0, 8)}` : 'Your rider'}
+              <Text style={[styles.headerName, { color: c.text }]}>{rider}</Text>
+              <Text style={[styles.headerSub, { color: c.textMuted }]}>
+                {orderId ? `Order #${orderId.slice(0, 8)}` : t(STR.yourRider)}
               </Text>
             </View>
-            <View style={styles.liveDot} />
+            <View style={[styles.liveDot, { backgroundColor: c.success }]} />
           </View>
         ) : null}
 
@@ -180,20 +195,20 @@ export default function RiderChatScreen() {
           onContentSizeChange={() => listRef.current?.scrollToEnd({ animated: false })}
           ListEmptyComponent={
             <View style={styles.center}>
-              <Text style={styles.emptyText}>
-                No messages yet. Say hello to your rider.
+              <Text style={[styles.emptyText, { color: c.textMuted }]}>
+                {t(STR.empty)}
               </Text>
             </View>
           }
         />
 
-        <View style={styles.composer}>
+        <View style={[styles.composer, { borderTopColor: c.line, backgroundColor: c.background }]}>
           <TextInput
-            style={styles.input}
+            style={[styles.input, { backgroundColor: c.input, borderColor: c.border, color: c.text }]}
             value={draft}
             onChangeText={setDraft}
-            placeholder="Type a message..."
-            placeholderTextColor={colors.sage}
+            placeholder={t(STR.placeholder)}
+            placeholderTextColor={c.textMuted}
             multiline
             maxLength={1000}
             editable={!sending}
@@ -201,12 +216,12 @@ export default function RiderChatScreen() {
           <Pressable
             onPress={send}
             disabled={sending || !draft.trim()}
-            style={[styles.sendBtn, (!draft.trim() || sending) && styles.sendBtnDim]}
+            style={[styles.sendBtn, { backgroundColor: c.primary }, (!draft.trim() || sending) && styles.sendBtnDim]}
           >
             {sending ? (
-              <ActivityIndicator size="small" color={colors.ivory} />
+              <ActivityIndicator size="small" color={c.card} />
             ) : (
-              <Text style={styles.sendText}>Send</Text>
+              <Text style={[styles.sendText, { color: c.card }]}>{t(STR.send)}</Text>
             )}
           </Pressable>
         </View>
@@ -220,70 +235,53 @@ export default function RiderChatScreen() {
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 },
-  emptyText: { fontSize: 14, color: colors.sage, textAlign: 'center', lineHeight: 20 },
-  errorCard: { marginTop: 12, borderColor: colors.danger },
-  errorText: { color: colors.danger, fontSize: 14, marginBottom: 8 },
-  retryText: { color: colors.forest, fontFamily: 'BricolageGrotesque_700Bold' },
+  emptyText: { fontSize: 14, textAlign: 'center', lineHeight: 20 },
   headerCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: colors.ivory,
     borderWidth: 1,
-    borderColor: colors.line,
     borderRadius: 16,
     paddingHorizontal: 14,
     paddingVertical: 12,
     marginTop: 12,
   },
   headerAvatar: {
-    width: 40, height: 40, borderRadius: 20, backgroundColor: colors.forest,
+    width: 40, height: 40, borderRadius: 20,
     alignItems: 'center', justifyContent: 'center', marginRight: 12,
   },
-  headerAvatarText: { fontFamily: 'BricolageGrotesque_700Bold', fontSize: 16, color: colors.cream },
-  headerName: { fontFamily: 'BricolageGrotesque_700Bold', fontSize: 16, color: colors.ink },
-  headerSub: { fontFamily: 'BricolageGrotesque_400Regular', fontSize: 13, color: colors.sage, marginTop: 2 },
-  liveDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: colors.success },
+  headerAvatarText: { fontFamily: 'BricolageGrotesque_700Bold', fontSize: 16 },
+  headerName: { fontFamily: 'BricolageGrotesque_700Bold', fontSize: 16 },
+  headerSub: { fontFamily: 'BricolageGrotesque_400Regular', fontSize: 13, marginTop: 2 },
+  liveDot: { width: 10, height: 10, borderRadius: 5 },
   list: { paddingVertical: 12, paddingHorizontal: 4, flexGrow: 1 },
   bubbleRow: { marginBottom: 10, flexDirection: 'row', alignItems: 'flex-end' },
   mineRow: { justifyContent: 'flex-end' },
   theirsRow: { justifyContent: 'flex-start' },
   avatar: {
-    width: 28, height: 28, borderRadius: 14, backgroundColor: colors.forest,
+    width: 28, height: 28, borderRadius: 14,
     alignItems: 'center', justifyContent: 'center', marginRight: 8,
   },
-  avatarText: { fontFamily: 'BricolageGrotesque_700Bold', fontSize: 12, color: colors.cream },
+  avatarText: { fontFamily: 'BricolageGrotesque_700Bold', fontSize: 12 },
   bubble: { maxWidth: '78%', borderRadius: 18, paddingHorizontal: 14, paddingVertical: 10 },
-  mine: { backgroundColor: colors.forest, borderBottomRightRadius: 4 },
-  theirs: { backgroundColor: colors.ivory, borderBottomLeftRadius: 4, borderWidth: 1, borderColor: colors.line },
   msgText: { fontSize: 15, lineHeight: 21 },
-  mineText: { color: colors.ivory },
-  theirsText: { color: colors.ink },
   time: { fontSize: 11, marginTop: 4 },
-  mineTime: { color: colors.chatTint, textAlign: 'right' },
-  theirsTime: { color: colors.sage },
   composer: {
     flexDirection: 'row',
     alignItems: 'flex-end',
     paddingVertical: 10,
     paddingHorizontal: 4,
     borderTopWidth: 1,
-    borderTopColor: colors.line,
-    backgroundColor: colors.cream,
   },
   input: {
     flex: 1,
-    backgroundColor: colors.ivory,
     borderWidth: 1,
-    borderColor: colors.line,
     borderRadius: 24,
     paddingHorizontal: 16,
     paddingVertical: 10,
     fontSize: 15,
-    color: colors.ink,
     maxHeight: 100,
   },
   sendBtn: {
-    backgroundColor: colors.forest,
     borderRadius: 999,
     paddingHorizontal: 18,
     paddingVertical: 10,
@@ -292,5 +290,5 @@ const styles = StyleSheet.create({
     minHeight: 44,
   },
   sendBtnDim: { opacity: 0.5 },
-  sendText: { color: colors.ivory, fontFamily: 'BricolageGrotesque_700Bold' },
+  sendText: { fontFamily: 'BricolageGrotesque_700Bold' },
 });

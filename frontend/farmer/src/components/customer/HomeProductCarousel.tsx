@@ -9,12 +9,24 @@
 // itself opens the product.
 import React, { useEffect, useRef, useState } from 'react';
 import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { colors } from '../../theme/colors';
+import { useTheme } from '../../theme/ThemeContext';
+import { useLanguage } from '../../i18n/LanguageContext';
 import { AiMilkReading } from './AiMilkReading';
 import { ShopBadge } from '../common/ShopBadge';
 import { productImageFor } from './productImages';
 import type { Product } from '../../types/customerModels';
 import { isExpiredProduct } from '../../types/customerModels';
+
+const STR = {
+  excellent: { en: 'Excellent', ur: 'بہترین' },
+  good: { en: 'Good', ur: 'اچھا' },
+  fair: { en: 'Fair', ur: 'مناسب' },
+  outOfStock: { en: 'Out of stock', ur: 'اسٹاک ختم' },
+  expired: { en: 'Expired', ur: 'میعاد ختم' },
+  order: { en: 'Order', ur: 'آرڈر کریں' },
+  ordering: { en: 'Ordering...', ur: 'آرڈر ہو رہا ہے...' },
+  ordered: { en: 'Ordered', ur: 'آرڈر ہو گیا' },
+};
 
 function formatRs(value: number | null | undefined): string {
   if (value == null) return '—';
@@ -24,17 +36,18 @@ function formatRs(value: number | null | undefined): string {
 // Freshness in words, never "Category A/B/C". The AI freshness score
 // (0-100) decides when the milk has one; otherwise the expiry-band
 // freshness_category maps A -> Excellent, B -> Good, C -> Fair.
-function freshnessWord(item: Product): { label: string; bg: string; text: string } | null {
+type GradeKey = 'excellent' | 'good' | 'fair';
+function freshnessKey(item: Product): GradeKey | null {
   const score = item.ai_reading?.freshness_score;
   if (typeof score === 'number' && Number.isFinite(score)) {
-    if (score >= 90) return { label: 'Excellent', bg: colors.forest, text: colors.cream };
-    if (score >= 70) return { label: 'Good', bg: colors.amber, text: colors.ink };
-    return { label: 'Fair', bg: colors.danger, text: colors.cream };
+    if (score >= 90) return 'excellent';
+    if (score >= 70) return 'good';
+    return 'fair';
   }
   const cat = (item.freshness_category ?? '').trim().toUpperCase();
-  if (cat === 'A') return { label: 'Excellent', bg: colors.forest, text: colors.cream };
-  if (cat === 'B') return { label: 'Good', bg: colors.amber, text: colors.ink };
-  if (cat === 'C') return { label: 'Fair', bg: colors.danger, text: colors.cream };
+  if (cat === 'A') return 'excellent';
+  if (cat === 'B') return 'good';
+  if (cat === 'C') return 'fair';
   return null;
 }
 
@@ -53,8 +66,91 @@ interface Props {
   onOrder: (product: Product) => void | Promise<void>;
 }
 
+type Palette = ReturnType<typeof useTheme>['colors'];
+const makeStyles = (c: Palette) =>
+  StyleSheet.create({
+    row: { paddingHorizontal: 20, paddingVertical: 4, gap: 12 },
+    card: {
+      width: 168,
+      backgroundColor: c.card,
+      borderRadius: 20,
+      padding: 12,
+      borderWidth: 1, borderColor: c.border,
+      shadowColor: '#000',
+      shadowOpacity: 0.05,
+      shadowRadius: 8,
+      elevation: 2,
+    },
+    thumb: {
+      height: 110,
+      borderRadius: 14,
+      backgroundColor: c.surfaceAlt,
+      alignItems: 'center',
+      justifyContent: 'center',
+      overflow: 'hidden',
+      marginBottom: 8,
+    },
+    thumbImage: { width: '100%', height: '100%' },
+    offBadge: {
+      position: 'absolute',
+      top: 8,
+      right: 8,
+      backgroundColor: c.accent,
+      borderRadius: 999,
+      paddingHorizontal: 8,
+      paddingVertical: 3,
+    },
+    offText: { fontSize: 11, color: c.primaryDeep, fontFamily: 'BricolageGrotesque_700Bold' },
+    name: {
+      fontSize: 14,
+      color: c.text,
+      fontFamily: 'BricolageGrotesque_700Bold',
+      minHeight: 36,
+    },
+    managerRow: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 2 },
+    manager: {
+      flexShrink: 1,
+      fontSize: 12,
+      color: c.textMuted,
+      fontFamily: 'BricolageGrotesque_400Regular',
+    },
+    priceRow: { flexDirection: 'row', alignItems: 'baseline', marginTop: 6 },
+    price: { fontSize: 16, color: c.primary, fontFamily: 'BricolageGrotesque_700Bold' },
+    unit: { fontSize: 12, color: c.textMuted, marginLeft: 2, fontFamily: 'BricolageGrotesque_400Regular' },
+    badgeRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 6 },
+    categoryBadge: { borderRadius: 999, paddingHorizontal: 10, paddingVertical: 3 },
+    categoryBadgeText: {
+      fontSize: 11,
+      fontFamily: 'BricolageGrotesque_700Bold',
+    },
+    outOfStockBadge: {
+      backgroundColor: c.dangerTint,
+      borderRadius: 999,
+      paddingHorizontal: 10,
+      paddingVertical: 3,
+    },
+    outOfStockText: { fontSize: 11, color: c.danger, fontFamily: 'BricolageGrotesque_700Bold' },
+    aiRow: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 2 },
+    aiTick: { color: c.success, fontSize: 13, fontFamily: 'BricolageGrotesque_700Bold' },
+    aiLine: { flex: 1 },
+    addButton: {
+      backgroundColor: c.primary,
+      borderRadius: 999,
+      minHeight: 38,
+      alignItems: 'center',
+      justifyContent: 'center',
+      marginTop: 10,
+    },
+    addButtonDisabled: { backgroundColor: c.surfaceAlt },
+    addText: { fontSize: 14, color: c.surface, fontFamily: 'BricolageGrotesque_700Bold' },
+    addTextDisabled: { color: c.textMuted },
+  });
+
 /** Horizontal product card rail with an Order button on each card. */
 export function HomeProductCarousel({ products, onPress, onOrder }: Props) {
+  const { colors: c } = useTheme();
+  const { t } = useLanguage();
+  const s = makeStyles(c);
   const list = Array.isArray(products) ? products : [];
   const [busyId, setBusyId] = useState<string | null>(null);
   const [addedId, setAddedId] = useState<string | null>(null);
@@ -86,8 +182,16 @@ export function HomeProductCarousel({ products, onPress, onOrder }: Props) {
     }
   };
 
+  // Tint chip per grade word (readable on light and true-black dark).
+  const gradeChip = (key: GradeKey) =>
+    key === 'excellent'
+      ? { bg: c.successTint, text: c.success }
+      : key === 'good'
+        ? { bg: c.amberTint, text: c.amberDark }
+        : { bg: c.dangerTint, text: c.danger };
+
   return (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.row}>
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.row}>
       {list.map((p, i) => {
         const id = String(p.id ?? i);
         const price = p.final_price ?? p.price;
@@ -99,60 +203,61 @@ export function HomeProductCarousel({ products, onPress, onOrder }: Props) {
         const busy = busyId === id;
         const added = addedId === id && !busy;
         const addDisabled = outOfStock || expired || busy;
-        const freshness = freshnessWord(p);
+        const freshness = freshnessKey(p);
+        const chip = freshness ? gradeChip(freshness) : null;
         // Milk is always priced per litre, whatever unit string the API sent.
         const unitLabel =
           p.category === 'milk' ? '/litre' : p.unit ? `/${p.unit}` : null;
         return (
-          <View key={id} style={styles.card}>
+          <View key={id} style={s.card}>
             <Pressable onPress={() => onPress(p)}>
-              <View style={styles.thumb}>
-                <Image source={picture} style={styles.thumbImage} resizeMode="cover" />
+              <View style={s.thumb}>
+                <Image source={picture} style={s.thumbImage} resizeMode="cover" />
                 {hasDiscount ? (
-                  <View style={styles.offBadge}>
-                    <Text style={styles.offText}>-{p.discount_pct}%</Text>
+                  <View style={s.offBadge}>
+                    <Text style={s.offText}>-{p.discount_pct}%</Text>
                   </View>
                 ) : null}
               </View>
-              <Text style={styles.name} numberOfLines={2}>
+              <Text style={s.name} numberOfLines={2}>
                 {p.name ?? 'Product'}
               </Text>
               {shopLine ? (
-                <View style={styles.managerRow}>
-                  <Text style={styles.manager} numberOfLines={1}>
+                <View style={s.managerRow}>
+                  <Text style={s.manager} numberOfLines={1}>
                     {shopLine}
                   </Text>
                   <ShopBadge isVerified={p.manager?.is_verified} hasIot={p.manager?.has_iot_device} />
                 </View>
               ) : null}
-              <View style={styles.priceRow}>
-                <Text style={styles.price}>{formatRs(price)}</Text>
-                {unitLabel ? <Text style={styles.unit}>{unitLabel}</Text> : null}
+              <View style={s.priceRow}>
+                <Text style={s.price}>{formatRs(price)}</Text>
+                {unitLabel ? <Text style={s.unit}>{unitLabel}</Text> : null}
               </View>
               {p.category === 'milk' ? (
-                <View style={styles.aiRow}>
-                  <Text style={styles.aiTick}>✓</Text>
-                  <View style={styles.aiLine}>
+                <View style={s.aiRow}>
+                  <Text style={s.aiTick}>✓</Text>
+                  <View style={s.aiLine}>
                     <AiMilkReading reading={p.ai_reading} variant="line" />
                   </View>
                 </View>
               ) : null}
-              <View style={styles.badgeRow}>
-                {freshness ? (
-                  <View style={[styles.categoryBadge, { backgroundColor: freshness.bg }]}>
-                    <Text style={[styles.categoryBadgeText, { color: freshness.text }]}>
-                      {freshness.label}
+              <View style={s.badgeRow}>
+                {freshness && chip ? (
+                  <View style={[s.categoryBadge, { backgroundColor: chip.bg }]}>
+                    <Text style={[s.categoryBadgeText, { color: chip.text }]}>
+                      {t(STR[freshness])}
                     </Text>
                   </View>
                 ) : null}
                 {outOfStock ? (
-                  <View style={styles.outOfStockBadge}>
-                    <Text style={styles.outOfStockText}>Out of stock</Text>
+                  <View style={s.outOfStockBadge}>
+                    <Text style={s.outOfStockText}>{t(STR.outOfStock)}</Text>
                   </View>
                 ) : null}
                 {expired ? (
-                  <View style={styles.outOfStockBadge}>
-                    <Text style={styles.outOfStockText}>Expired</Text>
+                  <View style={s.outOfStockBadge}>
+                    <Text style={s.outOfStockText}>{t(STR.expired)}</Text>
                   </View>
                 ) : null}
               </View>
@@ -160,10 +265,10 @@ export function HomeProductCarousel({ products, onPress, onOrder }: Props) {
             <Pressable
               onPress={() => void handleOrder(p)}
               disabled={addDisabled}
-              style={[styles.addButton, addDisabled && styles.addButtonDisabled]}
+              style={[s.addButton, addDisabled && s.addButtonDisabled]}
             >
-              <Text style={[styles.addText, addDisabled && styles.addTextDisabled]}>
-                {expired ? 'Expired' : outOfStock ? 'Out of stock' : busy ? 'Ordering...' : added ? 'Ordered' : 'Order'}
+              <Text style={[s.addText, addDisabled && s.addTextDisabled]}>
+                {expired ? t(STR.expired) : outOfStock ? t(STR.outOfStock) : busy ? t(STR.ordering) : added ? t(STR.ordered) : t(STR.order)}
               </Text>
             </Pressable>
           </View>
@@ -172,81 +277,3 @@ export function HomeProductCarousel({ products, onPress, onOrder }: Props) {
     </ScrollView>
   );
 }
-
-const styles = StyleSheet.create({
-  row: { paddingHorizontal: 20, paddingVertical: 4, gap: 12 },
-  card: {
-    width: 168,
-    backgroundColor: colors.ivory,
-    borderRadius: 20,
-    padding: 12,
-    shadowColor: '#000',
-    shadowOpacity: 0.05,
-    shadowRadius: 8,
-    elevation: 2,
-  },
-  thumb: {
-    height: 110,
-    borderRadius: 14,
-    backgroundColor: colors.cream,
-    alignItems: 'center',
-    justifyContent: 'center',
-    overflow: 'hidden',
-    marginBottom: 8,
-  },
-  thumbImage: { width: '100%', height: '100%' },
-  offBadge: {
-    position: 'absolute',
-    top: 8,
-    right: 8,
-    backgroundColor: colors.amber,
-    borderRadius: 999,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-  },
-  offText: { fontSize: 11, color: colors.ink, fontFamily: 'BricolageGrotesque_700Bold' },
-  name: {
-    fontSize: 14,
-    color: colors.ink,
-    fontFamily: 'BricolageGrotesque_700Bold',
-    minHeight: 36,
-  },
-  managerRow: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 2 },
-  manager: {
-    flexShrink: 1,
-    fontSize: 12,
-    color: colors.sage,
-    fontFamily: 'BricolageGrotesque_400Regular',
-  },
-  priceRow: { flexDirection: 'row', alignItems: 'baseline', marginTop: 6 },
-  price: { fontSize: 16, color: colors.forest, fontFamily: 'BricolageGrotesque_700Bold' },
-  unit: { fontSize: 12, color: colors.sage, marginLeft: 2, fontFamily: 'BricolageGrotesque_400Regular' },
-  badgeRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 6 },
-  categoryBadge: { borderRadius: 999, paddingHorizontal: 10, paddingVertical: 3 },
-  categoryBadgeText: {
-    fontSize: 11,
-    color: colors.cream,
-    fontFamily: 'BricolageGrotesque_700Bold',
-  },
-  outOfStockBadge: {
-    backgroundColor: colors.dangerTint,
-    borderRadius: 999,
-    paddingHorizontal: 10,
-    paddingVertical: 3,
-  },
-  outOfStockText: { fontSize: 11, color: colors.danger, fontFamily: 'BricolageGrotesque_700Bold' },
-  aiRow: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 2 },
-  aiTick: { color: colors.success, fontSize: 13, fontFamily: 'BricolageGrotesque_700Bold' },
-  aiLine: { flex: 1 },
-  addButton: {
-    backgroundColor: colors.forest,
-    borderRadius: 999,
-    minHeight: 38,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: 10,
-  },
-  addButtonDisabled: { backgroundColor: colors.line },
-  addText: { fontSize: 14, color: colors.cream, fontFamily: 'BricolageGrotesque_700Bold' },
-  addTextDisabled: { color: colors.sage },
-});

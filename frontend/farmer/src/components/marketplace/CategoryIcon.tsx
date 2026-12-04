@@ -4,7 +4,7 @@
 // Falls back to keywords in the product name, then a basket icon.
 import React from 'react';
 import { Ionicons } from '@expo/vector-icons';
-import { colors } from '../../theme/colors';
+import { useTheme } from '../../theme/ThemeContext';
 
 function iconFor(category: string | null | undefined, name: string | null | undefined): string {
   const hay = `${category ?? ''} ${name ?? ''}`.toLowerCase();
@@ -20,11 +20,12 @@ function iconFor(category: string | null | undefined, name: string | null | unde
   return 'basket';
 }
 
-export function CategoryIcon({ category, name, size = 28, color = colors.forest }: {
+export function CategoryIcon({ category, name, size = 28, color }: {
   category?: string | null;
   name?: string | null;
   size?: number;
   color?: string;
 }): React.JSX.Element {
-  return <Ionicons name={iconFor(category, name) as any} size={size} color={color} />;
+  const { colors: c } = useTheme();
+  return <Ionicons name={iconFor(category, name) as any} size={size} color={color ?? c.primary} />;
 }

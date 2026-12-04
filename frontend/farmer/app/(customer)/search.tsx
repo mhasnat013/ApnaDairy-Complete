@@ -2,19 +2,34 @@
 // Route: /customer/search (pushed from home header search bar).
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  View, Text, FlatList, Pressable, StyleSheet, ActivityIndicator, Keyboard,
+  View, Text, FlatList, Pressable, StyleSheet, ActivityIndicator, Keyboard, Image,
 } from 'react-native';
 import { router } from 'expo-router';
 import * as SecureStore from 'expo-secure-store';
+import { useTheme } from '../../src/theme/ThemeContext';
+import { useLanguage } from '../../src/i18n/LanguageContext';
 import { Screen } from '../../src/components/common/Screen';
 import { SearchBar } from '../../src/components/common/SearchBar';
 import { EmptyState } from '../../src/components/common/EmptyState';
 import { ErrorRetry } from '../../src/components/common/ErrorRetry';
-import { colors } from '../../src/theme/colors';
 import { listProducts } from '../../src/services/customer/marketplaceService';
 import { ShopBadge } from '../../src/components/common/ShopBadge';
+import { productImageFor } from '../../src/components/customer/productImages';
 import { clearSession } from '../../src/api/client';
 import type { Product } from '../../src/types/customerModels';
+
+const STR = {
+  search: { en: 'Search', ur: 'تلاش' },
+  subtitle: { en: 'Find milk, ghee and dairy products', ur: 'دودھ، گھی اور ڈیری مصنوعات تلاش کریں' },
+  searchPlaceholder: { en: 'Search milk, ghee, shops…', ur: 'دودھ، گھی، دکانیں تلاش کریں…' },
+  recentSearches: { en: 'Recent searches', ur: 'حالیہ تلاشیں' },
+  clear: { en: 'Clear', ur: 'صاف کریں' },
+  recentEmpty: { en: 'Your recent searches will appear here.', ur: 'آپ کی حالیہ تلاشیں یہاں نظر آئیں گی۔' },
+  noMatches: { en: 'No matches', ur: 'کوئی نتیجہ نہیں ملا' },
+  nothingFound: { en: 'Nothing found for', ur: 'کے لیے کچھ نہیں ملا' },
+  tryAnother: { en: 'Try another word.', ur: 'کوئی اور لفظ آزمائیں۔' },
+  product: { en: 'Product', ur: 'مصنوعات' },
+};
 
 const RECENT_KEY = 'ad_recent_searches';
 const MAX_RECENT = 8;
@@ -55,7 +70,41 @@ function isUnauthorized(e: unknown): boolean {
   return e instanceof Error && /failed: 401\b/.test(e.message);
 }
 
+type Palette = ReturnType<typeof useTheme>['colors'];
+const makeStyles = (c: Palette) =>
+  StyleSheet.create({
+    center: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: 60 },
+    list: { paddingHorizontal: 20, paddingBottom: 24 },
+    row: {
+      flexDirection: 'row', alignItems: 'center', backgroundColor: c.card,
+      borderRadius: 16, padding: 12, marginBottom: 10, borderWidth: 1, borderColor: c.border,
+    },
+    thumb: {
+      width: 48, height: 48, borderRadius: 12, backgroundColor: c.surfaceAlt,
+      alignItems: 'center', justifyContent: 'center', marginRight: 12, overflow: 'hidden',
+    },
+    thumbImage: { width: '100%', height: '100%' },
+    col: { flex: 1, marginRight: 8 },
+    subRow: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 2 },
+    name: { fontSize: 15, color: c.text, fontFamily: 'BricolageGrotesque_700Bold' },
+    sub: { flexShrink: 1, fontSize: 12, color: c.textMuted, fontFamily: 'BricolageGrotesque_400Regular' },
+    price: { fontSize: 14, color: c.primary, fontFamily: 'BricolageGrotesque_700Bold' },
+    recentWrap: { paddingHorizontal: 20, paddingTop: 8 },
+    recentHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 },
+    recentTitle: { fontSize: 16, color: c.text, fontFamily: 'BricolageGrotesque_700Bold' },
+    clearAll: { fontSize: 14, color: c.danger, fontFamily: 'BricolageGrotesque_400Regular' },
+    recentEmpty: { fontSize: 14, color: c.textMuted, fontFamily: 'BricolageGrotesque_400Regular' },
+    recentRow: {
+      backgroundColor: c.card, borderRadius: 12, paddingVertical: 12,
+      paddingHorizontal: 16, marginBottom: 8, borderWidth: 1, borderColor: c.border,
+    },
+    recentText: { fontSize: 15, color: c.text, fontFamily: 'BricolageGrotesque_400Regular' },
+  });
+
 export default function CustomerSearch() {
+  const { colors: c } = useTheme();
+  const { t } = useLanguage();
+  const styles = makeStyles(c);
   const [query, setQuery] = useState('');
   const [submitted, setSubmitted] = useState('');
   const [results, setResults] = useState<Product[]>([]);
@@ -130,17 +179,17 @@ export default function CustomerSearch() {
   }, []);
 
   return (
-    <Screen title="Search" subtitle="Find milk, ghee and dairy products">
-      <SearchBar value={query} onChange={onChange} onSubmit={onSubmit} autoFocus />
+    <Screen title={t(STR.search)} subtitle={t(STR.subtitle)} backgroundColor={c.background}>
+      <SearchBar value={query} onChange={onChange} onSubmit={onSubmit} autoFocus placeholder={t(STR.searchPlaceholder)} />
       {loading ? (
         <View style={styles.center}>
-          <ActivityIndicator size="large" color={colors.forest} />
+          <ActivityIndicator size="large" color={c.primary} />
         </View>
       ) : error ? (
         <ErrorRetry message={error} onRetry={() => runSearch(submitted || query)} />
       ) : submitted ? (
         results.length === 0 ? (
-          <EmptyState title="No matches" message={`Nothing found for "${submitted}". Try another word.`} />
+          <EmptyState title={t(STR.noMatches)} message={`${t(STR.nothingFound)} "${submitted}". ${t(STR.tryAnother)}`} />
         ) : (
           <FlatList
             data={results}
@@ -149,10 +198,10 @@ export default function CustomerSearch() {
             renderItem={({ item }) => (
               <Pressable onPress={() => openProduct(item)} style={styles.row}>
                 <View style={styles.thumb}>
-                  <Text style={styles.thumbText}>{(item.name ?? '?').slice(0, 1).toUpperCase()}</Text>
+                  <Image source={productImageFor(item)} style={styles.thumbImage} resizeMode="cover" />
                 </View>
                 <View style={styles.col}>
-                  <Text style={styles.name} numberOfLines={1}>{item.name ?? 'Product'}</Text>
+                  <Text style={styles.name} numberOfLines={1}>{item.name ?? t(STR.product)}</Text>
                   <View style={styles.subRow}>
                     <Text style={styles.sub} numberOfLines={1}>
                       {[item.manager?.center_name, item.category].filter(Boolean).join(' · ')}
@@ -168,15 +217,15 @@ export default function CustomerSearch() {
       ) : (
         <View style={styles.recentWrap}>
           <View style={styles.recentHeader}>
-            <Text style={styles.recentTitle}>Recent searches</Text>
+            <Text style={styles.recentTitle}>{t(STR.recentSearches)}</Text>
             {recent.length > 0 ? (
               <Pressable onPress={clearRecent}>
-                <Text style={styles.clearAll}>Clear</Text>
+                <Text style={styles.clearAll}>{t(STR.clear)}</Text>
               </Pressable>
             ) : null}
           </View>
           {recent.length === 0 ? (
-            <Text style={styles.recentEmpty}>Your recent searches will appear here.</Text>
+            <Text style={styles.recentEmpty}>{t(STR.recentEmpty)}</Text>
           ) : (
             recent.map((r) => (
               <Pressable key={r} onPress={() => { setQuery(r); runSearch(r); }} style={styles.recentRow}>
@@ -189,32 +238,3 @@ export default function CustomerSearch() {
     </Screen>
   );
 }
-
-const styles = StyleSheet.create({
-  center: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: 60 },
-  list: { paddingHorizontal: 20, paddingBottom: 24 },
-  row: {
-    flexDirection: 'row', alignItems: 'center', backgroundColor: colors.ivory,
-    borderRadius: 16, padding: 12, marginBottom: 10,
-  },
-  thumb: {
-    width: 48, height: 48, borderRadius: 12, backgroundColor: colors.cream,
-    alignItems: 'center', justifyContent: 'center', marginRight: 12,
-  },
-  thumbText: { fontSize: 20, color: colors.forest, fontFamily: 'BricolageGrotesque_700Bold' },
-  col: { flex: 1, marginRight: 8 },
-  subRow: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 2 },
-  name: { fontSize: 15, color: colors.ink, fontFamily: 'BricolageGrotesque_700Bold' },
-  sub: { flexShrink: 1, fontSize: 12, color: colors.sage, fontFamily: 'BricolageGrotesque_400Regular' },
-  price: { fontSize: 14, color: colors.forest, fontFamily: 'BricolageGrotesque_700Bold' },
-  recentWrap: { paddingHorizontal: 20, paddingTop: 8 },
-  recentHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 },
-  recentTitle: { fontSize: 16, color: colors.ink, fontFamily: 'BricolageGrotesque_700Bold' },
-  clearAll: { fontSize: 14, color: colors.danger, fontFamily: 'BricolageGrotesque_400Regular' },
-  recentEmpty: { fontSize: 14, color: colors.sage, fontFamily: 'BricolageGrotesque_400Regular' },
-  recentRow: {
-    backgroundColor: colors.ivory, borderRadius: 12, paddingVertical: 12,
-    paddingHorizontal: 16, marginBottom: 8,
-  },
-  recentText: { fontSize: 15, color: colors.ink, fontFamily: 'BricolageGrotesque_400Regular' },
-});

@@ -1,3 +1,5 @@
+// REDESIGN v2 (2026-12-04): premium restyle — theme tokens via useTheme(),
+// EN/UR strings via useLanguage(). Logic, routes, service calls unchanged.
 // Welcome — 3-step onboarding shown once after the native splash, before auth.
 // Single screen with an internal pager: dots indicator, "Skip" top-right and a
 // primary AppButton ("Next" on steps 1-2, "Get started" on step 3). Illustrations
@@ -5,9 +7,24 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Animated, View, Text, Pressable, StyleSheet, Platform } from 'react-native';
 import { useRouter } from 'expo-router';
-import { colors } from '../../src/theme/colors';
+import { useTheme } from '../../src/theme/ThemeContext';
+import { useLanguage } from '../../src/i18n/LanguageContext';
 import { AppButton } from '../../src/components/common/AppButton';
 import { IconMark } from '../../src/components/common/IconMark';
+
+// User-visible strings (English + Urdu) for this screen.
+const STR = {
+  skip: { en: 'Skip', ur: 'چھوڑیں' },
+  next: { en: 'Next', ur: 'اگلا' },
+  getStarted: { en: 'Get started', ur: 'شروع کریں' },
+  step1H: { en: 'Sell your milk daily', ur: 'اپنا دودھ روزانہ بیچیں' },
+  step1B: { en: 'Choose your area manager once, then sell your milk to them every day with one tap.', ur: 'ایک بار اپنا ایریا مینیجر منتخب کریں، پھر روزانہ ایک تھپتھپاہٹ سے اسے اپنا دودھ بیچیں۔' },
+  step2H: { en: 'AI-tested quality, fair price', ur: 'اے آئی سے جانچا گیا معیار، منصفانہ قیمت' },
+  step2B: { en: 'Your manager tests your milk with the IoT device. The AI freshness score and the AI price are shown to both of you.', ur: 'آپ کا مینیجر آپ کے دودھ کی جانچ آئی او ٹی ڈیوائس سے کرتا ہے۔ اے آئی تازگی اسکور اور اے آئی قیمت آپ دونوں کو دکھائی جاتی ہے۔' },
+  step3H: { en: 'Get paid, track everything', ur: 'ادائیگی پائیں، سب کچھ دیکھیں' },
+  step3B: { en: 'See every payment, your milk history and notifications in one simple place.', ur: 'ہر ادائیگی، اپنے دودھ کی تاریخ اور اطلاعات ایک ہی سادہ جگہ پر دیکھیں۔' },
+};
+
 
 // Lazy require follows src/api/client.ts: the SecureStore native module throws
 // on web, so it is loaded lazily and localStorage is used there instead.
@@ -15,19 +32,12 @@ declare const require: { (id: string): any } | undefined;
 
 const SEEN_KEY = 'ad_welcome_seen';
 
-const STEPS = [
-  {
-    headline: 'Sell your milk daily',
-    body: 'Choose your area manager once, then sell your milk to them every day with one tap.',
-  },
-  {
-    headline: 'AI-tested quality, fair price',
-    body: 'Your manager tests your milk with the IoT device. The AI freshness score and the AI price are shown to both of you.',
-  },
-  {
-    headline: 'Get paid, track everything',
-    body: 'See every payment, your milk history and notifications in one simple place.',
-  },
+// Step copy lives in STR (translated at render); the array is built inside
+// the component so t() is available.
+const STEP_KEYS = [
+  { headline: 'step1H', body: 'step1B' },
+  { headline: 'step2H', body: 'step2B' },
+  { headline: 'step3H', body: 'step3B' },
 ] as const;
 
 async function markWelcomeSeen(): Promise<void> {
@@ -49,10 +59,12 @@ async function markWelcomeSeen(): Promise<void> {
  *  The mark is 112 px so it fits inside the 168 px inner circle
  *  (inscribed square of a 168 px circle is ~119 px). */
 function StepOneArt() {
+  const { colors: c } = useTheme();
+  const S = makeStyles(c);
   return (
-    <View style={styles.artWrap}>
-      <View style={styles.outerCircle}>
-        <View style={styles.innerCircle}>
+    <View style={S.artWrap}>
+      <View style={S.outerCircle}>
+        <View style={S.innerCircle}>
           <IconMark size={112} />
         </View>
       </View>
@@ -62,13 +74,15 @@ function StepOneArt() {
 
 /** Step 2 illustration: square brand mark with a freshness-score badge ("95%"). */
 function StepTwoArt() {
+  const { colors: c } = useTheme();
+  const S = makeStyles(c);
   return (
-    <View style={styles.artWrap}>
-      <View style={styles.outerCircle}>
+    <View style={S.artWrap}>
+      <View style={S.outerCircle}>
         <IconMark size={140} />
       </View>
-      <View style={styles.badge}>
-        <Text style={styles.badgeText}>95%</Text>
+      <View style={S.badge}>
+        <Text style={S.badgeText}>95%</Text>
       </View>
     </View>
   );
@@ -76,10 +90,12 @@ function StepTwoArt() {
 
 /** Step 3 illustration: square brand mark over two offset rounded card rectangles. */
 function StepThreeArt() {
+  const { colors: c } = useTheme();
+  const S = makeStyles(c);
   return (
-    <View style={styles.artWrap}>
-      <View style={styles.cardBack} />
-      <View style={styles.cardFront}>
+    <View style={S.artWrap}>
+      <View style={S.cardBack} />
+      <View style={S.cardFront}>
         <IconMark size={96} />
       </View>
     </View>
@@ -87,8 +103,15 @@ function StepThreeArt() {
 }
 
 export default function Welcome() {
+  const { colors: c } = useTheme();
+  const { t } = useLanguage();
+  const S = makeStyles(c);
   const router = useRouter();
   const [index, setIndex] = useState(0);
+  const STEPS = STEP_KEYS.map((s) => ({
+    headline: t(STR[s.headline as 'step1H']),
+    body: t(STR[s.body as 'step1B']),
+  }));
   const last = index === STEPS.length - 1;
 
   // Logo entrance: the brand mark fades + grows in on every welcome step.
@@ -104,21 +127,21 @@ export default function Welcome() {
   }
 
   return (
-    <View style={styles.root}>
-      <View style={styles.topRow}>
-        <View style={styles.spacer} />
+    <View style={S.root}>
+      <View style={S.topRow}>
+        <View style={S.spacer} />
         <Pressable
           onPress={finish}
           accessibilityRole="button"
           accessibilityLabel="Skip welcome"
           hitSlop={16}
-          style={styles.skipButton}
+          style={S.skipButton}
         >
-          <Text style={styles.skipText}>Skip</Text>
+          <Text style={S.skipText}>{t(STR.skip)}</Text>
         </Pressable>
       </View>
 
-      <View style={styles.content}>
+      <View style={S.content}>
         <Animated.View
           style={{
             opacity: artAnim,
@@ -136,17 +159,17 @@ export default function Welcome() {
           {index === 1 && <StepTwoArt />}
           {index === 2 && <StepThreeArt />}
         </Animated.View>
-        <Text style={styles.headline}>{STEPS[index].headline}</Text>
-        <Text style={styles.body}>{STEPS[index].body}</Text>
+        <Text style={S.headline}>{STEPS[index].headline}</Text>
+        <Text style={S.body}>{STEPS[index].body}</Text>
 
-        <View style={styles.dots}>
+        <View style={S.dots}>
           {STEPS.map((_, i) => (
-            <View key={i} style={[styles.dot, i === index ? styles.dotActive : styles.dotIdle]} />
+            <View key={i} style={[S.dot, i === index ? S.dotActive : S.dotIdle]} />
           ))}
         </View>
       </View>
 
-      <View style={styles.cta}>
+      <View style={S.cta}>
         <AppButton
           label={last ? 'Get started' : 'Next'}
           onPress={() => (last ? finish() : setIndex(index + 1))}
@@ -156,32 +179,32 @@ export default function Welcome() {
   );
 }
 
-const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: colors.cream },
+const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.create({
+  root: { flex: 1, backgroundColor: c.background },
   topRow: { flexDirection: 'row', alignItems: 'center', paddingTop: 52, paddingHorizontal: 20 },
   spacer: { flex: 1 },
   skipButton: { paddingVertical: 12, paddingHorizontal: 16 },
-  skipText: { fontSize: 17, fontFamily: 'BricolageGrotesque_700Bold', color: colors.forest },
+  skipText: { fontSize: 17, fontFamily: 'BricolageGrotesque_700Bold', color: c.primary },
   content: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 32 },
   headline: {
     fontSize: 28,
     fontFamily: 'BricolageGrotesque_700Bold',
-    color: colors.ink,
+    color: c.text,
     textAlign: 'center',
     marginTop: 40,
   },
   body: {
     fontSize: 16,
     fontFamily: 'BricolageGrotesque_400Regular',
-    color: colors.sage,
+    color: c.textMuted,
     textAlign: 'center',
     marginTop: 12,
     lineHeight: 24,
   },
   dots: { flexDirection: 'row', alignItems: 'center', marginTop: 28 },
   dot: { height: 10, borderRadius: 5, marginHorizontal: 5 },
-  dotActive: { width: 32, backgroundColor: colors.forest },
-  dotIdle: { width: 10, backgroundColor: colors.line },
+  dotActive: { width: 32, backgroundColor: c.primary },
+  dotIdle: { width: 10, backgroundColor: c.line },
   cta: { paddingHorizontal: 24, paddingBottom: 44 },
   // Illustrations
   artWrap: { width: 232, height: 232, alignItems: 'center', justifyContent: 'center' },
@@ -189,9 +212,9 @@ const styles = StyleSheet.create({
     width: 232,
     height: 232,
     borderRadius: 116,
-    backgroundColor: colors.amberTint,
+    backgroundColor: c.amberTint,
     borderWidth: 3,
-    borderColor: colors.amber,
+    borderColor: c.accent,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -199,7 +222,7 @@ const styles = StyleSheet.create({
     width: 168,
     height: 168,
     borderRadius: 84,
-    backgroundColor: colors.ivory,
+    backgroundColor: c.surface,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -210,19 +233,19 @@ const styles = StyleSheet.create({
     width: 92,
     height: 92,
     borderRadius: 46,
-    backgroundColor: colors.ivory,
+    backgroundColor: c.surface,
     borderWidth: 3,
-    borderColor: colors.forest,
+    borderColor: c.primary,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  badgeText: { fontSize: 24, fontFamily: 'BricolageGrotesque_700Bold', color: colors.forest },
+  badgeText: { fontSize: 24, fontFamily: 'BricolageGrotesque_700Bold', color: c.primary },
   cardBack: {
     position: 'absolute',
     width: 190,
     height: 130,
     borderRadius: 18,
-    backgroundColor: colors.amber,
+    backgroundColor: c.accent,
     transform: [{ rotate: '-8deg' }],
   },
   cardFront: {
@@ -230,9 +253,9 @@ const styles = StyleSheet.create({
     width: 190,
     height: 130,
     borderRadius: 18,
-    backgroundColor: colors.ivory,
+    backgroundColor: c.surface,
     borderWidth: 2,
-    borderColor: colors.line,
+    borderColor: c.line,
     transform: [{ rotate: '6deg' }],
     alignItems: 'center',
     justifyContent: 'center',

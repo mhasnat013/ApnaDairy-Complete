@@ -1,37 +1,50 @@
-// Appearance settings: Dark Mode toggle for the Profile screens only.
-// The preference is persisted in expo-secure-store via src/theme/darkMode
-// and read back by the profile group screens on focus.
+// Appearance settings: Dark Mode toggle for the whole app.
+// The preference is persisted in expo-secure-store via ThemeContext
+// (same 'apnadairy.dark_mode' key the v1 Profile-only flag used) and
+// read back by the ThemeProvider on launch.
 import React from 'react';
 import { View, Text, StyleSheet, ScrollView, Switch } from 'react-native';
 import { Screen } from '../../../src/components/common/Screen';
 import { Card } from '../../../src/components/common/Card';
-import { colors } from '../../../src/theme/colors';
-import { darkColors, useDarkMode } from '../../../src/theme/darkMode';
+import { useTheme } from '../../../src/theme/ThemeContext';
+import { useLanguage } from '../../../src/i18n/LanguageContext';
+import { STR_COMMON } from '../../../src/i18n/common';
+
+const STR = {
+  title: { en: 'Appearance', ur: 'ظاہری شکل' },
+  subtitle: { en: 'Theme for the whole app', ur: 'پوری ایپ کے لیے تھیم' },
+  darkHint: { en: 'Dark background across the whole app', ur: 'پوری ایپ میں گہرا پس منظر' },
+  note: {
+    en: 'Dark Mode applies to the whole app. Turn it off to return to the light theme.',
+    ur: 'ڈارک موڈ پوری ایپ پر لاگو ہوتا ہے۔ ہلکی تھیم پر واپس جانے کے لیے اسے بند کر دیں۔',
+  },
+};
 
 export default function AppearanceScreen() {
-  const [dark, setDark] = useDarkMode();
+  const { colors, dark, setDark } = useTheme();
+  const { t } = useLanguage();
 
   return (
-    <Screen title="Appearance" subtitle="Profile screens" backgroundColor={dark ? darkColors.background : undefined}>
+    <Screen title={t(STR.title)} subtitle={t(STR.subtitle)}>
         <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scroll}>
-          <Card style={[styles.card, dark && { backgroundColor: darkColors.surface }]}>
+          <Card style={styles.card}>
             <View style={styles.row}>
               <View style={styles.info}>
-                <Text style={[styles.label, dark && { color: darkColors.text }]}>Dark Mode</Text>
-                <Text style={[styles.hint, dark && { color: darkColors.muted }]}>
-                  Dark background on the Profile screens
+                <Text style={[styles.label, { color: colors.text }]}>{t(STR_COMMON.darkMode)}</Text>
+                <Text style={[styles.hint, { color: colors.textMuted }]}>
+                  {t(STR.darkHint)}
                 </Text>
               </View>
               <Switch
                 value={dark}
                 onValueChange={setDark}
-                trackColor={{ false: colors.line, true: colors.success }}
-                thumbColor={colors.ivory}
+                trackColor={{ false: colors.border, true: colors.success }}
+                thumbColor={colors.surface}
               />
             </View>
           </Card>
-          <Text style={[styles.note, dark && { color: darkColors.muted }]}>
-            Dark Mode applies to the Profile screens only. The rest of the app keeps the light theme.
+          <Text style={[styles.note, { color: colors.textMuted }]}>
+            {t(STR.note)}
           </Text>
         </ScrollView>
     </Screen>
@@ -44,7 +57,7 @@ const styles = StyleSheet.create({
   card: { marginBottom: 12 },
   row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   info: { flex: 1, marginRight: 12 },
-  label: { fontSize: 16, color: colors.ink, fontFamily: 'BricolageGrotesque_700Bold' },
-  hint: { fontSize: 13, color: colors.sage, marginTop: 2 },
-  note: { fontSize: 14, color: colors.sage, lineHeight: 20, marginTop: 4, marginLeft: 4 },
+  label: { fontSize: 16, fontFamily: 'BricolageGrotesque_700Bold' },
+  hint: { fontSize: 13, marginTop: 2 },
+  note: { fontSize: 14, lineHeight: 20, marginTop: 4, marginLeft: 4 },
 });

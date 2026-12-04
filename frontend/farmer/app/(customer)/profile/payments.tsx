@@ -4,7 +4,9 @@ import { View, Text, StyleSheet, ScrollView, ActivityIndicator, Alert, Touchable
 import { router, useFocusEffect } from 'expo-router';
 import { Screen } from '../../../src/components/common/Screen';
 import { Card } from '../../../src/components/common/Card';
-import { colors } from '../../../src/theme/colors';
+import { useTheme } from '../../../src/theme/ThemeContext';
+import { useLanguage, type LangEntry } from '../../../src/i18n/LanguageContext';
+import { STR_COMMON } from '../../../src/i18n/common';
 import { friendlyErrorMessage } from '../../../src/components/common/ErrorPopup';
 import { paymentDues, paymentHistory, type Dues, type PaymentRecord } from '../../../src/services/customer/accountService';
 import { createPayment } from '../../../src/services/customer/paymentService';
@@ -12,10 +14,31 @@ import { clearSession } from '../../../src/api/client';
 import { pickImage } from '../../../src/utils/imagePicker';
 import type { UploadFile } from '../../../src/api/b2cClient';
 
+const STR: Record<string, LangEntry> = {
+  title: { en: 'Payments', ur: 'ادائیگیاں' },
+  subtitle: { en: 'Payment history and outstanding dues', ur: 'ادائیگی کی تاریخ اور واجب الادا رقم' },
+  duesTitle: { en: 'Outstanding dues', ur: 'واجب الادا رقم' },
+  unpaidOrders: { en: 'unpaid orders', ur: 'غیر ادا شدہ آرڈرز' },
+  unpaidOrder: { en: 'unpaid order', ur: 'غیر ادا شدہ آرڈر' },
+  duesHintEnd: { en: 'Please clear your dues to place new orders.', ur: 'نئے آرڈر دینے کے لیے براہ کرم اپنی واجب الادا رقم ادا کریں۔' },
+  order: { en: 'Order', ur: 'آرڈر' },
+  payDues: { en: 'Pay dues', ur: 'واجب الادا رقم ادا کریں' },
+  paying: { en: 'Paying...', ur: 'ادائیگی ہو رہی ہے…' },
+  history: { en: 'Payment history', ur: 'ادائیگی کی تاریخ' },
+  empty: { en: 'No payments yet.', ur: 'ابھی کوئی ادائیگی نہیں ہے۔' },
+  payTitle: { en: 'Pay dues', ur: 'واجب الادا رقم ادا کریں' },
+  cashOnDelivery: { en: 'Cash on Delivery', ur: 'کیش آن ڈیلیوری' },
+  bankTransfer: { en: 'Bank Transfer', ur: 'بینک ٹرانسفر' },
+  paymentRecorded: { en: 'Payment recorded', ur: 'ادائیگی درج ہو گئی' },
+  paymentRecordedBody: { en: 'Your payment has been recorded and is awaiting verification.', ur: 'آپ کی ادائیگی درج کر لی گئی ہے اور تصدیق کا انتظار ہے۔' },
+  paymentFailed: { en: 'Payment failed', ur: 'ادائیگی ناکام ہو گئی' },
+  photoTooLarge: { en: 'The photo is too large. Please choose a smaller photo and try again.', ur: 'تصویر بہت بڑی ہے۔ براہ کرم چھوٹی تصویر منتخب کریں اور دوبارہ کوشش کریں۔' },
+  uploadTimeout: { en: 'The upload timed out. Please try again.', ur: 'اپ لوڈ کا وقت ختم ہو گیا۔ براہ کرم دوبارہ کوشش کریں۔' },
+};
+
 function fmt(n: number): string {
   return `Rs ${n.toLocaleString('en-PK', { maximumFractionDigits: 2 })}`;
 }
-
 
 // 401 after the client's silent token-refresh retry means the session is
 // dead: clear it and send the user back to login instead of rendering
@@ -27,18 +50,21 @@ function isUnauthorized(e: unknown): boolean {
 // Map upload failures to specific guidance: the client already compresses
 // images to 500 KB, so a 413 means compression could not shrink the file
 // enough; a timeout is a retry case, not a generic network failure.
-function uploadErrorMessage(e: unknown): string {
+function uploadErrorMessage(e: unknown, t: (entry: LangEntry) => string): string {
   const msg = e instanceof Error ? e.message : '';
-  if (/failed: 413\b/.test(msg)) return 'The photo is too large. Please choose a smaller photo and try again.';
-  if (/Request timeout/.test(msg)) return 'The upload timed out. Please try again.';
-  return friendlyErrorMessage(e, 'Upload failed.');
+  if (/failed: 413\b/.test(msg)) return t(STR.photoTooLarge);
+  if (/Request timeout/.test(msg)) return t(STR.uploadTimeout);
+  return friendlyErrorMessage(e, t(STR.paymentFailed));
 }
 
 export default function PaymentsScreen() {
+  const { colors: c } = useTheme();
+  const { t } = useLanguage();
   const [dues, setDues] = useState<Dues | null>(null);
   const [history, setHistory] = useState<PaymentRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [payingId, setPayingId] = useState<string | null>(null);
+  const styles = makeStyles(c);
 
   const load = useCallback(async () => {
     try {
@@ -46,11 +72,11 @@ export default function PaymentsScreen() {
       setDues(d);
       setHistory(h ?? []);
     } catch (e) {
-      if (isUnauthorized(e)) { void clearSession(); router.replace('/(auth)/login'); } else { Alert.alert('Error', friendlyErrorMessage(e)); }
+      if (isUnauthorized(e)) { void clearSession(); router.replace('/(auth)/login'); } else { Alert.alert(t(STR_COMMON.error), friendlyErrorMessage(e)); }
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [t]);
 
   useFocusEffect(useCallback(() => { load(); }, [load]));
 
@@ -58,14 +84,14 @@ export default function PaymentsScreen() {
     setPayingId(orderId);
     try {
       await createPayment(orderId, method, receipt);
-      Alert.alert('Payment recorded', 'Your payment has been recorded and is awaiting verification.');
+      Alert.alert(t(STR.paymentRecorded), t(STR.paymentRecordedBody));
       await load();
     } catch (e) {
-      if (isUnauthorized(e)) { void clearSession(); router.replace('/(auth)/login'); } else { Alert.alert('Payment failed', uploadErrorMessage(e)); }
+      if (isUnauthorized(e)) { void clearSession(); router.replace('/(auth)/login'); } else { Alert.alert(t(STR.paymentFailed), uploadErrorMessage(e, t)); }
     } finally {
       setPayingId(null);
     }
-  }, [load]);
+  }, [load, t]);
 
   const payWithReceipt = useCallback(async (orderId: string) => {
     const file = await pickImage();
@@ -75,34 +101,34 @@ export default function PaymentsScreen() {
 
   const onPayPress = useCallback((orderId: string, amount: number) => {
     Alert.alert(
-      'Pay dues',
-      `Pay ${fmt(amount)} for this order?`,
+      t(STR.payTitle),
+      `${t(STR.payTitle)} ${fmt(amount)}?`,
       [
-        { text: 'Cash on Delivery', onPress: () => { void payOrder(orderId, 'cod'); } },
-        { text: 'Bank Transfer', onPress: () => { void payWithReceipt(orderId); } },
-        { text: 'Cancel', style: 'cancel' },
+        { text: t(STR.cashOnDelivery), onPress: () => { void payOrder(orderId, 'cod'); } },
+        { text: t(STR.bankTransfer), onPress: () => { void payWithReceipt(orderId); } },
+        { text: t(STR_COMMON.cancel), style: 'cancel' },
       ],
     );
-  }, [payOrder, payWithReceipt]);
+  }, [payOrder, payWithReceipt, t]);
 
   return (
-    <Screen title="Payments" subtitle="Payment history and outstanding dues">
+    <Screen title={t(STR.title)} subtitle={t(STR.subtitle)} backgroundColor={c.background}>
       {loading ? (
-        <View style={styles.center}><ActivityIndicator size="large" color={colors.forest} /></View>
+        <View style={styles.center}><ActivityIndicator size="large" color={c.primary} /></View>
       ) : (
         <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scroll}>
           {dues && (dues.total_dues ?? 0) > 0 && (
-            <Card style={[styles.card, styles.duesCard]}>
-              <Text style={styles.duesTitle}>Outstanding dues</Text>
+            <Card style={[styles.card, { backgroundColor: c.surface }, styles.duesCard]}>
+              <Text style={styles.duesTitle}>{t(STR.duesTitle)}</Text>
               <Text style={styles.duesAmount}>{fmt(dues.total_dues ?? 0)}</Text>
               <Text style={styles.duesHint}>
-                {(dues.unpaid_orders ?? []).length} unpaid order{(dues.unpaid_orders ?? []).length === 1 ? '' : 's'}.
-                Please clear your dues to place new orders.
+                {(dues.unpaid_orders ?? []).length} {(dues.unpaid_orders ?? []).length === 1 ? t(STR.unpaidOrder) : t(STR.unpaidOrders)}.
+                {' '}{t(STR.duesHintEnd)}
               </Text>
               {(dues.unpaid_orders ?? []).map((o) => (
                 <View key={o.order_id} style={styles.orderRow}>
                   <View style={styles.orderInfo}>
-                    <Text style={styles.orderText}>Order {String(o.order_id ?? '').slice(0, 8)}</Text>
+                    <Text style={styles.orderText}>{t(STR.order)} {String(o.order_id ?? '').slice(0, 8)}</Text>
                     <Text style={styles.orderDetail}>{fmt(o.total_amount ?? 0)} • {o.status}</Text>
                   </View>
                   <TouchableOpacity
@@ -110,30 +136,30 @@ export default function PaymentsScreen() {
                     onPress={() => onPayPress(o.order_id, o.total_amount)}
                     disabled={payingId === o.order_id}
                   >
-                    <Text style={styles.payBtnText}>{payingId === o.order_id ? 'Paying...' : 'Pay dues'}</Text>
+                    <Text style={styles.payBtnText}>{payingId === o.order_id ? t(STR.paying) : t(STR.payDues)}</Text>
                   </TouchableOpacity>
                 </View>
               ))}
             </Card>
           )}
 
-          <Text style={styles.section}>Payment history</Text>
+          <Text style={styles.section}>{t(STR.history)}</Text>
           {history.map((p) => (
-            <Card key={p.id} style={styles.card}>
+            <Card key={p.id} style={[styles.card, { backgroundColor: c.surface }]}>
               <View style={styles.row}>
                 <View style={styles.info}>
                   <Text style={styles.amount}>{fmt(p.amount ?? 0)}</Text>
-                  <Text style={styles.detail}>{(p.method ?? '').replace('_', ' ').toUpperCase()} • Order {String(p.order_id ?? '').slice(0, 8)}</Text>
+                  <Text style={styles.detail}>{(p.method ?? '').replace('_', ' ').toUpperCase()} • {t(STR.order)} {String(p.order_id ?? '').slice(0, 8)}</Text>
                   <Text style={styles.detail}>{p.created_at ? new Date(p.created_at).toLocaleDateString('en-PK') : ''}</Text>
                 </View>
-                <Text style={[styles.status, { color: p.status === 'paid' || p.status === 'verified' ? colors.success : colors.amber }]}>
+                <Text style={[styles.status, { color: p.status === 'paid' || p.status === 'verified' ? c.success : c.accent }]}>
                   {p.status}
                 </Text>
               </View>
             </Card>
           ))}
           {history.length === 0 && (
-            <Text style={styles.empty}>No payments yet.</Text>
+            <Text style={styles.empty}>{t(STR.empty)}</Text>
           )}
         </ScrollView>
       )}
@@ -141,26 +167,28 @@ export default function PaymentsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  scroll: { paddingBottom: 32 },
-  card: { marginBottom: 12 },
-  duesCard: { borderWidth: 2, borderColor: colors.amber },
-  duesTitle: { fontSize: 15, fontWeight: '600', color: colors.ink },
-  duesAmount: { fontSize: 32, color: colors.danger, fontFamily: 'BricolageGrotesque_700Bold', marginTop: 4 },
-  duesHint: { fontSize: 14, color: colors.sage, marginTop: 8 },
-  orderRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 12, paddingTop: 12, borderTopWidth: 1, borderTopColor: colors.line },
-  orderInfo: { flex: 1, marginRight: 12 },
-  orderText: { fontSize: 15, fontWeight: '600', color: colors.ink },
-  orderDetail: { fontSize: 13, color: colors.sage, marginTop: 2 },
-  payBtn: { backgroundColor: colors.forest, borderRadius: 999, paddingHorizontal: 18, paddingVertical: 10, minHeight: 44, justifyContent: 'center' },
-  payBtnDisabled: { opacity: 0.6 },
-  payBtnText: { fontSize: 14, fontWeight: '700', color: colors.cream },
-  section: { fontSize: 18, color: colors.ink, fontFamily: 'BricolageGrotesque_700Bold', marginTop: 8, marginBottom: 12 },
-  row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  info: { flex: 1 },
-  amount: { fontSize: 18, color: colors.ink, fontFamily: 'BricolageGrotesque_700Bold' },
-  detail: { fontSize: 13, color: colors.sage, marginTop: 2 },
-  status: { fontSize: 14, fontWeight: '700', textTransform: 'capitalize' },
-  empty: { textAlign: 'center', color: colors.sage, marginVertical: 24, fontSize: 15 },
-});
+function makeStyles(c: ReturnType<typeof useTheme>['colors']) {
+  return StyleSheet.create({
+    center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+    scroll: { paddingBottom: 32 },
+    card: { marginBottom: 12 },
+    duesCard: { borderWidth: 2, borderColor: c.accent },
+    duesTitle: { fontSize: 15, fontWeight: '600', color: c.text },
+    duesAmount: { fontSize: 32, color: c.danger, fontFamily: 'BricolageGrotesque_700Bold', marginTop: 4 },
+    duesHint: { fontSize: 14, color: c.textMuted, marginTop: 8 },
+    orderRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 12, paddingTop: 12, borderTopWidth: 1, borderTopColor: c.border },
+    orderInfo: { flex: 1, marginRight: 12 },
+    orderText: { fontSize: 15, fontWeight: '600', color: c.text },
+    orderDetail: { fontSize: 13, color: c.textMuted, marginTop: 2 },
+    payBtn: { backgroundColor: c.primary, borderRadius: 999, paddingHorizontal: 18, paddingVertical: 10, minHeight: 44, justifyContent: 'center' },
+    payBtnDisabled: { opacity: 0.6 },
+    payBtnText: { fontSize: 14, fontWeight: '700', color: c.surface },
+    section: { fontSize: 18, color: c.text, fontFamily: 'BricolageGrotesque_700Bold', marginTop: 8, marginBottom: 12 },
+    row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+    info: { flex: 1 },
+    amount: { fontSize: 18, color: c.text, fontFamily: 'BricolageGrotesque_700Bold' },
+    detail: { fontSize: 13, color: c.textMuted, marginTop: 2 },
+    status: { fontSize: 14, fontWeight: '700', textTransform: 'capitalize' },
+    empty: { textAlign: 'center', color: c.textMuted, marginVertical: 24, fontSize: 15 },
+  });
+}

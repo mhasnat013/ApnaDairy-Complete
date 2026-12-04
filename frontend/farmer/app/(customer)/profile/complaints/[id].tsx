@@ -5,13 +5,26 @@ import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { Screen } from '../../../../src/components/common/Screen';
 import { Card } from '../../../../src/components/common/Card';
 import { AppButton } from '../../../../src/components/common/AppButton';
-import { colors } from '../../../../src/theme/colors';
+import { useTheme } from '../../../../src/theme/ThemeContext';
+import { useLanguage, type LangEntry } from '../../../../src/i18n/LanguageContext';
+import { STR_COMMON } from '../../../../src/i18n/common';
 import { friendlyErrorMessage } from '../../../../src/components/common/ErrorPopup';
 import {
   getComplaint, postComplaintMessage, type Complaint,
 } from '../../../../src/services/customer/accountService';
 import { clearSession } from '../../../../src/api/client';
 
+const STR: Record<string, LangEntry> = {
+  title: { en: 'Complaint', ur: 'شکایت' },
+  notFound: { en: 'Complaint not found.', ur: 'شکایت نہیں ملی۔' },
+  messages: { en: 'Messages', ur: 'پیغامات' },
+  noMessages: { en: 'No messages yet.', ur: 'ابھی کوئی پیغام نہیں ہے۔' },
+  you: { en: 'You', ur: 'آپ' },
+  support: { en: 'Support', ur: 'مدد' },
+  followUpPh: { en: 'Write a follow-up message...', ur: 'اگلا پیغام لکھیں…' },
+  send: { en: 'Send', ur: 'بھیجیں' },
+  order: { en: 'Order', ur: 'آرڈر' },
+};
 
 // 401 after the client's silent token-refresh retry means the session is
 // dead: clear it and send the user back to login instead of rendering
@@ -31,10 +44,13 @@ function messageSender(m: RawComplaintMessage): string {
 export default function ComplaintDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
+  const { colors: c } = useTheme();
+  const { t } = useLanguage();
   const [complaint, setComplaint] = useState<Complaint | null>(null);
   const [loading, setLoading] = useState(true);
   const [message, setMessage] = useState('');
   const [sending, setSending] = useState(false);
+  const styles = makeStyles(c);
 
   const load = useCallback(async () => {
     // Missing id used to return before setLoading(false), leaving the
@@ -46,11 +62,11 @@ export default function ComplaintDetailScreen() {
     try {
       setComplaint(await getComplaint(id));
     } catch (e) {
-      if (isUnauthorized(e)) { void clearSession(); router.replace('/(auth)/login'); } else { Alert.alert('Error', friendlyErrorMessage(e)); }
+      if (isUnauthorized(e)) { void clearSession(); router.replace('/(auth)/login'); } else { Alert.alert(t(STR_COMMON.error), friendlyErrorMessage(e)); }
     } finally {
       setLoading(false);
     }
-  }, [id, router]);
+  }, [id, router, t]);
 
   useFocusEffect(useCallback(() => { load(); }, [load]));
 
@@ -59,58 +75,58 @@ export default function ComplaintDetailScreen() {
     setSending(true);
     try {
       const msgs = await postComplaintMessage(id, message.trim());
-      setComplaint((c) => (c ? { ...c, messages: msgs } : c));
+      setComplaint((cmp) => (cmp ? { ...cmp, messages: msgs } : cmp));
       setMessage('');
     } catch (e) {
-      if (isUnauthorized(e)) { void clearSession(); router.replace('/(auth)/login'); } else { Alert.alert('Error', friendlyErrorMessage(e)); }
+      if (isUnauthorized(e)) { void clearSession(); router.replace('/(auth)/login'); } else { Alert.alert(t(STR_COMMON.error), friendlyErrorMessage(e)); }
     } finally {
       setSending(false);
     }
   };
 
   return (
-    <Screen title="Complaint" subtitle={complaint?.subject || ''}>
+    <Screen title={t(STR.title)} subtitle={complaint?.subject || ''} backgroundColor={c.background}>
       {loading ? (
-        <View style={styles.center}><ActivityIndicator size="large" color={colors.forest} /></View>
+        <View style={styles.center}><ActivityIndicator size="large" color={c.primary} /></View>
       ) : !complaint ? (
-        <View style={styles.center}><Text style={styles.empty}>Complaint not found.</Text></View>
+        <View style={styles.center}><Text style={styles.empty}>{t(STR.notFound)}</Text></View>
       ) : (
         <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
           <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scroll}>
-            <Card style={styles.card}>
+            <Card style={[styles.card, { backgroundColor: c.surface }]}>
               <Text style={styles.subject}>{complaint.subject}</Text>
               <Text style={styles.meta}>
                 {complaint.category} • {(complaint.status ?? '').replace('_', ' ')}
-                {complaint.order_id ? ` • Order ${complaint.order_id.slice(0, 8)}` : ''}
+                {complaint.order_id ? ` • ${t(STR.order)} ${complaint.order_id.slice(0, 8)}` : ''}
               </Text>
               <Text style={styles.desc}>{complaint.description}</Text>
             </Card>
 
-            <Text style={styles.section}>Messages</Text>
+            <Text style={styles.section}>{t(STR.messages)}</Text>
             {(complaint.messages ?? []).map((m, i) => {
               const raw = m as unknown as RawComplaintMessage;
               const mine = messageSender(raw) === 'customer';
               return (
                 <View key={i} style={[styles.bubble, mine ? styles.mine : styles.theirs]}>
-                  <Text style={styles.bubbleSender}>{mine ? 'You' : 'Support'}</Text>
+                  <Text style={styles.bubbleSender}>{mine ? t(STR.you) : t(STR.support)}</Text>
                   <Text style={[styles.bubbleText, mine ? styles.mineText : styles.theirsText]}>{raw.text}</Text>
                 </View>
               );
             })}
             {(complaint.messages ?? []).length === 0 && (
-              <Text style={styles.empty}>No messages yet.</Text>
+              <Text style={styles.empty}>{t(STR.noMessages)}</Text>
             )}
           </ScrollView>
           <View style={styles.composer}>
             <TextInput
               style={styles.input}
-              placeholder="Write a follow-up message..."
-              placeholderTextColor={colors.sage}
+              placeholder={t(STR.followUpPh)}
+              placeholderTextColor={c.textMuted}
               value={message}
               onChangeText={setMessage}
               multiline
             />
-            <AppButton label="Send" onPress={send} loading={sending} disabled={!message.trim()} />
+            <AppButton label={t(STR.send)} onPress={send} loading={sending} disabled={!message.trim()} />
           </View>
         </KeyboardAvoidingView>
       )}
@@ -118,26 +134,28 @@ export default function ComplaintDetailScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  flex: { flex: 1 },
-  center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  scroll: { paddingBottom: 16 },
-  card: { marginBottom: 12 },
-  subject: { fontSize: 18, color: colors.ink, fontFamily: 'BricolageGrotesque_700Bold' },
-  meta: { fontSize: 13, color: colors.sage, marginTop: 4, textTransform: 'capitalize' },
-  desc: { fontSize: 15, color: colors.ink, marginTop: 10, lineHeight: 22 },
-  section: { fontSize: 18, color: colors.ink, fontFamily: 'BricolageGrotesque_700Bold', marginTop: 8, marginBottom: 12 },
-  bubble: { borderRadius: 16, padding: 12, marginBottom: 8, maxWidth: '85%' },
-  mine: { backgroundColor: colors.forest, alignSelf: 'flex-end' },
-  theirs: { backgroundColor: colors.ivory, alignSelf: 'flex-start', borderWidth: 1, borderColor: colors.line },
-  bubbleSender: { fontSize: 12, fontWeight: '700', color: colors.amber, marginBottom: 4 },
-  bubbleText: { fontSize: 15 },
-  mineText: { color: colors.ivory },
-  theirsText: { color: colors.ink },
-  empty: { textAlign: 'center', color: colors.sage, marginVertical: 16, fontSize: 15 },
-  composer: { paddingVertical: 8 },
-  input: {
-    backgroundColor: colors.ivory, borderRadius: 12, padding: 14, marginBottom: 10,
-    fontSize: 16, color: colors.ink, borderWidth: 1, borderColor: colors.line, minHeight: 48,
-  },
-});
+function makeStyles(c: ReturnType<typeof useTheme>['colors']) {
+  return StyleSheet.create({
+    flex: { flex: 1 },
+    center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+    scroll: { paddingBottom: 16 },
+    card: { marginBottom: 12 },
+    subject: { fontSize: 18, color: c.text, fontFamily: 'BricolageGrotesque_700Bold' },
+    meta: { fontSize: 13, color: c.textMuted, marginTop: 4, textTransform: 'capitalize' },
+    desc: { fontSize: 15, color: c.text, marginTop: 10, lineHeight: 22 },
+    section: { fontSize: 18, color: c.text, fontFamily: 'BricolageGrotesque_700Bold', marginTop: 8, marginBottom: 12 },
+    bubble: { borderRadius: 16, padding: 12, marginBottom: 8, maxWidth: '85%' },
+    mine: { backgroundColor: c.primary, alignSelf: 'flex-end' },
+    theirs: { backgroundColor: c.surface, alignSelf: 'flex-start', borderWidth: 1, borderColor: c.border },
+    bubbleSender: { fontSize: 12, fontWeight: '700', color: c.accent, marginBottom: 4 },
+    bubbleText: { fontSize: 15 },
+    mineText: { color: c.surface },
+    theirsText: { color: c.text },
+    empty: { textAlign: 'center', color: c.textMuted, marginVertical: 16, fontSize: 15 },
+    composer: { paddingVertical: 8 },
+    input: {
+      backgroundColor: c.surface, borderRadius: 12, padding: 14, marginBottom: 10,
+      fontSize: 16, color: c.text, borderWidth: 1, borderColor: c.border, minHeight: 48,
+    },
+  });
+}

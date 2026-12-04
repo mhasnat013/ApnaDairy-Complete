@@ -1,3 +1,5 @@
+// REDESIGN v2 (2026-12-04): premium restyle — theme tokens via useTheme(),
+// EN/UR strings via useLanguage(). Logic, routes, service calls unchanged.
 // Signup screen for the ApnaDairy unified app (v2).
 // Same role-first pattern as login. Role hint card changes with selection.
 // Farmer success -> onboarding (detail entry), or the verify screen when
@@ -19,7 +21,8 @@ import { Screen } from '../../../src/components/common/Screen';
 import { AppButton } from '../../../src/components/common/AppButton';
 import { Card } from '../../../src/components/common/Card';
 import { Logo } from '../../../src/components/common/Logo';
-import { colors } from '../../../src/theme/colors';
+import { useTheme } from '../../../src/theme/ThemeContext';
+import { useLanguage } from '../../../src/i18n/LanguageContext';
 import { ErrorPopup } from '../../../src/components/common/ErrorPopup';
 import { signupWithSupabase, Role } from '../../../src/services/authService';
 import { signupCustomer } from '../../../src/services/customerAuthService';
@@ -27,20 +30,45 @@ import { signInWithGoogle as signInWithGoogleFarmer } from '../../../src/api/goo
 import { signInWithGoogle as signInWithGoogleCustomer } from '../../../src/services/customer/authService';
 import { getSession, isEmailNotConfirmedText } from '../../../src/api/client';
 
+// User-visible strings (English + Urdu) for this screen.
+const STR = {
+  signup: { en: 'Signup', ur: 'سائن اپ' },
+  subtitle: { en: 'Create a new account', ur: 'نیا اکاؤنٹ بنائیں' },
+  whoAreYou: { en: 'Who are you?', ur: 'آپ کون ہیں؟' },
+  fullName: { en: 'Full name', ur: 'پورا نام' },
+  email: { en: 'Email', ur: 'ای میل' },
+  mobile: { en: 'Mobile number', ur: 'موبائل نمبر' },
+  password: { en: 'Password (min 8 characters)', ur: 'پاس ورڈ (کم از کم 8 حروف)' },
+  confirmPw: { en: 'Confirm password', ur: 'پاس ورڈ کی تصدیق کریں' },
+  terms: { en: 'I agree to the terms and conditions.', ur: 'میں شرائط و ضوابط سے متفق ہوں۔' },
+  createAccount: { en: 'Create account', ur: 'اکاؤنٹ بنائیں' },
+  google: { en: 'Continue with Google', ur: 'گوگل سے جاری رکھیں' },
+  haveAccount: { en: 'Already have an account? Log in', ur: 'پہلے سے اکاؤنٹ ہے؟ لاگ ان کریں' },
+  farmer: { en: 'Farmer', ur: 'کسان' },
+  customer: { en: 'Customer', ur: 'گاہک' },
+  farmerHint: { en: 'Farmer: sell your milk to area managers at fair prices.', ur: 'کسان: اپنا دودھ ایریا مینیجرز کو منصفانہ قیمت پر بیچیں۔' },
+  customerHint: { en: 'Customer: buy pure milk from verified area managers.', ur: 'گاہک: تصدیق شدہ ایریا مینیجرز سے خالص دودھ خریدیں۔' },
+  brandTag: { en: 'Pure milk, sold fairly', ur: 'خالص دودھ، منصفانہ قیمت' },
+};
+
+
 /** Two-option segmented control: Farmer | Customer. Nothing pre-selected.
  *  The selected option uses the landing-page yellow (amber token). */
 function RoleSelector({ role, onSelect }: { role: Role | null; onSelect: (r: Role) => void }) {
+  const { colors: c } = useTheme();
+  const { t } = useLanguage();
+  const S = makeStyles(c);
   const options: Role[] = ['farmer', 'customer'];
   return (
-    <View style={styles.segment}>
+    <View style={S.segment}>
       {options.map((o) => (
         <Pressable
           key={o}
           onPress={() => onSelect(o)}
-          style={[styles.segmentBtn, role === o && styles.segmentActive]}
+          style={[S.segmentBtn, role === o && S.segmentActive]}
         >
-          <Text style={[styles.segmentText, role === o && styles.segmentTextActive]}>
-            {o === 'farmer' ? 'Farmer' : 'Customer'}
+          <Text style={[S.segmentText, role === o && S.segmentTextActive]}>
+            {o === 'farmer' ? t(STR.farmer) : t(STR.customer)}
           </Text>
         </Pressable>
       ))}
@@ -55,6 +83,9 @@ function digitsOnly(v: string): string {
 
 /** Signup: role -> details -> onboarding. Google -> Continue-as. */
 export default function SignupScreen() {
+  const { colors: c } = useTheme();
+  const { t } = useLanguage();
+  const S = makeStyles(c);
   const router = useRouter();
   const params = useLocalSearchParams<{ role?: string }>();
   const initialRole: Role | null =
@@ -174,73 +205,71 @@ export default function SignupScreen() {
   };
 
   return (
-    <Screen title="Signup" subtitle="Create a new account">
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.flex}>
+    <Screen title={t(STR.signup)} subtitle={t(STR.subtitle)}>
+      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={S.flex}>
         <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
-          <View style={styles.brand}>
+          <View style={S.brand}>
             <Logo size={96} />
-            <Text style={styles.brandName}>ApnaDairy</Text>
-            <Text style={styles.brandTag}>Pure milk, sold fairly</Text>
+            <Text style={S.brandName}>ApnaDairy</Text>
+            <Text style={S.brandTag}>{t(STR.brandTag)}</Text>
           </View>
 
-          <Text style={styles.label}>Who are you?</Text>
+          <Text style={S.label}>{t(STR.whoAreYou)}</Text>
           <RoleSelector role={role} onSelect={(r) => { setRole(r); setError(null); }} />
 
           {role ? (
-            <Card style={styles.hint}>
-              <Text style={styles.hintText}>
-                {role === 'farmer'
-                  ? 'Farmer: sell your milk to area managers at fair prices.'
-                  : 'Customer: buy pure milk from verified area managers.'}
+            <Card style={S.hint}>
+              <Text style={S.hintText}>
+                {role === 'farmer' ? t(STR.farmerHint) : t(STR.customerHint)}
               </Text>
             </Card>
           ) : null}
 
-          <Text style={styles.label}>Full name</Text>
-          <TextInput style={styles.input} value={name} onChangeText={setName} placeholder="Muhammad Ramzan" placeholderTextColor={colors.sage} />
+          <Text style={S.label}>{t(STR.fullName)}</Text>
+          <TextInput style={S.input} value={name} onChangeText={setName} placeholder="Muhammad Ramzan" placeholderTextColor={c.textMuted} />
 
-          <Text style={styles.label}>Email</Text>
+          <Text style={S.label}>{t(STR.email)}</Text>
           <TextInput
-            style={styles.input} value={email} onChangeText={setEmail} placeholder="you@email.com"
-            placeholderTextColor={colors.sage} keyboardType="email-address" autoCapitalize="none"
+            style={S.input} value={email} onChangeText={setEmail} placeholder="you@email.com"
+            placeholderTextColor={c.textMuted} keyboardType="email-address" autoCapitalize="none"
           />
 
-          <Text style={styles.label}>Mobile number</Text>
+          <Text style={S.label}>{t(STR.mobile)}</Text>
           <TextInput
-            style={styles.input} value={phone} onChangeText={setPhone} placeholder="03xx-xxxxxxx"
-            placeholderTextColor={colors.sage} keyboardType="phone-pad" maxLength={12}
+            style={S.input} value={phone} onChangeText={setPhone} placeholder="03xx-xxxxxxx"
+            placeholderTextColor={c.textMuted} keyboardType="phone-pad" maxLength={12}
           />
 
-          <Text style={styles.label}>Password (min 8 characters)</Text>
+          <Text style={S.label}>{t(STR.password)}</Text>
           <TextInput
-            style={styles.input} value={password} onChangeText={setPassword} placeholder="Password"
-            placeholderTextColor={colors.sage} secureTextEntry
+            style={S.input} value={password} onChangeText={setPassword} placeholder="Password"
+            placeholderTextColor={c.textMuted} secureTextEntry
           />
 
-          <Text style={styles.label}>Confirm password</Text>
+          <Text style={S.label}>{t(STR.confirmPw)}</Text>
           <TextInput
-            style={styles.input} value={confirm} onChangeText={setConfirm} placeholder="Confirm password"
-            placeholderTextColor={colors.sage} secureTextEntry
+            style={S.input} value={confirm} onChangeText={setConfirm} placeholder={t(STR.confirmPw)}
+            placeholderTextColor={c.textMuted} secureTextEntry
           />
 
-          <Pressable onPress={() => setTerms((t) => !t)} style={styles.termsRow}>
-            <View style={[styles.checkbox, terms && styles.checkboxOn]}>
-              {terms ? <Text style={styles.check}>✓</Text> : null}
+          <Pressable onPress={() => setTerms((t) => !t)} style={S.termsRow}>
+            <View style={[S.checkbox, terms && S.checkboxOn]}>
+              {terms ? <Text style={S.check}>✓</Text> : null}
             </View>
-            <Text style={styles.termsText}>I agree to the terms and conditions.</Text>
+            <Text style={S.termsText}>{t(STR.terms)}</Text>
           </Pressable>
 
           <ErrorPopup visible={!!error} message={error} onClose={() => setError(null)} />
 
-          <View style={styles.gap}>
-            <AppButton label="Create account" onPress={handleSignup} loading={loading} />
+          <View style={S.gap}>
+            <AppButton label={t(STR.createAccount)} onPress={handleSignup} loading={loading} />
           </View>
-          <View style={styles.gap}>
-            <AppButton label="Continue with Google" variant="outline" onPress={handleGoogle} loading={googleLoading} />
+          <View style={S.gap}>
+            <AppButton label={t(STR.google)} variant="outline" onPress={handleGoogle} loading={googleLoading} />
           </View>
 
-          <Pressable onPress={() => router.push('/(auth)/login')} style={styles.linkRow}>
-            <Text style={styles.link}>Already have an account? Log in</Text>
+          <Pressable onPress={() => router.push('/(auth)/login')} style={S.linkRow}>
+            <Text style={S.link}>{t(STR.haveAccount)}</Text>
           </Pressable>
         </ScrollView>
       </KeyboardAvoidingView>
@@ -248,33 +277,33 @@ export default function SignupScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.create({
   flex: { flex: 1 },
-  label: { fontSize: 15, fontWeight: '700', color: colors.ink, marginTop: 16, marginBottom: 8 },
-  segment: { flexDirection: 'row', backgroundColor: colors.ivory, borderRadius: 999, padding: 4, borderWidth: 1, borderColor: colors.line },
+  label: { fontSize: 15, fontWeight: '700', color: c.text, marginTop: 16, marginBottom: 8 },
+  segment: { flexDirection: 'row', backgroundColor: c.surface, borderRadius: 999, padding: 4, borderWidth: 1, borderColor: c.line },
   segmentBtn: { flex: 1, height: 48, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
-  segmentActive: { backgroundColor: colors.amber },
-  segmentText: { fontSize: 16, fontWeight: '700', color: colors.sage },
-  segmentTextActive: { color: colors.ink },
-  hint: { marginTop: 12, borderLeftWidth: 4, borderLeftColor: colors.amber },
-  hintText: { fontSize: 14, color: colors.ink, lineHeight: 20 },
+  segmentActive: { backgroundColor: c.accent },
+  segmentText: { fontSize: 16, fontWeight: '700', color: c.textMuted },
+  segmentTextActive: { color: c.text },
+  hint: { marginTop: 12, borderLeftWidth: 4, borderLeftColor: c.accent },
+  hintText: { fontSize: 14, color: c.text, lineHeight: 20 },
   input: {
-    height: 52, backgroundColor: colors.ivory, borderRadius: 14, paddingHorizontal: 16,
-    fontSize: 16, color: colors.ink, borderWidth: 1, borderColor: colors.line,
+    height: 56, backgroundColor: c.surface, borderRadius: 16, paddingHorizontal: 16,
+    fontSize: 16, color: c.text, borderWidth: 1, borderColor: c.line,
   },
   termsRow: { flexDirection: 'row', alignItems: 'center', marginTop: 16 },
   checkbox: {
-    width: 26, height: 26, borderRadius: 8, borderWidth: 2, borderColor: colors.forest,
+    width: 26, height: 26, borderRadius: 8, borderWidth: 2, borderColor: c.primary,
     alignItems: 'center', justifyContent: 'center', marginRight: 10,
   },
-  checkboxOn: { backgroundColor: colors.forest },
-  check: { color: colors.ivory, fontWeight: '700' },
-  termsText: { fontSize: 14, color: colors.ink, flex: 1 },
-  error: { color: colors.danger, fontSize: 14, marginTop: 12, fontWeight: '600' },
+  checkboxOn: { backgroundColor: c.primary },
+  check: { color: c.surface, fontWeight: '700' },
+  termsText: { fontSize: 14, color: c.text, flex: 1 },
+  error: { color: c.danger, fontSize: 14, marginTop: 12, fontWeight: '600' },
   gap: { marginTop: 12 },
   brand: { alignItems: 'center', marginTop: 8, marginBottom: 8 },
-  brandName: { fontSize: 30, fontFamily: 'BricolageGrotesque_700Bold', color: colors.forest, marginTop: 10 },
-  brandTag: { fontSize: 14, color: colors.sage, marginTop: 4 },
+  brandName: { fontSize: 30, fontFamily: 'BricolageGrotesque_700Bold', color: c.primary, marginTop: 10 },
+  brandTag: { fontSize: 14, color: c.textMuted, marginTop: 4 },
   linkRow: { alignItems: 'center', marginTop: 16, marginBottom: 24 },
-  link: { color: colors.forest, fontWeight: '700', fontSize: 15 },
+  link: { color: c.primary, fontWeight: '700', fontSize: 15 },
 });

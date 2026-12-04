@@ -1,3 +1,5 @@
+// REDESIGN v2 (2026-12-04): premium restyle — theme tokens via useTheme(),
+// EN/UR strings via useLanguage(). Logic, routes, service calls unchanged.
 // Documents tab — every verification document the farmer has uploaded
 // (CNIC front/back, profile photo, farm photo), with a re-upload button
 // on each so the farmer can replace a photo when the SuperAdmin asks.
@@ -18,7 +20,8 @@ import { Card } from '../../src/components/common/Card';
 import { StatusBadge } from '../../src/components/common/StatusBadge';
 import { ErrorRetry } from '../../src/components/common/ErrorRetry';
 import { EmptyState } from '../../src/components/common/EmptyState';
-import { colors } from '../../src/theme/colors';
+import { useTheme } from '../../src/theme/ThemeContext';
+import { useLanguage } from '../../src/i18n/LanguageContext';
 import {
   DocumentInfo,
   DocumentKind,
@@ -26,12 +29,35 @@ import {
   uploadDocument,
 } from '../../src/services/documentsService';
 
-// Document slots accepted by the backend, in display order.
-const SLOTS: { kind: DocumentKind; label: string; hint: string; mark: string }[] = [
-  { kind: 'cnic_front', label: 'CNIC — front side', hint: 'Front side of your national ID card', mark: 'CF' },
-  { kind: 'cnic_back', label: 'CNIC — back side', hint: 'Back side of your national ID card', mark: 'CB' },
-  { kind: 'profile_photo', label: 'Profile photo', hint: 'A clear photo of your face', mark: 'PP' },
-  { kind: 'farm_photo', label: 'Farm photo', hint: 'A photo of your farm or dairy', mark: 'FP' },
+// User-visible strings (English + Urdu) for this screen.
+const STR = {
+  documents: { en: 'Documents', ur: 'دستاویزات' },
+  subtitle: { en: 'Your verification documents. You can re-upload any photo if needed.', ur: 'آپ کی تصدیقی دستاویزات۔ ضرورت پڑنے پر کوئی بھی تصویر دوبارہ اپ لوڈ کر سکتے ہیں۔' },
+  uploaded: { en: 'Uploaded', ur: 'اپ لوڈ ہو گئی' },
+  notUploaded: { en: 'Not uploaded', ur: 'اپ لوڈ نہیں ہوئی' },
+  upload: { en: 'Upload', ur: 'اپ لوڈ کریں' },
+  reupload: { en: 'Re-upload', ur: 'دوبارہ اپ لوڈ کریں' },
+  complete: { en: 'Complete', ur: 'مکمل' },
+  allDocs: { en: 'All documents are in place.', ur: 'تمام دستاویزات موجود ہیں۔' },
+  uploadEvery: { en: 'Upload every document to finish verification.', ur: 'تصدیق مکمل کرنے کے لیے ہر دستاویز اپ لوڈ کریں۔' },
+  noDocs: { en: 'No documents', ur: 'کوئی دستاویز نہیں' },
+  noDocsMsg: { en: 'Upload your documents to complete verification.', ur: 'تصدیق مکمل کرنے کے لیے اپنی دستاویزات اپ لوڈ کریں۔' },
+  cnicFront: { en: 'CNIC — front side', ur: 'شناختی کارڈ — سامنے والا حصہ' },
+  cnicFrontHint: { en: 'Front side of your national ID card', ur: 'اپنے قومی شناختی کارڈ کا سامنے والا حصہ' },
+  cnicBack: { en: 'CNIC — back side', ur: 'شناختی کارڈ — پچھلا حصہ' },
+  cnicBackHint: { en: 'Back side of your national ID card', ur: 'اپنے قومی شناختی کارڈ کا پچھلا حصہ' },
+  profilePhoto: { en: 'Profile photo', ur: 'پروفائل تصویر' },
+  profilePhotoHint: { en: 'A clear photo of your face', ur: 'اپنے چہرے کی واضح تصویر' },
+  farmPhoto: { en: 'Farm photo', ur: 'فارم کی تصویر' },
+  farmPhotoHint: { en: 'A photo of your farm or dairy', ur: 'اپنے فارم یا ڈیری کی تصویر' },
+};
+
+// Document slots accepted by the backend, in display order (labels are STR keys).
+const SLOTS: { kind: DocumentKind; labelKey: 'cnicFront' | 'cnicBack' | 'profilePhoto' | 'farmPhoto'; hintKey: 'cnicFrontHint' | 'cnicBackHint' | 'profilePhotoHint' | 'farmPhotoHint'; mark: string }[] = [
+  { kind: 'cnic_front', labelKey: 'cnicFront', hintKey: 'cnicFrontHint', mark: 'CF' },
+  { kind: 'cnic_back', labelKey: 'cnicBack', hintKey: 'cnicBackHint', mark: 'CB' },
+  { kind: 'profile_photo', labelKey: 'profilePhoto', hintKey: 'profilePhotoHint', mark: 'PP' },
+  { kind: 'farm_photo', labelKey: 'farmPhoto', hintKey: 'farmPhotoHint', mark: 'FP' },
 ];
 
 // Picks one photo from the gallery, uploads it, and refreshes the list.
@@ -53,6 +79,9 @@ async function pickAndUpload(kind: DocumentKind): Promise<void> {
 
 // Documents tab screen.
 export default function DocumentsScreen(): React.JSX.Element {
+  const { colors: c } = useTheme();
+  const { t } = useLanguage();
+  const S = makeStyles(c);
   const [docs, setDocs] = useState<DocumentInfo[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
@@ -96,9 +125,9 @@ export default function DocumentsScreen(): React.JSX.Element {
 
   if (loading) {
     return (
-      <Screen title="Documents">
-        <View style={styles.center}>
-          <ActivityIndicator size="large" color={colors.forest} />
+      <Screen title={t(STR.documents)}>
+        <View style={S.center}>
+          <ActivityIndicator size="large" color={c.primary} />
         </View>
       </Screen>
     );
@@ -106,7 +135,7 @@ export default function DocumentsScreen(): React.JSX.Element {
 
   if (error) {
     return (
-      <Screen title="Documents">
+      <Screen title={t(STR.documents)}>
         <ErrorRetry
           message={error}
           onRetry={() => {
@@ -120,80 +149,80 @@ export default function DocumentsScreen(): React.JSX.Element {
 
   return (
     <Screen
-      title="Documents"
-      subtitle="Your verification documents. You can re-upload any photo if needed."
+      title={t(STR.documents)}
+      subtitle={t(STR.subtitle)}
     >
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.list}>
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={S.list}>
         {uploadError ? (
-          <View style={styles.errorBanner}>
-            <Text style={styles.errorBannerText}>{uploadError}</Text>
+          <View style={S.errorBanner}>
+            <Text style={S.errorBannerText}>{uploadError}</Text>
           </View>
         ) : null}
-        <Card style={styles.progressCard}>
-          <View style={styles.progressRow}>
-            <View style={styles.progressText}>
-              <Text style={styles.progressLabel}>
+        <Card style={S.progressCard}>
+          <View style={S.progressRow}>
+            <View style={S.progressText}>
+              <Text style={S.progressLabel}>
                 {uploadedCount} of {SLOTS.length} uploaded
               </Text>
-              <Text style={styles.progressHint}>
+              <Text style={S.progressHint}>
                 {uploadedCount === SLOTS.length
                   ? 'All documents are in place.'
                   : 'Upload every document to finish verification.'}
               </Text>
             </View>
             {uploadedCount === SLOTS.length ? (
-              <StatusBadge status="COMPLETED" label="Complete" />
+              <StatusBadge status="COMPLETED" label={t(STR.complete)} />
             ) : null}
           </View>
-          <View style={styles.progressTrack}>
+          <View style={S.progressTrack}>
             <View
               style={[
-                styles.progressFill,
+                S.progressFill,
                 { width: `${(uploadedCount / SLOTS.length) * 100}%` },
               ]}
             />
           </View>
         </Card>
-        {SLOTS.map(({ kind, label, hint, mark }) => {
+        {SLOTS.map(({ kind, labelKey, hintKey, mark }) => {
           const doc = byKind.get(kind);
           const uploaded = Boolean(doc && doc.path);
           const isUploading = uploading === kind;
           return (
-            <Card key={kind} style={styles.row}>
+            <Card key={kind} style={S.row}>
               <View
                 style={[
-                  styles.avatar,
-                  uploaded ? styles.avatarDone : styles.avatarTodo,
+                  S.avatar,
+                  uploaded ? S.avatarDone : S.avatarTodo,
                 ]}
               >
                 <Text
                   style={[
-                    styles.avatarMark,
-                    uploaded ? styles.avatarMarkDone : styles.avatarMarkTodo,
+                    S.avatarMark,
+                    uploaded ? S.avatarMarkDone : S.avatarMarkTodo,
                   ]}
                 >
                   {mark}
                 </Text>
               </View>
-              <View style={styles.rowText}>
-                <Text style={styles.label}>{label}</Text>
-                <Text style={styles.hint}>{hint}</Text>
-                <View style={styles.badgeWrap}>
+              <View style={S.rowText}>
+                <Text style={S.label}>{t(STR[labelKey])}</Text>
+                <Text style={S.hint}>{t(STR[hintKey])}</Text>
+                <View style={S.badgeWrap}>
                   {uploaded ? (
-                    <StatusBadge status="COMPLETED" label="Uploaded" />
+                    <StatusBadge status="COMPLETED" label={t(STR.uploaded)} />
                   ) : (
-                    <StatusBadge status="PENDING" label="Not uploaded" />
+                    <StatusBadge status="PENDING" label={t(STR.notUploaded)} />
                   )}
                 </View>
               </View>
               {isUploading ? (
-                <ActivityIndicator color={colors.forest} style={styles.uploadSlot} />
+                <ActivityIndicator color={c.primary} style={S.uploadSlot} />
               ) : (
                 <Pressable
-                  style={[styles.uploadBtn, uploaded && styles.uploadBtnRe]}
+                  style={[S.uploadBtn, uploaded && S.uploadBtnRe]}
                   onPress={() => reupload(kind)}
                 >
-                  <Text style={[styles.uploadBtnText, uploaded && styles.uploadBtnTextRe]}>
+                  <Text style={[S.uploadBtnText, uploaded && S.uploadBtnTextRe]}>
                     {uploaded ? 'Re-upload' : 'Upload'}
                   </Text>
                 </Pressable>
@@ -202,25 +231,25 @@ export default function DocumentsScreen(): React.JSX.Element {
           );
         })}
         {docs.length === 0 && (
-          <EmptyState title="No documents" message="Upload your documents to complete verification." />
+          <EmptyState title={t(STR.noDocs)} message={t(STR.noDocsMsg)} />
         )}
       </ScrollView>
     </Screen>
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.create({
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: 48 },
   list: { paddingBottom: 24 },
   errorBanner: {
-    backgroundColor: colors.dangerTint,
-    borderRadius: 12,
+    backgroundColor: c.dangerTint,
+    borderRadius: 16,
     padding: 12,
     marginBottom: 12,
   },
   errorBannerText: {
     fontSize: 14,
-    color: colors.danger,
+    color: c.danger,
     fontFamily: 'BricolageGrotesque_600SemiBold',
   },
   progressCard: { marginBottom: 16 },
@@ -233,22 +262,22 @@ const styles = StyleSheet.create({
   progressText: { flex: 1, marginRight: 12 },
   progressLabel: {
     fontSize: 18,
-    color: colors.ink,
+    color: c.text,
     fontFamily: 'BricolageGrotesque_700Bold',
   },
   progressHint: {
     fontSize: 13,
-    color: colors.sage,
+    color: c.textMuted,
     marginTop: 4,
     fontFamily: 'BricolageGrotesque_500Medium',
   },
   progressTrack: {
     height: 12,
     borderRadius: 6,
-    backgroundColor: colors.line,
+    backgroundColor: c.line,
     overflow: 'hidden',
   },
-  progressFill: { height: 12, borderRadius: 6, backgroundColor: colors.forest },
+  progressFill: { height: 12, borderRadius: 6, backgroundColor: c.primary },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -257,35 +286,35 @@ const styles = StyleSheet.create({
   },
   avatar: {
     width: 52,
-    height: 52,
+    height: 56,
     borderRadius: 26,
     alignItems: 'center',
     justifyContent: 'center',
     marginRight: 14,
   },
-  avatarDone: { backgroundColor: colors.successTint },
-  avatarTodo: { backgroundColor: colors.amberTint },
+  avatarDone: { backgroundColor: c.successTint },
+  avatarTodo: { backgroundColor: c.amberTint },
   avatarMark: {
     fontSize: 16,
     fontFamily: 'BricolageGrotesque_700Bold',
   },
-  avatarMarkDone: { color: colors.success },
-  avatarMarkTodo: { color: colors.amberDark },
+  avatarMarkDone: { color: c.success },
+  avatarMarkTodo: { color: c.amberDark },
   rowText: { flex: 1, marginRight: 10 },
   label: {
     fontSize: 17,
-    color: colors.ink,
+    color: c.text,
     fontFamily: 'BricolageGrotesque_700Bold',
   },
   hint: {
     fontSize: 13,
-    color: colors.sage,
+    color: c.textMuted,
     marginTop: 2,
     fontFamily: 'BricolageGrotesque_500Medium',
   },
   badgeWrap: { marginTop: 8, alignItems: 'flex-start' },
   uploadBtn: {
-    backgroundColor: colors.forest,
+    backgroundColor: c.primary,
     borderRadius: 999,
     paddingHorizontal: 24,
     minHeight: 48,
@@ -293,15 +322,15 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   uploadBtnRe: {
-    backgroundColor: colors.ivory,
+    backgroundColor: c.surface,
     borderWidth: 1.5,
-    borderColor: colors.forest,
+    borderColor: c.primary,
   },
   uploadBtnText: {
-    color: colors.cream,
+    color: c.background,
     fontSize: 15,
     fontFamily: 'BricolageGrotesque_700Bold',
   },
-  uploadBtnTextRe: { color: colors.forest },
+  uploadBtnTextRe: { color: c.primary },
   uploadSlot: { width: 100 },
 });

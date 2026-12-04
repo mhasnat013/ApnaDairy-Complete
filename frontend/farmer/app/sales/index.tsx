@@ -1,3 +1,5 @@
+// REDESIGN v2 (2026-12-04): premium restyle — theme tokens via useTheme(),
+// EN/UR strings via useLanguage(). Logic, routes, service calls unchanged.
 // Sale screen — the farmer's daily-sale screen and most important page.
 // Shows the current incoming offer from the manager: the milk quantity,
 // the AI freshness score, and the AI price per litre. Two huge buttons:
@@ -22,7 +24,8 @@ import { Screen } from '../../src/components/common/Screen';
 import { Card } from '../../src/components/common/Card';
 import { ErrorRetry } from '../../src/components/common/ErrorRetry';
 import { EmptyState } from '../../src/components/common/EmptyState';
-import { colors } from '../../src/theme/colors';
+import { useTheme } from '../../src/theme/ThemeContext';
+import { useLanguage } from '../../src/i18n/LanguageContext';
 import {
   AcceptSaleResult,
   CurrentOffer,
@@ -31,6 +34,23 @@ import {
   refuseOffer,
 } from '../../src/services/salesService';
 
+// User-visible strings (English + Urdu) for this screen.
+const STR = {
+  todaySale: { en: 'Today\'s sale', ur: 'آج کی فروخت' },
+  saleCompleted: { en: 'Sale completed', ur: 'فروخت مکمل ہو گئی' },
+  offerRefused: { en: 'Offer refused', ur: 'آفر مسترد کر دی گئی' },
+  refusedHint: { en: 'The manager has been informed. You can talk to your manager about the price.', ur: 'مینجر کو اطلاع دے دی گئی ہے۔ آپ قیمت کے بارے میں اپنے مینیجر سے بات کر سکتے ہیں۔' },
+  noOffer: { en: 'No offer right now', ur: 'ابھی کوئی آفر نہیں' },
+  noOfferMsg: { en: 'When your manager tests your milk and sends an offer, it will appear here.', ur: 'جب آپ کا مینیجر آپ کے دودھ کی جانچ کر کے آفر بھیجے گا تو وہ یہاں نظر آئے گی۔' },
+  offerHeading: { en: 'Your manager\'s offer', ur: 'آپ کے مینیجر کی آفر' },
+  milk: { en: 'Milk', ur: 'دودھ' },
+  aiScore: { en: 'AI freshness score', ur: 'اے آئی تازگی اسکور' },
+  aiPriceL: { en: 'AI price per litre', ur: 'اے آئی قیمت فی لیٹر' },
+  accept: { en: 'Accept', ur: 'قبول کریں' },
+  refuse: { en: 'Refuse', ur: 'مسترد کریں' },
+  amountHint: { en: 'The amount will appear in your payments.', ur: 'یہ رقم آپ کی ادائیگیوں میں نظر آئے گی۔' },
+};
+
 // Formats a number with thousands separators for Rs values.
 function formatRs(value: number | null | undefined): string {
   return (value ?? 0).toLocaleString('en-PK');
@@ -38,16 +58,21 @@ function formatRs(value: number | null | undefined): string {
 
 // One big number row inside the offer card.
 function OfferRow({ label, value }: { label: string; value: string }): React.JSX.Element {
+  const { colors: c } = useTheme();
+  const S = makeStyles(c);
   return (
-    <View style={styles.row}>
-      <Text style={styles.rowLabel}>{label}</Text>
-      <Text style={styles.rowValue}>{value}</Text>
+    <View style={S.row}>
+      <Text style={S.rowLabel}>{label}</Text>
+      <Text style={S.rowValue}>{value}</Text>
     </View>
   );
 }
 
 // Sale tab screen.
 export default function FarmerSaleScreen(): React.JSX.Element {
+  const { colors: c } = useTheme();
+  const { t } = useLanguage();
+  const S = makeStyles(c);
   const [offer, setOffer] = useState<CurrentOffer | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
   const [refreshing, setRefreshing] = useState<boolean>(false);
@@ -118,9 +143,9 @@ export default function FarmerSaleScreen(): React.JSX.Element {
 
   if (loading) {
     return (
-      <Screen title="Today's sale">
-        <View style={styles.center}>
-          <ActivityIndicator size="large" color={colors.forest} />
+      <Screen title={t(STR.todaySale)}>
+        <View style={S.center}>
+          <ActivityIndicator size="large" color={c.primary} />
         </View>
       </Screen>
     );
@@ -128,7 +153,7 @@ export default function FarmerSaleScreen(): React.JSX.Element {
 
   if (error) {
     return (
-      <Screen title="Today's sale">
+      <Screen title={t(STR.todaySale)}>
         <ErrorRetry
           message={error}
           onRetry={() => {
@@ -141,21 +166,21 @@ export default function FarmerSaleScreen(): React.JSX.Element {
   }
 
   return (
-    <Screen title="Today's sale">
+    <Screen title={t(STR.todaySale)}>
       <ScrollView
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={styles.list}
+        contentContainerStyle={S.list}
         refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.forest} />
+          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={c.primary} />
         }
       >
         {/* Accepted confirmation */}
         {accepted && (
-          <Card style={styles.resultCard}>
-            <Text style={styles.resultTitle}>Sale completed</Text>
-            <Text style={styles.resultAmount}>Rs {formatRs(accepted.total_amount)}</Text>
-            <Text style={styles.resultSub}>Receipt {accepted.receipt_no}</Text>
-            <Text style={styles.resultHint}>
+          <Card style={S.resultCard}>
+            <Text style={S.resultTitle}>{t(STR.saleCompleted)}</Text>
+            <Text style={S.resultAmount}>Rs {formatRs(accepted.total_amount)}</Text>
+            <Text style={S.resultSub}>Receipt {accepted.receipt_no}</Text>
+            <Text style={S.resultHint}>
               The amount will appear in your payments.
             </Text>
           </Card>
@@ -163,9 +188,9 @@ export default function FarmerSaleScreen(): React.JSX.Element {
 
         {/* Refused confirmation */}
         {refused && (
-          <Card style={styles.resultCard}>
-            <Text style={styles.resultTitle}>Offer refused</Text>
-            <Text style={styles.resultHint}>
+          <Card style={S.resultCard}>
+            <Text style={S.resultTitle}>{t(STR.offerRefused)}</Text>
+            <Text style={S.resultHint}>
               The manager has been informed. You can talk to your manager about the price.
             </Text>
           </Card>
@@ -174,47 +199,47 @@ export default function FarmerSaleScreen(): React.JSX.Element {
         {/* No pending offer */}
         {!offer && !accepted && !refused && (
           <EmptyState
-            title="No offer right now"
-            message="When your manager tests your milk and sends an offer, it will appear here."
+            title={t(STR.noOffer)}
+            message={t(STR.noOfferMsg)}
           />
         )}
 
         {/* Current incoming offer */}
         {offer && (
           <>
-            <Text style={styles.offerHeading}>Your manager's offer</Text>
-            <Card style={styles.offerCard}>
-              <OfferRow label="Milk" value={`${offer.quantity_l} L`} />
-              <View style={styles.divider} />
-              <OfferRow label="AI freshness score" value={`${offer.freshness_score} / 100`} />
-              <View style={styles.divider} />
-              <View style={styles.priceBlock}>
-                <Text style={styles.priceLabel}>AI price per litre</Text>
-                <Text style={styles.price}>Rs {formatRs(offer.price_per_l)}</Text>
-                <Text style={styles.total}>Total Rs {formatRs(offer.total_amount)}</Text>
+            <Text style={S.offerHeading}>{t(STR.offerHeading)}</Text>
+            <Card style={S.offerCard}>
+              <OfferRow label={t(STR.milk)} value={`${offer.quantity_l} L`} />
+              <View style={S.divider} />
+              <OfferRow label={t(STR.aiScore)} value={`${offer.freshness_score} / 100`} />
+              <View style={S.divider} />
+              <View style={S.priceBlock}>
+                <Text style={S.priceLabel}>{t(STR.aiPriceL)}</Text>
+                <Text style={S.price}>Rs {formatRs(offer.price_per_l)}</Text>
+                <Text style={S.total}>Total Rs {formatRs(offer.total_amount)}</Text>
               </View>
             </Card>
 
-            {actionError ? <Text style={styles.actionError}>{actionError}</Text> : null}
+            {actionError ? <Text style={S.actionError}>{actionError}</Text> : null}
 
             {/* Huge decision buttons */}
             <Pressable
               onPress={onAccept}
               disabled={deciding}
-              style={[styles.hugeBtn, styles.acceptBtn, deciding && styles.btnDim]}
+              style={[S.hugeBtn, S.acceptBtn, deciding && S.btnDim]}
             >
               {deciding ? (
-                <ActivityIndicator color={colors.cream} />
+                <ActivityIndicator color={c.background} />
               ) : (
-                <Text style={styles.hugeBtnText}>Accept</Text>
+                <Text style={S.hugeBtnText}>{t(STR.accept)}</Text>
               )}
             </Pressable>
             <Pressable
               onPress={onRefuse}
               disabled={deciding}
-              style={[styles.hugeBtn, styles.refuseBtn, deciding && styles.btnDim]}
+              style={[S.hugeBtn, S.refuseBtn, deciding && S.btnDim]}
             >
-              <Text style={[styles.hugeBtnText, styles.refuseText]}>Refuse</Text>
+              <Text style={[S.hugeBtnText, S.refuseText]}>{t(STR.refuse)}</Text>
             </Pressable>
           </>
         )}
@@ -223,37 +248,37 @@ export default function FarmerSaleScreen(): React.JSX.Element {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.create({
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: 48 },
   list: { paddingBottom: 24 },
   resultCard: { marginBottom: 12, alignItems: 'center', paddingVertical: 24 },
   resultTitle: {
     fontSize: 20,
-    color: colors.ink,
+    color: c.text,
     fontFamily: 'BricolageGrotesque_700Bold',
   },
   resultAmount: {
     fontSize: 40,
-    color: colors.forest,
+    color: c.primary,
     fontFamily: 'BricolageGrotesque_800ExtraBold',
     marginTop: 8,
   },
   resultSub: {
     fontSize: 14,
-    color: colors.sage,
+    color: c.textMuted,
     fontFamily: 'BricolageGrotesque_600SemiBold',
     marginTop: 4,
   },
   resultHint: {
     fontSize: 14,
-    color: colors.sage,
+    color: c.textMuted,
     fontFamily: 'BricolageGrotesque_400Regular',
     marginTop: 8,
     textAlign: 'center',
   },
   offerHeading: {
     fontSize: 18,
-    color: colors.ink,
+    color: c.text,
     fontFamily: 'BricolageGrotesque_700Bold',
     marginBottom: 12,
   },
@@ -264,32 +289,32 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingVertical: 8,
   },
-  rowLabel: { fontSize: 15, color: colors.sage, fontFamily: 'BricolageGrotesque_400Regular' },
-  rowValue: { fontSize: 18, color: colors.ink, fontFamily: 'BricolageGrotesque_700Bold' },
-  divider: { height: 1, backgroundColor: colors.line, marginVertical: 4 },
+  rowLabel: { fontSize: 15, color: c.textMuted, fontFamily: 'BricolageGrotesque_400Regular' },
+  rowValue: { fontSize: 18, color: c.text, fontFamily: 'BricolageGrotesque_700Bold' },
+  divider: { height: 1, backgroundColor: c.line, marginVertical: 4 },
   priceBlock: {
-    backgroundColor: colors.cream,
+    backgroundColor: c.background,
     borderRadius: 18,
     padding: 16,
     marginTop: 12,
     alignItems: 'center',
   },
-  priceLabel: { fontSize: 14, color: colors.sage, fontFamily: 'BricolageGrotesque_400Regular' },
+  priceLabel: { fontSize: 14, color: c.textMuted, fontFamily: 'BricolageGrotesque_400Regular' },
   price: {
     fontSize: 52,
-    color: colors.forest,
+    color: c.primary,
     fontFamily: 'BricolageGrotesque_800ExtraBold',
     marginTop: 4,
   },
   total: {
     fontSize: 17,
-    color: colors.ink,
+    color: c.text,
     fontFamily: 'BricolageGrotesque_700Bold',
     marginTop: 8,
   },
   actionError: {
     fontSize: 14,
-    color: colors.danger,
+    color: c.danger,
     fontFamily: 'BricolageGrotesque_600SemiBold',
     marginBottom: 12,
   },
@@ -300,13 +325,13 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     marginBottom: 12,
   },
-  acceptBtn: { backgroundColor: colors.forest },
-  refuseBtn: { backgroundColor: colors.ivory, borderWidth: 2, borderColor: colors.danger },
+  acceptBtn: { backgroundColor: c.primary },
+  refuseBtn: { backgroundColor: c.surface, borderWidth: 2, borderColor: c.danger },
   hugeBtnText: {
     fontSize: 24,
-    color: colors.cream,
+    color: c.background,
     fontFamily: 'BricolageGrotesque_700Bold',
   },
-  refuseText: { color: colors.danger },
+  refuseText: { color: c.danger },
   btnDim: { opacity: 0.5 },
 });

@@ -1,3 +1,5 @@
+// REDESIGN v2 (2026-12-04): premium restyle — theme tokens via useTheme(),
+// EN/UR strings via useLanguage(). Logic, routes, service calls unchanged.
 // Email verification screen (REAL Supabase email verification on the web
 // project, the same approach the web app uses — not a mock).
 // The user types the 6-digit code Supabase emailed them, OR taps the
@@ -19,11 +21,25 @@ import { useRouter, useLocalSearchParams } from 'expo-router';
 import { Screen } from '../../../src/components/common/Screen';
 import { AppButton } from '../../../src/components/common/AppButton';
 import { Card } from '../../../src/components/common/Card';
-import { colors } from '../../../src/theme/colors';
+import { useTheme } from '../../../src/theme/ThemeContext';
+import { useLanguage } from '../../../src/i18n/LanguageContext';
 import { ErrorPopup } from '../../../src/components/common/ErrorPopup';
-import { font } from '../../../src/theme/theme';
 import { getWebSupabaseClient } from '../../../src/services/authService';
 import { saveSession, getAuthCallbackUrl } from '../../../src/api/client';
+
+// User-visible strings (English + Urdu) for this screen.
+const STR = {
+  title: { en: 'Email Verification', ur: 'ای میل کی تصدیق' },
+  verifyEmail: { en: 'Verify email', ur: 'ای میل تصدیق کریں' },
+  resendCode: { en: 'Resend code', ur: 'کوڈ دوبارہ بھیجیں' },
+  sending: { en: 'Sending...', ur: 'بھیج رہا ہے…' },
+  divider: { en: 'Or verify with a link', ur: 'یا لنک سے تصدیق کریں' },
+  sendLink: { en: 'Send verification link', ur: 'تصدیق کا لنک بھیجیں' },
+  backLogin: { en: 'Back to login', ur: 'لاگ ان پر واپس جائیں' },
+  hint: { en: 'If you cannot find the code in your inbox, please check your spam folder.', ur: 'اگر آپ کو ان باکس میں کوڈ نہ ملے تو براہ کرم اپنا اسپیم فولڈر چیک کریں۔' },
+  linkSentInfo: { en: 'Link sent. Open it from your email — no code needed. After the link opens, log in with your password.', ur: 'لنک بھیج دیا گیا۔ اپنے ای میل سے اسے کھولیں — کوڈ کی ضرورت نہیں۔ لنک کھلنے کے بعد اپنے پاس ورڈ سے لاگ ان کریں۔' },
+};
+
 
 const CODE_LENGTH = 6;
 const RESEND_SECONDS = 60;
@@ -35,6 +51,9 @@ function asString(v: string | string[] | undefined): string {
 
 /** 6-box email-OTP entry with auto-advance and a real resend call. */
 export default function VerifyEmailScreen() {
+  const { colors: c } = useTheme();
+  const { t } = useLanguage();
+  const S = makeStyles(c);
   const router = useRouter();
   const params = useLocalSearchParams<{ email?: string }>();
   const email = asString(params.email);
@@ -164,16 +183,16 @@ export default function VerifyEmailScreen() {
 
   return (
     <Screen
-      title="Email Verification"
+      title={t(STR.title)}
       subtitle={email ? `Enter the 6-digit code sent to ${email}` : 'Enter the code sent to your email'}
     >
-      <Card style={styles.card}>
-        <View style={styles.boxes}>
+      <Card style={S.card}>
+        <View style={S.boxes}>
           {digits.map((d, i) => (
             <TextInput
               key={i}
               ref={(r) => { inputs.current[i] = r; }}
-              style={styles.box}
+              style={S.box}
               value={d}
               onChangeText={(t) => handleChange(t, i)}
               onKeyPress={(e) => handleKeyPress(e, i)}
@@ -184,60 +203,60 @@ export default function VerifyEmailScreen() {
             />
           ))}
         </View>
-        <Text style={styles.hint}>If you cannot find the code in your inbox, please check your spam folder.</Text>
+        <Text style={S.hint}>{t(STR.hint)}</Text>
       </Card>
 
       <ErrorPopup visible={!!error} message={error} onClose={() => setError(null)} />
-      {info ? <Text style={styles.info}>{info}</Text> : null}
+      {info ? <Text style={S.info}>{info}</Text> : null}
 
-      <View style={styles.gap}>
-        <AppButton label="Verify email" onPress={handleVerify} loading={verifying} />
+      <View style={S.gap}>
+        <AppButton label={t(STR.verifyEmail)} onPress={handleVerify} loading={verifying} />
       </View>
 
-      <View style={styles.resendRow}>
+      <View style={S.resendRow}>
         {timer > 0 ? (
-          <Text style={styles.timer}>Resend ({timer}s)</Text>
+          <Text style={S.timer}>Resend ({timer}s)</Text>
         ) : (
           <Pressable onPress={handleResend} disabled={resending}>
-            <Text style={[styles.link, resending && styles.linkDisabled]}>
+            <Text style={[S.link, resending && S.linkDisabled]}>
               {resending ? 'Sending...' : 'Resend code'}
             </Text>
           </Pressable>
         )}
       </View>
 
-      <Text style={styles.divider}>Or verify with a link</Text>
-      <View style={styles.gap}>
-        <AppButton label="Send verification link" variant="outline" onPress={handleSendLink} loading={linkSending} />
+      <Text style={S.divider}>{t(STR.divider)}</Text>
+      <View style={S.gap}>
+        <AppButton label={t(STR.sendLink)} variant="outline" onPress={handleSendLink} loading={linkSending} />
       </View>
       {linkSent ? (
-        <Text style={styles.info}>Link sent. Open it from your email — no code needed. After the link opens, log in with your password.</Text>
+        <Text style={S.info}>{t(STR.linkSentInfo)}</Text>
       ) : null}
       <Pressable
         onPress={() => router.replace({ pathname: '/(auth)/login', params: { role: 'farmer' } })}
-        style={styles.resendRow}
+        style={S.resendRow}
       >
-        <Text style={styles.link}>Back to login</Text>
+        <Text style={S.link}>{t(STR.backLogin)}</Text>
       </Pressable>
     </Screen>
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.create({
   card: { marginTop: 16 },
   boxes: { flexDirection: 'row', justifyContent: 'space-between' },
   box: {
-    width: 48, height: 56, backgroundColor: colors.ivory, borderRadius: 14,
-    borderWidth: 1, borderColor: colors.line, textAlign: 'center',
-    fontSize: 22, fontFamily: font.bold, color: colors.ink,
+    width: 48, height: 56, backgroundColor: c.surface, borderRadius: 16,
+    borderWidth: 1, borderColor: c.line, textAlign: 'center',
+    fontSize: 22, fontFamily: 'BricolageGrotesque_700Bold', color: c.text,
   },
-  hint: { fontSize: 13, fontFamily: font.regular, color: colors.sage, marginTop: 12, textAlign: 'center' },
-  error: { color: colors.danger, fontSize: 14, fontFamily: font.semibold, marginTop: 12, textAlign: 'center' },
-  info: { color: colors.forest, fontSize: 14, fontFamily: font.semibold, marginTop: 12, textAlign: 'center' },
+  hint: { fontSize: 13, fontFamily: 'BricolageGrotesque_400Regular', color: c.textMuted, marginTop: 12, textAlign: 'center' },
+  error: { color: c.danger, fontSize: 14, fontFamily: 'BricolageGrotesque_600SemiBold', marginTop: 12, textAlign: 'center' },
+  info: { color: c.primary, fontSize: 14, fontFamily: 'BricolageGrotesque_600SemiBold', marginTop: 12, textAlign: 'center' },
   gap: { marginTop: 12 },
   resendRow: { alignItems: 'center', marginTop: 16 },
-  divider: { fontSize: 14, fontFamily: font.regular, color: colors.sage, textAlign: 'center', marginTop: 20 },
-  timer: { color: colors.sage, fontSize: 14, fontFamily: font.regular },
-  link: { color: colors.forest, fontFamily: font.bold, fontSize: 15 },
-  linkDisabled: { color: colors.sage },
+  divider: { fontSize: 14, fontFamily: 'BricolageGrotesque_400Regular', color: c.textMuted, textAlign: 'center', marginTop: 20 },
+  timer: { color: c.textMuted, fontSize: 14, fontFamily: 'BricolageGrotesque_400Regular' },
+  link: { color: c.primary, fontFamily: 'BricolageGrotesque_700Bold', fontSize: 15 },
+  linkDisabled: { color: c.textMuted },
 });

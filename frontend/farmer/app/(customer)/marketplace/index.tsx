@@ -20,11 +20,12 @@ import {
   View,
 } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
+import { useTheme } from '../../../src/theme/ThemeContext';
+import { useGradient } from '../../../src/theme/gradient';
+import { useLanguage } from '../../../src/i18n/LanguageContext';
 import { listProducts } from '../../../src/services/customer/marketplaceService';
 import type { Product } from '../../../src/types/customerModels';
 import { isExpiredProduct } from '../../../src/types/customerModels';
-import { colors } from '../../../src/theme/colors';
-import { gradientBackground } from '../../../src/theme/gradient';
 import { productImageFor, productImages } from '../../../src/components/customer/productImages';
 import { ErrorPopup } from '../../../src/components/common/ErrorPopup';
 import { font } from '../../../src/theme/theme';
@@ -35,6 +36,39 @@ import { FilterDrawer, type MarketplaceFilters } from '../../../src/components/m
 import { clearSession } from '../../../src/api/client';
 
 const F = font.family;
+
+const STR = {
+  categories: { en: 'Categories', ur: 'زمرے' },
+  subtitle: {
+    en: 'Fresh milk and traditional dairy products',
+    ur: 'تازہ دودھ اور روایتی ڈیری مصنوعات',
+  },
+  searchPlaceholder: { en: 'Search products or shops...', ur: 'مصنوعات یا دکانیں تلاش کریں...' },
+  all: { en: 'All', ur: 'سب' },
+  milk: { en: 'Milk', ur: 'دودھ' },
+  desiGhee: { en: 'Desi Ghee', ur: 'دیسی گھی' },
+  cheese: { en: 'Cheese', ur: 'پنیر' },
+  butter: { en: 'Butter', ur: 'مکھن' },
+  yogurt: { en: 'Yogurt', ur: 'دہی' },
+  cream: { en: 'Cream', ur: 'کریم' },
+  lassi: { en: 'Lassi', ur: 'لسی' },
+  qualityAll: { en: 'Quality: All', ur: 'معیار: سب' },
+  dateAll: { en: 'Date: All', ur: 'تاریخ: سب' },
+  today: { en: 'Today', ur: 'آج' },
+  twoDays: { en: '2 days', ur: '2 دن' },
+  excellent: { en: 'Excellent', ur: 'بہترین' },
+  good: { en: 'Good', ur: 'اچھا' },
+  fair: { en: 'Fair', ur: 'مناسب' },
+  premium: { en: 'Premium', ur: 'پریمیم' },
+  fresh: { en: 'Fresh', ur: 'تازہ' },
+  standard: { en: 'Standard', ur: 'معیاری' },
+  outOfStock: { en: 'Out of stock', ur: 'اسٹاک ختم' },
+  expired: { en: 'Expired', ur: 'میعاد ختم' },
+  noProducts: { en: 'No products found.', ur: 'کوئی مصنوعات نہیں ملیں۔' },
+  freshness: { en: 'Freshness', ur: 'تازگی' },
+  aiTested: { en: 'AI tested', ur: 'AI سے جانچا گیا' },
+  product: { en: 'Product', ur: 'مصنوعات' },
+};
 
 function formatRs(value: number | null | undefined): string {
   if (value == null) return '—';
@@ -47,15 +81,15 @@ function formatRs(value: number | null | undefined): string {
 // user-friendly display text only. Paneer is deliberately NOT a filter
 // option: the enum has no paneer value, so a paneer filter returns
 // an empty list.
-const CATEGORIES: Array<{ value: string; label: string }> = [
-  { value: '', label: 'All' },
-  { value: 'milk', label: 'Milk' },
-  { value: 'ghee', label: 'Desi Ghee' },
-  { value: 'cheese', label: 'Cheese' },
-  { value: 'butter', label: 'Butter' },
-  { value: 'yogurt', label: 'Yogurt' },
-  { value: 'cream', label: 'Cream' },
-  { value: 'lassi', label: 'Lassi' },
+const CATEGORIES: Array<{ value: string; labelKey: 'all' | 'milk' | 'desiGhee' | 'cheese' | 'butter' | 'yogurt' | 'cream' | 'lassi' }> = [
+  { value: '', labelKey: 'all' },
+  { value: 'milk', labelKey: 'milk' },
+  { value: 'ghee', labelKey: 'desiGhee' },
+  { value: 'cheese', labelKey: 'cheese' },
+  { value: 'butter', labelKey: 'butter' },
+  { value: 'yogurt', labelKey: 'yogurt' },
+  { value: 'cream', labelKey: 'cream' },
+  { value: 'lassi', labelKey: 'lassi' },
 ];
 
 // Older label-style category params (from earlier builds or deep links)
@@ -104,12 +138,6 @@ function gradeWord(item: Product): GradeWord | null {
   return null;
 }
 
-function gradeWordBg(word: GradeWord | null): string {
-  if (word === 'Excellent') return colors.forest;
-  if (word === 'Good') return colors.amber;
-  return colors.sage;
-}
-
 // Availability for the row: milk availability comes from listed_l,
 // exposed by the API as available_qty (stock_qty is NULL for milk rows
 // by constraint). Non-milk availability is stock_qty. A product is out
@@ -150,38 +178,48 @@ function daysSinceMade(item: Product): number | null {
 type QualityFilter = 'all' | GradeWord;
 type DateFilter = 'all' | 'today' | '2days';
 
-const QUALITY_OPTIONS: Array<{ value: QualityFilter; label: string }> = [
-  { value: 'all', label: 'All' },
-  { value: 'Excellent', label: 'Excellent' },
-  { value: 'Good', label: 'Good' },
-  { value: 'Fair', label: 'Fair' },
+const QUALITY_OPTIONS: Array<{ value: QualityFilter; labelKey: 'all' | 'excellent' | 'good' | 'fair' }> = [
+  { value: 'all', labelKey: 'all' },
+  { value: 'Excellent', labelKey: 'excellent' },
+  { value: 'Good', labelKey: 'good' },
+  { value: 'Fair', labelKey: 'fair' },
 ];
 
-const DATE_OPTIONS: Array<{ value: DateFilter; label: string }> = [
-  { value: 'all', label: 'All' },
-  { value: 'today', label: 'Today' },
-  { value: '2days', label: '2 days' },
+const DATE_OPTIONS: Array<{ value: DateFilter; labelKey: 'all' | 'today' | 'twoDays' }> = [
+  { value: 'all', labelKey: 'all' },
+  { value: 'today', labelKey: 'today' },
+  { value: '2days', labelKey: 'twoDays' },
 ];
 
 function ProductRow({ item, onPress, onShopPress }: { item: Product; onPress: () => void; onShopPress: () => void }): React.JSX.Element {
+  const { colors: c } = useTheme();
+  const { t } = useLanguage();
   const price = item.final_price ?? item.price;
   const hasDiscount = (item.discount_pct ?? 0) > 0;
   const picture = productPicture(item);
   const outOfStock = isOutOfStock(item);
   // Expired rows stay visible with an "Expired" badge; the detail
-  // screen disables Add to cart and Order Now for them.
+  // screen disables Order Now for them.
   const expired = isExpiredProduct(item);
   const shopName = item.manager?.center_name ?? null;
   const word = gradeWord(item);
   const score = item.ai_reading?.freshness_score;
   const gradeLabel =
     item.ai_reading?.grade === 'premium'
-      ? 'Premium'
+      ? t(STR.premium)
       : item.ai_reading?.grade === 'fresh'
-        ? 'Fresh'
+        ? t(STR.fresh)
         : item.ai_reading?.grade === 'standard'
-          ? 'Standard'
+          ? t(STR.standard)
           : null;
+  // Grade chip: tint background + strong text (readable on light and true-black dark).
+  const gradeChip =
+    word === 'Excellent'
+      ? { bg: c.successTint, text: c.success }
+      : word === 'Good'
+        ? { bg: c.amberTint, text: c.amberDark }
+        : { bg: c.dangerTint, text: c.danger };
+  const gradeText = word === 'Excellent' ? t(STR.excellent) : word === 'Good' ? t(STR.good) : t(STR.fair);
   // Price per litre first; the unit is per litre for milk, otherwise
   // the product's own unit.
   const unitLabel = item.category === 'milk' ? 'L' : item.unit;
@@ -189,13 +227,14 @@ function ProductRow({ item, onPress, onShopPress }: { item: Product; onPress: ()
     <TouchableOpacity
       onPress={onPress}
       style={{
-        backgroundColor: colors.ivory, borderRadius: 20, padding: 12,
+        backgroundColor: c.card, borderRadius: 20, padding: 12,
         marginBottom: 12, flexDirection: 'row', gap: 12,
+        borderWidth: 1, borderColor: c.border,
       }}
     >
       <View
         style={{
-          width: 96, height: 96, borderRadius: 14, backgroundColor: colors.cream,
+          width: 96, height: 96, borderRadius: 14, backgroundColor: c.surfaceAlt,
           alignItems: 'center', justifyContent: 'center', overflow: 'hidden',
         }}
       >
@@ -206,17 +245,17 @@ function ProductRow({ item, onPress, onShopPress }: { item: Product; onPress: ()
             resizeMode="cover"
           />
         ) : (
-          <CategoryIcon category={item.category} name={item.name} size={40} color={colors.forest} />
+          <CategoryIcon category={item.category} name={item.name} size={40} color={c.primary} />
         )}
       </View>
       <View style={{ flex: 1, paddingVertical: 2 }}>
-        <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 15, color: colors.ink }} numberOfLines={2}>
-          {item.name ?? 'Product'}
+        <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 15, color: c.text }} numberOfLines={2}>
+          {item.name ?? t(STR.product)}
         </Text>
         {shopName ? (
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 2 }}>
             <Pressable onPress={onShopPress} hitSlop={6} style={{ flexShrink: 1 }}>
-              <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 12, color: colors.sage }} numberOfLines={1}>
+              <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 12, color: c.textMuted }} numberOfLines={1}>
                 {shopName}
                 {item.manager?.city ? ` • ${item.manager.city}` : ''}
               </Text>
@@ -225,50 +264,50 @@ function ProductRow({ item, onPress, onShopPress }: { item: Product; onPress: ()
           </View>
         ) : null}
         <View style={{ flexDirection: 'row', alignItems: 'baseline', marginTop: 6 }}>
-          <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 17, color: colors.forest }}>
+          <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 17, color: c.primary }}>
             {formatRs(price)}
           </Text>
           {unitLabel ? (
-            <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 12, color: colors.sage }}>
+            <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 12, color: c.textMuted }}>
               /{unitLabel}
             </Text>
           ) : null}
           {hasDiscount ? (
-            <View style={{ backgroundColor: colors.amber, borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2, marginLeft: 8 }}>
-              <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 11, color: colors.ink }}>
+            <View style={{ backgroundColor: c.accent, borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2, marginLeft: 8 }}>
+              <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 11, color: c.primaryDeep }}>
                 -{item.discount_pct}%
               </Text>
             </View>
           ) : null}
         </View>
         {typeof score === 'number' ? (
-          <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 12, color: colors.sage, marginTop: 2 }} numberOfLines={1}>
-            AI tested ✓ · Freshness {score}/100{gradeLabel ? ` · ${gradeLabel}` : ''}
+          <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 12, color: c.textMuted, marginTop: 2 }} numberOfLines={1}>
+            {t(STR.aiTested)} ✓ · {t(STR.freshness)} {score}/100{gradeLabel ? ` · ${gradeLabel}` : ''}
           </Text>
         ) : word ? (
-          <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 12, color: colors.sage, marginTop: 2 }} numberOfLines={1}>
-            Freshness {word}
+          <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 12, color: c.textMuted, marginTop: 2 }} numberOfLines={1}>
+            {t(STR.freshness)} {gradeText}
           </Text>
         ) : null}
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>
           {word ? (
-            <View style={{ backgroundColor: gradeWordBg(word), borderRadius: 999, paddingHorizontal: 10, paddingVertical: 3 }}>
-              <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 11, color: colors.cream }}>
-                {word}
+            <View style={{ backgroundColor: gradeChip.bg, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 3 }}>
+              <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 11, color: gradeChip.text }}>
+                {gradeText}
               </Text>
             </View>
           ) : null}
           {outOfStock ? (
-            <View style={{ backgroundColor: colors.dangerTint, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 3 }}>
-              <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 11, color: colors.danger }}>
-                Out of stock
+            <View style={{ backgroundColor: c.dangerTint, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 3 }}>
+              <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 11, color: c.danger }}>
+                {t(STR.outOfStock)}
               </Text>
             </View>
           ) : null}
           {expired ? (
-            <View style={{ backgroundColor: colors.dangerTint, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 3 }}>
-              <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 11, color: colors.danger }}>
-                Expired
+            <View style={{ backgroundColor: c.dangerTint, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 3 }}>
+              <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 11, color: c.danger }}>
+                {t(STR.expired)}
               </Text>
             </View>
           ) : null}
@@ -286,6 +325,8 @@ function isUnauthorized(e: unknown): boolean {
 }
 
 export default function MarketplaceScreen(): React.JSX.Element {
+  const { colors: c } = useTheme();
+  const { t } = useLanguage();
   const params = useLocalSearchParams<{ category?: string; city?: string }>();
   const [items, setItems] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
@@ -315,6 +356,9 @@ export default function MarketplaceScreen(): React.JSX.Element {
   // Sequence guard: ignore responses from older requests that finish after
   // a newer one (stale results).
   const requestSeq = useRef(0);
+
+  // Header gradient from the shared theme helper (web: CSS gradient; native: solid primary).
+  const gradient = useGradient();
 
   const load = useCallback(async () => {
     const seq = ++requestSeq.current;
@@ -410,37 +454,37 @@ export default function MarketplaceScreen(): React.JSX.Element {
   }, [items, query, quality, dateFilter]);
 
   return (
-    <View style={{ flex: 1, backgroundColor: colors.cream, alignItems: 'center' }}>
+    <View style={{ flex: 1, backgroundColor: c.background, alignItems: 'center' }}>
       <View style={{ flex: 1, width: '100%', maxWidth: 1024 }}>
-      <View style={[gradientBackground, { padding: 16, paddingBottom: 12 }]}>
-        <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 24, color: colors.cream }}>Categories</Text>
-        <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 13, color: colors.cream, marginTop: 2, opacity: 0.85 }}>
-          Fresh milk and traditional dairy products
+      <View style={[gradient, { padding: 16, paddingBottom: 12 }]}>
+        <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 24, color: c.chatTint }}>{t(STR.categories)}</Text>
+        <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 13, color: c.chatTint, marginTop: 2, opacity: 0.85 }}>
+          {t(STR.subtitle)}
         </Text>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 12 }}>
           <TextInput
             value={query}
             onChangeText={setQuery}
             onSubmitEditing={() => load()}
-            placeholder="Search products or shops..."
-            placeholderTextColor={colors.sage}
+            placeholder={t(STR.searchPlaceholder)}
+            placeholderTextColor={c.textMuted}
             returnKeyType="search"
             style={{
-              flex: 1, backgroundColor: colors.ivory, borderRadius: 999,
-              paddingHorizontal: 18, minHeight: 48, fontFamily: 'BricolageGrotesque_400Regular', fontSize: 15, color: colors.ink }}
+              flex: 1, backgroundColor: c.input, borderRadius: 999,
+              paddingHorizontal: 18, minHeight: 48, fontFamily: 'BricolageGrotesque_400Regular', fontSize: 15, color: c.text }}
           />
           <TouchableOpacity
             onPress={() => setFilterVisible(true)}
             accessibilityLabel="Open filters"
             style={{
-              width: 48, height: 48, borderRadius: 24, backgroundColor: colors.amber,
+              width: 48, height: 48, borderRadius: 24, backgroundColor: c.accent,
               alignItems: 'center', justifyContent: 'center',
             }}
           >
-            <Ionicons name="options" size={22} color={colors.ink} />
+            <Ionicons name="options" size={22} color={c.primaryDeep} />
             {activeFilterCount > 0 ? (
-              <View style={{ position: 'absolute', top: -4, right: -4, minWidth: 20, height: 20, borderRadius: 10, backgroundColor: colors.cream, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 }}>
-                <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 11, color: colors.ink }}>{activeFilterCount}</Text>
+              <View style={{ position: 'absolute', top: -4, right: -4, minWidth: 20, height: 20, borderRadius: 10, backgroundColor: c.card, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4, borderWidth: 1, borderColor: c.border }}>
+                <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 11, color: c.text }}>{activeFilterCount}</Text>
               </View>
             ) : null}
           </TouchableOpacity>
@@ -462,26 +506,26 @@ export default function MarketplaceScreen(): React.JSX.Element {
                 <View
                   style={{
                     width: 56, height: 56, borderRadius: 28, overflow: 'hidden',
-                    backgroundColor: active ? colors.forest : colors.ivory,
-                    borderWidth: active ? 2 : 1, borderColor: active ? colors.amber : colors.line,
+                    backgroundColor: active ? c.primary : c.card,
+                    borderWidth: active ? 2 : 1, borderColor: active ? c.accent : c.border,
                     alignItems: 'center', justifyContent: 'center',
                   }}
                 >
                   {picture ? (
                     <Image source={picture} style={{ width: '100%', height: '100%' }} resizeMode="cover" />
                   ) : (
-                    <Ionicons name="grid" size={24} color={active ? colors.cream : colors.forest} />
+                    <Ionicons name="grid" size={24} color={active ? c.surface : c.primary} />
                   )}
                 </View>
                 <Text
                   style={{
                     fontFamily: active ? 'BricolageGrotesque_700Bold' : 'BricolageGrotesque_400Regular',
-                    fontSize: 11, color: active ? colors.forest : colors.ink,
+                    fontSize: 11, color: active ? c.primary : c.text,
                     marginTop: 4, textAlign: 'center',
                   }}
                   numberOfLines={1}
                 >
-                  {cat.label}
+                  {t(STR[cat.labelKey])}
                 </Text>
               </TouchableOpacity>
             );
@@ -499,13 +543,13 @@ export default function MarketplaceScreen(): React.JSX.Element {
                 key={opt.value}
                 onPress={() => setQuality(opt.value)}
                 style={{
-                  backgroundColor: active ? colors.forest : colors.ivory,
+                  backgroundColor: active ? c.primary : c.card,
                   borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8,
-                  borderWidth: 1, borderColor: active ? colors.forest : colors.line,
+                  borderWidth: 1, borderColor: active ? c.primary : c.border,
                 }}
               >
-                <Text style={{ fontFamily: 'BricolageGrotesque_600SemiBold', fontSize: 12, color: active ? colors.cream : colors.ink }}>
-                  {opt.value === 'all' ? 'Quality: All' : opt.label}
+                <Text style={{ fontFamily: 'BricolageGrotesque_600SemiBold', fontSize: 12, color: active ? c.surface : c.text }}>
+                  {opt.value === 'all' ? t(STR.qualityAll) : t(STR[opt.labelKey])}
                 </Text>
               </TouchableOpacity>
             );
@@ -519,13 +563,13 @@ export default function MarketplaceScreen(): React.JSX.Element {
                 key={opt.value}
                 onPress={() => setDateFilter(opt.value)}
                 style={{
-                  backgroundColor: active ? colors.forest : colors.ivory,
+                  backgroundColor: active ? c.primary : c.card,
                   borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8,
-                  borderWidth: 1, borderColor: active ? colors.forest : colors.line,
+                  borderWidth: 1, borderColor: active ? c.primary : c.border,
                 }}
               >
-                <Text style={{ fontFamily: 'BricolageGrotesque_600SemiBold', fontSize: 12, color: active ? colors.cream : colors.ink }}>
-                  {opt.value === 'all' ? 'Date: All' : opt.label}
+                <Text style={{ fontFamily: 'BricolageGrotesque_600SemiBold', fontSize: 12, color: active ? c.surface : c.text }}>
+                  {opt.value === 'all' ? t(STR.dateAll) : t(STR[opt.labelKey])}
                 </Text>
               </TouchableOpacity>
             );
@@ -535,18 +579,18 @@ export default function MarketplaceScreen(): React.JSX.Element {
 
       {loading ? (
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-          <ActivityIndicator size="large" color={colors.forest} />
+          <ActivityIndicator size="large" color={c.primary} />
         </View>
       ) : (
         <FlatList
           data={visibleItems}
           keyExtractor={(item, i) => String(item.id ?? i)}
           contentContainerStyle={{ padding: 16, paddingTop: 8, paddingBottom: 32 }}
-          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.forest} />}
+          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={c.primary} />}
           renderItem={({ item }) => <ProductRow item={item} onPress={() => openProduct(item.id ?? null)} onShopPress={() => openShop(item.manager?.id)} />}
           ListEmptyComponent={
             <View style={{ alignItems: 'center', marginTop: 48 }}>
-              <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 15, color: colors.sage }}>No products found.</Text>
+              <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 15, color: c.textMuted }}>{t(STR.noProducts)}</Text>
             </View>
           }
         />

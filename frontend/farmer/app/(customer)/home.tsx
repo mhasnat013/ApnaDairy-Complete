@@ -1,9 +1,9 @@
 // Customer home screen — the landing tab after customer login/signup.
-// Storefront layout in the same colours (src/theme/colors.ts): compact
-// header, search, category chips, hero banner, product carousels
-// (Fresh today, Value picks, Discount offers), nearby shops. No brand
-// block, no profile data dump and no log out here — email/phone and log
-// out live on the Profile tab (app/(customer)/profile/index.tsx).
+// Storefront layout: compact header, search, category chips, hero banner,
+// product carousels (Fresh today, Value picks, Discount offers), nearby
+// shops. No brand block, no profile data dump and no log out here —
+// email/phone and log out live on the Profile tab
+// (app/(customer)/profile/index.tsx).
 //
 // Loading is partial, not full-screen: profile and feed load
 // independently, so the feed renders while the profile is still
@@ -23,6 +23,8 @@ import {
 } from 'react-native';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
+import { useTheme } from '../../src/theme/ThemeContext';
+import { useLanguage } from '../../src/i18n/LanguageContext';
 import { shouldRefetch } from '../../src/utils/focusCache';
 import { CategoryChips } from '../../src/components/customer/CategoryChips';
 import { SectionHeader } from '../../src/components/customer/SectionHeader';
@@ -30,12 +32,24 @@ import { CompactHeader } from '../../src/components/customer/CompactHeader';
 import { HomeHeroCard } from '../../src/components/customer/HomeHeroCard';
 import { HomeProductCarousel } from '../../src/components/customer/HomeProductCarousel';
 import { ShopCarousel } from '../../src/components/customer/ShopCarousel';
-import { colors } from '../../src/theme/colors';
 import { ErrorPopup } from '../../src/components/common/ErrorPopup';
 import { clearSession } from '../../src/api/client';
 import { getMyProfile } from '../../src/services/customer/authService';
 import { getHomeFeed } from '../../src/services/customer/homeService';
 import type { CustomerProfile, HomeFeed, Product } from '../../src/types/customerModels';
+
+const STR = {
+  welcomeBack: {
+    en: 'fresh milk, AI-tested and ready for you today',
+    ur: 'تازہ دودھ، AI سے جانچا ہوا، آج آپ کے لیے تیار ہے',
+  },
+  searchProducts: { en: 'Search products...', ur: 'مصنوعات تلاش کریں...' },
+  freshToday: { en: 'Fresh today', ur: 'آج کی تازہ اشیاء' },
+  valuePicks: { en: 'Value picks', ur: 'بہترین انتخاب' },
+  discountOffers: { en: 'Discount offers', ur: 'رعایتی پیشکشیں' },
+  nearbyShops: { en: 'Nearby shops', ur: 'قریبی دکانیں' },
+  seeAll: { en: 'See all', ur: 'سب دیکھیں' },
+};
 
 // Chip label -> marketplace DB enum value (marketplace/index.tsx
 // CATEGORIES). The catalogue has no meat category, so there is no Meat
@@ -73,7 +87,7 @@ function countTestedToday(products: Product[]): number {
 // Lower grade for the Discount offers section: the AI freshness score
 // (0-100) decides when the milk has one (below 80), otherwise the
 // expiry-band freshness_category B/C. Same fields as the carousel's
-// freshness-word pill (HomeProductCarousel freshnessWord).
+// freshness-word pill (HomeProductCarousel freshnessKey).
 function isLowerGrade(product: Product): boolean {
   const score = product.ai_reading?.freshness_score;
   if (typeof score === 'number' && Number.isFinite(score)) return score < 80;
@@ -118,7 +132,49 @@ function orderFreshToday(products: Product[]): Product[] {
     .map(({ p }) => p);
 }
 
+type Palette = ReturnType<typeof useTheme>['colors'];
+const makeStyles = (c: Palette) =>
+  StyleSheet.create({
+    safe: { flex: 1, backgroundColor: c.background },
+    scroll: { paddingBottom: 24 },
+    // Wide (web) screens: centre the Home content in a capped column so
+    // cards do not stretch full-width. On a phone the cap never binds
+    // (width 100%), so the phone layout is unchanged.
+    wide: { width: '100%', maxWidth: 1120, alignSelf: 'center' },
+    headerSkeleton: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      paddingHorizontal: 20,
+      paddingTop: 12,
+      paddingBottom: 4,
+      gap: 12,
+    },
+    skeletonMark: { width: 44, height: 44, borderRadius: 12, backgroundColor: c.surfaceAlt },
+    skeletonLine: { flex: 1, height: 20, borderRadius: 10, backgroundColor: c.surfaceAlt },
+    skeletonBlock: { borderRadius: 20, backgroundColor: c.surfaceAlt, marginHorizontal: 20 },
+    heroSkeleton: { height: 148, marginTop: 16 },
+    cardsSkeleton: { height: 220, marginTop: 16 },
+    searchWrap: { paddingHorizontal: 20, marginTop: 12 },
+    greetingSub: { paddingHorizontal: 20, marginTop: 4, fontSize: 14, color: c.textMuted },
+    searchBar: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      backgroundColor: c.input,
+      borderRadius: 999,
+      borderWidth: 1,
+      borderColor: c.border,
+      minHeight: 48,
+      paddingHorizontal: 18,
+      gap: 10,
+    },
+    searchText: { fontSize: 15, color: c.textMuted },
+    section: { marginTop: 8 },
+  });
+
 export default function CustomerHomeScreen() {
+  const { colors: c } = useTheme();
+  const { t, lang } = useLanguage();
+  const s = makeStyles(c);
   const router = useRouter();
   const [me, setMe] = useState<CustomerProfile | null>(null);
   const [feed, setFeed] = useState<HomeFeed | null>(null);
@@ -240,33 +296,36 @@ export default function CustomerHomeScreen() {
     [router],
   );
 
+  const firstName = displayName ? displayName.split(' ')[0] : '';
+  const greetingSub = firstName
+    ? lang === 'ur'
+      ? `خوش آمدید، ${firstName} — ${t(STR.welcomeBack)}`
+      : `Welcome back, ${firstName} — ${t(STR.welcomeBack)}`
+    : t(STR.welcomeBack);
+
   return (
-    <SafeAreaView style={styles.safe}>
+    <SafeAreaView style={s.safe}>
       <ScrollView
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={styles.scroll}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.forest} />}
+        contentContainerStyle={s.scroll}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={c.primary} />}
       >
-        <View style={styles.wide}>
+        <View style={s.wide}>
         {profileLoaded ? (
           <CompactHeader name={displayName} isVerified={isVerified} />
         ) : (
-          <View style={styles.headerSkeleton}>
-            <View style={styles.skeletonMark} />
-            <View style={styles.skeletonLine} />
+          <View style={s.headerSkeleton}>
+            <View style={s.skeletonMark} />
+            <View style={s.skeletonLine} />
           </View>
         )}
 
-        <Text style={styles.greetingSub}>
-          {displayName
-            ? `Welcome back, ${displayName.split(' ')[0]} — fresh milk, AI-tested and ready for you today`
-            : 'Fresh milk, AI-tested and ready for you today'}
-        </Text>
+        <Text style={s.greetingSub}>{greetingSub}</Text>
 
-        <View style={styles.searchWrap}>
-          <Pressable style={styles.searchBar} onPress={() => router.push('/(customer)/search')}>
-            <Ionicons name="search-outline" size={20} color={colors.sage} />
-            <Text style={styles.searchText}>Search products...</Text>
+        <View style={s.searchWrap}>
+          <Pressable style={s.searchBar} onPress={() => router.push('/(customer)/search')}>
+            <Ionicons name="search-outline" size={20} color={c.textMuted} />
+            <Text style={s.searchText}>{t(STR.searchProducts)}</Text>
           </Pressable>
         </View>
 
@@ -274,8 +333,8 @@ export default function CustomerHomeScreen() {
 
         {!feedLoaded ? (
           <>
-            <View style={[styles.skeletonBlock, styles.heroSkeleton]} />
-            <View style={[styles.skeletonBlock, styles.cardsSkeleton]} />
+            <View style={[s.skeletonBlock, s.heroSkeleton]} />
+            <View style={[s.skeletonBlock, s.cardsSkeleton]} />
           </>
         ) : (
           <>
@@ -285,10 +344,10 @@ export default function CustomerHomeScreen() {
             />
 
             {featured.length ? (
-              <View style={styles.section}>
+              <View style={s.section}>
                 <SectionHeader
-                  title="Fresh today"
-                  actionLabel="See all"
+                  title={t(STR.freshToday)}
+                  actionLabel={t(STR.seeAll)}
                   onAction={() => router.push('/(customer)/marketplace')}
                 />
                 <HomeProductCarousel
@@ -300,10 +359,10 @@ export default function CustomerHomeScreen() {
             ) : null}
 
             {valuePicks.length ? (
-              <View style={styles.section}>
+              <View style={s.section}>
                 <SectionHeader
-                  title="Value picks"
-                  actionLabel="See all"
+                  title={t(STR.valuePicks)}
+                  actionLabel={t(STR.seeAll)}
                   onAction={() => router.push('/(customer)/marketplace')}
                 />
                 <HomeProductCarousel
@@ -315,10 +374,10 @@ export default function CustomerHomeScreen() {
             ) : null}
 
             {discountOffers.length ? (
-              <View style={styles.section}>
+              <View style={s.section}>
                 <SectionHeader
-                  title="Discount offers"
-                  actionLabel="See all"
+                  title={t(STR.discountOffers)}
+                  actionLabel={t(STR.seeAll)}
                   onAction={() => router.push('/(customer)/marketplace')}
                 />
                 <HomeProductCarousel
@@ -330,10 +389,10 @@ export default function CustomerHomeScreen() {
             ) : null}
 
             {nearbyManagers.length ? (
-              <View style={styles.section}>
+              <View style={s.section}>
                 <SectionHeader
-                  title="Nearby shops"
-                  actionLabel="See all"
+                  title={t(STR.nearbyShops)}
+                  actionLabel={t(STR.seeAll)}
                   onAction={() => router.push('/(customer)/marketplace')}
                 />
                 <ShopCarousel managers={nearbyManagers} onPress={(m) => openShop(m.id)} />
@@ -353,45 +412,3 @@ export default function CustomerHomeScreen() {
     </SafeAreaView>
   );
 }
-
-const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: colors.cream },
-  scroll: { paddingBottom: 24 },
-  // Wide (web) screens: centre the Home content in a capped column so
-  // cards do not stretch full-width. On a phone the cap never binds
-  // (width 100%), so the phone layout is unchanged. No existing
-  // max-width pattern was found in the customer screens, so this is a
-  // plain wrapper instead of a shared component.
-  wide: { width: '100%', maxWidth: 1120, alignSelf: 'center' },
-  headerSkeleton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 20,
-    paddingTop: 12,
-    paddingBottom: 4,
-    gap: 12,
-  },
-  skeletonMark: { width: 44, height: 44, borderRadius: 12, backgroundColor: colors.line },
-  skeletonLine: { flex: 1, height: 20, borderRadius: 10, backgroundColor: colors.line },
-  skeletonBlock: { borderRadius: 20, backgroundColor: colors.line, marginHorizontal: 20 },
-  heroSkeleton: { height: 148, marginTop: 16 },
-  cardsSkeleton: { height: 220, marginTop: 16 },
-  searchWrap: { paddingHorizontal: 20, marginTop: 12 },
-  greetingSub: { paddingHorizontal: 20, marginTop: 4, fontSize: 14, color: colors.sage },
-  searchBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: colors.ivory,
-    borderRadius: 999,
-    borderWidth: 1,
-    borderColor: colors.line,
-    minHeight: 48,
-    paddingHorizontal: 18,
-    gap: 10,
-  },
-  searchText: { fontSize: 15, color: colors.sage },
-  errorCard: { marginHorizontal: 20, marginTop: 16 },
-  error: { color: colors.danger, fontSize: 14, fontWeight: '600', textAlign: 'center' },
-  gap: { marginTop: 12 },
-  section: { marginTop: 8 },
-});

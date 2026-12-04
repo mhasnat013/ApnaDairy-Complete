@@ -10,14 +10,16 @@ import {
   StyleSheet,
   ActivityIndicator,
   RefreshControl,
+  Image,
 } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
+import { useTheme } from '../../../src/theme/ThemeContext';
+import { useLanguage } from '../../../src/i18n/LanguageContext';
 import { shouldRefetch } from '../../../src/utils/focusCache';
 import { Screen } from '../../../src/components/common/Screen';
 import { Card } from '../../../src/components/common/Card';
 import { AppButton } from '../../../src/components/common/AppButton';
 import { WishlistHeart } from '../../../src/components/customer/WishlistHeart';
-import { colors } from '../../../src/theme/colors';
 import { ErrorPopup } from '../../../src/components/common/ErrorPopup';
 import {
   listWishlist,
@@ -25,14 +27,31 @@ import {
 } from '../../../src/services/customer/marketplaceService';
 import { clearSession } from '../../../src/api/client';
 import { addToCart } from '../../../src/services/customer/cartService';
+import { productImageFor } from '../../../src/components/customer/productImages';
+import { ShopBadge } from '../../../src/components/common/ShopBadge';
 import type { WishlistItem } from '../../../src/types/customerModels';
 
-function productName(item: WishlistItem): string {
+const STR = {
+  wishlist: { en: 'Wishlist', ur: 'پسندیدہ اشیاء' },
+  subtitle: { en: 'Your saved products', ur: 'آپ کی محفوظ کردہ مصنوعات' },
+  product: { en: 'Product', ur: 'مصنوعات' },
+  unavailableProduct: { en: 'Unavailable product', ur: 'دستیاب نہیں' },
+  addToCart: { en: 'Add to Cart', ur: 'کارٹ میں شامل کریں' },
+  remove: { en: 'Remove', ur: 'ہٹائیں' },
+  noSaved: { en: 'No saved items yet', ur: 'ابھی کوئی محفوظ شدہ چیز نہیں' },
+  tapHeart: {
+    en: 'Tap the heart on any product to save it here.',
+    ur: 'کسی مصنوع پر دل والا بٹن دبائیں تو وہ یہاں محفوظ ہو جائے گی۔',
+  },
+  browseMarketplace: { en: 'Browse Marketplace', ur: 'مارکیٹ دیکھیں' },
+};
+
+function productName(item: WishlistItem, fallback: string, unavailable: string): string {
   const p = item.product;
   if (p && typeof p.name === 'string') return p.name;
   // No embedded product (removed or unavailable): do not render a bare
   // "Product" row that looks purchasable.
-  return p ? 'Product' : 'Unavailable product';
+  return p ? fallback : unavailable;
 }
 
 function productPrice(item: WishlistItem): string {
@@ -50,7 +69,39 @@ function isUnauthorized(e: unknown): boolean {
   return e instanceof Error && /failed: 401\b/.test(e.message);
 }
 
+type Palette = ReturnType<typeof useTheme>['colors'];
+const makeStyles = (c: Palette) =>
+  StyleSheet.create({
+    list: { paddingBottom: 24, gap: 12 },
+    card: { marginBottom: 4 },
+    row: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between' },
+    thumb: {
+      width: 56, height: 56, borderRadius: 12, backgroundColor: c.surfaceAlt,
+      alignItems: 'center', justifyContent: 'center', marginRight: 12, overflow: 'hidden',
+    },
+    thumbImage: { width: '100%', height: '100%' },
+    info: { flex: 1, marginRight: 8 },
+    name: {
+      fontSize: 16,
+      color: c.text,
+      fontFamily: 'BricolageGrotesque_700Bold' },
+    shopRow: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 2 },
+    shop: { flexShrink: 1, fontSize: 12, color: c.textMuted, fontFamily: 'BricolageGrotesque_400Regular' },
+    price: { fontSize: 15, fontWeight: '600', color: c.primary, marginTop: 4 },
+    actions: { flexDirection: 'row', alignItems: 'center', marginTop: 12, gap: 12 },
+    removeHit: { padding: 8 },
+    removeText: { fontSize: 14, color: c.danger, fontWeight: '600' },
+    center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12, paddingTop: 60 },
+    emptyTitle: { fontSize: 18, color: c.text, fontFamily: 'BricolageGrotesque_700Bold' },
+    emptyBody: { fontSize: 14, color: c.textMuted, textAlign: 'center', marginBottom: 8 },
+    errorText: { fontSize: 14, color: c.danger, textAlign: 'center', marginBottom: 8 },
+    errorWrap: { paddingHorizontal: 20, paddingTop: 12 },
+  });
+
 export default function WishlistScreen() {
+  const { colors: c } = useTheme();
+  const { t } = useLanguage();
+  const styles = makeStyles(c);
   const router = useRouter();
   // Forward-referenced routes (built by parallel workers); typed as never
   // until expo-router regenerates route types.
@@ -106,16 +157,28 @@ export default function WishlistScreen() {
 
   function renderItem({ item }: { item: WishlistItem }) {
     const unavailable = !item.product || item.product.is_available === false;
+    const p = item.product;
     return (
       <Card style={styles.card}>
         <View style={styles.row}>
+          {p ? (
+            <View style={styles.thumb}>
+              <Image source={productImageFor(p)} style={styles.thumbImage} resizeMode="cover" />
+            </View>
+          ) : null}
           <Pressable
             style={styles.info}
             onPress={() => go(`/(customer)/marketplace/${item.product_id}`)}
           >
             <Text style={styles.name} numberOfLines={2}>
-              {productName(item)}
+              {productName(item, t(STR.product), t(STR.unavailableProduct))}
             </Text>
+            {p?.manager?.center_name ? (
+              <View style={styles.shopRow}>
+                <Text style={styles.shop} numberOfLines={1}>{p.manager.center_name}</Text>
+                <ShopBadge isVerified={p.manager?.is_verified} hasIot={p.manager?.has_iot_device} />
+              </View>
+            ) : null}
             {productPrice(item) ? <Text style={styles.price}>{productPrice(item)}</Text> : null}
           </Pressable>
           <WishlistHeart
@@ -131,13 +194,13 @@ export default function WishlistScreen() {
         </View>
         <View style={styles.actions}>
           <AppButton
-            label="Add to Cart"
+            label={t(STR.addToCart)}
             onPress={() => handleAddToCart(item.product_id)}
             loading={addingId === item.product_id}
             disabled={unavailable}
           />
           <Pressable onPress={() => handleRemove(item.product_id)} style={styles.removeHit}>
-            <Text style={styles.removeText}>Remove</Text>
+            <Text style={styles.removeText}>{t(STR.remove)}</Text>
           </Pressable>
         </View>
       </Card>
@@ -145,10 +208,10 @@ export default function WishlistScreen() {
   }
 
   return (
-    <Screen title="Wishlist" subtitle="Your saved products">
+    <Screen title={t(STR.wishlist)} subtitle={t(STR.subtitle)} backgroundColor={c.background}>
       {loading ? (
         <View style={styles.center}>
-          <ActivityIndicator size="large" color={colors.forest} />
+          <ActivityIndicator size="large" color={c.primary} />
         </View>
       ) : (
         <>
@@ -158,16 +221,16 @@ export default function WishlistScreen() {
           renderItem={renderItem}
           contentContainerStyle={styles.list}
           refreshControl={
-            <RefreshControl refreshing={refreshing} onRefresh={() => { shouldRefetch('wishlist', true); load(true); }} colors={[colors.forest]} />
+            <RefreshControl refreshing={refreshing} onRefresh={() => { shouldRefetch('wishlist', true); load(true); }} colors={[c.primary]} />
           }
           ListEmptyComponent={
             <View style={styles.center}>
-              <Text style={styles.emptyTitle}>No saved items yet</Text>
+              <Text style={styles.emptyTitle}>{t(STR.noSaved)}</Text>
               <Text style={styles.emptyBody}>
-                Tap the heart on any product to save it here.
+                {t(STR.tapHeart)}
               </Text>
               <AppButton
-                label="Browse Marketplace"
+                label={t(STR.browseMarketplace)}
                 onPress={() => go('/(customer)/marketplace')}
                 variant="outline"
               />
@@ -185,23 +248,3 @@ export default function WishlistScreen() {
     </Screen>
   );
 }
-
-const styles = StyleSheet.create({
-  list: { paddingBottom: 24, gap: 12 },
-  card: { marginBottom: 4 },
-  row: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between' },
-  info: { flex: 1, marginRight: 8 },
-  name: {
-    fontSize: 16,
-    color: colors.ink,
-    fontFamily: 'BricolageGrotesque_700Bold' },
-  price: { fontSize: 15, fontWeight: '600', color: colors.forest, marginTop: 4 },
-  actions: { flexDirection: 'row', alignItems: 'center', marginTop: 12, gap: 12 },
-  removeHit: { padding: 8 },
-  removeText: { fontSize: 14, color: colors.danger, fontWeight: '600' },
-  center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12, paddingTop: 60 },
-  emptyTitle: { fontSize: 18, color: colors.ink, fontFamily: 'BricolageGrotesque_700Bold' },
-  emptyBody: { fontSize: 14, color: colors.sage, textAlign: 'center', marginBottom: 8 },
-  errorText: { fontSize: 14, color: colors.danger, textAlign: 'center', marginBottom: 8 },
-  errorWrap: { paddingHorizontal: 20, paddingTop: 12 },
-});

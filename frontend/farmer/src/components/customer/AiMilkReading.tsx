@@ -16,34 +16,48 @@
 // no buy/order action lives here.
 import React from 'react';
 import { Text, View } from 'react-native';
-import { colors } from '../../theme/colors';
+import { useTheme } from '../../theme/ThemeContext';
+import { useLanguage } from '../../i18n/LanguageContext';
 import type { AiReading } from '../../types/customerModels';
+
+const STR = {
+  aiTested: { en: 'AI tested', ur: 'AI سے جانچا گیا' },
+  aiTestUnavailable: { en: 'AI test: Not available yet', ur: 'AI ٹیسٹ: ابھی دستیاب نہیں' },
+  freshness: { en: 'Freshness', ur: 'تازگی' },
+  aiMilkTest: { en: 'AI milk test', ur: 'AI دودھ ٹیسٹ' },
+  noResult: {
+    en: 'No AI test result for this milk yet.',
+    ur: 'اس دودھ کا ابھی کوئی AI ٹیسٹ نتیجہ نہیں ہے۔',
+  },
+  grade: { en: 'grade', ur: 'درجہ' },
+  premium: { en: 'Premium', ur: 'پریمیم' },
+  fresh: { en: 'Fresh', ur: 'تازہ' },
+  standard: { en: 'Standard', ur: 'معیاری' },
+  aiPrice: { en: 'AI price', ur: 'AI قیمت' },
+  perLitre: { en: '/ litre', ur: '/ لیٹر' },
+  aiShelfLife: { en: 'AI shelf life', ur: 'AI شیلف لائف' },
+  hours: { en: 'hours', ur: 'گھنٹے' },
+  temperature: { en: 'Temperature', ur: 'درجہ حرارت' },
+  ph: { en: 'pH', ur: 'پی ایچ' },
+  ec: { en: 'EC', ur: 'ای سی' },
+  tds: { en: 'TDS', ur: 'ٹی ڈی ایس' },
+  spoilageRisk: { en: 'Spoilage risk', ur: 'خراب ہونے کا خطرہ' },
+  addedWaterChance: { en: 'Chance of added water', ur: 'ملاوٹ شدہ پانی کا امکان' },
+  addedWaterRisk: { en: 'Added water risk', ur: 'ملاوٹ شدہ پانی کا خطرہ' },
+  tested: { en: 'Tested', ur: 'جانچا گیا' },
+  device: { en: 'Device', ur: 'ڈیوائس' },
+  low: { en: 'Low', ur: 'کم' },
+  medium: { en: 'Medium', ur: 'درمیانہ' },
+  high: { en: 'High', ur: 'زیادہ' },
+};
 
 // Sale grades from the web side (gradeLabel): premium = Premium,
 // fresh = Fresh, standard = Standard.
-const GRADE_LABELS: Record<string, string> = {
-  premium: 'Premium',
-  fresh: 'Fresh',
-  standard: 'Standard',
+const GRADE_KEYS: Record<string, 'premium' | 'fresh' | 'standard'> = {
+  premium: 'premium',
+  fresh: 'fresh',
+  standard: 'standard',
 };
-
-function gradeLabel(grade: string | null | undefined): string | null {
-  if (!grade) return null;
-  return GRADE_LABELS[grade.trim().toLowerCase()] ?? grade;
-}
-
-// Grade badge color: premium = forest, fresh = green, standard = amber.
-function gradeBadgeBg(grade: string | null | undefined): string {
-  const g = (grade ?? '').trim().toLowerCase();
-  if (g === 'premium') return colors.forest;
-  if (g === 'fresh') return colors.success;
-  if (g === 'standard') return colors.amber;
-  return colors.sage;
-}
-
-function gradeBadgeTextColor(grade: string | null | undefined): string {
-  return (grade ?? '').trim().toLowerCase() === 'standard' ? colors.ink : colors.cream;
-}
 
 function formatNumber(value: number | null | undefined, digits: number): string | null {
   if (value == null || !Number.isFinite(Number(value))) return null;
@@ -62,33 +76,6 @@ function formatTestedAt(testedAt: string | null | undefined): string | null {
   });
 }
 
-function riskLabel(risk: string | null | undefined): string | null {
-  if (!risk) return null;
-  const r = risk.trim().toLowerCase();
-  if (r === 'low' || r === 'medium' || r === 'high') {
-    return r.charAt(0).toUpperCase() + r.slice(1);
-  }
-  return risk;
-}
-
-function ReadingRow({ label, value }: { label: string; value: string }): React.JSX.Element {
-  return (
-    <View
-      style={{
-        flexDirection: 'row',
-        justifyContent: 'space-between',
-        alignItems: 'baseline',
-        paddingVertical: 8,
-        borderBottomWidth: 1,
-        borderBottomColor: colors.line,
-      }}
-    >
-      <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 14, color: colors.sage }}>{label}</Text>
-      <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 15, color: colors.ink }}>{value}</Text>
-    </View>
-  );
-}
-
 export function AiMilkReading({
   reading,
   variant,
@@ -96,21 +83,24 @@ export function AiMilkReading({
   reading: AiReading | null | undefined;
   variant: 'line' | 'card';
 }): React.JSX.Element {
-  const grade = gradeLabel(reading?.grade);
+  const { colors: c } = useTheme();
+  const { t } = useLanguage();
+  const gradeKey = GRADE_KEYS[(reading?.grade ?? '').trim().toLowerCase()];
+  const grade = gradeKey ? t(STR[gradeKey]) : (reading?.grade ?? null);
 
   if (variant === 'line') {
     if (!reading) {
       return (
-        <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 12, color: colors.sage, marginTop: 2 }}>
-          AI test: Not available yet
+        <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 12, color: c.textMuted, marginTop: 2 }}>
+          {t(STR.aiTestUnavailable)}
         </Text>
       );
     }
-    const parts = ['AI tested'];
-    if (reading.freshness_score != null) parts.push(`Freshness ${Math.round(reading.freshness_score)}/100`);
+    const parts = [t(STR.aiTested)];
+    if (reading.freshness_score != null) parts.push(`${t(STR.freshness)} ${Math.round(reading.freshness_score)}/100`);
     if (grade) parts.push(grade);
     return (
-      <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 12, color: colors.sage, marginTop: 2 }}>
+      <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 12, color: c.textMuted, marginTop: 2 }}>
         {parts.join(' · ')}
       </Text>
     );
@@ -125,87 +115,114 @@ export function AiMilkReading({
     : null;
   const testedAt = formatTestedAt(reading?.tested_at);
   const testedLine = [
-    testedAt ? `Tested ${testedAt}` : null,
-    reading?.device_serial ? `Device ${reading.device_serial}` : null,
+    testedAt ? `${t(STR.tested)} ${testedAt}` : null,
+    reading?.device_serial ? `${t(STR.device)} ${reading.device_serial}` : null,
   ]
     .filter(Boolean)
     .join(' · ');
-  const waterRisk = riskLabel(reading?.adulteration_risk);
+  const riskKey = (reading?.adulteration_risk ?? '').trim().toLowerCase();
+  const waterRisk =
+    riskKey === 'low' ? t(STR.low) : riskKey === 'medium' ? t(STR.medium) : riskKey === 'high' ? t(STR.high) : reading?.adulteration_risk ?? null;
+  // Grade chip: tint background + strong text (readable on light and true-black dark).
+  const gradeChip =
+    gradeKey === 'premium' || gradeKey === 'fresh'
+      ? { bg: c.successTint, text: c.success }
+      : gradeKey === 'standard'
+        ? { bg: c.amberTint, text: c.amberDark }
+        : { bg: c.surfaceAlt, text: c.textMuted };
+
+  const ReadingRow = ({ label, value }: { label: string; value: string }) => (
+    <View
+      style={{
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        alignItems: 'baseline',
+        paddingVertical: 8,
+        borderBottomWidth: 1,
+        borderBottomColor: c.line,
+      }}
+    >
+      <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 14, color: c.textMuted }}>{label}</Text>
+      <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 15, color: c.text }}>{value}</Text>
+    </View>
+  );
 
   return (
     <View
       style={{
-        backgroundColor: colors.ivory,
+        backgroundColor: c.card,
         borderRadius: 20,
         padding: 16,
         marginTop: 16,
+        borderWidth: 1,
+        borderColor: c.border,
       }}
     >
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
-        <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 16, color: colors.ink }}>AI milk test</Text>
+        <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 16, color: c.text }}>{t(STR.aiMilkTest)}</Text>
         {grade ? (
-          <View style={{ backgroundColor: gradeBadgeBg(reading?.grade), borderRadius: 999, paddingHorizontal: 12, paddingVertical: 4 }}>
-            <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 12, color: gradeBadgeTextColor(reading?.grade) }}>
-              {grade} grade
+          <View style={{ backgroundColor: gradeChip.bg, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 4 }}>
+            <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 12, color: gradeChip.text }}>
+              {grade} {t(STR.grade)}
             </Text>
           </View>
         ) : null}
       </View>
 
       {!reading ? (
-        <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 14, color: colors.sage, marginTop: 8, lineHeight: 21 }}>
-          No AI test result for this milk yet.
+        <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 14, color: c.textMuted, marginTop: 8, lineHeight: 21 }}>
+          {t(STR.noResult)}
         </Text>
       ) : (
         <>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 10 }}>
             {reading.freshness_score != null ? (
-              <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 14, color: colors.forest }}>
-                Freshness {Math.round(reading.freshness_score)}/100
+              <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 14, color: c.primary }}>
+                {t(STR.freshness)} {Math.round(reading.freshness_score)}/100
               </Text>
             ) : null}
             {reading.model_quality ? (
-              <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 14, color: colors.sage }}>
+              <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 14, color: c.textMuted }}>
                 · {reading.model_quality}
               </Text>
             ) : null}
           </View>
           {reading.ai_price_per_l != null ? (
-            <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 14, color: colors.sage, marginTop: 4 }}>
-              AI price: Rs {Number(reading.ai_price_per_l).toLocaleString('en-PK')} / litre
+            <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 14, color: c.textMuted, marginTop: 4 }}>
+              {t(STR.aiPrice)}: Rs {Number(reading.ai_price_per_l).toLocaleString('en-PK')} {t(STR.perLitre)}
             </Text>
           ) : null}
           {reading.freshness_hours != null ? (
-            <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 14, color: colors.sage, marginTop: 4 }}>
-              AI shelf life: {Number(reading.freshness_hours).toFixed(1)} hours
+            <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 14, color: c.textMuted, marginTop: 4 }}>
+              {t(STR.aiShelfLife)}: {Number(reading.freshness_hours).toFixed(1)} {t(STR.hours)}
             </Text>
           ) : null}
 
           <View style={{ marginTop: 8 }}>
-            {temp != null ? <ReadingRow label="Temperature" value={`${temp} °C`} /> : null}
-            {ph != null ? <ReadingRow label="pH" value={ph} /> : null}
-            {ec != null ? <ReadingRow label="EC" value={`${ec} mS/cm`} /> : null}
-            {tds != null ? <ReadingRow label="TDS" value={`${tds} ppm`} /> : null}
+            {temp != null ? <ReadingRow label={t(STR.temperature)} value={`${temp} °C`} /> : null}
+            {ph != null ? <ReadingRow label={t(STR.ph)} value={ph} /> : null}
+            {ec != null ? <ReadingRow label={t(STR.ec)} value={`${ec} mS/cm`} /> : null}
+            {tds != null ? <ReadingRow label={t(STR.tds)} value={`${tds} ppm`} /> : null}
           </View>
 
           {reading.spoilage_pct != null || waterRisk ? (
             <View style={{ marginTop: 10 }}>
               {reading.spoilage_pct != null ? (
-                <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 13, color: colors.sage }}>
-                  Spoilage risk: {Number(reading.spoilage_pct).toFixed(1)}%
-                  {reading.water_pct != null ? ` · Chance of added water: ${Number(reading.water_pct).toFixed(1)}%` : ''}
+                <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 13, color: c.textMuted }}>
+                  {t(STR.spoilageRisk)}: {Number(reading.spoilage_pct).toFixed(1)}%
+                  {reading.water_pct != null ? ` · ${t(STR.addedWaterChance)}: ${Number(reading.water_pct).toFixed(1)}%` : ''}
                 </Text>
               ) : null}
               {waterRisk ? (
-                <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 13, color: colors.sage, marginTop: 2 }}>
-                  Added water risk: {waterRisk}
+                <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 13, color: c.textMuted, marginTop: 2 }}>
+                  {t(STR.addedWaterRisk)}: {waterRisk}
                 </Text>
               ) : null}
             </View>
           ) : null}
 
           {testedLine ? (
-            <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 12, color: colors.sage, marginTop: 10 }}>
+            <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 12, color: c.textMuted, marginTop: 10 }}>
               {testedLine}
             </Text>
           ) : null}

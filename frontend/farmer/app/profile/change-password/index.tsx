@@ -1,3 +1,5 @@
+// REDESIGN v2 (2026-12-04): premium restyle — theme tokens via useTheme(),
+// EN/UR strings via useLanguage(). Logic, routes, service calls unchanged.
 // Change password: old, new (min 8 chars), confirm — validated, then sent to
 // the farmer backend, which re-verifies the current password via Supabase Auth
 // before changing it.
@@ -7,10 +9,23 @@ import { useRouter } from 'expo-router';
 import { Screen } from '../../../src/components/common/Screen';
 import { Card } from '../../../src/components/common/Card';
 import { AppButton } from '../../../src/components/common/AppButton';
-import { colors } from '../../../src/theme/colors';
+import { useTheme } from '../../../src/theme/ThemeContext';
+import { useLanguage } from '../../../src/i18n/LanguageContext';
 import { ErrorPopup } from '../../../src/components/common/ErrorPopup';
-import { font } from '../../../src/theme/theme';
 import { changeFarmerPassword } from '../../../src/services/authService';
+
+// User-visible strings (English + Urdu) for this screen.
+const STR = {
+  title: { en: 'Change Password', ur: 'پاس ورڈ تبدیل کریں' },
+  subtitle: { en: 'Keep your account secure', ur: 'اپنا اکاؤنٹ محفوظ رکھیں' },
+  currentPw: { en: 'Current Password', ur: 'موجودہ پاس ورڈ' },
+  newPw: { en: 'New Password', ur: 'نیا پاس ورڈ' },
+  confirmPw: { en: 'Confirm New Password', ur: 'نئے پاس ورڈ کی تصدیق کریں' },
+  savePw: { en: 'Save Password', ur: 'پاس ورڈ محفوظ کریں' },
+  saved: { en: 'Password updated successfully.', ur: 'پاس ورڈ کامیابی سے اپ ڈیٹ ہو گیا۔' },
+  helper: { en: 'At least 8 characters.', ur: 'کم از کم 8 حروف۔' },
+};
+
 
 /** Pull the server's own message out of the api client's error wrapper. */
 function serverMessage(e: unknown): string {
@@ -21,6 +36,9 @@ function serverMessage(e: unknown): string {
 
 /** Change password screen. */
 export default function ChangePasswordScreen() {
+  const { colors: c } = useTheme();
+  const { t } = useLanguage();
+  const S = makeStyles(c);
   const router = useRouter();
   const [oldPw, setOldPw] = useState<string>('');
   const [newPw, setNewPw] = useState<string>('');
@@ -54,73 +72,73 @@ export default function ChangePasswordScreen() {
   };
 
   return (
-    <Screen title="Change Password" subtitle="Keep your account secure">
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.list}>
-        <Card style={styles.card}>
+    <Screen title={t(STR.title)} subtitle={t(STR.subtitle)}>
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={S.list}>
+        <Card style={S.card}>
           <View>
-            <Text style={styles.label}>Current Password</Text>
+            <Text style={S.label}>{t(STR.currentPw)}</Text>
             <TextInput
-              style={styles.input}
+              style={S.input}
               value={oldPw}
               onChangeText={setOldPw}
               secureTextEntry
               placeholder="Enter your current password"
-              placeholderTextColor={colors.sage}
+              placeholderTextColor={c.textMuted}
               autoCapitalize="none"
             />
           </View>
           <View>
-            <Text style={styles.label}>New Password</Text>
+            <Text style={S.label}>{t(STR.newPw)}</Text>
             <TextInput
-              style={styles.input}
+              style={S.input}
               value={newPw}
               onChangeText={setNewPw}
               secureTextEntry
               placeholder="Enter a new password"
-              placeholderTextColor={colors.sage}
+              placeholderTextColor={c.textMuted}
               autoCapitalize="none"
             />
-            <Text style={styles.helper}>At least 8 characters.</Text>
+            <Text style={S.helper}>{t(STR.helper)}</Text>
           </View>
           <View>
-            <Text style={styles.label}>Confirm New Password</Text>
+            <Text style={S.label}>{t(STR.confirmPw)}</Text>
             <TextInput
-              style={styles.input}
+              style={S.input}
               value={confirm}
               onChangeText={setConfirm}
               secureTextEntry
               placeholder="Repeat the new password"
-              placeholderTextColor={colors.sage}
+              placeholderTextColor={c.textMuted}
               autoCapitalize="none"
             />
           </View>
         </Card>
 
         <ErrorPopup visible={!!error} message={error} onClose={() => setError(null)} />
-        {saved ? <Text style={styles.success}>Password updated successfully.</Text> : null}
+        {saved ? <Text style={S.success}>{t(STR.saved)}</Text> : null}
 
-        <AppButton label="Save Password" onPress={onSave} loading={saving} />
+        <AppButton label={t(STR.savePw)} onPress={onSave} loading={saving} />
       </ScrollView>
     </Screen>
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.create({
   list: { paddingBottom: 32, gap: 12 },
   card: { gap: 12 },
-  label: { fontSize: 15, color: colors.ink, marginBottom: 8, fontFamily: font.semibold },
+  label: { fontSize: 15, color: c.text, marginBottom: 8, fontFamily: 'BricolageGrotesque_600SemiBold' },
   input: {
-    backgroundColor: colors.ivory,
-    borderRadius: 14,
+    backgroundColor: c.surface,
+    borderRadius: 16,
     paddingHorizontal: 16,
     height: 60,
     fontSize: 17,
-    color: colors.ink,
+    color: c.text,
     borderWidth: 1,
-    borderColor: colors.line,
-    fontFamily: font.regular,
+    borderColor: c.line,
+    fontFamily: 'BricolageGrotesque_400Regular',
   },
-  helper: { fontSize: 13, color: colors.sage, marginTop: 6, fontFamily: font.regular },
-  error: { color: colors.danger, fontSize: 14, textAlign: 'center', fontFamily: font.regular },
-  success: { color: colors.success, fontSize: 14, textAlign: 'center', fontFamily: font.semibold },
+  helper: { fontSize: 13, color: c.textMuted, marginTop: 6, fontFamily: 'BricolageGrotesque_400Regular' },
+  error: { color: c.danger, fontSize: 14, textAlign: 'center', fontFamily: 'BricolageGrotesque_400Regular' },
+  success: { color: c.success, fontSize: 14, textAlign: 'center', fontFamily: 'BricolageGrotesque_600SemiBold' },
 });

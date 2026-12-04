@@ -6,6 +6,12 @@
 // screen. Dismiss is disabled: as before, the only way out is retry.
 import React from 'react';
 import { ErrorPopup } from './ErrorPopup';
+import { useLanguage } from '../../i18n/LanguageContext';
+
+const STR = {
+  loadError: { en: 'Could not load. Check your connection.', ur: 'لوڈ نہیں ہو سکا۔ اپنا کنکشن چیک کریں۔' },
+  tryAgain: { en: 'Try again', ur: 'دوبارہ کوشش کریں' },
+};
 
 interface Props {
   message?: string;
@@ -13,14 +19,15 @@ interface Props {
 }
 
 /** Error state with a "Try again" action, shown as the shared popup. */
-export function ErrorRetry({ message = 'Could not load. Check your connection.', onRetry }: Props) {
+export function ErrorRetry({ message, onRetry }: Props) {
+  const { t } = useLanguage();
   return (
     <ErrorPopup
       visible
-      message={message}
+      message={message ?? t(STR.loadError)}
       onClose={onRetry}
       onRetry={onRetry}
-      actionLabel="Try again"
+      actionLabel={t(STR.tryAgain)}
       dismissable={false}
     />
   );

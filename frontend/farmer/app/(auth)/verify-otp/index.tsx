@@ -1,3 +1,5 @@
+// REDESIGN v2 (2026-12-04): premium restyle — theme tokens via useTheme(),
+// EN/UR strings via useLanguage(). Logic, routes, service calls unchanged.
 // OTP verification screen: 6-box code input with 60s resend timer.
 // NOTE: phone OTP is NOT part of farmer signup in v2 (see verifyOtp in
 // src/services/authService.ts, which explains this). The screen is kept so
@@ -17,10 +19,19 @@ import { useRouter, useLocalSearchParams } from 'expo-router';
 import { Screen } from '../../../src/components/common/Screen';
 import { AppButton } from '../../../src/components/common/AppButton';
 import { Card } from '../../../src/components/common/Card';
-import { colors } from '../../../src/theme/colors';
+import { useTheme } from '../../../src/theme/ThemeContext';
+import { useLanguage } from '../../../src/i18n/LanguageContext';
 import { ErrorPopup } from '../../../src/components/common/ErrorPopup';
 import { saveSession } from '../../../src/api/client';
 import { verifyOtp, Role } from '../../../src/services/authService';
+
+// User-visible strings (English + Urdu) for this screen.
+const STR = {
+  title: { en: 'OTP Verification', ur: 'او ٹی پی کی تصدیق' },
+  verify: { en: 'Verify', ur: 'تصدیق کریں' },
+  resendCode: { en: 'Resend code', ur: 'کوڈ دوبارہ بھیجیں' },
+};
+
 
 const CODE_LENGTH = 6;
 const RESEND_SECONDS = 60;
@@ -32,6 +43,9 @@ function asString(v: string | string[] | undefined): string {
 
 /** 6-box OTP entry with auto-advance and resend timer. */
 export default function VerifyOtpScreen() {
+  const { colors: c } = useTheme();
+  const { t } = useLanguage();
+  const S = makeStyles(c);
   const router = useRouter();
   const params = useLocalSearchParams<{ role?: string; phone?: string }>();
   const role: Role = params.role === 'customer' ? 'customer' : 'farmer';
@@ -96,14 +110,14 @@ export default function VerifyOtpScreen() {
   };
 
   return (
-    <Screen title="OTP Verification" subtitle={phone ? `Enter the code sent to ${phone}` : 'Enter the code'}>
-      <Card style={styles.card}>
-        <View style={styles.boxes}>
+    <Screen title={t(STR.title)} subtitle={phone ? `Enter the code sent to ${phone}` : 'Enter the code'}>
+      <Card style={S.card}>
+        <View style={S.boxes}>
           {digits.map((d, i) => (
             <TextInput
               key={i}
               ref={(r) => { inputs.current[i] = r; }}
-              style={styles.box}
+              style={S.box}
               value={d}
               onChangeText={(t) => handleChange(t, i)}
               onKeyPress={(e) => handleKeyPress(e, i)}
@@ -117,16 +131,16 @@ export default function VerifyOtpScreen() {
 
       <ErrorPopup visible={!!error} message={error} onClose={() => setError(null)} />
 
-      <View style={styles.gap}>
-        <AppButton label="Verify" onPress={handleVerify} loading={verifying} />
+      <View style={S.gap}>
+        <AppButton label={t(STR.verify)} onPress={handleVerify} loading={verifying} />
       </View>
 
-      <View style={styles.resendRow}>
+      <View style={S.resendRow}>
         {timer > 0 ? (
-          <Text style={styles.timer}>Resend ({timer}s)</Text>
+          <Text style={S.timer}>Resend ({timer}s)</Text>
         ) : (
           <Pressable onPress={handleResend}>
-            <Text style={styles.link}>Resend code</Text>
+            <Text style={S.link}>{t(STR.resendCode)}</Text>
           </Pressable>
         )}
       </View>
@@ -134,17 +148,17 @@ export default function VerifyOtpScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.create({
   card: { marginTop: 16 },
   boxes: { flexDirection: 'row', justifyContent: 'space-between' },
   box: {
-    width: 48, height: 56, backgroundColor: colors.ivory, borderRadius: 14,
-    borderWidth: 1, borderColor: colors.line, textAlign: 'center',
-    fontSize: 22, fontWeight: '700', color: colors.ink,
+    width: 48, height: 56, backgroundColor: c.surface, borderRadius: 16,
+    borderWidth: 1, borderColor: c.line, textAlign: 'center',
+    fontSize: 22, fontWeight: '700', color: c.text,
   },
-  error: { color: colors.danger, fontSize: 14, marginTop: 12, fontWeight: '600', textAlign: 'center' },
+  error: { color: c.danger, fontSize: 14, marginTop: 12, fontWeight: '600', textAlign: 'center' },
   gap: { marginTop: 12 },
   resendRow: { alignItems: 'center', marginTop: 16 },
-  timer: { color: colors.sage, fontSize: 14 },
-  link: { color: colors.forest, fontWeight: '700', fontSize: 15 },
+  timer: { color: c.textMuted, fontSize: 14 },
+  link: { color: c.primary, fontWeight: '700', fontSize: 15 },
 });

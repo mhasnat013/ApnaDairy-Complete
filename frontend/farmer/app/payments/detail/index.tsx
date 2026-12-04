@@ -1,3 +1,5 @@
+// REDESIGN v2 (2026-12-04): premium restyle — theme tokens via useTheme(),
+// EN/UR strings via useLanguage(). Logic, routes, service calls unchanged.
 // Payment detail screen — one payment's full receipt: purchase ref,
 // manager, date, litres, rate per litre, total amount, method, and a
 // 3-step status timeline (Purchase > Payment in progress > Received).
@@ -10,27 +12,50 @@ import { Screen } from '../../../src/components/common/Screen';
 import { Card } from '../../../src/components/common/Card';
 import { StatusBadge } from '../../../src/components/common/StatusBadge';
 import { ErrorRetry } from '../../../src/components/common/ErrorRetry';
-import { colors } from '../../../src/theme/colors';
+import { useTheme } from '../../../src/theme/ThemeContext';
+import { useLanguage } from '../../../src/i18n/LanguageContext';
 import { PaymentRecord, getPayment } from '../../../src/services/paymentService';
+
+// User-visible strings (English + Urdu) for this screen.
+const STR = {
+  paymentDetail: { en: 'Payment detail', ur: 'ادائیگی کی تفصیل' },
+  status: { en: 'Status', ur: 'صورتحال' },
+  totalAmount: { en: 'Total amount', ur: 'کل رقم' },
+  purchaseConfirmed: { en: 'Purchase confirmed', ur: 'خریداری کی تصدیق ہو گئی' },
+  paymentProgress: { en: 'Payment in progress', ur: 'ادائیگی جاری ہے' },
+  amountReceived: { en: 'Amount received', ur: 'رقم موصول ہو گئی' },
+  pendingNote: { en: 'Payment will arrive soon — the manager has confirmed the purchase.', ur: 'ادائیگی جلد پہنچ جائے گی — مینیجر نے خریداری کی تصدیق کر دی ہے۔' },
+  manager: { en: 'Manager', ur: 'مینجر' },
+  date: { en: 'Date', ur: 'تاریخ' },
+  milk: { en: 'Milk', ur: 'دودھ' },
+  rate: { en: 'Rate', ur: 'قیمت' },
+  method: { en: 'Method', ur: 'طریقہ' },
+  received: { en: 'Received', ur: 'وصول شدہ' },
+  pending: { en: 'Pending', ur: 'زیر التوا' },
+  partial: { en: 'Partially received', ur: 'جزوی طور پر موصول ہوئی' },
+};
+
 
 // Formats a number with thousands separators for Rs values.
 function formatRs(value: number): string {
   return value.toLocaleString('en-PK');
 }
 
-// English label for a payment status.
-function statusLabel(status: PaymentRecord['status']): string {
-  if (status === 'PAID') return 'Received';
-  if (status === 'PENDING') return 'Pending';
-  return 'Partially received';
+// Label for a payment status.
+function statusLabel(status: PaymentRecord['status'], t: (e: { en: string; ur: string }) => string): string {
+  if (status === 'PAID') return t(STR.received);
+  if (status === 'PENDING') return t(STR.pending);
+  return t(STR.partial);
 }
 
 // One row of the detail card: sage label, ink value.
 function DetailRow({ label, value }: { label: string; value: string }): React.JSX.Element {
+  const { colors: c } = useTheme();
+  const S = makeStyles(c);
   return (
-    <View style={styles.row}>
-      <Text style={styles.label}>{label}</Text>
-      <Text style={styles.value}>{value}</Text>
+    <View style={S.row}>
+      <Text style={S.label}>{label}</Text>
+      <Text style={S.value}>{value}</Text>
     </View>
   );
 }
@@ -48,23 +73,28 @@ function TimelineStep({
   state: StepState;
   isLast: boolean;
 }): React.JSX.Element {
+  const { colors: c } = useTheme();
+  const S = makeStyles(c);
   const dotColor =
-    state === 'done' ? colors.forest : state === 'current' ? colors.amber : colors.line;
+    state === 'done' ? c.primary : state === 'current' ? c.accent : c.line;
   return (
-    <View style={styles.step}>
-      <View style={styles.stepDotWrap}>
-        <View style={[styles.stepDot, { backgroundColor: dotColor }]}>
-          {state === 'done' && <Text style={styles.stepCheck}>✓</Text>}
+    <View style={S.step}>
+      <View style={S.stepDotWrap}>
+        <View style={[S.stepDot, { backgroundColor: dotColor }]}>
+          {state === 'done' && <Text style={S.stepCheck}>✓</Text>}
         </View>
-        {!isLast && <View style={styles.stepLine} />}
+        {!isLast && <View style={S.stepLine} />}
       </View>
-      <Text style={[styles.stepLabel, state === 'todo' && styles.stepLabelTodo]}>{label}</Text>
+      <Text style={[S.stepLabel, state === 'todo' && S.stepLabelTodo]}>{label}</Text>
     </View>
   );
 }
 
 // Payment detail screen.
 export default function PaymentDetailScreen(): React.JSX.Element {
+  const { colors: c } = useTheme();
+  const { t } = useLanguage();
+  const S = makeStyles(c);
   const { id } = useLocalSearchParams<{ id: string }>();
   const [payment, setPayment] = useState<PaymentRecord | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
@@ -88,8 +118,8 @@ export default function PaymentDetailScreen(): React.JSX.Element {
   if (loading) {
     return (
       <Screen>
-        <View style={styles.center}>
-          <ActivityIndicator size="large" color={colors.forest} />
+        <View style={S.center}>
+          <ActivityIndicator size="large" color={c.primary} />
         </View>
       </Screen>
     );
@@ -116,43 +146,43 @@ export default function PaymentDetailScreen(): React.JSX.Element {
 
   return (
     <Screen>
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.list}>
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={S.list}>
         {/* Back + title */}
-        <View style={styles.headerRow}>
-          <Pressable onPress={() => router.back()} style={styles.backBtn}>
-            <Text style={styles.backArrow}>←</Text>
+        <View style={S.headerRow}>
+          <Pressable onPress={() => router.back()} style={S.backBtn}>
+            <Text style={S.backArrow}>←</Text>
           </Pressable>
-          <Text style={styles.title}>Payment detail</Text>
+          <Text style={S.title}>{t(STR.paymentDetail)}</Text>
         </View>
 
         {/* Detail card */}
-        <Card style={styles.card}>
-          <View style={styles.refRow}>
-            <Text style={styles.ref}>{payment.purchaseRef}</Text>
-            <StatusBadge status={payment.status} label={statusLabel(payment.status)} />
+        <Card style={S.card}>
+          <View style={S.refRow}>
+            <Text style={S.ref}>{payment.purchaseRef}</Text>
+            <StatusBadge status={payment.status} label={statusLabel(payment.status, t)} />
           </View>
-          <DetailRow label="Manager" value={payment.managerName} />
-          <DetailRow label="Date" value={payment.date} />
-          <DetailRow label="Milk" value={`${payment.litres} L`} />
-          <DetailRow label="Rate" value={`Rs ${payment.ratePerLitre} / L`} />
-          <DetailRow label="Method" value={payment.method} />
-          <View style={styles.divider} />
-          <Text style={styles.totalLabel}>Total amount</Text>
-          <Text style={styles.total}>Rs {formatRs(payment.amount)}</Text>
+          <DetailRow label={t(STR.manager)} value={payment.managerName} />
+          <DetailRow label={t(STR.date)} value={payment.date} />
+          <DetailRow label={t(STR.milk)} value={`${payment.litres} L`} />
+          <DetailRow label={t(STR.rate)} value={`Rs ${payment.ratePerLitre} / L`} />
+          <DetailRow label={t(STR.method)} value={payment.method} />
+          <View style={S.divider} />
+          <Text style={S.totalLabel}>{t(STR.totalAmount)}</Text>
+          <Text style={S.total}>Rs {formatRs(payment.amount)}</Text>
         </Card>
 
         {/* Status timeline */}
-        <Card style={styles.card}>
-          <Text style={styles.cardTitle}>Status</Text>
-          <TimelineStep label="Purchase confirmed" state="done" isLast={false} />
-          <TimelineStep label="Payment in progress" state={inProgressState} isLast={false} />
-          <TimelineStep label="Amount received" state={receivedState} isLast={true} />
+        <Card style={S.card}>
+          <Text style={S.cardTitle}>{t(STR.status)}</Text>
+          <TimelineStep label={t(STR.purchaseConfirmed)} state="done" isLast={false} />
+          <TimelineStep label={t(STR.paymentProgress)} state={inProgressState} isLast={false} />
+          <TimelineStep label={t(STR.amountReceived)} state={receivedState} isLast={true} />
         </Card>
 
         {/* Pending note: reassurance while waiting */}
         {payment.status === 'PENDING' && (
-          <View style={styles.note}>
-            <Text style={styles.noteText}>
+          <View style={S.note}>
+            <Text style={S.noteText}>
               Payment will arrive soon — the manager has confirmed the purchase.
             </Text>
           </View>
@@ -162,7 +192,7 @@ export default function PaymentDetailScreen(): React.JSX.Element {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.create({
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: 48 },
   list: { paddingBottom: 24 },
   headerRow: { flexDirection: 'row', alignItems: 'center', marginBottom: 12 },
@@ -170,59 +200,59 @@ const styles = StyleSheet.create({
     width: 44,
     height: 44,
     borderRadius: 22,
-    backgroundColor: colors.ivory,
+    backgroundColor: c.surface,
     borderWidth: 1,
-    borderColor: colors.line,
+    borderColor: c.line,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  backArrow: { fontSize: 22, color: colors.ink, fontFamily: 'BricolageGrotesque_700Bold' },
+  backArrow: { fontSize: 22, color: c.text, fontFamily: 'BricolageGrotesque_700Bold' },
   title: {
     fontSize: 22,
-    color: colors.ink,
+    color: c.text,
     fontFamily: 'BricolageGrotesque_700Bold',
     marginLeft: 4,
   },
   card: { marginBottom: 12 },
   refRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 },
-  ref: { fontSize: 18, color: colors.ink, fontFamily: 'BricolageGrotesque_700Bold' },
+  ref: { fontSize: 18, color: c.text, fontFamily: 'BricolageGrotesque_700Bold' },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingVertical: 8,
   },
-  label: { fontSize: 14, color: colors.sage, fontFamily: 'BricolageGrotesque_400Regular' },
-  value: { fontSize: 15, color: colors.ink, fontFamily: 'BricolageGrotesque_600SemiBold' },
-  divider: { height: 1, backgroundColor: colors.line, marginVertical: 8 },
-  totalLabel: { fontSize: 13, color: colors.sage, fontFamily: 'BricolageGrotesque_400Regular' },
-  total: { fontSize: 40, color: colors.forest, fontFamily: 'BricolageGrotesque_800ExtraBold' },
+  label: { fontSize: 14, color: c.textMuted, fontFamily: 'BricolageGrotesque_400Regular' },
+  value: { fontSize: 15, color: c.text, fontFamily: 'BricolageGrotesque_600SemiBold' },
+  divider: { height: 1, backgroundColor: c.line, marginVertical: 8 },
+  totalLabel: { fontSize: 13, color: c.textMuted, fontFamily: 'BricolageGrotesque_400Regular' },
+  total: { fontSize: 40, color: c.primary, fontFamily: 'BricolageGrotesque_800ExtraBold' },
   cardTitle: {
     fontSize: 17,
-    color: colors.ink,
+    color: c.text,
     fontFamily: 'BricolageGrotesque_700Bold',
     marginBottom: 16,
   },
   step: { flexDirection: 'row' },
   stepDotWrap: { alignItems: 'center', marginRight: 12 },
   stepDot: { width: 26, height: 26, borderRadius: 13, alignItems: 'center', justifyContent: 'center' },
-  stepCheck: { fontSize: 14, color: colors.cream, fontFamily: 'BricolageGrotesque_700Bold' },
-  stepLine: { width: 3, flex: 1, backgroundColor: colors.line, marginVertical: 4, borderRadius: 2 },
+  stepCheck: { fontSize: 14, color: c.background, fontFamily: 'BricolageGrotesque_700Bold' },
+  stepLine: { width: 3, flex: 1, backgroundColor: c.line, marginVertical: 4, borderRadius: 2 },
   stepLabel: {
     fontSize: 15,
-    color: colors.ink,
+    color: c.text,
     fontFamily: 'BricolageGrotesque_600SemiBold',
     paddingBottom: 18,
     paddingTop: 2,
   },
-  stepLabelTodo: { color: colors.sage, fontFamily: 'BricolageGrotesque_400Regular' },
+  stepLabelTodo: { color: c.textMuted, fontFamily: 'BricolageGrotesque_400Regular' },
   note: {
-    backgroundColor: colors.amberTint,
+    backgroundColor: c.amberTint,
     borderRadius: 18,
     paddingHorizontal: 16,
     paddingVertical: 14,
     borderLeftWidth: 4,
-    borderLeftColor: colors.amber,
+    borderLeftColor: c.accent,
   },
-  noteText: { fontSize: 14, color: colors.ink, fontFamily: 'BricolageGrotesque_600SemiBold', lineHeight: 20 },
+  noteText: { fontSize: 14, color: c.text, fontFamily: 'BricolageGrotesque_600SemiBold', lineHeight: 20 },
 });

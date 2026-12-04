@@ -1,11 +1,12 @@
 // app/customer/marketplace/[id].tsx
-// Product detail: category picture, price, AI price, freshness badge,
-// quantity stepper, Add to Cart, wishlist toggle. Milk products also
-// show the full sale-time AI milk test result (grade, freshness score,
-// AI price per litre, temperature / pH / EC / TDS, tested time); a milk
-// product with no accepted test yet says so plainly. Byproducts show
-// no AI test section.
-// Data: GET /marketplace/products/{id}, POST /cart/items,
+// Product detail: distinct product photo, price per litre, AI-tested
+// line + freshness word, verified + IoT badges, quantity stepper and
+// a single Order button (direct checkout — no add to cart). Milk
+// products also show the full sale-time AI milk test result (grade,
+// freshness score, AI price per litre, temperature / pH / EC / TDS,
+// tested time); a milk product with no accepted test yet says so
+// plainly. Byproducts show no AI test section.
+// Data: GET /marketplace/products/{id},
 // POST/DELETE /marketplace/wishlist/.
 import React, { useCallback, useEffect, useState } from 'react';
 import {
@@ -17,102 +18,70 @@ import {
   View,
 } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
+import { useTheme } from '../../../src/theme/ThemeContext';
+import { useLanguage } from '../../../src/i18n/LanguageContext';
 import { getProduct, listWishlist, addToWishlist, removeFromWishlist } from '../../../src/services/customer/marketplaceService';
-import { addToCart } from '../../../src/services/customer/cartService';
 import { clearSession } from '../../../src/api/client';
 import type { Product } from '../../../src/types/customerModels';
 import { isExpiredProduct } from '../../../src/types/customerModels';
 import { AppButton } from '../../../src/components/common/AppButton';
-import { colors } from '../../../src/theme/colors';
 import { ErrorPopup } from '../../../src/components/common/ErrorPopup';
 import { font } from '../../../src/theme/theme';
-import { CategoryIcon } from '../../../src/components/marketplace/CategoryIcon';
 import { AiMilkReading } from '../../../src/components/customer/AiMilkReading';
 import { ShopBadge } from '../../../src/components/common/ShopBadge';
-import { pictureForCategory } from '../../../src/components/marketplace/categoryPictures';
+import { productImageFor } from '../../../src/components/customer/productImages';
 
 const F = font.family;
+
+const STR = {
+  excellent: { en: 'Excellent', ur: 'بہترین' },
+  good: { en: 'Good', ur: 'اچھا' },
+  fair: { en: 'Fair', ur: 'مناسب' },
+  fresh: { en: 'Fresh', ur: 'تازہ' },
+  expired: { en: 'Expired', ur: 'میعاد ختم' },
+  unknown: { en: 'Unknown', ur: 'نامعلوم' },
+  daysRemaining: { en: 'days remaining', ur: 'دن باقی ہیں' },
+  outOfStock: { en: 'Out of stock', ur: 'اسٹاک ختم' },
+  unavailable: { en: 'Currently unavailable', ur: 'فی الحال دستیاب نہیں' },
+  available: { en: 'Available', ur: 'دستیاب' },
+  orderNow: { en: 'Order Now', ur: 'ابھی آرڈر کریں' },
+  aiPrice: { en: 'AI price', ur: 'AI قیمت' },
+  product: { en: 'Product', ur: 'مصنوعات' },
+};
 
 function formatRs(value: number | null | undefined): string {
   if (value == null) return '—';
   return `Rs ${Number(value).toLocaleString('en-PK')}`;
 }
 
-// Freshness badge color: green = fresh, amber = use soon, red-ish = low.
-// An expired product (expiry date before today) shows "Expired", never
-// a negative "days remaining" label.
-function freshnessStyle(days: number | null | undefined): { bg: string; label: string } {
-  if (days == null) return { bg: colors.sage, label: 'Unknown' };
-  if (days < 0) return { bg: colors.danger, label: 'Expired' };
-  if (days >= 7) return { bg: colors.forest, label: `Fresh (${days} days)` };
-  if (days >= 2) return { bg: colors.amber, label: `${days} days remaining` };
-  return { bg: colors.danger, label: `${days} days remaining` };
+// Freshness in words, never "Category A/B/C". The AI freshness score
+// (0-100) decides when present; otherwise the expiry-band
+// freshness_category maps A -> Excellent, B -> Good, C -> Fair.
+type GradeKey = 'excellent' | 'good' | 'fair';
+function freshnessKey(product: Product): GradeKey | null {
+  const score = product.ai_reading?.freshness_score;
+  if (typeof score === 'number' && Number.isFinite(score)) {
+    if (score >= 90) return 'excellent';
+    if (score >= 70) return 'good';
+    return 'fair';
+  }
+  const cat = (product.freshness_category ?? '').trim().toUpperCase();
+  if (cat === 'A') return 'excellent';
+  if (cat === 'B') return 'good';
+  if (cat === 'C') return 'fair';
+  return null;
 }
 
 // Availability for the detail screen: milk availability comes from
 // listed_l, exposed by the API as available_qty (stock_qty is NULL for
 // milk rows by constraint). A milk product with 0 available stays
-// visible with an out-of-stock state and cannot be added to the cart.
+// visible with an out-of-stock state and cannot be ordered.
 function isOutOfStock(product: Product): boolean {
   if (product.is_available === false) return true;
   const qty = product.available_qty ?? (product.category === 'milk' ? product.listed_l : product.stock_qty);
   if (qty == null) return false;
   return Number(qty) <= 0;
 }
-
-function availabilityText(product: Product): string {
-  if (isExpiredProduct(product)) return 'Expired';
-  if (product.is_available === false) return 'Currently unavailable';
-  if (product.category === 'milk') {
-    const qty = product.available_qty ?? product.listed_l;
-    if (qty != null) {
-      return Number(qty) <= 0 ? 'Out of stock' : `Available: ${qty} ${product.unit ?? ''}`.trim();
-    }
-  }
-  return `Available: ${product.stock_qty ?? '—'} ${product.unit ?? ''}`;
-}
-
-// Category badge color: A = fresh, B = mid-life, C = near expiry.
-// The label is a freshness category, never an AI grade claim.
-function categoryBadgeBg(category: string | null | undefined): string {
-  if (category === 'A') return colors.forest;
-  if (category === 'B') return colors.amber;
-  if (category === 'C') return colors.danger;
-  return colors.sage;
-}
-
-function Stepper({ qty, onChange, disabled }: { qty: number; onChange: (q: number) => void; disabled?: boolean }): React.JSX.Element {
-  return (
-    <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-      <TouchableOpacity
-        onPress={() => onChange(Math.max(1, qty - 1))}
-        disabled={disabled}
-        accessibilityLabel="Decrease quantity"
-        style={{
-          width: 48, height: 48, borderRadius: 24, backgroundColor: colors.ivory,
-          alignItems: 'center', justifyContent: 'center',
-        }}
-      >
-        <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 22, color: colors.forest }}>−</Text>
-      </TouchableOpacity>
-      <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 20, color: colors.ink, marginHorizontal: 18, minWidth: 32, textAlign: 'center' }}>
-        {qty}
-      </Text>
-      <TouchableOpacity
-        onPress={() => onChange(Math.min(99, qty + 1))}
-        disabled={disabled}
-        accessibilityLabel="Increase quantity"
-        style={{
-          width: 48, height: 48, borderRadius: 24, backgroundColor: colors.forest,
-          alignItems: 'center', justifyContent: 'center',
-        }}
-      >
-        <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 22, color: colors.cream }}>+</Text>
-      </TouchableOpacity>
-    </View>
-  );
-}
-
 
 // 401 after the client's silent token-refresh retry means the session is
 // dead: clear it and send the user back to login instead of rendering
@@ -121,15 +90,69 @@ function isUnauthorized(e: unknown): boolean {
   return e instanceof Error && /failed: 401\b/.test(e.message);
 }
 
+function Stepper({ qty, onChange, disabled, c }: { qty: number; onChange: (q: number) => void; disabled?: boolean; c: ReturnType<typeof useTheme>['colors'] }): React.JSX.Element {
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+      <TouchableOpacity
+        onPress={() => onChange(Math.max(1, qty - 1))}
+        disabled={disabled}
+        accessibilityLabel="Decrease quantity"
+        style={{
+          width: 48, height: 48, borderRadius: 24, backgroundColor: c.card,
+          alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: c.border,
+        }}
+      >
+        <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 22, color: c.primary }}>−</Text>
+      </TouchableOpacity>
+      <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 20, color: c.text, marginHorizontal: 18, minWidth: 32, textAlign: 'center' }}>
+        {qty}
+      </Text>
+      <TouchableOpacity
+        onPress={() => onChange(Math.min(99, qty + 1))}
+        disabled={disabled}
+        accessibilityLabel="Increase quantity"
+        style={{
+          width: 48, height: 48, borderRadius: 24, backgroundColor: c.primary,
+          alignItems: 'center', justifyContent: 'center',
+        }}
+      >
+        <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 22, color: c.surface }}>+</Text>
+      </TouchableOpacity>
+    </View>
+  );
+}
+
 export default function ProductDetailScreen(): React.JSX.Element {
+  const { colors: c } = useTheme();
+  const { t, lang } = useLanguage();
   const { id } = useLocalSearchParams<{ id: string }>();
   const [product, setProduct] = useState<Product | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [qty, setQty] = useState(1);
   const [wishlisted, setWishlisted] = useState(false);
-  const [adding, setAdding] = useState(false);
-  const [added, setAdded] = useState(false);
+
+  // Freshness badge label: green = fresh, amber = use soon, red-ish = low.
+  // An expired product (expiry date before today) shows "Expired", never
+  // a negative "days remaining" label.
+  const freshnessLabel = (days: number | null | undefined): string => {
+    if (days == null) return t(STR.unknown);
+    if (days < 0) return t(STR.expired);
+    if (days >= 7) return lang === 'ur' ? `${t(STR.fresh)} (${days} ${t(STR.daysRemaining)})` : `${t(STR.fresh)} (${days} days)`;
+    return `${days} ${t(STR.daysRemaining)}`;
+  };
+
+  const availabilityText = (p: Product): string => {
+    if (isExpiredProduct(p)) return t(STR.expired);
+    if (p.is_available === false) return t(STR.unavailable);
+    if (p.category === 'milk') {
+      const qty = p.available_qty ?? p.listed_l;
+      if (qty != null) {
+        return Number(qty) <= 0 ? t(STR.outOfStock) : `${t(STR.available)}: ${qty} ${p.unit ?? ''}`.trim();
+      }
+    }
+    return `${t(STR.available)}: ${p.stock_qty ?? '—'} ${p.unit ?? ''}`;
+  };
 
   useEffect(() => {
     (async () => {
@@ -164,25 +187,6 @@ export default function ProductDetailScreen(): React.JSX.Element {
     }
   }, [product, wishlisted]);
 
-  const handleAddToCart = useCallback(async () => {
-    if (!product?.id || isExpiredProduct(product)) return;
-    setAdding(true);
-    setAdded(false);
-    try {
-      await addToCart(product.id, qty);
-      setAdded(true);
-    } catch (e) {
-      if (isUnauthorized(e)) { void clearSession(); router.replace('/(auth)/login'); return; }
-      setError(e instanceof Error ? e.message : 'The item could not be added to the cart.');
-    } finally {
-      setAdding(false);
-    }
-  }, [product, qty]);
-
-  const goToCart = useCallback(() => {
-    router.push('/(customer)/cart');
-  }, []);
-
   // Order Now: direct checkout for this product + quantity. The cart is
   // never touched — the checkout screen opens in direct mode.
   const handleOrderNow = useCallback(() => {
@@ -195,7 +199,7 @@ export default function ProductDetailScreen(): React.JSX.Element {
 
   if (loading || !product) {
     return (
-      <View style={{ flex: 1, backgroundColor: colors.cream, alignItems: 'center', justifyContent: 'center' }}>
+      <View style={{ flex: 1, backgroundColor: c.background, alignItems: 'center', justifyContent: 'center' }}>
         {error ? (
           <ErrorPopup
             visible
@@ -206,79 +210,93 @@ export default function ProductDetailScreen(): React.JSX.Element {
             dismissable={false}
           />
         ) : (
-          <ActivityIndicator size="large" color={colors.forest} />
+          <ActivityIndicator size="large" color={c.primary} />
         )}
       </View>
     );
   }
 
   const price = product.final_price ?? product.price;
-  const fresh = freshnessStyle(product.freshness_days);
-  const picture = product.category ? pictureForCategory(product.category) : null;
+  const freshDays = product.freshness_days;
+  // Freshness chip: tint background + strong text (readable on light and true-black dark).
+  const freshChip =
+    freshDays == null
+      ? { bg: c.surfaceAlt, text: c.textMuted }
+      : freshDays < 0
+        ? { bg: c.dangerTint, text: c.danger }
+        : freshDays >= 7
+          ? { bg: c.successTint, text: c.success }
+          : freshDays >= 2
+            ? { bg: c.amberTint, text: c.amberDark }
+            : { bg: c.dangerTint, text: c.danger };
+  const grade = freshnessKey(product);
+  const gradeChip =
+    grade === 'excellent'
+      ? { bg: c.successTint, text: c.success }
+      : grade === 'good'
+        ? { bg: c.amberTint, text: c.amberDark }
+        : { bg: c.dangerTint, text: c.danger };
   const outOfStock = isOutOfStock(product);
-  // Expired products cannot be added or ordered from this screen; the
+  // Expired products cannot be ordered from this screen; the
   // checkout gate rejects them server-side as well.
   const expired = isExpiredProduct(product);
   const buyDisabled = outOfStock || expired;
+  const unitLabel = product.category === 'milk' ? 'L' : product.unit;
 
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: colors.cream }} contentContainerStyle={{ paddingBottom: 32 }}>
-      {/* Category picture (CategoryIcon fallback) + back + wishlist */}
-      <View style={{ height: 280, backgroundColor: colors.ivory, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
-        {picture ? (
-          <Image source={{ uri: picture }} style={{ width: '100%', height: '100%' }} resizeMode="cover" />
-        ) : (
-          <CategoryIcon category={product.category} name={product.name} size={96} color={colors.forest} />
-        )}
+    <ScrollView style={{ flex: 1, backgroundColor: c.background }} contentContainerStyle={{ paddingBottom: 32, maxWidth: 1024, alignSelf: 'center', width: '100%' }}>
+      {/* Distinct product photo + back + wishlist */}
+      <View style={{ height: 280, backgroundColor: c.surfaceAlt, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
+        <Image source={productImageFor(product)} style={{ width: '100%', height: '100%' }} resizeMode="cover" />
         <TouchableOpacity
           onPress={() => router.back()}
           accessibilityLabel="Back"
           style={{
             position: 'absolute', top: 52, left: 16,
-            width: 44, height: 44, borderRadius: 22, backgroundColor: colors.cream,
-            alignItems: 'center', justifyContent: 'center',
+            width: 44, height: 44, borderRadius: 22, backgroundColor: c.card,
+            alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: c.border,
           }}
         >
-          <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 20, color: colors.ink }}>‹</Text>
+          <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 20, color: c.text }}>‹</Text>
         </TouchableOpacity>
         <TouchableOpacity
           onPress={toggleWishlist}
           accessibilityLabel="Wishlist"
           style={{
             position: 'absolute', top: 52, right: 16,
-            width: 44, height: 44, borderRadius: 22, backgroundColor: colors.cream,
-            alignItems: 'center', justifyContent: 'center',
+            width: 44, height: 44, borderRadius: 22, backgroundColor: c.card,
+            alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: c.border,
           }}
         >
           <View
             style={{
               width: 18, height: 18, borderRadius: 9,
-              backgroundColor: wishlisted ? colors.amber : 'transparent',
-              borderWidth: 2, borderColor: wishlisted ? colors.amber : colors.sage,
+              backgroundColor: wishlisted ? c.accent : 'transparent',
+              borderWidth: 2, borderColor: wishlisted ? c.accent : c.textMuted,
             }}
           />
         </TouchableOpacity>
       </View>
 
       <View style={{ padding: 20 }}>
-        {/* Freshness + category badges (category is a freshness band, not an AI grade) */}
+        {/* Freshness + grade-word badges (words only, never "Category A/B/C") */}
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 8, marginBottom: 10 }}>
-          <View style={{ backgroundColor: fresh.bg, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 6 }}>
-            <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 12, color: fresh.bg === colors.amber ? colors.ink : colors.cream }}>
-              {fresh.label}
+          <View style={{ backgroundColor: freshChip.bg, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 6 }}>
+            <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 12, color: freshChip.text }}>
+              {freshnessLabel(freshDays)}
             </Text>
           </View>
-          {product.freshness_category ? (
-            <View style={{ backgroundColor: categoryBadgeBg(product.freshness_category), borderRadius: 999, paddingHorizontal: 14, paddingVertical: 6 }}>
-              <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 12, color: colors.cream }}>
-                Category {product.freshness_category}
+          {grade ? (
+            <View style={{ backgroundColor: gradeChip.bg, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 6 }}>
+              <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 12, color: gradeChip.text }}>
+                {t(STR[grade])}
               </Text>
             </View>
           ) : null}
         </View>
 
-        <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 24, color: colors.ink }}>
-          {product.name ?? 'Product'}
+        <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 24, color: c.text }}>
+          {product.name ?? t(STR.product)}
         </Text>
         {product.manager?.center_name ? (
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 4 }}>
@@ -289,7 +307,7 @@ export default function ProductDetailScreen(): React.JSX.Element {
               hitSlop={6}
               style={{ flexShrink: 1 }}
             >
-              <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 14, color: colors.forest }} numberOfLines={1}>
+              <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 14, color: c.primary }} numberOfLines={1}>
                 {product.manager.center_name}
                 {product.manager?.city ? ` • ${product.manager.city}` : ''}
                 {product.milk_type ? ` • ${product.milk_type}` : ''}
@@ -298,21 +316,21 @@ export default function ProductDetailScreen(): React.JSX.Element {
             <ShopBadge isVerified={product.manager?.is_verified} hasIot={product.manager?.has_iot_device} />
           </View>
         ) : (
-          <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 14, color: colors.sage, marginTop: 4 }}>
+          <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 14, color: c.textMuted, marginTop: 4 }}>
             {product.milk_type ?? ''}
           </Text>
         )}
 
-        {/* Price */}
+        {/* Price per litre first */}
         <View style={{ flexDirection: 'row', alignItems: 'baseline', marginTop: 12 }}>
-          <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 28, color: colors.forest }}>
+          <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 28, color: c.primary }}>
             {formatRs(price)}
           </Text>
-          {product.unit ? (
-            <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 15, color: colors.sage }}> / {product.unit}</Text>
+          {unitLabel ? (
+            <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 15, color: c.textMuted }}> / {unitLabel}</Text>
           ) : null}
           {(product.discount_pct ?? 0) > 0 ? (
-            <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 14, color: colors.sage, marginLeft: 10, textDecorationLine: 'line-through' }}>
+            <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 14, color: c.textMuted, marginLeft: 10, textDecorationLine: 'line-through' }}>
               {formatRs(product.price)}
             </Text>
           ) : null}
@@ -320,63 +338,44 @@ export default function ProductDetailScreen(): React.JSX.Element {
 
         {/* AI price, shown alongside the selling price when present. */}
         {product.ai_price != null ? (
-          <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 14, color: colors.sage, marginTop: 6 }}>
-            AI price: {formatRs(product.ai_price)}
+          <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 14, color: c.textMuted, marginTop: 6 }}>
+            {t(STR.aiPrice)}: {formatRs(product.ai_price)}
           </Text>
         ) : null}
 
-        {/* Sale-time AI milk test result, milk only. The Category A/B/C
-            badge above is a shelf-life band from expiry dates, not this
-            test; byproducts are never IoT-tested and show no section. */}
+        {/* Sale-time AI milk test result, milk only. Byproducts are never
+            IoT-tested and show no section. */}
         {product.category === 'milk' ? (
           <AiMilkReading reading={product.ai_reading} variant="card" />
         ) : null}
 
         {/* Description */}
         {product.description ? (
-          <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 14, color: colors.ink, marginTop: 14, lineHeight: 22 }}>
+          <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 14, color: c.text, marginTop: 14, lineHeight: 22 }}>
             {product.description}
           </Text>
         ) : null}
 
         {/* Stock: milk availability comes from listed_l (available_qty). */}
-        <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 13, color: outOfStock ? colors.danger : colors.sage, marginTop: 10 }}>
+        <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 13, color: outOfStock ? c.danger : c.textMuted, marginTop: 10 }}>
           {availabilityText(product)}
         </Text>
 
-        {/* Quantity + Add to cart */}
+        {/* Quantity + total */}
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 20 }}>
-          <Stepper qty={qty} onChange={setQty} disabled={buyDisabled} />
-          <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 18, color: colors.ink }}>
+          <Stepper qty={qty} onChange={setQty} disabled={buyDisabled} c={c} />
+          <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 18, color: c.text }}>
             {formatRs((price ?? 0) * qty)}
           </Text>
         </View>
 
-        <View style={{ marginTop: 16, flexDirection: 'row', columnGap: 12 }}>
-          <View style={{ flex: 1 }}>
-            <AppButton
-              label={expired ? 'Expired' : outOfStock ? 'Out of stock' : added ? 'Added to cart' : 'Add to cart'}
-              onPress={handleAddToCart}
-              loading={adding}
-              disabled={buyDisabled}
-            />
-          </View>
-          <View style={{ flex: 1 }}>
-            <AppButton
-              label="Order Now"
-              variant="outline"
-              onPress={handleOrderNow}
-              disabled={buyDisabled}
-            />
-          </View>
+        <View style={{ marginTop: 16 }}>
+          <AppButton
+            label={expired ? t(STR.expired) : outOfStock ? t(STR.outOfStock) : t(STR.orderNow)}
+            onPress={handleOrderNow}
+            disabled={buyDisabled}
+          />
         </View>
-        {added ? (
-          <TouchableOpacity onPress={goToCart} style={{ marginTop: 12, alignItems: 'center', minHeight: 44, justifyContent: 'center' }}>
-            <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 15, color: colors.forest }}>
-              View cart →
-            </Text>
-          </TouchableOpacity>
-        ) : null}
 
       </View>
       <ErrorPopup
@@ -387,4 +386,3 @@ export default function ProductDetailScreen(): React.JSX.Element {
     </ScrollView>
   );
 }
-

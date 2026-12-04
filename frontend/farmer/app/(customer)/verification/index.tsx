@@ -13,12 +13,13 @@ import {
 } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { router } from 'expo-router';
+import { useTheme } from '../../../src/theme/ThemeContext';
+import { useLanguage } from '../../../src/i18n/LanguageContext';
 import { clearSession } from '../../../src/api/client';
 import { Screen } from '../../../src/components/common/Screen';
 import { Card } from '../../../src/components/common/Card';
 import { AppButton } from '../../../src/components/common/AppButton';
 import { StatusBadge } from '../../../src/components/common/StatusBadge';
-import { colors } from '../../../src/theme/colors';
 import { ErrorPopup, friendlyErrorMessage } from '../../../src/components/common/ErrorPopup';
 import {
   getVerificationStatus,
@@ -28,10 +29,55 @@ import {
   type VerificationStatus,
 } from '../../../src/services/customer/verificationService';
 
-const DOCS: { key: DocType; label: string; required: boolean }[] = [
-  { key: 'cnic_front', label: 'CNIC — front side', required: true },
-  { key: 'cnic_back', label: 'CNIC — back side', required: true },
-  { key: 'profile_photo', label: 'Profile photo (optional)', required: false },
+const STR = {
+  verification: { en: 'Verification', ur: 'تصدیق' },
+  cnicFront: { en: 'CNIC — front side', ur: 'شناختی کارڈ — سامنے والا حصہ' },
+  cnicBack: { en: 'CNIC — back side', ur: 'شناختی کارڈ — پیچھے والا حصہ' },
+  profilePhoto: { en: 'Profile photo (optional)', ur: 'پروفائل تصویر (اختیاری)' },
+  accountVerified: { en: 'Account verified', ur: 'اکاؤنٹ کی تصدیق ہو گئی' },
+  approvedBody: {
+    en: 'Your documents were approved. You can now place orders and request a permanent subscription.',
+    ur: 'آپ کی دستاویزات منظور ہو گئی ہیں۔ اب آپ آرڈر کر سکتے ہیں اور مستقل سبسکرپشن کی درخواست کر سکتے ہیں۔',
+  },
+  verificationRejected: { en: 'Verification rejected', ur: 'تصدیق مسترد کر دی گئی' },
+  fixAndResubmit: {
+    en: 'Please fix the issue and submit again.',
+    ur: 'براہ کرم مسئلہ درست کریں اور دوبارہ جمع کروائیں۔',
+  },
+  submitAgain: { en: 'Submit again', ur: 'دوبارہ جمع کروائیں' },
+  underReview: { en: 'Documents under review', ur: 'دستاویزات زیرِ جائزہ ہیں' },
+  underReviewBody: {
+    en: 'Your verification was submitted and is waiting for SuperAdmin approval. You can explore the app meanwhile; ordering unlocks after approval.',
+    ur: 'آپ کی تصدیق جمع ہو گئی ہے اور سپر ایڈمن کی منظوری کا انتظار ہے۔ اس دوران آپ ایپ دیکھ سکتے ہیں؛ آرڈر منظوری کے بعد ممکن ہوگا۔',
+  },
+  verifyAccount: { en: 'Verify your account', ur: 'اپنے اکاؤنٹ کی تصدیق کریں' },
+  verifyIntro: {
+    en: 'Verification is required before ordering. Upload clear photos of your CNIC (front and back). A profile photo is optional.',
+    ur: 'آرڈر کرنے سے پہلے تصدیق ضروری ہے۔ اپنے شناختی کارڈ (آگے اور پیچھے) کی واضح تصاویر اپ لوڈ کریں۔ پروفائل تصویر اختیاری ہے۔',
+  },
+  fullName: { en: 'Full name', ur: 'پورا نام' },
+  phone: { en: 'Phone', ur: 'فون نمبر' },
+  currentAddress: { en: 'Current address', ur: 'موجودہ پتہ' },
+  documents: { en: 'Documents', ur: 'دستاویزات' },
+  uploaded: { en: 'Uploaded', ur: 'اپ لوڈ ہو گئی' },
+  upload: { en: 'Upload', ur: 'اپ لوڈ کریں' },
+  change: { en: 'Change', ur: 'تبدیل کریں' },
+  submitForVerification: { en: 'Submit for verification', ur: 'تصدیق کے لیے جمع کروائیں' },
+  back: { en: 'Back', ur: 'واپس' },
+  fillFields: {
+    en: 'Please fill name, phone and address.',
+    ur: 'براہ کرم نام، فون اور پتہ درج کریں۔',
+  },
+  reason: { en: 'Reason', ur: 'وجہ' },
+  verified: { en: 'Verified', ur: 'تصدیق شدہ' },
+  rejected: { en: 'Rejected', ur: 'مسترد' },
+  pending: { en: 'Under review', ur: 'زیرِ جائزہ' },
+};
+
+const DOCS: { key: DocType; labelKey: 'cnicFront' | 'cnicBack' | 'profilePhoto'; required: boolean }[] = [
+  { key: 'cnic_front', labelKey: 'cnicFront', required: true },
+  { key: 'cnic_back', labelKey: 'cnicBack', required: true },
+  { key: 'profile_photo', labelKey: 'profilePhoto', required: false },
 ];
 
 // Docs the backend actually links on submit (VerificationSubmitIn has no
@@ -64,7 +110,33 @@ function uploadErrorMessage(e: unknown): string {
   return friendlyErrorMessage(e, 'Upload failed.');
 }
 
+type Palette = ReturnType<typeof useTheme>['colors'];
+const makeStyles = (c: Palette) =>
+  StyleSheet.create({
+    list: { gap: 12, paddingBottom: 24 },
+    center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12, paddingTop: 60 },
+    title: { fontSize: 18, color: c.text, fontFamily: 'BricolageGrotesque_700Bold', marginVertical: 8 },
+    body: { fontSize: 15, color: c.textMuted, lineHeight: 22, marginBottom: 8 },
+    label: { fontSize: 14, fontWeight: '600', color: c.text, marginTop: 10, marginBottom: 6 },
+    input: {
+      backgroundColor: c.input, borderRadius: 12, paddingHorizontal: 14, height: 48,
+      fontSize: 16, color: c.text, borderWidth: 1, borderColor: c.border,
+    },
+    multiline: { height: 84, textAlignVertical: 'top', paddingTop: 12 },
+    error: { color: c.danger, fontSize: 14, textAlign: 'center', marginVertical: 4 },
+    docRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: c.line },
+    docInfo: { flex: 1 },
+    docLabel: { fontSize: 15, fontWeight: '600', color: c.text },
+    docOk: { fontSize: 13, color: c.success, marginTop: 2 },
+    pickBtn: { backgroundColor: c.primary, borderRadius: 999, paddingHorizontal: 18, paddingVertical: 10 },
+    pickText: { color: c.surface, fontSize: 14, fontWeight: '700' },
+    dim: { opacity: 0.5 },
+  });
+
 export default function VerificationScreen() {
+  const { colors: c } = useTheme();
+  const { t } = useLanguage();
+  const styles = makeStyles(c);
   const [status, setStatus] = useState<VerificationStatus | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -123,20 +195,20 @@ export default function VerificationScreen() {
         ...d,
         [docType]: { ...d[docType], uploading: false },
       }));
-      const label = DOCS.find((d) => d.key === docType)?.label ?? 'Document';
-      setUploadError(`${label} upload failed. ${uploadErrorMessage(e)}`);
+      const label = DOCS.find((d) => d.key === docType)?.labelKey ?? 'cnicFront';
+      setUploadError(`${t(STR[label])} upload failed. ${uploadErrorMessage(e)}`);
     }
   };
 
   const onSubmit = async () => {
     setFormError(null);
     if (!fullName.trim() || !phone.trim() || !address.trim()) {
-      setFormError('Please fill name, phone and address.');
+      setFormError(t(STR.fillFields));
       return;
     }
     const missing = DOCS.filter((d) => d.required && !docs[d.key].path);
     if (missing.length) {
-      setFormError(`Please upload: ${missing.map((d) => d.label).join(', ')}.`);
+      setFormError(`Please upload: ${missing.map((d) => t(STR[d.labelKey])).join(', ')}.`);
       return;
     }
     setSubmitting(true);
@@ -161,7 +233,7 @@ export default function VerificationScreen() {
     if (loading) {
       return (
         <View style={styles.center}>
-          <ActivityIndicator size="large" color={colors.forest} />
+          <ActivityIndicator size="large" color={c.primary} />
         </View>
       );
     }
@@ -184,12 +256,12 @@ export default function VerificationScreen() {
     if (s === 'approved') {
       return (
         <Card>
-          <StatusBadge status="APPROVED" label="Verified" />
-          <Text style={styles.title}>Account verified</Text>
+          <StatusBadge status="APPROVED" label={t(STR.verified)} />
+          <Text style={styles.title}>{t(STR.accountVerified)}</Text>
           <Text style={styles.body}>
-            Your documents were approved. You can now place orders and request a permanent subscription.
+            {t(STR.approvedBody)}
           </Text>
-          <AppButton label="Back" onPress={() => router.back()} variant="outline" />
+          <AppButton label={t(STR.back)} onPress={() => router.back()} variant="outline" />
         </Card>
       );
     }
@@ -197,14 +269,14 @@ export default function VerificationScreen() {
     if (s === 'rejected') {
       return (
         <Card>
-          <StatusBadge status="REJECTED" label="Rejected" />
-          <Text style={styles.title}>Verification rejected</Text>
+          <StatusBadge status="REJECTED" label={t(STR.rejected)} />
+          <Text style={styles.title}>{t(STR.verificationRejected)}</Text>
           {status.rejection_reason ? (
-            <Text style={styles.body}>Reason: {status.rejection_reason}</Text>
+            <Text style={styles.body}>{t(STR.reason)}: {status.rejection_reason}</Text>
           ) : null}
-          <Text style={styles.body}>Please fix the issue and submit again.</Text>
+          <Text style={styles.body}>{t(STR.fixAndResubmit)}</Text>
           <AppButton
-            label="Submit again"
+            label={t(STR.submitAgain)}
             onPress={() => {
               setDocs(emptyDocs());
               setStatus({ status: 'pending' });
@@ -219,13 +291,12 @@ export default function VerificationScreen() {
     if (status.submitted_at || s === 'submitted' || s === 'in_review') {
       return (
         <Card>
-          <StatusBadge status="PENDING" label="Under review" />
-          <Text style={styles.title}>Documents under review</Text>
+          <StatusBadge status="PENDING" label={t(STR.pending)} />
+          <Text style={styles.title}>{t(STR.underReview)}</Text>
           <Text style={styles.body}>
-            Your verification was submitted and is waiting for SuperAdmin approval. You can explore the
-            app meanwhile; ordering unlocks after approval.
+            {t(STR.underReviewBody)}
           </Text>
-          <AppButton label="Back" onPress={() => router.back()} variant="outline" />
+          <AppButton label={t(STR.back)} onPress={() => router.back()} variant="outline" />
         </Card>
       );
     }
@@ -234,35 +305,34 @@ export default function VerificationScreen() {
     return (
       <>
         <Card>
-          <Text style={styles.title}>Verify your account</Text>
+          <Text style={styles.title}>{t(STR.verifyAccount)}</Text>
           <Text style={styles.body}>
-            Verification is required before ordering. Upload clear photos of your CNIC (front and
-            back). A profile photo is optional.
+            {t(STR.verifyIntro)}
           </Text>
         </Card>
 
         <Card>
-          <Text style={styles.label}>Full name</Text>
+          <Text style={styles.label}>{t(STR.fullName)}</Text>
           <TextInput style={styles.input} value={fullName} onChangeText={setFullName}
-            placeholder="Muhammad Ali" placeholderTextColor={colors.sage} />
-          <Text style={styles.label}>Phone</Text>
+            placeholder="Muhammad Ali" placeholderTextColor={c.textMuted} />
+          <Text style={styles.label}>{t(STR.phone)}</Text>
           <TextInput style={styles.input} value={phone} onChangeText={setPhone}
-            placeholder="0300 1234567" placeholderTextColor={colors.sage} keyboardType="phone-pad" />
-          <Text style={styles.label}>Current address</Text>
+            placeholder="0300 1234567" placeholderTextColor={c.textMuted} keyboardType="phone-pad" />
+          <Text style={styles.label}>{t(STR.currentAddress)}</Text>
           <TextInput style={[styles.input, styles.multiline]} value={address} onChangeText={setAddress}
-            placeholder="House, street, area, city" placeholderTextColor={colors.sage} multiline />
+            placeholder="House, street, area, city" placeholderTextColor={c.textMuted} multiline />
         </Card>
 
         <Card>
-          <Text style={styles.title}>Documents</Text>
+          <Text style={styles.title}>{t(STR.documents)}</Text>
           {DOCS.map((d) => {
             const st = docs[d.key];
             return (
               <View key={d.key} style={styles.docRow}>
                 <View style={styles.docInfo}>
-                  <Text style={styles.docLabel}>{d.label}</Text>
+                  <Text style={styles.docLabel}>{t(STR[d.labelKey])}</Text>
                   {st.path ? (
-                    <Text style={styles.docOk}>Uploaded</Text>
+                    <Text style={styles.docOk}>{t(STR.uploaded)}</Text>
                   ) : null}
                 </View>
                 <Pressable
@@ -271,9 +341,9 @@ export default function VerificationScreen() {
                   onPress={() => void pickAndUpload(d.key)}
                 >
                   {st.uploading ? (
-                    <ActivityIndicator size="small" color={colors.ivory} />
+                    <ActivityIndicator size="small" color={c.surface} />
                   ) : (
-                    <Text style={styles.pickText}>{st.path ? 'Change' : 'Upload'}</Text>
+                    <Text style={styles.pickText}>{st.path ? t(STR.change) : t(STR.upload)}</Text>
                   )}
                 </Pressable>
               </View>
@@ -281,13 +351,13 @@ export default function VerificationScreen() {
           })}
         </Card>
 
-        <AppButton label="Submit for verification" onPress={() => void onSubmit()} loading={submitting} />
+        <AppButton label={t(STR.submitForVerification)} onPress={() => void onSubmit()} loading={submitting} />
       </>
     );
   };
 
   return (
-    <Screen title="Verification" subtitle="ApnaDairy">
+    <Screen title={t(STR.verification)} subtitle="ApnaDairy" backgroundColor={c.background}>
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.list}>
         {renderBody()}
       </ScrollView>
@@ -304,24 +374,3 @@ export default function VerificationScreen() {
     </Screen>
   );
 }
-
-const styles = StyleSheet.create({
-  list: { gap: 12, paddingBottom: 24 },
-  center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12, paddingTop: 60 },
-  title: { fontSize: 18, color: colors.ink, fontFamily: 'BricolageGrotesque_700Bold', marginVertical: 8 },
-  body: { fontSize: 15, color: colors.sage, lineHeight: 22, marginBottom: 8 },
-  label: { fontSize: 14, fontWeight: '600', color: colors.ink, marginTop: 10, marginBottom: 6 },
-  input: {
-    backgroundColor: colors.ivory, borderRadius: 12, paddingHorizontal: 14, height: 48,
-    fontSize: 16, color: colors.ink, borderWidth: 1, borderColor: colors.line,
-  },
-  multiline: { height: 84, textAlignVertical: 'top', paddingTop: 12 },
-  error: { color: colors.danger, fontSize: 14, textAlign: 'center', marginVertical: 4 },
-  docRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: colors.line },
-  docInfo: { flex: 1 },
-  docLabel: { fontSize: 15, fontWeight: '600', color: colors.ink },
-  docOk: { fontSize: 13, color: colors.success, marginTop: 2 },
-  pickBtn: { backgroundColor: colors.forest, borderRadius: 999, paddingHorizontal: 18, paddingVertical: 10 },
-  pickText: { color: colors.ivory, fontSize: 14, fontWeight: '700' },
-  dim: { opacity: 0.5 },
-});

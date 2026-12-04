@@ -5,7 +5,9 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { Screen } from '../../../../src/components/common/Screen';
 import { Card } from '../../../../src/components/common/Card';
 import { AppButton } from '../../../../src/components/common/AppButton';
-import { colors } from '../../../../src/theme/colors';
+import { useTheme } from '../../../../src/theme/ThemeContext';
+import { useLanguage } from '../../../../src/i18n/LanguageContext';
+import { STR_COMMON } from '../../../../src/i18n/common';
 import { ErrorPopup, friendlyErrorMessage } from '../../../../src/components/common/ErrorPopup';
 import { OrderStatusChip, statusCardStyle } from '../../../../src/components/customer/OrderStatusChip';
 import { ShopBadge } from '../../../../src/components/common/ShopBadge';
@@ -21,6 +23,35 @@ import {
 } from '../../../../src/services/customer/orderService';
 import { clearSession } from '../../../../src/api/client';
 import type { Order } from '../../../../src/types/customerModels';
+
+const STR = {
+  title: { en: 'Order', ur: 'آرڈر' },
+  items: { en: 'Items', ur: 'اشیاء' },
+  timeline: { en: 'Delivery timeline', ur: 'ڈیلیوری کی صورتحال' },
+  rateDelivery: { en: 'Rate delivery', ur: 'ڈیلیوری کی درجہ بندی کریں' },
+  track: { en: 'Track Delivery', ur: 'ڈیلیوری دیکھیں' },
+  reorder: { en: 'Reorder', ur: 'دوبارہ آرڈر کریں' },
+  cancelOrder: { en: 'Cancel Order', ur: 'آرڈر منسوخ کریں' },
+  cancelTitle: { en: 'Cancel order?', ur: 'آرڈر منسوخ کریں؟' },
+  cancelBody: { en: 'This cannot be undone.', ur: 'یہ واپس نہیں ہو سکتا۔' },
+  keepOrder: { en: 'Keep order', ur: 'آرڈر رکھیں' },
+  cancelFailed: { en: 'Cancel failed', ur: 'منسوخی ناکام ہوئی' },
+  reorderFailed: { en: 'Reorder failed', ur: 'دوبارہ آرڈر ناکام ہوا' },
+  addedToCart: { en: 'Added to cart', ur: 'کارٹ میں شامل کر دیا گیا' },
+  goToCart: { en: 'Go to cart', ur: 'کارٹ دیکھیں' },
+  stay: { en: 'Stay', ur: 'یہیں رہیں' },
+  placed: { en: 'Placed', ur: 'آرڈر دیا گیا' },
+  payment: { en: 'Payment', ur: 'ادائیگی' },
+  shop: { en: 'Shop', ur: 'دکان' },
+  ref: { en: 'Ref', ur: 'حوالہ' },
+  total: { en: 'Total', ur: 'کل رقم' },
+  qty: { en: 'Qty', ur: 'تعداد' },
+  product: { en: 'Product', ur: 'مصنوعات' },
+  noOrder: { en: 'No order was selected. Please open an order from My Orders.', ur: 'کوئی آرڈر منتخب نہیں ہوا۔ براہ کرم میرے آرڈرز سے آرڈر کھولیں۔' },
+  failedLoad: { en: 'Failed to load order.', ur: 'آرڈر لوڈ نہیں ہو سکا۔' },
+  notFound: { en: 'Order not found.', ur: 'آرڈر نہیں ملا۔' },
+  tryAgain: { en: 'Try again.', ur: 'دوبارہ کوشش کریں۔' },
+};
 
 
 // 401 after the client's silent token-refresh retry means the session is
@@ -53,6 +84,8 @@ function timelineDateLabel(ev: TimelineEvent): string | null {
 }
 
 export default function OrderDetailScreen() {
+  const { colors: c } = useTheme();
+  const { t } = useLanguage();
   const { id } = useLocalSearchParams<{ id: string }>();
   const orderId = Array.isArray(id) ? id[0] : id;
   const [order, setOrder] = useState<Order | null>(null);
@@ -69,7 +102,7 @@ export default function OrderDetailScreen() {
     // spinner on screen forever. Show the error state instead.
     if (!orderId) {
       setLoading(false);
-      setError('No order was selected. Please open an order from My Orders.');
+      setError(t(STR.noOrder));
       return;
     }
     setLoading(true);
@@ -84,21 +117,21 @@ export default function OrderDetailScreen() {
       }
     } catch (e) {
       if (isUnauthorized(e)) { void clearSession(); router.replace('/(auth)/login'); return; }
-      setError(e instanceof Error ? e.message : 'Failed to load order.');
+      setError(e instanceof Error ? e.message : t(STR.failedLoad));
     } finally {
       setLoading(false);
     }
-  }, [orderId]);
+  }, [orderId, t]);
 
   useEffect(() => {
     load();
   }, [load]);
 
   const onCancel = useCallback(() => {
-    Alert.alert('Cancel order?', 'This cannot be undone.', [
-      { text: 'Keep order', style: 'cancel' },
+    Alert.alert(t(STR.cancelTitle), t(STR.cancelBody), [
+      { text: t(STR.keepOrder), style: 'cancel' },
       {
-        text: 'Cancel order',
+        text: t(STR_COMMON.cancel),
         style: 'destructive',
         onPress: async () => {
           setActing(true);
@@ -107,37 +140,37 @@ export default function OrderDetailScreen() {
             setOrder(updated);
           } catch (e) {
             if (isUnauthorized(e)) { void clearSession(); router.replace('/(auth)/login'); return; }
-            Alert.alert('Cancel failed', friendlyErrorMessage(e, 'Try again.'));
+            Alert.alert(t(STR.cancelFailed), friendlyErrorMessage(e, t(STR.tryAgain)));
           } finally {
             setActing(false);
           }
         },
       },
     ]);
-  }, [orderId]);
+  }, [orderId, t]);
 
   const onReorder = useCallback(async () => {
     setActing(true);
     try {
       const res = await reorder(orderId);
       Alert.alert(
-        'Added to cart',
-        `${res.added_items} items (Rs ${res.total_amount.toFixed(2)}) copied to your cart.`,
-        [{ text: 'Go to cart', onPress: () => router.push('/(customer)/cart' as never) }, { text: 'Stay' }],
+        t(STR.addedToCart),
+        `${res.added_items} items (Rs ${res.total_amount.toFixed(2)})`,
+        [{ text: t(STR.goToCart), onPress: () => router.push('/(customer)/cart' as never) }, { text: t(STR.stay) }],
       );
     } catch (e) {
       if (isUnauthorized(e)) { void clearSession(); router.replace('/(auth)/login'); return; }
-      Alert.alert('Reorder failed', friendlyErrorMessage(e, 'Try again.'));
+      Alert.alert(t(STR.reorderFailed), friendlyErrorMessage(e, t(STR.tryAgain)));
     } finally {
       setActing(false);
     }
-  }, [orderId]);
+  }, [orderId, t]);
 
   if (loading) {
     return (
-      <Screen title="Order">
+      <Screen title={t(STR.title)} backgroundColor={c.background}>
         <View style={styles.center}>
-          <ActivityIndicator size="large" color={colors.forest} />
+          <ActivityIndicator size="large" color={c.primary} />
         </View>
       </Screen>
     );
@@ -145,10 +178,10 @@ export default function OrderDetailScreen() {
 
   if (error || !order) {
     return (
-      <Screen title="Order">
+      <Screen title={t(STR.title)} backgroundColor={c.background}>
         <ErrorPopup
           visible
-          message={error ?? 'Order not found.'}
+          message={error ?? t(STR.notFound)}
           onClose={() => setError(null)}
           onRetry={load}
           dismissable={false}
@@ -160,59 +193,62 @@ export default function OrderDetailScreen() {
   const cancellable = CANCELLABLE.has(order.status);
 
   return (
-    <Screen title={order.order_number != null ? `Order #${order.order_number}` : `Order #${String(order.id ?? '').slice(0, 8)}`}>
+    <Screen
+      title={order.order_number != null ? `Order #${order.order_number}` : `Order #${String(order.id ?? '').slice(0, 8)}`}
+      backgroundColor={c.background}
+    >
       <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
-        <Card style={[styles.headCard, statusCardStyle(order.status)]}>
+        <Card style={[styles.headCard, statusCardStyle(order.status, c)]}>
           <View style={styles.row}>
             <OrderStatusChip status={order.status} />
-            <Text style={styles.total}>Rs {(order.total_amount ?? 0).toFixed(2)}</Text>
+            <Text style={[styles.total, { color: c.primary }]}>Rs {(order.total_amount ?? 0).toFixed(2)}</Text>
           </View>
-          <Text style={styles.meta}>
-            Placed {order.created_at ? new Date(order.created_at).toLocaleString() : '—'}
+          <Text style={[styles.meta, { color: c.textMuted }]}>
+            {t(STR.placed)} {order.created_at ? new Date(order.created_at).toLocaleString() : '—'}
           </Text>
-          <Text style={styles.meta}>
-            Payment: {order.payment_method ? order.payment_method.replace('_', ' ').toUpperCase() : '—'}
+          <Text style={[styles.meta, { color: c.textMuted }]}>
+            {t(STR.payment)}: {order.payment_method ? order.payment_method.replace('_', ' ').toUpperCase() : '—'}
           </Text>
           {order.manager_name ? (
             <View style={styles.shopRow}>
-              <Text style={styles.meta} numberOfLines={1}>Shop: {order.manager_name}</Text>
+              <Text style={[styles.meta, { color: c.textMuted }]} numberOfLines={1}>{t(STR.shop)}: {order.manager_name}</Text>
               <ShopBadge isVerified={order.manager_is_verified} hasIot={order.manager_has_iot_device} />
             </View>
           ) : null}
-          <Text style={styles.meta}>Ref: {String(order.id ?? '').slice(0, 8)}</Text>
+          <Text style={[styles.meta, { color: c.textMuted }]}>{t(STR.ref)}: {String(order.id ?? '').slice(0, 8)}</Text>
         </Card>
 
-        <Text style={styles.sectionTitle}>Items</Text>
+        <Text style={[styles.sectionTitle, { color: c.text }]}>{t(STR.items)}</Text>
         <Card>
           {(order.items ?? []).map((it) => (
             <View key={it.id} style={styles.lineRow}>
               <View style={styles.flex}>
-                <Text style={styles.itemName}>{it.product_name || 'Product'}</Text>
-                <Text style={styles.muted}>Qty {it.quantity ?? 0} × Rs {(it.unit_price ?? 0).toFixed(2)}</Text>
+                <Text style={[styles.itemName, { color: c.text }]}>{it.product_name || t(STR.product)}</Text>
+                <Text style={[styles.muted, { color: c.textMuted }]}>{t(STR.qty)} {it.quantity ?? 0} × Rs {(it.unit_price ?? 0).toFixed(2)}</Text>
               </View>
-              <Text style={styles.lineAmount}>Rs {(it.line_total ?? 0).toFixed(2)}</Text>
+              <Text style={[styles.lineAmount, { color: c.text }]}>Rs {(it.line_total ?? 0).toFixed(2)}</Text>
             </View>
           ))}
-          <View style={styles.divider} />
+          <View style={[styles.divider, { backgroundColor: c.line }]} />
           <View style={styles.lineRow}>
-            <Text style={styles.totalLabel}>Total</Text>
-            <Text style={styles.totalAmount}>Rs {(order.total_amount ?? 0).toFixed(2)}</Text>
+            <Text style={[styles.totalLabel, { color: c.text }]}>{t(STR.total)}</Text>
+            <Text style={[styles.totalAmount, { color: c.primary }]}>Rs {(order.total_amount ?? 0).toFixed(2)}</Text>
           </View>
         </Card>
 
         {(order.timeline ?? []).length > 0 ? (
           <>
-            <Text style={styles.sectionTitle}>Delivery timeline</Text>
+            <Text style={[styles.sectionTitle, { color: c.text }]}>{t(STR.timeline)}</Text>
             <Card>
               {(order.timeline ?? []).map((ev, i) => {
                 const label = timelineLabel(ev) || statusLabel(order.status);
                 const dateLabel = timelineDateLabel(ev);
                 return (
                   <View key={i} style={styles.timelineRow}>
-                    <View style={styles.dot} />
+                    <View style={[styles.dot, { backgroundColor: c.accent }]} />
                     <View style={styles.flex}>
-                      <Text style={styles.timelineMsg}>{label}</Text>
-                      {dateLabel ? <Text style={styles.muted}>{dateLabel}</Text> : null}
+                      <Text style={[styles.timelineMsg, { color: c.text }]}>{label}</Text>
+                      {dateLabel ? <Text style={[styles.muted, { color: c.textMuted }]}>{dateLabel}</Text> : null}
                     </View>
                   </View>
                 );
@@ -223,22 +259,22 @@ export default function OrderDetailScreen() {
 
         <View style={styles.cta}>
           <AppButton
-            label="Track Delivery"
+            label={t(STR.track)}
             onPress={() => router.push({ pathname: '/(customer)/orders/track', params: { orderId: order.id } } as never)}
           />
           <View style={styles.gap} />
-          <AppButton label="Reorder" variant="outline" onPress={onReorder} loading={acting} />
+          <AppButton label={t(STR.reorder)} variant="outline" onPress={onReorder} loading={acting} />
           {cancellable ? (
             <>
               <View style={styles.gap} />
-              <AppButton label="Cancel Order" variant="danger" onPress={onCancel} loading={acting} />
+              <AppButton label={t(STR.cancelOrder)} variant="danger" onPress={onCancel} loading={acting} />
             </>
           ) : null}
         </View>
 
         {order.status === 'delivered' && deliveryId ? (
           <>
-            <Text style={styles.sectionTitle}>Rate delivery</Text>
+            <Text style={[styles.sectionTitle, { color: c.text }]}>{t(STR.rateDelivery)}</Text>
             <Card>
               <RateDelivery deliveryId={deliveryId} />
             </Card>
@@ -252,26 +288,25 @@ export default function OrderDetailScreen() {
 const styles = StyleSheet.create({
   scroll: { paddingBottom: 32 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  errorText: { color: colors.danger, marginBottom: 12, textAlign: 'center' },
   headCard: { marginTop: 12 },
   row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   flex: { flex: 1 },
-  total: { fontSize: 22, color: colors.forest, fontFamily: 'BricolageGrotesque_700Bold' },
-  meta: { fontSize: 13, color: colors.sage, marginTop: 6 },
+  total: { fontSize: 22, fontFamily: 'BricolageGrotesque_700Bold' },
+  meta: { fontSize: 13, marginTop: 6 },
   shopRow: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 6 },
   sectionTitle: {
-    fontSize: 17, color: colors.ink,
+    fontSize: 17,
     fontFamily: 'BricolageGrotesque_700Bold', marginTop: 20, marginBottom: 10 },
   lineRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 },
-  itemName: { fontSize: 15, fontWeight: '600', color: colors.ink },
-  lineAmount: { fontSize: 15, fontWeight: '600', color: colors.ink },
-  muted: { fontSize: 12, color: colors.sage, marginTop: 2 },
-  divider: { height: 1, backgroundColor: colors.line, marginVertical: 10 },
-  totalLabel: { fontSize: 16, color: colors.ink, fontFamily: 'BricolageGrotesque_700Bold' },
-  totalAmount: { fontSize: 18, color: colors.forest, fontFamily: 'BricolageGrotesque_700Bold' },
+  itemName: { fontSize: 15, fontWeight: '600' },
+  lineAmount: { fontSize: 15, fontWeight: '600' },
+  muted: { fontSize: 12, marginTop: 2 },
+  divider: { height: 1, marginVertical: 10 },
+  totalLabel: { fontSize: 16, fontFamily: 'BricolageGrotesque_700Bold' },
+  totalAmount: { fontSize: 18, fontFamily: 'BricolageGrotesque_700Bold' },
   timelineRow: { flexDirection: 'row', marginBottom: 12 },
-  dot: { width: 10, height: 10, borderRadius: 5, backgroundColor: colors.amber, marginTop: 5, marginRight: 12 },
-  timelineMsg: { fontSize: 14, color: colors.ink },
+  dot: { width: 10, height: 10, borderRadius: 5, marginTop: 5, marginRight: 12 },
+  timelineMsg: { fontSize: 14 },
   cta: { marginTop: 24 },
   gap: { height: 12 },
 });

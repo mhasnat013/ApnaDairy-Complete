@@ -1,3 +1,5 @@
+// REDESIGN v2 (2026-12-04): premium restyle — theme tokens via useTheme(),
+// EN/UR strings via useLanguage(). Logic, routes, service calls unchanged.
 // Forgot-password screen: enter email -> reset link sent.
 // Farmer role calls the real farmer auth service (the web Supabase project
 // sends the reset email). Customer is not part of this farmer build.
@@ -7,12 +9,28 @@ import { useRouter, useLocalSearchParams } from 'expo-router';
 import { Screen } from '../../../src/components/common/Screen';
 import { AppButton } from '../../../src/components/common/AppButton';
 import { Card } from '../../../src/components/common/Card';
-import { colors } from '../../../src/theme/colors';
+import { useTheme } from '../../../src/theme/ThemeContext';
+import { useLanguage } from '../../../src/i18n/LanguageContext';
 import { ErrorPopup } from '../../../src/components/common/ErrorPopup';
 import { forgotPasswordFarmer } from '../../../src/services/authService';
 
+// User-visible strings (English + Urdu) for this screen.
+const STR = {
+  title: { en: 'Forgot password?', ur: 'پاس ورڈ بھول گئے؟' },
+  subtitle: { en: 'Get a reset link', ur: 'ری سیٹ لنک حاصل کریں' },
+  email: { en: 'Email', ur: 'ای میل' },
+  sendLink: { en: 'Send reset link', ur: 'ری سیٹ لنک بھیجیں' },
+  linkSent: { en: 'Link sent', ur: 'لنک بھیج دیا گیا' },
+  setNewPw: { en: 'Set a new password', ur: 'نیا پاس ورڈ سیٹ کریں' },
+  goLogin: { en: 'Go to login', ur: 'لاگ ان پر جائیں' },
+};
+
+
 /** Request a password reset link; shows a success card when "sent". */
 export default function ForgotPasswordScreen() {
+  const { colors: c } = useTheme();
+  const { t } = useLanguage();
+  const S = makeStyles(c);
   const router = useRouter();
   const params = useLocalSearchParams<{ role?: string }>();
   const isCustomer = params.role === 'customer';
@@ -44,38 +62,38 @@ export default function ForgotPasswordScreen() {
   };
 
   return (
-    <Screen title="Forgot password?" subtitle="Get a reset link">
+    <Screen title={t(STR.title)} subtitle={t(STR.subtitle)}>
       {!sent ? (
         <View>
-          <Text style={styles.label}>Email</Text>
+          <Text style={S.label}>{t(STR.email)}</Text>
           <TextInput
-            style={styles.input}
+            style={S.input}
             value={identifier}
             onChangeText={setIdentifier}
             placeholder="you@email.com"
-            placeholderTextColor={colors.sage}
+            placeholderTextColor={c.textMuted}
             keyboardType="email-address"
             autoCapitalize="none"
           />
           <ErrorPopup visible={!!error} message={error} onClose={() => setError(null)} />
-          <View style={styles.gap}>
-            <AppButton label="Send reset link" onPress={handleSend} loading={sending} />
+          <View style={S.gap}>
+            <AppButton label={t(STR.sendLink)} onPress={handleSend} loading={sending} />
           </View>
         </View>
       ) : (
-        <Card style={styles.card}>
-          <Text style={styles.successTitle}>Link sent</Text>
-          <Text style={styles.successText}>
+        <Card style={S.card}>
+          <Text style={S.successTitle}>{t(STR.linkSent)}</Text>
+          <Text style={S.successText}>
             {`A password reset link has been sent to ${identifier.trim()}. Open the link in your email to set a new password, then log in.`}
           </Text>
-          <View style={styles.gap}>
+          <View style={S.gap}>
             <AppButton
-              label="Set a new password"
+              label={t(STR.setNewPw)}
               onPress={() => router.push({ pathname: '/(auth)/reset-password', params: { identifier: identifier.trim() } })}
             />
           </View>
-          <View style={styles.gap}>
-            <AppButton label="Go to login" variant="outline" onPress={() => router.replace('/(auth)/login')} />
+          <View style={S.gap}>
+            <AppButton label={t(STR.goLogin)} variant="outline" onPress={() => router.replace('/(auth)/login')} />
           </View>
         </Card>
       )}
@@ -83,15 +101,15 @@ export default function ForgotPasswordScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  label: { fontSize: 15, fontWeight: '700', color: colors.ink, marginTop: 16, marginBottom: 8 },
+const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.create({
+  label: { fontSize: 15, fontWeight: '700', color: c.text, marginTop: 16, marginBottom: 8 },
   input: {
-    height: 52, backgroundColor: colors.ivory, borderRadius: 14, paddingHorizontal: 16,
-    fontSize: 16, color: colors.ink, borderWidth: 1, borderColor: colors.line,
+    height: 56, backgroundColor: c.surface, borderRadius: 16, paddingHorizontal: 16,
+    fontSize: 16, color: c.text, borderWidth: 1, borderColor: c.line,
   },
-  error: { color: colors.danger, fontSize: 14, marginTop: 12, fontWeight: '600' },
+  error: { color: c.danger, fontSize: 14, marginTop: 12, fontWeight: '600' },
   gap: { marginTop: 12 },
   card: { marginTop: 16 },
-  successTitle: { fontSize: 20, fontWeight: '700', color: colors.forest },
-  successText: { fontSize: 15, color: colors.ink, marginTop: 8, lineHeight: 22 },
+  successTitle: { fontSize: 20, fontWeight: '700', color: c.primary },
+  successText: { fontSize: 15, color: c.text, marginTop: 8, lineHeight: 22 },
 });

@@ -1,60 +1,87 @@
-// Customer profile tab: identity card, verification banner, grouped menu.
+// Customer profile tab: identity card (photo avatar), verification banner,
+// grouped menu. Photo upload: picker -> uploadCustomerPhoto() (Supabase
+// bucket `customer-avatars`, mobile project) -> PATCH photo_url on the
+// profile. ⚠️ FLAG: customer_profiles has NO photo_url column until
+// database/customer/10_customer_photo_url.sql is run in the mobile Supabase
+// project AND the B2C backend accepts photo_url on PATCH /api/v1/profile/;
+// until then the save fails (upload still lands in storage) and the avatar
+// falls back to the initial letter.
 import React, { useCallback, useState } from 'react';
 import { View, Text, StyleSheet, Pressable, ScrollView, ActivityIndicator, Alert } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { Screen } from '../../../src/components/common/Screen';
 import { Card } from '../../../src/components/common/Card';
-import { colors } from '../../../src/theme/colors';
-import { gradientBackground } from '../../../src/theme/gradient';
-import { darkColors, useDarkMode } from '../../../src/theme/darkMode';
+import { useTheme } from '../../../src/theme/ThemeContext';
+import { useLanguage, type LangEntry } from '../../../src/i18n/LanguageContext';
+import { STR_COMMON } from '../../../src/i18n/common';
+import { ProfilePhotoPicker } from '../../../src/components/ProfilePhotoPicker';
 import { friendlyErrorMessage } from '../../../src/components/common/ErrorPopup';
 import { getProfile, logout, type CustomerProfile } from '../../../src/services/customer/accountService';
+import { uploadCustomerPhoto } from '../../../src/services/customer/profilePhotoService';
 import { clearSession } from '../../../src/api/client';
 
+// Backend does not return photo_url until the column + PATCH support land;
+// keep it optional so the screen works before and after.
+type ProfileWithPhoto = CustomerProfile & { photo_url?: string | null };
+
+const STR: Record<string, LangEntry> = {
+  title: { en: 'Profile', ur: 'پروفائل' },
+  subtitle: { en: 'ApnaDairy', ur: 'اپنا ڈیری' },
+  customer: { en: 'Customer', ur: 'گاہک' },
+  verified: { en: '✓ Verified', ur: '✓ تصدیق شدہ' },
+  verifiedApproved: { en: 'Verified', ur: 'تصدیق شدہ' },
+  rejected: { en: 'Rejected', ur: 'مسترد' },
+  submitted: { en: 'Submitted', ur: 'جمع کرایا گیا' },
+  inReview: { en: 'Under review', ur: 'جائزے میں ہے' },
+  pending: { en: 'Pending verification', ur: 'تصدیق باقی ہے' },
+  completeVerification: { en: 'Complete verification', ur: 'تصدیق مکمل کریں' },
+  account: { en: 'Account', ur: 'اکاؤنٹ' },
+  settings: { en: 'Settings & Preferences', ur: 'ترتیبات اور ترجیحات' },
+  support: { en: 'Support', ur: 'مدد' },
+  addresses: { en: 'Addresses', ur: 'پتے' },
+  addressesHint: { en: 'Delivery addresses', ur: 'ڈیلیوری کے پتے' },
+  payments: { en: 'Payments', ur: 'ادائیگیاں' },
+  paymentsHint: { en: 'Payment history and outstanding dues', ur: 'ادائیگی کی تاریخ اور واجب الادا رقم' },
+  complaints: { en: 'Complaints', ur: 'شکایات' },
+  complaintsHint: { en: 'File a complaint', ur: 'شکایت درج کریں' },
+  verification: { en: 'Verification', ur: 'تصدیق' },
+  verificationHint: { en: 'Account verification', ur: 'اکاؤنٹ کی تصدیق' },
+  permanent: { en: 'Permanent customer', ur: 'مستقل گاہک' },
+  permanentHint: { en: 'Monthly subscription', ur: 'ماہانہ رکنیت' },
+  notifications: { en: 'Notifications', ur: 'اطلاعات' },
+  notificationsHint: { en: 'Order updates', ur: 'آرڈر کی تازہ ترین معلومات' },
+  language: { en: 'Language', ur: 'زبان' },
+  languageHint: { en: 'English', ur: 'انگریزی' },
+  languageHintUr: { en: 'Urdu', ur: 'اردو' },
+  security: { en: 'Security', ur: 'سیکیورٹی' },
+  securityHint: { en: 'Password and account protection', ur: 'پاس ورڈ اور اکاؤنٹ کی حفاظت' },
+  darkMode: { en: 'Dark Mode', ur: 'ڈارک موڈ' },
+  darkModeHint: { en: 'Profile screens appearance', ur: 'پروفائل اسکرینوں کی صورت' },
+  helpCenter: { en: 'Help center', ur: 'مدد مرکز' },
+  helpCenterHint: { en: 'Get help with your account', ur: 'اپنے اکاؤنٹ کے لیے مدد حاصل کریں' },
+  reportBug: { en: 'Report a bug', ur: 'خرابی کی اطلاع دیں' },
+  reportBugHint: { en: 'Tell us about a problem', ur: 'ہمیں کسی مسئلے کے بارے میں بتائیں' },
+  logoutTitle: { en: 'Logout', ur: 'لاگ آؤٹ' },
+  logoutConfirm: { en: 'Are you sure you want to log out?', ur: 'کیا آپ واقعی لاگ آؤٹ کرنا چاہتے ہیں؟' },
+  photoSaved: { en: 'Profile photo updated.', ur: 'پروفائل تصویر اپ ڈیٹ ہو گئی۔' },
+  photoFailed: { en: 'Photo upload failed.', ur: 'تصویر اپ لوڈ نہیں ہو سکی۔' },
+};
+
 interface MenuItem {
-  label: string;
-  hint: string;
+  label: LangEntry;
+  hint: LangEntry;
   route: string;
 }
 
-const ACCOUNT: MenuItem[] = [
-  { label: 'Addresses', hint: 'Delivery addresses', route: '/(customer)/profile/addresses' },
-  { label: 'Payments', hint: 'Payment history and outstanding dues', route: '/(customer)/profile/payments' },
-  { label: 'Complaints', hint: 'File a complaint', route: '/(customer)/profile/complaints' },
-  { label: 'Verification', hint: 'Account verification', route: '/(customer)/verification' },
-  { label: 'Permanent customer', hint: 'Monthly subscription', route: '/(customer)/permanent' },
-];
-
-const SETTINGS: MenuItem[] = [
-  { label: 'Notifications', hint: 'Order updates', route: '/(customer)/profile/notifications' },
-  { label: 'Language', hint: 'English', route: '/(customer)/profile/language' },
-  { label: 'Security', hint: 'Password and account protection', route: '/(customer)/profile/security' },
-  { label: 'Dark Mode', hint: 'Profile screens appearance', route: '/(customer)/profile/appearance' },
-];
-
-const SUPPORT: MenuItem[] = [
-  { label: 'Help center', hint: 'Get help with your account', route: '/(customer)/profile/complaints' },
-  { label: 'Report a bug', hint: 'Tell us about a problem', route: '/(customer)/profile/complaints' },
-];
-
-function statusLabel(status: string): string {
+function statusEntry(status: string): LangEntry {
   switch (status) {
-    case 'approved': return 'Verified';
-    case 'rejected': return 'Rejected';
-    case 'submitted': return 'Submitted';
-    case 'in_review': return 'Under review';
-    default: return 'Pending verification';
+    case 'approved': return STR.verifiedApproved;
+    case 'rejected': return STR.rejected;
+    case 'submitted': return STR.submitted;
+    case 'in_review': return STR.inReview;
+    default: return STR.pending;
   }
 }
-
-function statusColor(status: string): string {
-  switch (status) {
-    case 'approved': return colors.successTint;
-    case 'rejected': return colors.dangerTint;
-    default: return colors.amber;
-  }
-}
-
 
 // 401 after the client's silent token-refresh retry means the session is
 // dead: clear it and send the user back to login instead of rendering
@@ -65,30 +92,49 @@ function isUnauthorized(e: unknown): boolean {
 
 export default function CustomerProfileScreen() {
   const router = useRouter();
-  const [profile, setProfile] = useState<CustomerProfile | null>(null);
+  const { colors: c } = useTheme();
+  const { lang, t } = useLanguage();
+  const [profile, setProfile] = useState<ProfileWithPhoto | null>(null);
+  const [photoUri, setPhotoUri] = useState<string | null>(null);
+  const [uploadingPhoto, setUploadingPhoto] = useState(false);
   const [loading, setLoading] = useState(true);
-  const [dark] = useDarkMode();
+  const styles = makeStyles(c);
 
   const load = useCallback(async () => {
     try {
-      setProfile(await getProfile());
+      const p = (await getProfile()) as ProfileWithPhoto;
+      setProfile(p);
+      if (p.photo_url) setPhotoUri(p.photo_url);
     } catch (e) {
       // 401: the global B2C handler is not registered for these calls, so
       // redirect here instead of rendering the placeholder profile.
       if (isUnauthorized(e)) { void clearSession(); router.replace('/(auth)/login'); return; }
-      Alert.alert('Error', friendlyErrorMessage(e));
+      Alert.alert(t(STR_COMMON.error), friendlyErrorMessage(e));
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [router, t]);
 
   useFocusEffect(useCallback(() => { load(); }, [load]));
 
+  const onPhotoPicked = async (compressedUri: string) => {
+    if (!profile?.id || uploadingPhoto) return;
+    setUploadingPhoto(true);
+    try {
+      const url = await uploadCustomerPhoto(profile.id, compressedUri);
+      setPhotoUri(url);
+    } catch (e) {
+      Alert.alert(t(STR.photoFailed), friendlyErrorMessage(e));
+    } finally {
+      setUploadingPhoto(false);
+    }
+  };
+
   const handleLogout = () => {
-    Alert.alert('Logout', 'Are you sure you want to log out?', [
-      { text: 'Cancel', style: 'cancel' },
+    Alert.alert(t(STR.logoutTitle), t(STR.logoutConfirm), [
+      { text: t(STR_COMMON.cancel), style: 'cancel' },
       {
-        text: 'Logout',
+        text: t(STR_COMMON.logout),
         style: 'destructive',
         onPress: async () => {
           try { await logout(); } catch { /* stateless anyway */ }
@@ -99,25 +145,43 @@ export default function CustomerProfileScreen() {
     ]);
   };
 
-  const name = [profile?.first_name, profile?.last_name].filter(Boolean).join(' ') || 'Customer';
+  const name = [profile?.first_name, profile?.last_name].filter(Boolean).join(' ') || t(STR.customer);
   const status = profile?.verification_status || 'pending';
   const verified = status === 'approved';
 
-  const renderGroup = (title: string, items: MenuItem[]) => (
-    <View key={title} style={styles.group}>
-      <Text style={[styles.groupTitle, dark && { color: darkColors.text }]}>{title}</Text>
-      <Card style={[styles.groupCard, dark && { backgroundColor: darkColors.surface }]}>
+  const ACCOUNT: MenuItem[] = [
+    { label: STR.addresses, hint: STR.addressesHint, route: '/(customer)/profile/addresses' },
+    { label: STR.payments, hint: STR.paymentsHint, route: '/(customer)/profile/payments' },
+    { label: STR.complaints, hint: STR.complaintsHint, route: '/(customer)/profile/complaints' },
+    { label: STR.verification, hint: STR.verificationHint, route: '/(customer)/verification' },
+    { label: STR.permanent, hint: STR.permanentHint, route: '/(customer)/permanent' },
+  ];
+  const SETTINGS: MenuItem[] = [
+    { label: STR.notifications, hint: STR.notificationsHint, route: '/(customer)/profile/notifications' },
+    { label: STR.language, hint: lang === 'ur' ? STR.languageHintUr : STR.languageHint, route: '/(customer)/profile/language' },
+    { label: STR.security, hint: STR.securityHint, route: '/(customer)/profile/security' },
+    { label: STR.darkMode, hint: STR.darkModeHint, route: '/(customer)/profile/appearance' },
+  ];
+  const SUPPORT: MenuItem[] = [
+    { label: STR.helpCenter, hint: STR.helpCenterHint, route: '/(customer)/profile/complaints' },
+    { label: STR.reportBug, hint: STR.reportBugHint, route: '/(customer)/profile/complaints' },
+  ];
+
+  const renderGroup = (title: LangEntry, items: MenuItem[]) => (
+    <View key={title.en} style={styles.group}>
+      <Text style={styles.groupTitle}>{t(title)}</Text>
+      <Card style={[styles.groupCard, { backgroundColor: c.surface }]}>
         {items.map((item, i) => (
           <Pressable
-            key={item.route + item.label}
-            style={[styles.menuRow, i < items.length - 1 && styles.menuDivider, dark && { borderBottomColor: darkColors.border }]}
+            key={item.route + item.label.en}
+            style={[styles.menuRow, i < items.length - 1 && styles.menuDivider]}
             onPress={() => router.push(item.route as never)}
           >
-            <View>
-              <Text style={[styles.menuLabel, dark && { color: darkColors.text }]}>{item.label}</Text>
-              <Text style={[styles.menuHint, dark && { color: darkColors.muted }]}>{item.hint}</Text>
+            <View style={styles.menuText}>
+              <Text style={styles.menuLabel}>{t(item.label)}</Text>
+              <Text style={styles.menuHint}>{t(item.hint)}</Text>
             </View>
-            <Text style={[styles.chevron, dark && { color: darkColors.muted }]}>›</Text>
+            <Text style={styles.chevron}>›</Text>
           </Pressable>
         ))}
       </Card>
@@ -125,97 +189,90 @@ export default function CustomerProfileScreen() {
   );
 
   return (
-    <Screen title="Profile" subtitle="ApnaDairy" backgroundColor={dark ? darkColors.background : undefined}>
+    <Screen title={t(STR.title)} subtitle={t(STR.subtitle)} backgroundColor={c.background}>
       {loading ? (
-        <View style={styles.center}><ActivityIndicator size="large" color={colors.forest} /></View>
+        <View style={styles.center}><ActivityIndicator size="large" color={c.primary} /></View>
       ) : (
-          <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scroll}>
-            <Card style={[styles.headerCard, gradientBackground]}>
-              <View style={styles.identityRow}>
-                <View style={styles.avatar}>
-                  <Text style={styles.avatarText}>{name.charAt(0).toUpperCase()}</Text>
-                </View>
-                <View style={styles.identityText}>
-                  <Text style={styles.name}>{name}</Text>
-                  <Text style={styles.sub}>{profile?.phone || ''}</Text>
-                  <Text style={styles.sub}>{profile?.email || ''}</Text>
-                </View>
+        <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scroll}>
+          <Card style={[styles.headerCard, { backgroundColor: c.surface }]}>
+            <View style={styles.identityRow}>
+              <ProfilePhotoPicker photoUri={photoUri} onPicked={(uri) => { void onPhotoPicked(uri); }} size={72} />
+              <View style={styles.identityText}>
+                <Text style={styles.name}>{name}</Text>
+                <Text style={styles.sub}>{profile?.phone || ''}</Text>
+                <Text style={styles.sub}>{profile?.email || ''}</Text>
               </View>
-              {verified && (
-                <View style={styles.verifiedPill}>
-                  <Text style={styles.verifiedPillText}>✓ Verified</Text>
-                </View>
+            </View>
+            {uploadingPhoto && <Text style={styles.uploading}>{t(STR_COMMON.loading)}</Text>}
+            {verified && (
+              <View style={styles.verifiedPill}>
+                <Text style={styles.verifiedPillText}>{t(STR.verified)}</Text>
+              </View>
+            )}
+            <View style={[styles.banner, { borderColor: verified ? c.success : c.accent }]}>
+              <Text style={[styles.bannerText, { color: verified ? c.success : c.amberDark }]}>
+                {t(statusEntry(status))}
+              </Text>
+              {!verified && (
+                <Pressable onPress={() => router.push('/(customer)/verification' as never)}>
+                  <Text style={styles.bannerLink}>{t(STR.completeVerification)}</Text>
+                </Pressable>
               )}
-              <View style={[styles.banner, { borderColor: statusColor(status) }]}>
-                <Text style={[styles.bannerText, { color: statusColor(status) }]}>
-                  {statusLabel(status)}
-                </Text>
-                {!verified && (
-                  <Pressable onPress={() => router.push('/(customer)/verification' as never)}>
-                    <Text style={styles.bannerLink}>Complete verification</Text>
-                  </Pressable>
-                )}
-              </View>
-            </Card>
+            </View>
+          </Card>
 
-            {renderGroup('Account', ACCOUNT)}
-            {renderGroup('Settings & Preferences', SETTINGS)}
-            {renderGroup('Support', SUPPORT)}
+          {renderGroup(STR.account, ACCOUNT)}
+          {renderGroup(STR.settings, SETTINGS)}
+          {renderGroup(STR.support, SUPPORT)}
 
-            <Pressable
-              style={[styles.logoutRow, dark && { backgroundColor: darkColors.surface }]}
-              onPress={handleLogout}
-            >
-              <Text style={[styles.logoutLabel, dark && { color: darkColors.dangerText }]}>Logout</Text>
-            </Pressable>
-          </ScrollView>
+          <Pressable style={[styles.logoutRow, { backgroundColor: c.surface }]} onPress={handleLogout}>
+            <Text style={styles.logoutLabel}>{t(STR_COMMON.logout)}</Text>
+          </Pressable>
+        </ScrollView>
       )}
     </Screen>
   );
 }
 
-const styles = StyleSheet.create({
-  center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  bodyWrap: { flex: 1, marginHorizontal: -20, paddingHorizontal: 20 },
-  scroll: { paddingBottom: 32 },
-  headerCard: { marginBottom: 4 },
-  identityRow: { flexDirection: 'row', alignItems: 'center' },
-  avatar: {
-    width: 64, height: 64, borderRadius: 32, backgroundColor: colors.ivory,
-    alignItems: 'center', justifyContent: 'center', marginRight: 16,
-  },
-  avatarText: { color: colors.forest, fontSize: 26, fontFamily: 'BricolageGrotesque_700Bold' },
-  identityText: { flex: 1 },
-  name: { fontSize: 20, color: colors.ivory, fontFamily: 'BricolageGrotesque_700Bold' },
-  sub: { fontSize: 14, color: colors.chatTint, marginTop: 2 },
-  verifiedPill: {
-    alignSelf: 'flex-start', marginTop: 12, backgroundColor: colors.verifiedBlue,
-    borderRadius: 999, paddingHorizontal: 12, paddingVertical: 5,
-  },
-  verifiedPillText: { color: colors.ivory, fontSize: 13, fontWeight: '700' },
-  banner: {
-    marginTop: 12, borderWidth: 1.5, borderRadius: 12, padding: 12,
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-  },
-  bannerText: { fontSize: 15, fontFamily: 'BricolageGrotesque_700Bold' },
-  bannerLink: { fontSize: 14, fontWeight: '600', color: colors.ivory, textDecorationLine: 'underline' },
-  group: { marginTop: 20 },
-  groupTitle: {
-    fontSize: 15, color: colors.sage, fontFamily: 'BricolageGrotesque_700Bold',
-    marginBottom: 8, marginLeft: 4,
-  },
-  groupCard: { paddingVertical: 0, paddingHorizontal: 16 },
-  menuRow: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-    paddingVertical: 14, minHeight: 56,
-  },
-  menuDivider: { borderBottomWidth: 1, borderBottomColor: colors.line },
-  menuLabel: { fontSize: 16, color: colors.ink, fontFamily: 'BricolageGrotesque_700Bold' },
-  menuHint: { fontSize: 13, color: colors.sage, marginTop: 2 },
-  chevron: { fontSize: 24, color: colors.sage },
-  logoutRow: {
-    backgroundColor: colors.ivory, borderRadius: 16, padding: 16, marginTop: 20,
-    alignItems: 'center',
-  },
-  logoutLabel: { fontSize: 16, color: colors.danger, fontFamily: 'BricolageGrotesque_700Bold' },
-});
+function makeStyles(c: ReturnType<typeof useTheme>['colors']) {
+  return StyleSheet.create({
+    center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+    scroll: { paddingBottom: 32 },
+    headerCard: { marginBottom: 4 },
+    identityRow: { flexDirection: 'row', alignItems: 'center' },
+    identityText: { flex: 1, marginLeft: 16 },
+    name: { fontSize: 20, color: c.text, fontFamily: 'BricolageGrotesque_700Bold' },
+    sub: { fontSize: 14, color: c.textMuted, marginTop: 2 },
+    uploading: { fontSize: 13, color: c.textMuted, marginTop: 8 },
+    verifiedPill: {
+      alignSelf: 'flex-start', marginTop: 12, backgroundColor: c.verifiedBlue,
+      borderRadius: 999, paddingHorizontal: 12, paddingVertical: 5,
+    },
+    // Text on the filled verified-blue pill: surface (AppButton convention
+    // for text on a filled brand colour).
+    verifiedPillText: { color: c.surface, fontSize: 13, fontWeight: '700' },
+    banner: {
+      marginTop: 12, borderWidth: 1.5, borderRadius: 12, padding: 12,
+      flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
+    },
+    bannerText: { fontSize: 15, fontFamily: 'BricolageGrotesque_700Bold' },
+    bannerLink: { fontSize: 14, fontWeight: '600', color: c.primary, textDecorationLine: 'underline' },
+    group: { marginTop: 20 },
+    groupTitle: {
+      fontSize: 15, color: c.textMuted, fontFamily: 'BricolageGrotesque_700Bold',
+      marginBottom: 8, marginLeft: 4,
+    },
+    groupCard: { paddingVertical: 0, paddingHorizontal: 16 },
+    menuRow: {
+      flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
+      paddingVertical: 14, minHeight: 56,
+    },
+    menuDivider: { borderBottomWidth: 1, borderBottomColor: c.border },
+    menuText: { flex: 1, marginRight: 12 },
+    menuLabel: { fontSize: 16, color: c.text, fontFamily: 'BricolageGrotesque_700Bold' },
+    menuHint: { fontSize: 13, color: c.textMuted, marginTop: 2 },
+    chevron: { fontSize: 24, color: c.textMuted },
+    logoutRow: { borderRadius: 16, padding: 16, marginTop: 20, alignItems: 'center' },
+    logoutLabel: { fontSize: 16, color: c.danger, fontFamily: 'BricolageGrotesque_700Bold' },
+  });
+}

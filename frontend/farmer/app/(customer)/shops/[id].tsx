@@ -19,16 +19,29 @@ import {
   View,
 } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
+import { useTheme } from '../../../src/theme/ThemeContext';
+import { useLanguage } from '../../../src/i18n/LanguageContext';
+import { STR_COMMON } from '../../../src/i18n/common';
 import { getShop } from '../../../src/services/customer/marketplaceService';
 import type { Product, ShopDetail } from '../../../src/types/customerModels';
 import { isExpiredProduct } from '../../../src/types/customerModels';
-import { colors } from '../../../src/theme/colors';
 import { ErrorPopup } from '../../../src/components/common/ErrorPopup';
-import { CategoryIcon } from '../../../src/components/marketplace/CategoryIcon';
 import { AiMilkReading } from '../../../src/components/customer/AiMilkReading';
 import { ShopBadge } from '../../../src/components/common/ShopBadge';
-import { pictureForCategory } from '../../../src/components/marketplace/categoryPictures';
+import { productImageFor } from '../../../src/components/customer/productImages';
 import { clearSession } from '../../../src/api/client';
+
+const STR = {
+  milkShop: { en: 'Milk shop', ur: 'دودھ کی دکان' },
+  iotNote: {
+    en: 'Milk from this shop is IoT tested before sale.',
+    ur: 'اس دکان کا دودھ فروخت سے پہلے IoT سے جانچا جاتا ہے۔',
+  },
+  products: { en: 'Products', ur: 'مصنوعات' },
+  noProducts: { en: 'No products from this shop yet.', ur: 'اس دکان کی ابھی کوئی مصنوعات نہیں ہیں۔' },
+  expired: { en: 'Expired', ur: 'میعاد ختم' },
+  product: { en: 'Product', ur: 'مصنوعات' },
+};
 
 function formatRs(value: number | null | undefined): string {
   if (value == null) return '—';
@@ -51,6 +64,8 @@ function isUnauthorized(e: unknown): boolean {
 }
 
 export default function ShopScreen(): React.JSX.Element {
+  const { colors: c } = useTheme();
+  const { t } = useLanguage();
   const { id } = useLocalSearchParams<{ id: string }>();
   const [shop, setShop] = useState<ShopDetail | null>(null);
   const [loading, setLoading] = useState(true);
@@ -86,7 +101,7 @@ export default function ShopScreen(): React.JSX.Element {
 
   if (loading || !shop) {
     return (
-      <View style={{ flex: 1, backgroundColor: colors.cream, alignItems: 'center', justifyContent: 'center' }}>
+      <View style={{ flex: 1, backgroundColor: c.background, alignItems: 'center', justifyContent: 'center' }}>
         {error ? (
           <ErrorPopup
             visible
@@ -96,7 +111,7 @@ export default function ShopScreen(): React.JSX.Element {
             dismissable={false}
           />
         ) : (
-          <ActivityIndicator size="large" color={colors.forest} />
+          <ActivityIndicator size="large" color={c.primary} />
         )}
       </View>
     );
@@ -104,18 +119,18 @@ export default function ShopScreen(): React.JSX.Element {
 
   const manager = shop.manager;
   const name =
-    typeof manager?.center_name === 'string' && manager.center_name ? manager.center_name : 'Milk shop';
+    typeof manager?.center_name === 'string' && manager.center_name ? manager.center_name : t(STR.milkShop);
   const infoLine = [manager?.city, shopTypeLabel(manager?.shop_type)].filter(Boolean).join(' • ');
   const products = shop.products ?? [];
 
   return (
-    <View style={{ flex: 1, backgroundColor: colors.cream, alignItems: 'center' }}>
+    <View style={{ flex: 1, backgroundColor: c.background, alignItems: 'center' }}>
       <View style={{ flex: 1, width: '100%', maxWidth: 1024 }}>
         <FlatList
           data={products}
           keyExtractor={(item, i) => String(item.id ?? i)}
           contentContainerStyle={{ padding: 16, paddingBottom: 32 }}
-          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.forest} />}
+          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={c.primary} />}
           ListHeaderComponent={
             <View>
               <TouchableOpacity
@@ -123,50 +138,50 @@ export default function ShopScreen(): React.JSX.Element {
                 accessibilityLabel="Back"
                 style={{ alignSelf: 'flex-start', paddingVertical: 8, paddingRight: 12 }}
               >
-                <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 15, color: colors.forest }}>‹ Back</Text>
+                <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 15, color: c.primary }}>‹ {t(STR_COMMON.back)}</Text>
               </TouchableOpacity>
               <View
                 style={{
-                  backgroundColor: colors.ivory, borderRadius: 20, padding: 16,
-                  flexDirection: 'row', alignItems: 'center',
+                  backgroundColor: c.card, borderRadius: 20, padding: 16,
+                  flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderColor: c.border,
                 }}
               >
                 <View
                   style={{
-                    width: 56, height: 56, borderRadius: 28, backgroundColor: colors.cream,
+                    width: 56, height: 56, borderRadius: 28, backgroundColor: c.surfaceAlt,
                     alignItems: 'center', justifyContent: 'center', marginRight: 12,
                   }}
                 >
-                  <Text style={{ fontSize: 24, color: colors.forest, fontFamily: 'BricolageGrotesque_700Bold' }}>
+                  <Text style={{ fontSize: 24, color: c.primary, fontFamily: 'BricolageGrotesque_700Bold' }}>
                     {name.slice(0, 1).toUpperCase()}
                   </Text>
                 </View>
                 <View style={{ flex: 1 }}>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                    <Text style={{ flexShrink: 1, fontFamily: 'BricolageGrotesque_700Bold', fontSize: 20, color: colors.ink }} numberOfLines={2}>
+                    <Text style={{ flexShrink: 1, fontFamily: 'BricolageGrotesque_700Bold', fontSize: 20, color: c.text }} numberOfLines={2}>
                       {name}
                     </Text>
                     <ShopBadge isVerified={manager?.is_verified} hasIot={manager?.has_iot_device} size="large" />
                   </View>
                   {infoLine ? (
-                    <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 13, color: colors.sage, marginTop: 4 }}>
+                    <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 13, color: c.textMuted, marginTop: 4 }}>
                       {infoLine}
                     </Text>
                   ) : null}
                   {manager?.address ? (
-                    <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 13, color: colors.sage, marginTop: 2 }}>
+                    <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 13, color: c.textMuted, marginTop: 2 }}>
                       {manager.address}
                     </Text>
                   ) : null}
                 </View>
               </View>
               {manager?.has_iot_device ? (
-                <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 13, color: colors.sage, marginTop: 12 }}>
-                  Milk from this shop is IoT tested before sale.
+                <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 13, color: c.textMuted, marginTop: 12 }}>
+                  {t(STR.iotNote)}
                 </Text>
               ) : null}
-              <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 18, color: colors.ink, marginTop: 20, marginBottom: 12 }}>
-                Products
+              <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 18, color: c.text, marginTop: 20, marginBottom: 12 }}>
+                {t(STR.products)}
               </Text>
             </View>
           }
@@ -175,8 +190,8 @@ export default function ShopScreen(): React.JSX.Element {
           )}
           ListEmptyComponent={
             <View style={{ alignItems: 'center', marginTop: 32 }}>
-              <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 15, color: colors.sage }}>
-                No products from this shop yet.
+              <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 15, color: c.textMuted }}>
+                {t(STR.noProducts)}
               </Text>
             </View>
           }
@@ -193,39 +208,36 @@ export default function ShopScreen(): React.JSX.Element {
 }
 
 function ShopProductRow({ item, onPress }: { item: Product; onPress: () => void }): React.JSX.Element {
+  const { colors: c } = useTheme();
+  const { t } = useLanguage();
   const price = item.final_price ?? item.price;
-  const picture = item.category ? pictureForCategory(item.category) : null;
   // Expired rows stay visible with an "Expired" badge; buying happens
-  // on the detail screen, where Add to cart and Order Now are disabled.
+  // on the detail screen, where Order Now is disabled.
   const expired = isExpiredProduct(item);
   return (
     <TouchableOpacity
       onPress={onPress}
       style={{
-        flexDirection: 'row', alignItems: 'center', backgroundColor: colors.ivory,
-        borderRadius: 16, padding: 12, marginBottom: 10,
+        flexDirection: 'row', alignItems: 'center', backgroundColor: c.card,
+        borderRadius: 16, padding: 12, marginBottom: 10, borderWidth: 1, borderColor: c.border,
       }}
     >
       <View
         style={{
-          width: 64, height: 64, borderRadius: 12, backgroundColor: colors.cream,
+          width: 64, height: 64, borderRadius: 12, backgroundColor: c.surfaceAlt,
           alignItems: 'center', justifyContent: 'center', overflow: 'hidden', marginRight: 12,
         }}
       >
-        {picture ? (
-          <Image source={{ uri: picture }} style={{ width: '100%', height: '100%' }} resizeMode="cover" />
-        ) : (
-          <CategoryIcon category={item.category} name={item.name} size={28} color={colors.forest} />
-        )}
+        <Image source={productImageFor(item)} style={{ width: '100%', height: '100%' }} resizeMode="cover" />
       </View>
       <View style={{ flex: 1 }}>
-        <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 15, color: colors.ink }} numberOfLines={1}>
-          {item.name ?? 'Product'}
+        <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 15, color: c.text }} numberOfLines={1}>
+          {item.name ?? t(STR.product)}
         </Text>
-        <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 15, color: colors.forest, marginTop: 2 }}>
+        <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 15, color: c.primary, marginTop: 2 }}>
           {formatRs(price)}
           {item.unit ? (
-            <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 12, color: colors.sage }}> / {item.unit}</Text>
+            <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 12, color: c.textMuted }}> / {item.unit}</Text>
           ) : null}
         </Text>
         {/* Sale-time AI milk test, milk only: byproducts are never
@@ -234,14 +246,14 @@ function ShopProductRow({ item, onPress }: { item: Product; onPress: () => void 
           <AiMilkReading reading={item.ai_reading} variant="line" />
         ) : null}
         {expired ? (
-          <View style={{ alignSelf: 'flex-start', backgroundColor: colors.dangerTint, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 3, marginTop: 6 }}>
-            <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 11, color: colors.danger }}>
-              Expired
+          <View style={{ alignSelf: 'flex-start', backgroundColor: c.dangerTint, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 3, marginTop: 6 }}>
+            <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 11, color: c.danger }}>
+              {t(STR.expired)}
             </Text>
           </View>
         ) : null}
       </View>
-      <Text style={{ fontSize: 20, color: colors.sage, marginLeft: 8 }}>›</Text>
+      <Text style={{ fontSize: 20, color: c.textMuted, marginLeft: 8 }}>›</Text>
     </TouchableOpacity>
   );
 }

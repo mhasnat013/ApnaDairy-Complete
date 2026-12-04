@@ -1,3 +1,5 @@
+// REDESIGN v2 (2026-12-04): premium restyle — theme tokens via useTheme(),
+// EN/UR strings via useLanguage(). Logic, routes, service calls unchanged.
 // ApnaDairy — app entry. Restores the saved session and routes the user to
 // the right first screen:
 //   welcome not seen         -> /welcome
@@ -14,7 +16,7 @@ import { Redirect } from 'expo-router';
 import { View, ActivityIndicator, StyleSheet } from 'react-native';
 import { getSession } from '../src/api/client';
 import { getMe } from '../src/services/authService';
-import { colors } from '../src/theme/colors';
+import { useTheme } from '../src/theme/ThemeContext';
 
 // expo-secure-store is optional at runtime; loaded lazily so the memory
 // fallback works where the native module is absent. Declared locally.
@@ -51,6 +53,8 @@ async function getWelcomeSeen(): Promise<string | null> {
 }
 
 export default function Index() {
+  const { colors: c } = useTheme();
+  const S = makeStyles(c);
   const [target, setTarget] = useState<EntryTarget | null>(null);
 
   useEffect(() => {
@@ -89,19 +93,19 @@ export default function Index() {
 
   if (!target) {
     return (
-      <View style={styles.loading}>
-        <ActivityIndicator size="large" color={colors.forest} />
+      <View style={S.loading}>
+        <ActivityIndicator size="large" color={c.primary} />
       </View>
     );
   }
   return <Redirect href={target} />;
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.create({
   loading: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: colors.cream,
+    backgroundColor: c.background,
   },
 });

@@ -12,8 +12,32 @@ import {
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { colors } from '../../theme/colors';
+import { useTheme } from '../../theme/ThemeContext';
+import { useLanguage } from '../../i18n/LanguageContext';
 import { CategoryIcon } from './CategoryIcon';
+
+const STR = {
+  filters: { en: 'Filters', ur: 'فلٹرز' },
+  clear: { en: 'Clear', ur: 'صاف کریں' },
+  category: { en: 'Category', ur: 'زمرہ' },
+  all: { en: 'All', ur: 'سب' },
+  milk: { en: 'Milk', ur: 'دودھ' },
+  ghee: { en: 'Ghee', ur: 'گھی' },
+  yogurt: { en: 'Yogurt', ur: 'دہی' },
+  butter: { en: 'Butter', ur: 'مکھن' },
+  cheese: { en: 'Cheese', ur: 'پنیر' },
+  cream: { en: 'Cream', ur: 'کریم' },
+  lassi: { en: 'Lassi', ur: 'لسی' },
+  priceRange: { en: 'Price range (Rs)', ur: 'قیمت کی حد (روپے)' },
+  minPrice: { en: 'Min price', ur: 'کم از کم قیمت' },
+  maxPrice: { en: 'Max price', ur: 'زیادہ سے زیادہ قیمت' },
+  shopCity: { en: 'Shop city', ur: 'دکان کا شہر' },
+  sortBy: { en: 'Sort by', ur: 'ترتیب' },
+  newest: { en: 'Newest', ur: 'جدید ترین' },
+  priceLowHigh: { en: 'Price: low to high', ur: 'قیمت: کم سے زیادہ' },
+  priceHighLow: { en: 'Price: high to low', ur: 'قیمت: زیادہ سے کم' },
+  applyFilters: { en: 'Apply filters', ur: 'فلٹر لگائیں' },
+};
 
 export interface MarketplaceFilters {
   category: string;
@@ -28,31 +52,21 @@ export interface MarketplaceFilters {
 // Labels are user-friendly display text only. Paneer is deliberately NOT
 // a filter option: the enum has no paneer value, so a paneer filter
 // returns an empty list.
-const CATEGORIES: Array<{ value: string; label: string }> = [
-  { value: '', label: 'All' },
-  { value: 'milk', label: 'Milk' },
-  { value: 'ghee', label: 'Ghee' },
-  { value: 'yogurt', label: 'Yogurt' },
-  { value: 'butter', label: 'Butter' },
-  { value: 'cheese', label: 'Cheese' },
-  { value: 'cream', label: 'Cream' },
-  { value: 'lassi', label: 'Lassi' },
+const CATEGORIES: Array<{ value: string; labelKey: keyof typeof STR }> = [
+  { value: '', labelKey: 'all' },
+  { value: 'milk', labelKey: 'milk' },
+  { value: 'ghee', labelKey: 'ghee' },
+  { value: 'yogurt', labelKey: 'yogurt' },
+  { value: 'butter', labelKey: 'butter' },
+  { value: 'cheese', labelKey: 'cheese' },
+  { value: 'cream', labelKey: 'cream' },
+  { value: 'lassi', labelKey: 'lassi' },
 ];
-const SORTS: Array<{ key: MarketplaceFilters['sort']; label: string }> = [
-  { key: 'newest', label: 'Newest' },
-  { key: 'price_asc', label: 'Price: low to high' },
-  { key: 'price_desc', label: 'Price: high to low' },
+const SORTS: Array<{ key: MarketplaceFilters['sort']; labelKey: 'newest' | 'priceLowHigh' | 'priceHighLow' }> = [
+  { key: 'newest', labelKey: 'newest' },
+  { key: 'price_asc', labelKey: 'priceLowHigh' },
+  { key: 'price_desc', labelKey: 'priceHighLow' },
 ];
-
-const inputStyle = {
-  backgroundColor: colors.ivory,
-  borderRadius: 12,
-  paddingHorizontal: 14,
-  minHeight: 48,
-  fontFamily: 'BricolageGrotesque_400Regular',
-  fontSize: 14,
-  color: colors.ink,
-};
 
 // FIX: an undefined initial (or a non-string draft value) crashed on
 // initial.category / made a TextInput uncontrolled. Fall back to empty
@@ -64,6 +78,8 @@ export function FilterDrawer({ visible, onClose, initial, onApply, onClear }: {
   onApply: (f: MarketplaceFilters) => void;
   onClear: () => void;
 }): React.JSX.Element {
+  const { colors: c } = useTheme();
+  const { t } = useLanguage();
   const init: MarketplaceFilters = {
     category: typeof initial?.category === 'string' ? initial.category : '',
     minPrice: typeof initial?.minPrice === 'string' ? initial.minPrice : '',
@@ -76,6 +92,18 @@ export function FilterDrawer({ visible, onClose, initial, onApply, onClear }: {
   const [maxPrice, setMaxPrice] = useState(init.maxPrice);
   const [city, setCity] = useState(init.city);
   const [sort, setSort] = useState<MarketplaceFilters['sort']>(init.sort);
+
+  const inputStyle = {
+    backgroundColor: c.input,
+    borderRadius: 12,
+    paddingHorizontal: 14,
+    minHeight: 48,
+    fontFamily: 'BricolageGrotesque_400Regular',
+    fontSize: 14,
+    color: c.text,
+    borderWidth: 1,
+    borderColor: c.border,
+  };
 
   // Sync drafts from the applied filters only when the drawer OPENS, so
   // typing inside the drawer is never wiped by a parent re-render.
@@ -99,23 +127,23 @@ export function FilterDrawer({ visible, onClose, initial, onApply, onClear }: {
           onPress={onClose}
           style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.4)' }}
         />
-        <View style={{ width: '85%', maxWidth: 360, backgroundColor: colors.cream, height: '100%' }}>
+        <View style={{ width: '85%', maxWidth: 360, backgroundColor: c.background, height: '100%' }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: 16, paddingBottom: 8 }}>
-            <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 20, color: colors.ink }}>
-              Filters
+            <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 20, color: c.text }}>
+              {t(STR.filters)}
             </Text>
             <TouchableOpacity
               onPress={onClose}
               accessibilityLabel="Close filters"
-              style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: colors.ivory, alignItems: 'center', justifyContent: 'center' }}
+              style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: c.card, alignItems: 'center', justifyContent: 'center' }}
             >
-              <Ionicons name="close" size={22} color={colors.ink} />
+              <Ionicons name="close" size={22} color={c.text} />
             </TouchableOpacity>
           </View>
 
           <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ padding: 16, paddingTop: 8, paddingBottom: 24 }}>
-            <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 15, color: colors.ink, marginBottom: 10 }}>
-              Category
+            <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 15, color: c.text, marginBottom: 10 }}>
+              {t(STR.category)}
             </Text>
             {CATEGORIES.map((cat) => {
               const active = category === cat.value;
@@ -125,54 +153,54 @@ export function FilterDrawer({ visible, onClose, initial, onApply, onClear }: {
                   onPress={() => setCategory(cat.value)}
                   style={{
                     flexDirection: 'row', alignItems: 'center', gap: 10,
-                    backgroundColor: active ? colors.ivory : 'transparent',
+                    backgroundColor: active ? c.card : 'transparent',
                     borderRadius: 12, paddingVertical: 10, paddingHorizontal: 10, marginBottom: 4,
                   }}
                 >
-                  <CategoryIcon category={cat.value || 'all'} name={null} size={22} color={active ? colors.forest : colors.sage} />
-                  <Text style={{ flex: 1, fontFamily: 'BricolageGrotesque_600SemiBold', fontSize: 15, color: active ? colors.forest : colors.ink }}>
-                    {cat.label}
+                  <CategoryIcon category={cat.value || 'all'} name={null} size={22} color={active ? c.primary : c.textMuted} />
+                  <Text style={{ flex: 1, fontFamily: 'BricolageGrotesque_600SemiBold', fontSize: 15, color: active ? c.primary : c.text }}>
+                    {t(STR[cat.labelKey])}
                   </Text>
-                  {active ? <Ionicons name="checkmark" size={20} color={colors.forest} /> : null}
+                  {active ? <Ionicons name="checkmark" size={20} color={c.primary} /> : null}
                 </TouchableOpacity>
               );
             })}
 
-            <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 15, color: colors.ink, marginTop: 18, marginBottom: 10 }}>
-              Price range (Rs)
+            <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 15, color: c.text, marginTop: 18, marginBottom: 10 }}>
+              {t(STR.priceRange)}
             </Text>
             <View style={{ flexDirection: 'row', gap: 8 }}>
               <TextInput
                 value={minPrice}
                 onChangeText={setMinPrice}
-                placeholder="Min price"
-                placeholderTextColor={colors.sage}
+                placeholder={t(STR.minPrice)}
+                placeholderTextColor={c.textMuted}
                 keyboardType="numeric"
                 style={{ flex: 1, ...inputStyle }}
               />
               <TextInput
                 value={maxPrice}
                 onChangeText={setMaxPrice}
-                placeholder="Max price"
-                placeholderTextColor={colors.sage}
+                placeholder={t(STR.maxPrice)}
+                placeholderTextColor={c.textMuted}
                 keyboardType="numeric"
                 style={{ flex: 1, ...inputStyle }}
               />
             </View>
 
-            <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 15, color: colors.ink, marginTop: 18, marginBottom: 10 }}>
-              Shop city
+            <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 15, color: c.text, marginTop: 18, marginBottom: 10 }}>
+              {t(STR.shopCity)}
             </Text>
             <TextInput
               value={city}
               onChangeText={setCity}
-              placeholder="Shop city"
-              placeholderTextColor={colors.sage}
+              placeholder={t(STR.shopCity)}
+              placeholderTextColor={c.textMuted}
               style={inputStyle}
             />
 
-            <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 15, color: colors.ink, marginTop: 18, marginBottom: 10 }}>
-              Sort by
+            <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 15, color: c.text, marginTop: 18, marginBottom: 10 }}>
+              {t(STR.sortBy)}
             </Text>
             {SORTS.map((s) => {
               const active = sort === s.key;
@@ -182,14 +210,14 @@ export function FilterDrawer({ visible, onClose, initial, onApply, onClear }: {
                   onPress={() => setSort(s.key)}
                   style={{
                     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-                    backgroundColor: active ? colors.ivory : 'transparent',
+                    backgroundColor: active ? c.card : 'transparent',
                     borderRadius: 12, paddingVertical: 12, paddingHorizontal: 10, marginBottom: 4,
                   }}
                 >
-                  <Text style={{ fontFamily: 'BricolageGrotesque_600SemiBold', fontSize: 15, color: active ? colors.forest : colors.ink }}>
-                    {s.label}
+                  <Text style={{ fontFamily: 'BricolageGrotesque_600SemiBold', fontSize: 15, color: active ? c.primary : c.text }}>
+                    {t(STR[s.labelKey])}
                   </Text>
-                  {active ? <Ionicons name="checkmark" size={20} color={colors.forest} /> : null}
+                  {active ? <Ionicons name="checkmark" size={20} color={c.primary} /> : null}
                 </TouchableOpacity>
               );
             })}
@@ -198,18 +226,18 @@ export function FilterDrawer({ visible, onClose, initial, onApply, onClear }: {
           <View style={{ flexDirection: 'row', gap: 8, padding: 16, paddingTop: 8 }}>
             <TouchableOpacity
               onPress={onClear}
-              style={{ flex: 1, backgroundColor: colors.ivory, borderRadius: 999, minHeight: 48, alignItems: 'center', justifyContent: 'center' }}
+              style={{ flex: 1, backgroundColor: c.card, borderRadius: 999, minHeight: 48, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: c.border }}
             >
-              <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 15, color: colors.ink }}>
-                Clear
+              <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 15, color: c.text }}>
+                {t(STR.clear)}
               </Text>
             </TouchableOpacity>
             <TouchableOpacity
               onPress={() => onApply({ category, minPrice, maxPrice, city, sort })}
-              style={{ flex: 1, backgroundColor: colors.forest, borderRadius: 999, minHeight: 48, alignItems: 'center', justifyContent: 'center' }}
+              style={{ flex: 1, backgroundColor: c.primary, borderRadius: 999, minHeight: 48, alignItems: 'center', justifyContent: 'center' }}
             >
-              <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 15, color: colors.cream }}>
-                Apply filters
+              <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 15, color: c.surface }}>
+                {t(STR.applyFilters)}
               </Text>
             </TouchableOpacity>
           </View>
@@ -218,4 +246,3 @@ export function FilterDrawer({ visible, onClose, initial, onApply, onClear }: {
     </Modal>
   );
 }
-

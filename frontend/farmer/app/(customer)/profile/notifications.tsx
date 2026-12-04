@@ -4,7 +4,9 @@ import { View, Text, StyleSheet, Pressable, ScrollView, ActivityIndicator, Alert
 import { router, useFocusEffect } from 'expo-router';
 import { Screen } from '../../../src/components/common/Screen';
 import { Card } from '../../../src/components/common/Card';
-import { colors } from '../../../src/theme/colors';
+import { useTheme } from '../../../src/theme/ThemeContext';
+import { useLanguage, type LangEntry } from '../../../src/i18n/LanguageContext';
+import { STR_COMMON } from '../../../src/i18n/common';
 import { friendlyErrorMessage } from '../../../src/components/common/ErrorPopup';
 import {
   listNotifications, markNotificationRead, markAllNotificationsRead,
@@ -12,6 +14,13 @@ import {
 } from '../../../src/services/customer/accountService';
 import { clearSession } from '../../../src/api/client';
 
+const STR: Record<string, LangEntry> = {
+  title: { en: 'Notifications', ur: 'اطلاعات' },
+  unread: { en: 'unread', ur: 'ناخواندہ' },
+  allCaughtUp: { en: 'All caught up', ur: 'سب دیکھ لیا گیا' },
+  markAllRead: { en: 'Mark all read', ur: 'سب کو پڑھا ہوا نشان زد کریں' },
+  empty: { en: 'No notifications yet.', ur: 'ابھی کوئی اطلاع نہیں ہے۔' },
+};
 
 // 401 after the client's silent token-refresh retry means the session is
 // dead: clear it and send the user back to login instead of rendering
@@ -21,9 +30,12 @@ function isUnauthorized(e: unknown): boolean {
 }
 
 export default function NotificationsScreen() {
+  const { colors: c } = useTheme();
+  const { t } = useLanguage();
   const [items, setItems] = useState<AppNotification[]>([]);
   const [unread, setUnread] = useState(0);
   const [loading, setLoading] = useState(true);
+  const styles = makeStyles(c);
 
   const load = useCallback(async () => {
     try {
@@ -31,11 +43,11 @@ export default function NotificationsScreen() {
       setItems(res.items ?? []);
       setUnread(res.unread_count ?? 0);
     } catch (e) {
-      if (isUnauthorized(e)) { void clearSession(); router.replace('/(auth)/login'); } else { Alert.alert('Error', friendlyErrorMessage(e)); }
+      if (isUnauthorized(e)) { void clearSession(); router.replace('/(auth)/login'); } else { Alert.alert(t(STR_COMMON.error), friendlyErrorMessage(e)); }
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [t]);
 
   useFocusEffect(useCallback(() => { load(); }, [load]));
 
@@ -46,7 +58,7 @@ export default function NotificationsScreen() {
       setItems((list) => list.map((x) => (x.id === n.id ? { ...x, is_read: true } : x)));
       setUnread((u) => Math.max(0, u - 1));
     } catch (e) {
-      if (isUnauthorized(e)) { void clearSession(); router.replace('/(auth)/login'); } else { Alert.alert('Error', friendlyErrorMessage(e)); }
+      if (isUnauthorized(e)) { void clearSession(); router.replace('/(auth)/login'); } else { Alert.alert(t(STR_COMMON.error), friendlyErrorMessage(e)); }
     }
   };
 
@@ -56,28 +68,32 @@ export default function NotificationsScreen() {
       setItems((list) => list.map((x) => ({ ...x, is_read: true })));
       setUnread(0);
     } catch (e) {
-      if (isUnauthorized(e)) { void clearSession(); router.replace('/(auth)/login'); } else { Alert.alert('Error', friendlyErrorMessage(e)); }
+      if (isUnauthorized(e)) { void clearSession(); router.replace('/(auth)/login'); } else { Alert.alert(t(STR_COMMON.error), friendlyErrorMessage(e)); }
     }
   };
 
   return (
-    <Screen title="Notifications" subtitle={unread > 0 ? `${unread} unread` : 'All caught up'}>
+    <Screen
+      title={t(STR.title)}
+      subtitle={unread > 0 ? `${unread} ${t(STR.unread)}` : t(STR.allCaughtUp)}
+      backgroundColor={c.background}
+    >
       {loading ? (
-        <View style={styles.center}><ActivityIndicator size="large" color={colors.forest} /></View>
+        <View style={styles.center}><ActivityIndicator size="large" color={c.primary} /></View>
       ) : (
         <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scroll}>
           {unread > 0 && (
             <Pressable style={styles.markAll} onPress={markAll}>
-              <Text style={styles.markAllText}>Mark all read</Text>
+              <Text style={styles.markAllText}>{t(STR.markAllRead)}</Text>
             </Pressable>
           )}
           {items.map((n) => (
             <Pressable key={n.id} onPress={() => markRead(n)}>
-              <Card style={[styles.card, !n.is_read && styles.unreadCard]}>
+              <Card style={[styles.card, { backgroundColor: c.surface }, !n.is_read && styles.unreadCard]}>
                 <View style={styles.row}>
                   {!n.is_read && <View style={styles.dot} />}
                   <View style={styles.info}>
-                    <Text style={[styles.title, !n.is_read && styles.titleUnread]}>{n.title}</Text>
+                    <Text style={[styles.titleText, !n.is_read && styles.titleUnread]}>{n.title}</Text>
                     {n.body ? <Text style={styles.body}>{n.body}</Text> : null}
                     <Text style={styles.time}>
                       {n.created_at ? new Date(n.created_at).toLocaleString('en-PK') : ''}
@@ -88,7 +104,7 @@ export default function NotificationsScreen() {
             </Pressable>
           ))}
           {items.length === 0 && (
-            <Text style={styles.empty}>No notifications yet.</Text>
+            <Text style={styles.empty}>{t(STR.empty)}</Text>
           )}
         </ScrollView>
       )}
@@ -96,19 +112,21 @@ export default function NotificationsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  scroll: { paddingBottom: 32 },
-  markAll: { alignSelf: 'flex-end', marginBottom: 12 },
-  markAllText: { fontSize: 14, fontWeight: '600', color: colors.forest },
-  card: { marginBottom: 10 },
-  unreadCard: { borderWidth: 1.5, borderColor: colors.amber },
-  row: { flexDirection: 'row', alignItems: 'flex-start' },
-  dot: { width: 10, height: 10, borderRadius: 5, backgroundColor: colors.amber, marginTop: 6, marginRight: 10 },
-  info: { flex: 1 },
-  title: { fontSize: 16, color: colors.ink, fontFamily: 'BricolageGrotesque_600SemiBold' },
-  titleUnread: { fontWeight: '700' },
-  body: { fontSize: 14, color: colors.sage, marginTop: 4, lineHeight: 20 },
-  time: { fontSize: 12, color: colors.sage, marginTop: 6 },
-  empty: { textAlign: 'center', color: colors.sage, marginVertical: 24, fontSize: 15 },
-});
+function makeStyles(c: ReturnType<typeof useTheme>['colors']) {
+  return StyleSheet.create({
+    center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+    scroll: { paddingBottom: 32 },
+    markAll: { alignSelf: 'flex-end', marginBottom: 12 },
+    markAllText: { fontSize: 14, fontWeight: '600', color: c.primary },
+    card: { marginBottom: 10 },
+    unreadCard: { borderWidth: 1.5, borderColor: c.accent },
+    row: { flexDirection: 'row', alignItems: 'flex-start' },
+    dot: { width: 10, height: 10, borderRadius: 5, backgroundColor: c.accent, marginTop: 6, marginRight: 10 },
+    info: { flex: 1 },
+    titleText: { fontSize: 16, color: c.text, fontFamily: 'BricolageGrotesque_600SemiBold' },
+    titleUnread: { fontWeight: '700' },
+    body: { fontSize: 14, color: c.textMuted, marginTop: 4, lineHeight: 20 },
+    time: { fontSize: 12, color: c.textMuted, marginTop: 6 },
+    empty: { textAlign: 'center', color: c.textMuted, marginVertical: 24, fontSize: 15 },
+  });
+}

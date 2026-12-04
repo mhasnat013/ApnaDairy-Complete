@@ -6,10 +6,20 @@
 // status codes, API paths, tracebacks and internal ids before anything
 // reaches the screen. Console logging for debugging is untouched — call
 // sites keep console.error where they have it.
+//
+// NOTE: friendlyErrorMessage's fallback sentences stay in English (it is
+// a plain function, not a component, so it cannot use the language hook);
+// the popup chrome (default title, Dismiss) is bilingual below.
 import React from 'react';
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { AppButton } from './AppButton';
-import { colors } from '../../theme/colors';
+import { useTheme } from '../../theme/ThemeContext';
+import { useLanguage } from '../../i18n/LanguageContext';
+
+const STR = {
+  title: { en: 'Something went wrong', ur: 'کچھ غلط ہو گیا' },
+  dismiss: { en: 'Dismiss', ur: 'بند کریں' },
+};
 
 /** Shown when an error carries no usable message of its own. */
 export const GENERIC_ERROR_MESSAGE = 'Something went wrong. Please try again.';
@@ -85,13 +95,16 @@ interface ErrorPopupProps {
 export function ErrorPopup({
   visible,
   message,
-  title = 'Something went wrong',
+  title,
   onClose,
   onRetry,
   actionLabel,
   dismissable = true,
 }: ErrorPopupProps) {
+  const { colors } = useTheme();
+  const { t } = useLanguage();
   const text = friendlyErrorMessage(message);
+  const titleText = title ?? t(STR.title);
   const primaryLabel = actionLabel ?? (onRetry ? 'Try again' : 'OK');
   const primaryAction = onRetry ?? onClose;
   return (
@@ -107,14 +120,14 @@ export function ErrorPopup({
       >
         {/* Inner Pressable swallows the tap so pressing the card itself
             never dismisses the popup through the backdrop. */}
-        <Pressable style={styles.card} onPress={() => undefined}>
-          <Text style={styles.title}>{title}</Text>
-          <Text style={styles.message}>{text}</Text>
+        <Pressable style={[styles.card, { backgroundColor: colors.card }]} onPress={() => undefined}>
+          <Text style={[styles.title, { color: colors.text }]}>{titleText}</Text>
+          <Text style={[styles.message, { color: colors.textMuted }]}>{text}</Text>
           <View style={styles.actions}>
             <AppButton label={primaryLabel} onPress={primaryAction} />
             {onRetry && dismissable ? (
               <Pressable onPress={onClose} hitSlop={8} style={styles.dismissWrap}>
-                <Text style={styles.dismiss}>Dismiss</Text>
+                <Text style={[styles.dismiss, { color: colors.success }]}>{t(STR.dismiss)}</Text>
               </Pressable>
             ) : null}
           </View>
@@ -135,18 +148,15 @@ const styles = StyleSheet.create({
   card: {
     width: '100%',
     maxWidth: 420,
-    backgroundColor: colors.ivory,
     borderRadius: 20,
     padding: 20,
   },
   title: {
     fontSize: 18,
-    color: colors.ink,
     fontFamily: 'BricolageGrotesque_700Bold',
   },
   message: {
     fontSize: 15,
-    color: colors.sage,
     lineHeight: 22,
     marginTop: 8,
     fontFamily: 'BricolageGrotesque_400Regular',
@@ -160,7 +170,6 @@ const styles = StyleSheet.create({
   },
   dismiss: {
     fontSize: 15,
-    color: colors.forest,
     fontFamily: 'BricolageGrotesque_700Bold',
   },
 });

@@ -1,5 +1,6 @@
 // Customer AI chatbot — chat with the ApnaDairy dairy assistant.
 // Route: /customer/chat (pushed from profile menu or home; not a tab).
+// Backend: POST /api/v1/chat/ via chatService (unchanged).
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   View,
@@ -13,11 +14,29 @@ import {
   Platform,
 } from 'react-native';
 import { Screen } from '../../../src/components/common/Screen';
-import { colors } from '../../../src/theme/colors';
+import { useTheme } from '../../../src/theme/ThemeContext';
+import { useLanguage } from '../../../src/i18n/LanguageContext';
 import { ErrorPopup } from '../../../src/components/common/ErrorPopup';
 import { router } from 'expo-router';
 import { askAssistant } from '../../../src/services/customer/chatService';
 import { clearSession } from '../../../src/api/client';
+
+const STR = {
+  title: { en: 'AI Assistant', ur: 'اے آئی اسسٹنٹ' },
+  subtitle: { en: 'ApnaDairy', ur: 'اپنا ڈیری' },
+  emptyTitle: { en: 'Ask the ApnaDairy assistant', ur: 'اپنا ڈیری اسسٹنٹ سے پوچھیں' },
+  emptyBody: { en: 'Ask anything about milk, ghee, orders, or delivery.', ur: 'دودھ، گھی، آرڈرز یا ڈیلیوری کے بارے میں کچھ بھی پوچھیں۔' },
+  suggestionFreshness: { en: 'How do I check the freshness of milk?', ur: 'دودھ کی تازگی کیسے چیک کروں؟' },
+  suggestionOrder: { en: 'Where is my order?', ur: 'میرا آرڈر کہاں ہے؟' },
+  suggestionGhee: { en: 'What is the price of desi ghee?', ur: 'دیسی گھی کی قیمت کیا ہے؟' },
+  placeholder: { en: 'Type your question…', ur: 'اپنا سوال لکھیں…' },
+  send: { en: 'Send', ur: 'بھیجیں' },
+  composing: { en: 'Composing a response…', ur: 'جواب تیار کیا جا رہا ہے…' },
+  demo: { en: 'Demo response', ur: 'ڈیمو جواب' },
+  noResponse: { en: 'No response received. Please try again.', ur: 'کوئی جواب نہیں ملا۔ براہ کرم دوبارہ کوشش کریں۔' },
+  tryAgain: { en: 'Try again', ur: 'دوبارہ کوشش کریں' },
+  failed: { en: 'No response received.', ur: 'کوئی جواب نہیں ملا۔' },
+};
 
 interface Message {
   id: string;
@@ -30,12 +49,6 @@ interface Message {
 let seq = 0;
 const nextId = () => `m${Date.now()}_${seq++}`;
 
-const SUGGESTIONS = [
-  'How do I check the freshness of milk?',
-  'Where is my order?',
-  'What is the price of desi ghee?',
-];
-
 
 // 401 after the client's silent token-refresh retry means the session is
 // dead: clear it and send the user back to login instead of rendering
@@ -45,11 +58,15 @@ function isUnauthorized(e: unknown): boolean {
 }
 
 export default function ChatScreen() {
+  const { colors: c } = useTheme();
+  const { t } = useLanguage();
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState('');
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const listRef = useRef<FlatList<Message>>(null);
+
+  const SUGGESTIONS = [STR.suggestionFreshness, STR.suggestionOrder, STR.suggestionGhee];
 
   const scrollToEnd = useCallback(() => {
     requestAnimationFrame(() => {
@@ -88,12 +105,12 @@ export default function ChatScreen() {
           failed: true,
         };
         setMessages((prev) => [...prev, failMsg]);
-        setError(e instanceof Error ? e.message : 'No response received.');
+        setError(e instanceof Error ? e.message : t(STR.failed));
       } finally {
         setSending(false);
       }
     },
-    [sending],
+    [sending, t],
   );
 
   const retryLast = useCallback(() => {
@@ -107,25 +124,25 @@ export default function ChatScreen() {
   const renderItem = ({ item }: { item: Message }) => {
     if (item.failed) {
       return (
-        <View style={[styles.bubble, styles.botBubble, styles.failedBubble]}>
-          <Text style={styles.failedText}>No response received. Please try again.</Text>
-          <Pressable onPress={retryLast} style={styles.retryBtn}>
-            <Text style={styles.retryText}>Try again</Text>
+        <View style={[styles.bubble, { backgroundColor: c.surface, borderWidth: 1, borderColor: c.danger }]}>
+          <Text style={[styles.failedText, { color: c.danger }]}>{t(STR.noResponse)}</Text>
+          <Pressable onPress={retryLast} style={[styles.retryBtn, { backgroundColor: c.primary }]}>
+            <Text style={[styles.retryText, { color: c.card }]}>{t(STR.tryAgain)}</Text>
           </Pressable>
         </View>
       );
     }
     const isUser = item.role === 'user';
     return (
-      <View style={[styles.bubble, isUser ? styles.userBubble : styles.botBubble]}>
-        <Text style={[styles.msgText, isUser ? styles.userText : styles.botText]}>{item.text}</Text>
-        {item.demo ? <Text style={styles.demoTag}>Demo response</Text> : null}
+      <View style={[styles.bubble, isUser ? { backgroundColor: c.primary, borderBottomRightRadius: 4, alignSelf: 'flex-end' } : { backgroundColor: c.surface, borderBottomLeftRadius: 4, borderWidth: 1, borderColor: c.border, alignSelf: 'flex-start' }]}>
+        <Text style={[styles.msgText, { color: isUser ? c.card : c.text }]}>{item.text}</Text>
+        {item.demo ? <Text style={[styles.demoTag, { color: c.textMuted }]}>{t(STR.demo)}</Text> : null}
       </View>
     );
   };
 
   return (
-    <Screen title="AI Assistant" subtitle="ApnaDairy">
+    <Screen title={t(STR.title)} subtitle={t(STR.subtitle)} backgroundColor={c.background}>
       <KeyboardAvoidingView
         style={styles.container}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
@@ -133,13 +150,13 @@ export default function ChatScreen() {
       >
         {messages.length === 0 ? (
           <View style={styles.empty}>
-            <Text style={styles.emptyTitle}>Ask the ApnaDairy assistant</Text>
-            <Text style={styles.emptyBody}>
-              Ask anything about milk, ghee, orders, or delivery.
+            <Text style={[styles.emptyTitle, { color: c.primary }]}>{t(STR.emptyTitle)}</Text>
+            <Text style={[styles.emptyBody, { color: c.textMuted }]}>
+              {t(STR.emptyBody)}
             </Text>
             {SUGGESTIONS.map((s) => (
-              <Pressable key={s} style={styles.suggestion} onPress={() => void send(s)}>
-                <Text style={styles.suggestionText}>{s}</Text>
+              <Pressable key={s.en} style={[styles.suggestion, { backgroundColor: c.surface, borderColor: c.border }]} onPress={() => void send(t(s))}>
+                <Text style={[styles.suggestionText, { color: c.primary }]}>{t(s)}</Text>
               </Pressable>
             ))}
           </View>
@@ -156,34 +173,34 @@ export default function ChatScreen() {
 
         {sending ? (
           <View style={styles.typing}>
-            <ActivityIndicator size="small" color={colors.forest} />
-            <Text style={styles.typingText}>Composing a response...</Text>
+            <ActivityIndicator size="small" color={c.primary} />
+            <Text style={[styles.typingText, { color: c.textMuted }]}>{t(STR.composing)}</Text>
           </View>
         ) : null}
 
         <ErrorPopup visible={!!error && messages.length === 0} message={error} onClose={() => setError(null)} />
 
-        <View style={styles.inputRow}>
+        <View style={[styles.inputRow, { borderTopColor: c.line, backgroundColor: c.background }]}>
           <TextInput
-            style={styles.input}
+            style={[styles.input, { backgroundColor: c.input, borderColor: c.border, color: c.text }]}
             value={input}
             onChangeText={setInput}
-            placeholder="Type your question..."
-            placeholderTextColor={colors.sage}
+            placeholder={t(STR.placeholder)}
+            placeholderTextColor={c.textMuted}
             multiline
             maxLength={2000}
             editable={!sending}
             onSubmitEditing={() => void send(input)}
           />
           <Pressable
-            style={[styles.sendBtn, (!input.trim() || sending) && styles.sendBtnDim]}
+            style={[styles.sendBtn, { backgroundColor: c.primary }, (!input.trim() || sending) && styles.sendBtnDim]}
             onPress={() => void send(input)}
             disabled={!input.trim() || sending}
           >
             {sending ? (
-              <ActivityIndicator size="small" color={colors.ivory} />
+              <ActivityIndicator size="small" color={c.card} />
             ) : (
-              <Text style={styles.sendText}>Send</Text>
+              <Text style={[styles.sendText, { color: c.card }]}>{t(STR.send)}</Text>
             )}
           </Pressable>
         </View>
@@ -201,88 +218,60 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 10,
   },
-  userBubble: {
-    alignSelf: 'flex-end',
-    backgroundColor: colors.forest,
-    borderBottomRightRadius: 4,
-  },
-  botBubble: {
-    alignSelf: 'flex-start',
-    backgroundColor: colors.ivory,
-    borderBottomLeftRadius: 4,
-    borderWidth: 1,
-    borderColor: colors.line,
-  },
   msgText: { fontSize: 15, lineHeight: 22, fontFamily: 'BricolageGrotesque_400Regular' },
-  userText: { color: colors.ivory },
-  botText: { color: colors.ink },
   demoTag: {
     marginTop: 6,
     fontSize: 11,
-    color: colors.sage,
     fontStyle: 'italic',
   },
-  failedBubble: { borderColor: colors.danger },
-  failedText: { fontSize: 14, color: colors.danger },
+  failedText: { fontSize: 14 },
   retryBtn: {
     marginTop: 8,
     alignSelf: 'flex-start',
-    backgroundColor: colors.forest,
     borderRadius: 999,
     paddingHorizontal: 14,
     paddingVertical: 8,
   },
-  retryText: { color: colors.ivory, fontSize: 13, fontWeight: '700' },
+  retryText: { fontSize: 13, fontWeight: '700' },
   empty: { flex: 1, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 24 },
   emptyTitle: {
     fontSize: 22,
-    color: colors.forest,
     fontFamily: 'BricolageGrotesque_700Bold',
     marginBottom: 8,
     textAlign: 'center' },
   emptyBody: {
     fontSize: 15,
-    color: colors.sage,
     textAlign: 'center',
     lineHeight: 22,
     marginBottom: 20,
   },
   suggestion: {
-    backgroundColor: colors.ivory,
     borderWidth: 1,
-    borderColor: colors.line,
     borderRadius: 999,
     paddingHorizontal: 16,
     paddingVertical: 10,
     marginTop: 8,
   },
-  suggestionText: { fontSize: 14, color: colors.forest, fontFamily: 'BricolageGrotesque_400Regular' },
+  suggestionText: { fontSize: 14, fontFamily: 'BricolageGrotesque_400Regular' },
   typing: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 8 },
-  typingText: { fontSize: 13, color: colors.sage, fontStyle: 'italic' },
-  errorText: { color: colors.danger, fontSize: 13, textAlign: 'center', marginBottom: 8 },
+  typingText: { fontSize: 13, fontStyle: 'italic' },
   inputRow: {
     flexDirection: 'row',
     alignItems: 'flex-end',
     gap: 10,
     paddingVertical: 12,
     borderTopWidth: 1,
-    borderTopColor: colors.line,
-    backgroundColor: colors.cream,
   },
   input: {
     flex: 1,
-    backgroundColor: colors.ivory,
     borderWidth: 1,
-    borderColor: colors.line,
     borderRadius: 22,
     paddingHorizontal: 16,
     paddingVertical: 12,
     fontSize: 15,
-    color: colors.ink,
     maxHeight: 120,
     fontFamily: 'BricolageGrotesque_400Regular' },
   sendBtn: {
-    backgroundColor: colors.forest,
     borderRadius: 999,
     paddingHorizontal: 20,
     paddingVertical: 13,
@@ -292,7 +281,6 @@ const styles = StyleSheet.create({
   },
   sendBtnDim: { opacity: 0.5 },
   sendText: {
-    color: colors.ivory,
     fontSize: 15,
     fontFamily: 'BricolageGrotesque_700Bold' },
 });

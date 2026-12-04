@@ -1,38 +1,39 @@
 // FeedSkeleton — shimmer-free loading placeholders for the home feed.
 import React from 'react';
 import { View, StyleSheet } from 'react-native';
-import { colors } from '../../theme/colors';
+import { useTheme } from '../../theme/ThemeContext';
 
-function Block({ style }: { style?: object }) {
-  return <View style={[styles.block, style]} />;
+function Block({ style, color }: { style?: object; color: string }) {
+  return <View style={[styles.block, { backgroundColor: color }, style]} />;
 }
 
 /** Placeholder layout shown while the feed loads. */
 export function FeedSkeleton() {
+  const { colors } = useTheme();
   return (
     <View style={styles.wrap}>
-      <Block style={styles.greeting} />
+      <Block color={colors.line} style={styles.greeting} />
       <View style={styles.chipRow}>
         {[0, 1, 2, 3].map((i) => (
-          <Block key={i} style={styles.chip} />
+          <Block key={i} color={colors.line} style={styles.chip} />
         ))}
       </View>
-      <Block style={styles.sectionTitle} />
+      <Block color={colors.line} style={styles.sectionTitle} />
       <View style={styles.cardRow}>
         {[0, 1, 2].map((i) => (
-          <Block key={i} style={styles.card} />
+          <Block key={i} color={colors.line} style={styles.card} />
         ))}
       </View>
-      <Block style={styles.sectionTitle} />
-      <Block style={styles.listRow} />
-      <Block style={styles.listRow} />
+      <Block color={colors.line} style={styles.sectionTitle} />
+      <Block color={colors.line} style={styles.listRow} />
+      <Block color={colors.line} style={styles.listRow} />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   wrap: { paddingTop: 12 },
-  block: { backgroundColor: colors.line, borderRadius: 12 },
+  block: { borderRadius: 12 },
   greeting: { height: 60, marginHorizontal: 20, borderRadius: 16 },
   chipRow: { flexDirection: 'row', gap: 8, paddingHorizontal: 20, marginTop: 12 },
   chip: { width: 80, height: 36, borderRadius: 999 },

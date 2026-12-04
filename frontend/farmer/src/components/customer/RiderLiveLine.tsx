@@ -4,38 +4,47 @@
 // the link opens the device's maps app with the rider's coordinates.
 import React, { useCallback } from 'react';
 import { Linking, Text, TouchableOpacity, View } from 'react-native';
-import { colors } from '../../theme/colors';
+import { useTheme } from '../../theme/ThemeContext';
+import { useLanguage } from '../../i18n/LanguageContext';
 
-function timeLabel(iso: string | null | undefined): string | null {
-  if (!iso) return null;
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return null;
-  return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-}
+const STR = {
+  riderHere: { en: 'Rider is here', ur: 'رائیڈر یہاں ہے' },
+  updated: { en: 'updated', ur: 'اپ ڈیٹ' },
+  openMaps: { en: 'Open in Maps →', ur: 'نقشے میں کھولیں ←' },
+};
 
 export function RiderLiveLine({ latitude, longitude, updatedAt }: {
   latitude: number | null;
   longitude: number | null;
   updatedAt?: string | null;
 }): React.JSX.Element | null {
+  const { colors: c } = useTheme();
+  const { t } = useLanguage();
+
   const openMaps = useCallback(() => {
     if (latitude == null || longitude == null) return;
     void Linking.openURL(`https://maps.google.com/?q=${latitude},${longitude}`);
   }, [latitude, longitude]);
 
   if (latitude == null || longitude == null) return null;
-  const time = timeLabel(updatedAt);
+  let time: string | null = null;
+  if (updatedAt) {
+    const d = new Date(updatedAt);
+    if (!Number.isNaN(d.getTime())) {
+      time = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    }
+  }
   return (
     <View style={{ marginTop: 12 }}>
-      <Text style={{ fontSize: 14, color: colors.ink }}>
-        Rider is here{time ? ` · updated ${time}` : ''}
+      <Text style={{ fontSize: 14, color: c.text }}>
+        {t(STR.riderHere)}{time ? ` · ${t(STR.updated)} ${time}` : ''}
       </Text>
       <TouchableOpacity
         onPress={openMaps}
         style={{ marginTop: 6, minHeight: 44, justifyContent: 'center' }}
       >
-        <Text style={{ fontSize: 15, color: colors.forest, fontFamily: 'BricolageGrotesque_700Bold' }}>
-          Open in Maps →
+        <Text style={{ fontSize: 15, color: c.primary, fontFamily: 'BricolageGrotesque_700Bold' }}>
+          {t(STR.openMaps)}
         </Text>
       </TouchableOpacity>
     </View>

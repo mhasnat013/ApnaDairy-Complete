@@ -1,3 +1,5 @@
+// REDESIGN v2 (2026-12-04): premium restyle — theme tokens via useTheme(),
+// EN/UR strings via useLanguage(). Logic, routes, service calls unchanged.
 // Login screen for the ApnaDairy unified app (v2).
 // Role MUST be picked first via the segmented control — it is saved with the
 // session (saveSession) and can never be changed afterwards.
@@ -19,7 +21,8 @@ import { Screen } from '../../../src/components/common/Screen';
 import { AppButton } from '../../../src/components/common/AppButton';
 import { Card } from '../../../src/components/common/Card';
 import { Logo } from '../../../src/components/common/Logo';
-import { colors } from '../../../src/theme/colors';
+import { useTheme } from '../../../src/theme/ThemeContext';
+import { useLanguage } from '../../../src/i18n/LanguageContext';
 import { ErrorPopup } from '../../../src/components/common/ErrorPopup';
 import { loginWithSupabase, Role, getWebSupabaseClient } from '../../../src/services/authService';
 import { loginCustomer, sendCustomerVerificationLink } from '../../../src/services/customerAuthService';
@@ -32,20 +35,46 @@ import {
   EMAIL_NOT_CONFIRMED_MESSAGE,
 } from '../../../src/api/client';
 
+// User-visible strings (English + Urdu) for this screen.
+const STR = {
+  login: { en: 'Login', ur: 'لاگ ان' },
+  subtitle: { en: 'Welcome to ApnaDairy', ur: 'اپنا ڈیری میں خوش آمدید' },
+  selectRole: { en: 'Select your role', ur: 'اپنا کردار منتخب کریں' },
+  farmer: { en: 'Farmer', ur: 'کسان' },
+  customer: { en: 'Customer', ur: 'گاہک' },
+  email: { en: 'Email', ur: 'ای میل' },
+  password: { en: 'Password', ur: 'پاس ورڈ' },
+  loginBtn: { en: 'Login', ur: 'لاگ ان کریں' },
+  google: { en: 'Continue with Google', ur: 'گوگل سے جاری رکھیں' },
+  forgot: { en: 'Forgot password?', ur: 'پاس ورڈ بھول گئے؟' },
+  signup: { en: 'New account? Sign up', ur: 'نیا اکاؤنٹ؟ سائن اپ کریں' },
+  brandTag: { en: 'Pure milk, sold fairly', ur: 'خالص دودھ، منصفانہ قیمت' },
+  show: { en: 'Show', ur: 'دکھائیں' },
+  hide: { en: 'Hide', ur: 'چھپائیں' },
+  verifiedInfo: { en: 'Your email is verified. Please log in with your password.', ur: 'آپ کا ای میل تصدیق شدہ ہے۔ براہ کرم اپنے پاس ورڈ سے لاگ ان کریں۔' },
+  resendLink: { en: 'Resend link', ur: 'لنک دوبارہ بھیجیں' },
+  useCode: { en: 'Use a code instead', ur: 'اس کے بجائے کوڈ استعمال کریں' },
+  linkSent: { en: 'Link sent. Open it from your email — no code needed.', ur: 'لنک بھیج دیا گیا۔ اپنے ای میل سے اسے کھولیں — کوڈ کی ضرورت نہیں۔' },
+  panelGuard: { en: 'This only confirms your email address. Buying still needs SuperAdmin approval.', ur: 'اس سے صرف آپ کا ای میل پتہ تصدیق ہوتا ہے۔ خریداری کے لیے ابھی بھی سپر ایڈمن کی منظوری درکار ہے۔' },
+};
+
 /** Two-option segmented control: Farmer | Customer. Nothing pre-selected.
  *  The selected option uses the landing-page yellow (amber token). */
 function RoleSelector({ role, onSelect }: { role: Role | null; onSelect: (r: Role) => void }) {
+  const { colors: c } = useTheme();
+  const { t } = useLanguage();
+  const S = makeStyles(c);
   const options: Role[] = ['farmer', 'customer'];
   return (
-    <View style={styles.segment}>
+    <View style={S.segment}>
       {options.map((o) => (
         <Pressable
           key={o}
           onPress={() => onSelect(o)}
-          style={[styles.segmentBtn, role === o && styles.segmentActive]}
+          style={[S.segmentBtn, role === o && S.segmentActive]}
         >
-          <Text style={[styles.segmentText, role === o && styles.segmentTextActive]}>
-            {o === 'farmer' ? 'Farmer' : 'Customer'}
+          <Text style={[S.segmentText, role === o && S.segmentTextActive]}>
+            {o === 'farmer' ? t(STR.farmer) : t(STR.customer)}
           </Text>
         </Pressable>
       ))}
@@ -55,6 +84,9 @@ function RoleSelector({ role, onSelect }: { role: Role | null; onSelect: (r: Rol
 
 /** Login: role select -> email + password -> farmer home. */
 export default function LoginScreen() {
+  const { colors: c } = useTheme();
+  const { t } = useLanguage();
+  const S = makeStyles(c);
   const router = useRouter();
   const params = useLocalSearchParams<{ role?: string; verified?: string }>();
   const initialRole: Role | null =
@@ -189,91 +221,91 @@ export default function LoginScreen() {
   };
 
   return (
-    <Screen title="Login" subtitle="Welcome to ApnaDairy">
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.flex}>
+    <Screen title={t(STR.login)} subtitle={t(STR.subtitle)}>
+      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={S.flex}>
         <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
-          <View style={styles.brand}>
+          <View style={S.brand}>
             <Logo size={100} />
-            <Text style={styles.brandTag}>Pure milk, sold fairly</Text>
+            <Text style={S.brandTag}>{t(STR.brandTag)}</Text>
           </View>
 
-          <Text style={styles.label}>Select your role</Text>
+          <Text style={S.label}>{t(STR.selectRole)}</Text>
           <RoleSelector role={role} onSelect={(r) => { setRole(r); setError(null); }} />
 
           {verified ? (
-            <Text style={styles.info}>Your email is verified. Please log in with your password.</Text>
+            <Text style={S.info}>{t(STR.verifiedInfo)}</Text>
           ) : null}
 
-          <Text style={styles.label}>Email</Text>
+          <Text style={S.label}>{t(STR.email)}</Text>
           <TextInput
-            style={styles.input}
+            style={S.input}
             value={email}
             onChangeText={setEmail}
             placeholder="you@email.com"
-            placeholderTextColor={colors.sage}
+            placeholderTextColor={c.textMuted}
             keyboardType="email-address"
             autoCapitalize="none"
           />
 
-          <Text style={styles.label}>Password</Text>
-          <View style={styles.passwordRow}>
+          <Text style={S.label}>{t(STR.password)}</Text>
+          <View style={S.passwordRow}>
             <TextInput
-              style={styles.passwordInput}
+              style={S.passwordInput}
               value={password}
               onChangeText={setPassword}
               placeholder="Enter your password"
-              placeholderTextColor={colors.sage}
+              placeholderTextColor={c.textMuted}
               secureTextEntry={!showPassword}
             />
-            <Pressable onPress={() => setShowPassword((s) => !s)} style={styles.eye}>
-              <Text style={styles.eyeText}>{showPassword ? 'Hide' : 'Show'}</Text>
+            <Pressable onPress={() => setShowPassword((s) => !s)} style={S.eye}>
+              <Text style={S.eyeText}>{showPassword ? 'Hide' : 'Show'}</Text>
             </Pressable>
           </View>
 
           <ErrorPopup visible={!!error} message={error} onClose={() => setError(null)} />
 
           {showLinkPanel ? (
-            <Card style={styles.panel}>
-              <Text style={styles.panelText}>
+            <Card style={S.panel}>
+              <Text style={S.panelText}>
                 We sent a verification link to {email.trim() || 'your email'}. Tap the link in your email — your account will be verified automatically.
               </Text>
-              <Text style={styles.panelGuard}>
+              <Text style={S.panelGuard}>
                 This only confirms your email address. Buying still needs SuperAdmin approval.
               </Text>
               {linkTimer > 0 ? (
-                <Text style={styles.timer}>Resend link ({linkTimer}s)</Text>
+                <Text style={S.timer}>Resend link ({linkTimer}s)</Text>
               ) : (
-                <View style={styles.gap}>
-                  <AppButton label="Resend link" variant="outline" onPress={handleResendLink} loading={linkSending} />
+                <View style={S.gap}>
+                  <AppButton label={t(STR.resendLink)} variant="outline" onPress={handleResendLink} loading={linkSending} />
                 </View>
               )}
               {linkSent ? (
-                <Text style={styles.info}>Link sent. Open it from your email — no code needed.</Text>
+                <Text style={S.info}>{t(STR.linkSent)}</Text>
               ) : null}
-              <Pressable onPress={handleUseCodeInstead} style={styles.linkRow}>
-                <Text style={styles.link}>Use a code instead</Text>
+              <Pressable onPress={handleUseCodeInstead} style={S.linkRow}>
+                <Text style={S.link}>{t(STR.useCode)}</Text>
               </Pressable>
             </Card>
           ) : null}
 
-          <View style={styles.gap}>
-            <AppButton label="Login" onPress={handleLogin} loading={loading} />
+          <View style={S.gap}>
+            <AppButton label={t(STR.login)} onPress={handleLogin} loading={loading} />
           </View>
-          <View style={styles.gap}>
-            <AppButton label="Continue with Google" variant="outline" onPress={handleGoogle} loading={googleLoading} />
+          <View style={S.gap}>
+            <AppButton label={t(STR.google)} variant="outline" onPress={handleGoogle} loading={googleLoading} />
           </View>
 
           <Pressable
             onPress={() => router.push({ pathname: '/(auth)/forgot-password', params: role ? { role } : {} })}
-            style={styles.linkRow}
+            style={S.linkRow}
           >
-            <Text style={styles.link}>Forgot password?</Text>
+            <Text style={S.link}>{t(STR.forgot)}</Text>
           </Pressable>
           <Pressable
             onPress={() => router.push({ pathname: '/(auth)/signup', params: role ? { role } : {} })}
-            style={styles.linkRow}
+            style={S.linkRow}
           >
-            <Text style={styles.link}>New account? Sign up</Text>
+            <Text style={S.link}>{t(STR.signup)}</Text>
           </Pressable>
         </ScrollView>
       </KeyboardAvoidingView>
@@ -281,35 +313,35 @@ export default function LoginScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.create({
   flex: { flex: 1 },
-  label: { fontSize: 15, fontWeight: '700', color: colors.ink, marginTop: 16, marginBottom: 8 },
-  segment: { flexDirection: 'row', backgroundColor: colors.ivory, borderRadius: 999, padding: 4, borderWidth: 1, borderColor: colors.line },
+  label: { fontSize: 15, fontWeight: '700', color: c.text, marginTop: 16, marginBottom: 8 },
+  segment: { flexDirection: 'row', backgroundColor: c.surface, borderRadius: 999, padding: 4, borderWidth: 1, borderColor: c.line },
   segmentBtn: { flex: 1, height: 48, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
-  segmentActive: { backgroundColor: colors.amber },
-  segmentText: { fontSize: 16, fontWeight: '700', color: colors.sage },
-  segmentTextActive: { color: colors.ink },
+  segmentActive: { backgroundColor: c.accent },
+  segmentText: { fontSize: 16, fontWeight: '700', color: c.textMuted },
+  segmentTextActive: { color: c.text },
   input: {
-    height: 52, backgroundColor: colors.ivory, borderRadius: 14, paddingHorizontal: 16,
-    fontSize: 16, color: colors.ink, borderWidth: 1, borderColor: colors.line,
+    height: 56, backgroundColor: c.surface, borderRadius: 16, paddingHorizontal: 16,
+    fontSize: 16, color: c.text, borderWidth: 1, borderColor: c.line,
   },
   passwordRow: {
-    flexDirection: 'row', alignItems: 'center', backgroundColor: colors.ivory,
-    borderRadius: 14, borderWidth: 1, borderColor: colors.line, paddingRight: 8,
+    flexDirection: 'row', alignItems: 'center', backgroundColor: c.surface,
+    borderRadius: 16, borderWidth: 1, borderColor: c.line, paddingRight: 8,
   },
-  passwordInput: { flex: 1, height: 52, paddingHorizontal: 16, fontSize: 16, color: colors.ink },
+  passwordInput: { flex: 1, height: 56, paddingHorizontal: 16, fontSize: 16, color: c.text },
   eye: { paddingHorizontal: 8, paddingVertical: 12 },
-  eyeText: { color: colors.forest, fontWeight: '700', fontSize: 14 },
-  error: { color: colors.danger, fontSize: 14, marginTop: 12, fontWeight: '600' },
-  info: { color: colors.forest, fontSize: 14, marginTop: 12, fontWeight: '600', textAlign: 'center' },
+  eyeText: { color: c.primary, fontWeight: '700', fontSize: 14 },
+  error: { color: c.danger, fontSize: 14, marginTop: 12, fontWeight: '600' },
+  info: { color: c.primary, fontSize: 14, marginTop: 12, fontWeight: '600', textAlign: 'center' },
   panel: { marginTop: 16 },
-  panelText: { fontSize: 14, color: colors.ink, lineHeight: 20, textAlign: 'center' },
-  panelGuard: { fontSize: 13, color: colors.sage, lineHeight: 19, textAlign: 'center', marginTop: 8 },
-  timer: { color: colors.sage, fontSize: 14, fontWeight: '600', textAlign: 'center', marginTop: 12 },
+  panelText: { fontSize: 14, color: c.text, lineHeight: 20, textAlign: 'center' },
+  panelGuard: { fontSize: 13, color: c.textMuted, lineHeight: 19, textAlign: 'center', marginTop: 8 },
+  timer: { color: c.textMuted, fontSize: 14, fontWeight: '600', textAlign: 'center', marginTop: 12 },
   gap: { marginTop: 12 },
   brand: { alignItems: 'center', marginTop: 8, marginBottom: 8 },
-  brandName: { fontSize: 30, fontFamily: 'BricolageGrotesque_700Bold', color: colors.forest, marginTop: 10 },
-  brandTag: { fontSize: 14, color: colors.sage, marginTop: 4 },
+  brandName: { fontSize: 30, fontFamily: 'BricolageGrotesque_700Bold', color: c.primary, marginTop: 10 },
+  brandTag: { fontSize: 14, color: c.textMuted, marginTop: 4 },
   linkRow: { alignItems: 'center', marginTop: 16, marginBottom: 24 },
-  link: { color: colors.forest, fontWeight: '700', fontSize: 15 },
+  link: { color: c.primary, fontWeight: '700', fontSize: 15 },
 });

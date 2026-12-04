@@ -1,3 +1,5 @@
+// REDESIGN v2 (2026-12-04): premium restyle — theme tokens via useTheme(),
+// EN/UR strings via useLanguage(). Logic, routes, service calls unchanged.
 // Offers list — the manager-driven sales where the manager sent the farmer an
 // offer (or the sale history). Newest first. Tapping a card opens the offer
 // detail screen (/milk/offer-detail) where the farmer accepts or refuses.
@@ -9,9 +11,24 @@ import { useRouter } from 'expo-router';
 import { Screen } from '../../../src/components/common/Screen';
 import { Card } from '../../../src/components/common/Card';
 import { StatusBadge } from '../../../src/components/common/StatusBadge';
-import { colors } from '../../../src/theme/colors';
+import { useTheme } from '../../../src/theme/ThemeContext';
+import { useLanguage } from '../../../src/i18n/LanguageContext';
 import { ErrorPopup } from '../../../src/components/common/ErrorPopup';
 import { listSales, type SaleRecord } from '../../../src/services/salesService';
+
+// User-visible strings (English + Urdu) for this screen.
+const STR = {
+  myOffers: { en: 'My offers', ur: 'میری آفرز' },
+  subtitle: { en: 'All your offers in one place', ur: 'آپ کی تمام آفرز ایک جگہ' },
+  noOffers: { en: 'No offers received yet', ur: 'ابھی تک کوئی آفر موصول نہیں ہوئی' },
+  viewDecide: { en: 'View and decide ›', ur: 'دیکھیں اور فیصلہ کریں ›' },
+  viewDetails: { en: 'View details ›', ur: 'تفصیل دیکھیں ›' },
+  awaiting: { en: 'Awaiting decision', ur: 'فیصلے کا انتظار' },
+  accepted: { en: 'Accepted', ur: 'قبول کر لی گئی' },
+  declined: { en: 'Declined', ur: 'مسترد کر دی گئی' },
+  completed: { en: 'Completed', ur: 'مکمل ہو گئی' },
+};
+
 
 /** Formats a number as "Rs 3,700". */
 function formatRs(n: number): string {
@@ -27,17 +44,20 @@ function formatDate(iso: string | null): string {
 }
 
 /** Badge color key + display label for each sale status. */
-function saleBadge(s: SaleRecord): { status: string; label: string } {
+function saleBadge(s: SaleRecord, t: (e: { en: string; ur: string }) => string): { status: string; label: string } {
   switch (s.status) {
-    case 'offered': return { status: 'OFFERED', label: 'Awaiting decision' };
-    case 'accepted': return { status: 'ACCEPTED', label: 'Accepted' };
-    case 'rejected': return { status: 'REFUSED', label: 'Declined' };
-    case 'completed': return { status: 'COMPLETED', label: 'Completed' };
+    case 'offered': return { status: 'OFFERED', label: t(STR.awaiting) };
+    case 'accepted': return { status: 'ACCEPTED', label: t(STR.accepted) };
+    case 'rejected': return { status: 'REFUSED', label: t(STR.declined) };
+    case 'completed': return { status: 'COMPLETED', label: t(STR.completed) };
     default: return { status: s.status.toUpperCase(), label: s.status };
   }
 }
 
 export default function OffersScreen() {
+  const { colors: c } = useTheme();
+  const { t } = useLanguage();
+  const S = makeStyles(c);
   const router = useRouter();
   const [sales, setSales] = useState<SaleRecord[]>([]);
   const [loading, setLoading] = useState(true);
@@ -70,15 +90,15 @@ export default function OffersScreen() {
 
   if (loading) {
     return (
-      <Screen title="My offers" subtitle="All your offers in one place">
-        <View style={styles.center}><ActivityIndicator size="large" color={colors.forest} /></View>
+      <Screen title={t(STR.myOffers)} subtitle={t(STR.subtitle)}>
+        <View style={S.center}><ActivityIndicator size="large" color={c.primary} /></View>
       </Screen>
     );
   }
 
   if (error) {
     return (
-      <Screen title="My offers" subtitle="All your offers in one place">
+      <Screen title={t(STR.myOffers)} subtitle={t(STR.subtitle)}>
         <ErrorPopup
           visible
           message={error}
@@ -90,40 +110,40 @@ export default function OffersScreen() {
   }
 
   return (
-    <Screen title="My offers" subtitle="All your offers in one place">
+    <Screen title={t(STR.myOffers)} subtitle={t(STR.subtitle)}>
       <ScrollView
         showsVerticalScrollIndicator={false}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.forest} />}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={c.primary} />}
       >
         {sales.length === 0 ? (
           <Card>
-            <Text style={styles.empty}>No offers received yet</Text>
+            <Text style={S.empty}>{t(STR.noOffers)}</Text>
           </Card>
         ) : (
           sales.map((s) => {
-            const badge = saleBadge(s);
+            const badge = saleBadge(s, t);
             return (
               <Pressable key={s.id} onPress={() => router.push(`/milk/offer-detail?id=${s.id}`)}>
-                <Card style={styles.card}>
-                  <View style={styles.rowBetween}>
-                    <View style={styles.left}>
-                      <Text style={styles.manager}>{s.manager_name ?? 'Your manager'}</Text>
-                      <Text style={styles.sub}>
+                <Card style={S.card}>
+                  <View style={S.rowBetween}>
+                    <View style={S.left}>
+                      <Text style={S.manager}>{s.manager_name ?? 'Your manager'}</Text>
+                      <Text style={S.sub}>
                         {s.quantity_l} L
                         {s.price_per_l != null ? ` · ${formatRs(s.price_per_l)}/L` : ''}
                         {s.freshness_score != null ? ` · AI ${Math.round(s.freshness_score)}` : ''}
                         {formatDate(s.collected_at) ? ` · ${formatDate(s.collected_at)}` : ''}
                       </Text>
                       {s.total_amount != null ? (
-                        <Text style={styles.total}>{formatRs(s.total_amount)}</Text>
+                        <Text style={S.total}>{formatRs(s.total_amount)}</Text>
                       ) : null}
                     </View>
                     <StatusBadge status={badge.status} label={badge.label} />
                   </View>
                   {s.status === 'offered' ? (
-                    <Text style={styles.tap}>View and decide ›</Text>
+                    <Text style={S.tap}>{t(STR.viewDecide)}</Text>
                   ) : (
-                    <Text style={styles.tap}>View details ›</Text>
+                    <Text style={S.tap}>{t(STR.viewDetails)}</Text>
                   )}
                 </Card>
               </Pressable>
@@ -136,15 +156,15 @@ export default function OffersScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.create({
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  errorText: { fontSize: 15, color: colors.danger, textAlign: 'center' },
-  empty: { fontSize: 15, color: colors.sage, textAlign: 'center' },
+  errorText: { fontSize: 15, color: c.danger, textAlign: 'center' },
+  empty: { fontSize: 15, color: c.textMuted, textAlign: 'center' },
   card: { marginBottom: 12 },
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' },
   left: { flex: 1, marginRight: 12 },
-  manager: { fontSize: 17, color: colors.ink, fontFamily: 'BricolageGrotesque_700Bold' },
-  sub: { fontSize: 13, color: colors.sage, marginTop: 4 },
-  total: { fontSize: 19, color: colors.forest, fontFamily: 'BricolageGrotesque_700Bold', marginTop: 6 },
-  tap: { fontSize: 13, color: colors.forest, fontWeight: '700', marginTop: 10 },
+  manager: { fontSize: 17, color: c.text, fontFamily: 'BricolageGrotesque_700Bold' },
+  sub: { fontSize: 13, color: c.textMuted, marginTop: 4 },
+  total: { fontSize: 19, color: c.primary, fontFamily: 'BricolageGrotesque_700Bold', marginTop: 6 },
+  tap: { fontSize: 13, color: c.primary, fontWeight: '700', marginTop: 10 },
 });

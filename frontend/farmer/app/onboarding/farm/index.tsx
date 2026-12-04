@@ -1,3 +1,5 @@
+// REDESIGN v2 (2026-12-04): premium restyle — theme tokens via useTheme(),
+// EN/UR strings via useLanguage(). Logic, routes, service calls unchanged.
 // app/onboarding/farm/index.tsx
 // Onboarding Step 2 of 2: farm details.
 // Card 1 — city (required by the backend and used for manager linking), farm
@@ -24,22 +26,48 @@ import * as ImagePicker from 'expo-image-picker';
 import { Screen } from '../../../src/components/common/Screen';
 import { Card } from '../../../src/components/common/Card';
 import { AppButton } from '../../../src/components/common/AppButton';
-import { colors } from '../../../src/theme/colors';
+import { useTheme } from '../../../src/theme/ThemeContext';
+import { useLanguage } from '../../../src/i18n/LanguageContext';
 import { ErrorPopup } from '../../../src/components/common/ErrorPopup';
-import { font } from '../../../src/theme/theme';
 import { submitOnboarding } from '../../../src/services/onboardingService';
 import { uploadDocument } from '../../../src/services/documentsService';
 
+// User-visible strings (English + Urdu) for this screen.
+const STR = {
+  title: { en: 'Farm information', ur: 'فارم کی معلومات' },
+  subtitle: { en: 'Step 2 of 2 — farm details', ur: 'مرحلہ 2 از 2 — فارم کی تفصیلات' },
+  farmDetails: { en: 'Farm details', ur: 'فارم کی تفصیلات' },
+  animalsMilk: { en: 'Animals & milk', ur: 'جانور اور دودھ' },
+  farmPhoto: { en: 'Farm photo', ur: 'فارم کی تصویر' },
+  city: { en: 'City', ur: 'شہر' },
+  farmName: { en: 'Farm name (optional)', ur: 'فارم کا نام (اختیاری)' },
+  farmLocation: { en: 'Farm location', ur: 'فارم کی جگہ' },
+  numAnimals: { en: 'Number of animals', ur: 'جانوروں کی تعداد' },
+  maxMilk: { en: 'Maximum milk per day (litres)', ur: 'روزانہ زیادہ سے زیادہ دودھ (لیٹر)' },
+  submit: { en: 'Submit', ur: 'جمع کرائیں' },
+  attachFarm: { en: 'Attach farm photo', ur: 'فارم کی تصویر لگائیں' },
+  photoAttached: { en: 'Photo attached', ur: 'تصویر لگ گئی' },
+  sentVerification: { en: 'Sent for verification', ur: 'تصدیق کے لیے بھیج دی گئی' },
+  openingGallery: { en: 'Opening gallery...', ur: 'گیلری کھل رہی ہے…' },
+  uploading: { en: 'Uploading...', ur: 'اپ لوڈ ہو رہی ہے…' },
+  step: { en: 'Step', ur: 'مرحلہ' },
+  ofTwo: { en: 'of 2', ur: 'از 2' },
+};
+
+
 /** Two-segment progress indicator for the 2-step onboarding flow. */
 function StepIndicator({ current }: { current: 1 | 2 }): React.JSX.Element {
+  const { colors: c } = useTheme();
+  const { t } = useLanguage();
+  const S = makeStyles(c);
   return (
-    <View style={styles.stepWrap}>
-      <Text style={styles.stepText}>
-        Step <Text style={styles.stepTextAccent}>{current}</Text> of 2
+    <View style={S.stepWrap}>
+      <Text style={S.stepText}>
+        {t(STR.step)} <Text style={S.stepTextAccent}>{current}</Text> {t(STR.ofTwo)}
       </Text>
-      <View style={styles.stepBar}>
-        <View style={[styles.stepSegment, current >= 1 && styles.stepSegmentDone]} />
-        <View style={[styles.stepSegment, current >= 2 && styles.stepSegmentDone]} />
+      <View style={S.stepBar}>
+        <View style={[S.stepSegment, current >= 1 && S.stepSegmentDone]} />
+        <View style={[S.stepSegment, current >= 2 && S.stepSegmentDone]} />
       </View>
     </View>
   );
@@ -55,24 +83,26 @@ function Stepper({
   value: number;
   onChange: (v: number) => void;
 }): React.JSX.Element {
+  const { colors: c } = useTheme();
+  const S = makeStyles(c);
   return (
-    <View style={styles.stepperRow}>
-      <Text style={styles.stepperLabel}>{label}</Text>
-      <View style={styles.stepperControls}>
+    <View style={S.stepperRow}>
+      <Text style={S.stepperLabel}>{label}</Text>
+      <View style={S.stepperControls}>
         <Pressable
           accessibilityLabel={`Decrease ${label}`}
-          style={styles.stepperBtn}
+          style={S.stepperBtn}
           onPress={() => onChange(Math.max(0, value - 1))}
         >
-          <Text style={styles.stepperBtnText}>-</Text>
+          <Text style={S.stepperBtnText}>-</Text>
         </Pressable>
-        <Text style={styles.stepperValue}>{value}</Text>
+        <Text style={S.stepperValue}>{value}</Text>
         <Pressable
           accessibilityLabel={`Increase ${label}`}
-          style={styles.stepperBtn}
+          style={S.stepperBtn}
           onPress={() => onChange(value + 1)}
         >
-          <Text style={styles.stepperBtnText}>+</Text>
+          <Text style={S.stepperBtnText}>+</Text>
         </Pressable>
       </View>
     </View>
@@ -81,6 +111,9 @@ function Stepper({
 
 /** Farmer farm-details step (Step 2/2). */
 export default function FarmDetailsScreen(): React.JSX.Element {
+  const { colors: c } = useTheme();
+  const { t } = useLanguage();
+  const S = makeStyles(c);
   const params = useLocalSearchParams<{ village?: string; cnic?: string }>();
   const village = typeof params.village === 'string' ? params.village : '';
   const cnic = typeof params.cnic === 'string' ? params.cnic : '';
@@ -149,151 +182,151 @@ export default function FarmDetailsScreen(): React.JSX.Element {
   }
 
   return (
-    <Screen title="Farm information" subtitle="Step 2 of 2 — farm details">
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollBody}>
+    <Screen title={t(STR.title)} subtitle={t(STR.subtitle)}>
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={S.scrollBody}>
         <StepIndicator current={2} />
 
-        <Card style={styles.card}>
-          <Text style={styles.cardTitle}>Farm details</Text>
-          <View style={styles.field}>
-            <Text style={styles.label}>City</Text>
+        <Card style={S.card}>
+          <Text style={S.cardTitle}>{t(STR.farmDetails)}</Text>
+          <View style={S.field}>
+            <Text style={S.label}>{t(STR.city)}</Text>
             <TextInput
-              style={styles.input}
+              style={S.input}
               value={city}
               onChangeText={setCity}
               placeholder="E.g. Islamabad"
-              placeholderTextColor={colors.sage}
+              placeholderTextColor={c.textMuted}
               autoCapitalize="words"
             />
           </View>
-          <View style={styles.field}>
-            <Text style={styles.label}>Farm name (optional)</Text>
+          <View style={S.field}>
+            <Text style={S.label}>{t(STR.farmName)}</Text>
             <TextInput
-              style={styles.input}
+              style={S.input}
               value={farmName}
               onChangeText={setFarmName}
               placeholder="E.g. Ramzan Dairy Farm"
-              placeholderTextColor={colors.sage}
+              placeholderTextColor={c.textMuted}
             />
           </View>
-          <View style={styles.field}>
-            <Text style={styles.label}>Farm location</Text>
+          <View style={S.field}>
+            <Text style={S.label}>{t(STR.farmLocation)}</Text>
             <TextInput
-              style={styles.input}
+              style={S.input}
               value={farmAddress}
               onChangeText={setFarmAddress}
               placeholder="Where is your farm?"
-              placeholderTextColor={colors.sage}
+              placeholderTextColor={c.textMuted}
             />
           </View>
         </Card>
 
-        <Card style={styles.card}>
-          <Text style={styles.cardTitle}>Animals & milk</Text>
-          <Stepper label="Number of animals" value={animals} onChange={setAnimals} />
-          <View style={styles.field}>
-            <Text style={styles.label}>Maximum milk per day (litres)</Text>
+        <Card style={S.card}>
+          <Text style={S.cardTitle}>{t(STR.animalsMilk)}</Text>
+          <Stepper label={t(STR.numAnimals)} value={animals} onChange={setAnimals} />
+          <View style={S.field}>
+            <Text style={S.label}>{t(STR.maxMilk)}</Text>
             <TextInput
-              style={styles.input}
+              style={S.input}
               value={capacity}
               onChangeText={setCapacity}
               keyboardType="numeric"
               placeholder="E.g. 40"
-              placeholderTextColor={colors.sage}
+              placeholderTextColor={c.textMuted}
             />
           </View>
         </Card>
 
-        <Card style={styles.card}>
-          <Text style={styles.cardTitle}>Farm photo</Text>
+        <Card style={S.card}>
+          <Text style={S.cardTitle}>{t(STR.farmPhoto)}</Text>
           {photoState === 'done' ? (
-            <View style={[styles.photoBox, styles.photoBoxDone]}>
-              <Text style={styles.photoDoneText}>Photo attached</Text>
-              <Text style={styles.photoDoneSub}>Sent for verification</Text>
+            <View style={[S.photoBox, S.photoBoxDone]}>
+              <Text style={S.photoDoneText}>{t(STR.photoAttached)}</Text>
+              <Text style={S.photoDoneSub}>{t(STR.sentVerification)}</Text>
             </View>
           ) : photoState === 'picking' || photoState === 'uploading' ? (
-            <View style={styles.photoBox}>
-              <ActivityIndicator color={colors.forest} size="large" />
-              <Text style={styles.photoBusyText}>
+            <View style={S.photoBox}>
+              <ActivityIndicator color={c.primary} size="large" />
+              <Text style={S.photoBusyText}>
                 {photoState === 'picking' ? 'Opening gallery...' : 'Uploading...'}
               </Text>
             </View>
           ) : (
-            <Pressable style={styles.photoBox} onPress={pickFarmPhoto}>
-              <Text style={styles.photoPlus}>+</Text>
-              <Text style={styles.photoLabel}>Attach farm photo</Text>
-              <Text style={styles.photoHint}>A clear photo of your farm</Text>
+            <Pressable style={S.photoBox} onPress={pickFarmPhoto}>
+              <Text style={S.photoPlus}>+</Text>
+              <Text style={S.photoLabel}>{t(STR.attachFarm)}</Text>
+              <Text style={S.photoHint}>A clear photo of your farm</Text>
             </Pressable>
           )}
         </Card>
 
         <ErrorPopup visible={!!error} message={error} onClose={() => setError('')} />
 
-        <AppButton label="Submit" onPress={handleSubmit} loading={saving} />
+        <AppButton label={t(STR.submit)} onPress={handleSubmit} loading={saving} />
       </ScrollView>
     </Screen>
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.create({
   scrollBody: { paddingBottom: 32, gap: 12 },
   stepWrap: { marginBottom: 4 },
-  stepText: { fontSize: 15, color: colors.sage, fontFamily: font.semibold, marginBottom: 8 },
-  stepTextAccent: { color: colors.forest, fontFamily: font.bold },
+  stepText: { fontSize: 15, color: c.textMuted, fontFamily: 'BricolageGrotesque_600SemiBold', marginBottom: 8 },
+  stepTextAccent: { color: c.primary, fontFamily: 'BricolageGrotesque_700Bold' },
   stepBar: { flexDirection: 'row', gap: 8 },
-  stepSegment: { flex: 1, height: 6, borderRadius: 3, backgroundColor: colors.line },
-  stepSegmentDone: { backgroundColor: colors.forest },
+  stepSegment: { flex: 1, height: 6, borderRadius: 3, backgroundColor: c.line },
+  stepSegmentDone: { backgroundColor: c.primary },
   card: { gap: 12 },
-  cardTitle: { fontSize: 18, color: colors.ink, fontFamily: font.bold },
+  cardTitle: { fontSize: 18, color: c.text, fontFamily: 'BricolageGrotesque_700Bold' },
   field: {},
-  label: { fontSize: 15, color: colors.ink, marginBottom: 8, fontFamily: font.semibold },
+  label: { fontSize: 15, color: c.text, marginBottom: 8, fontFamily: 'BricolageGrotesque_600SemiBold' },
   input: {
     height: 60,
-    backgroundColor: colors.ivory,
-    borderRadius: 14,
+    backgroundColor: c.surface,
+    borderRadius: 16,
     paddingHorizontal: 16,
     fontSize: 17,
-    color: colors.ink,
+    color: c.text,
     borderWidth: 1,
-    borderColor: colors.line,
-    fontFamily: font.regular,
+    borderColor: c.line,
+    fontFamily: 'BricolageGrotesque_400Regular',
   },
   stepperRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    backgroundColor: colors.cream,
-    borderRadius: 14,
+    backgroundColor: c.background,
+    borderRadius: 16,
     padding: 12,
     borderWidth: 1,
-    borderColor: colors.line,
+    borderColor: c.line,
   },
-  stepperLabel: { fontSize: 16, color: colors.ink, fontFamily: font.semibold },
+  stepperLabel: { fontSize: 16, color: c.text, fontFamily: 'BricolageGrotesque_600SemiBold' },
   stepperControls: { flexDirection: 'row', alignItems: 'center' },
   stepperBtn: {
     width: 64,
     height: 64,
     borderRadius: 32,
-    backgroundColor: colors.forest,
+    backgroundColor: c.primary,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  stepperBtnText: { color: colors.ivory, fontSize: 32, fontFamily: font.bold, lineHeight: 36 },
+  stepperBtnText: { color: c.surface, fontSize: 32, fontFamily: 'BricolageGrotesque_700Bold', lineHeight: 36 },
   stepperValue: {
     fontSize: 28,
-    color: colors.ink,
+    color: c.text,
     marginHorizontal: 16,
     minWidth: 44,
     textAlign: 'center',
-    fontFamily: font.bold,
+    fontFamily: 'BricolageGrotesque_700Bold',
   },
   photoBox: {
     minHeight: 96,
-    backgroundColor: colors.ivory,
-    borderRadius: 14,
+    backgroundColor: c.surface,
+    borderRadius: 16,
     borderWidth: 2,
     borderStyle: 'dashed',
-    borderColor: colors.amber,
+    borderColor: c.accent,
     alignItems: 'center',
     justifyContent: 'center',
     paddingVertical: 14,
@@ -301,14 +334,14 @@ const styles = StyleSheet.create({
   },
   photoBoxDone: {
     borderStyle: 'solid',
-    borderColor: colors.success,
-    backgroundColor: colors.successTint,
+    borderColor: c.success,
+    backgroundColor: c.successTint,
   },
-  photoPlus: { fontSize: 32, color: colors.forest, fontFamily: font.bold, lineHeight: 36 },
-  photoLabel: { fontSize: 17, color: colors.forest, fontFamily: font.bold, marginTop: 2 },
-  photoHint: { fontSize: 13, color: colors.sage, fontFamily: font.regular, marginTop: 2, textAlign: 'center' },
-  photoBusyText: { color: colors.forest, fontSize: 15, fontFamily: font.semibold, marginTop: 8 },
-  photoDoneText: { color: colors.success, fontSize: 16, fontFamily: font.bold },
-  photoDoneSub: { color: colors.success, fontSize: 13, fontFamily: font.regular, marginTop: 2 },
-  error: { color: colors.danger, fontSize: 14, fontFamily: font.regular, textAlign: 'center' },
+  photoPlus: { fontSize: 32, color: c.primary, fontFamily: 'BricolageGrotesque_700Bold', lineHeight: 36 },
+  photoLabel: { fontSize: 17, color: c.primary, fontFamily: 'BricolageGrotesque_700Bold', marginTop: 2 },
+  photoHint: { fontSize: 13, color: c.textMuted, fontFamily: 'BricolageGrotesque_400Regular', marginTop: 2, textAlign: 'center' },
+  photoBusyText: { color: c.primary, fontSize: 15, fontFamily: 'BricolageGrotesque_600SemiBold', marginTop: 8 },
+  photoDoneText: { color: c.success, fontSize: 16, fontFamily: 'BricolageGrotesque_700Bold' },
+  photoDoneSub: { color: c.success, fontSize: 13, fontFamily: 'BricolageGrotesque_400Regular', marginTop: 2 },
+  error: { color: c.danger, fontSize: 14, fontFamily: 'BricolageGrotesque_400Regular', textAlign: 'center' },
 });

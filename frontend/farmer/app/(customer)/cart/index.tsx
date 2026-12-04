@@ -17,17 +17,41 @@ import { getCart, updateCartItem, removeCartItem, clearCart } from '../../../src
 import type { Cart, CartItem } from '../../../src/types/customerModels';
 import { isExpiredProduct } from '../../../src/types/customerModels';
 import { AppButton } from '../../../src/components/common/AppButton';
-import { colors } from '../../../src/theme/colors';
+import { useTheme } from '../../../src/theme/ThemeContext';
+import { useLanguage } from '../../../src/i18n/LanguageContext';
 import { ErrorPopup } from '../../../src/components/common/ErrorPopup';
-import { font } from '../../../src/theme/theme';
 
-const F = font.family;
+const STR = {
+  title: { en: 'Cart', ur: 'کارٹ' },
+  items: { en: 'items', ur: 'اشیاء' },
+  item: { en: 'item', ur: 'شے' },
+  clearCart: { en: 'Clear cart', ur: 'کارٹ خالی کریں' },
+  emptyTitle: { en: 'Your cart is empty', ur: 'آپ کا کارٹ خالی ہے' },
+  emptyBody: { en: 'Choose fresh milk and traditional dairy products from the marketplace.', ur: 'مارکیٹ سے تازہ دودھ اور روایتی ڈیری مصنوعات منتخب کریں۔' },
+  browse: { en: 'Browse marketplace', ur: 'مارکیٹ دیکھیں' },
+  per: { en: 'per', ur: 'فی' },
+  expired: { en: 'Expired', ur: 'زائد المیعاد' },
+  expiredNote: { en: 'Remove the expired items to check out.', ur: 'چیک آؤٹ کے لیے زائد المیعاد اشیاء ہٹا دیں۔' },
+  subtotal: { en: 'Subtotal', ur: 'ذیلی کل' },
+  total: { en: 'Total', ur: 'کل رقم' },
+  checkout: { en: 'Proceed to checkout', ur: 'چیک آؤٹ پر جائیں' },
+  loading: { en: 'Loading…', ur: 'لوڈ ہو رہا ہے…' },
+  failedLoad: { en: 'The cart could not be loaded.', ur: 'کارٹ لوڈ نہیں ہو سکا۔' },
+  failedQty: { en: 'The quantity could not be updated.', ur: 'تعداد تبدیل نہیں ہو سکی۔' },
+  failedClear: { en: 'The cart could not be cleared.', ur: 'کارٹ خالی نہیں ہو سکا۔' },
+};
 
 function formatRs(value: number): string {
   return `Rs ${Number(value).toLocaleString('en-PK')}`;
 }
 
-function QtyStepper({ qty, onChange, small }: { qty: number; onChange: (q: number) => void; small?: boolean }): React.JSX.Element {
+function QtyStepper({ qty, onChange, small, colors }: {
+  qty: number;
+  onChange: (q: number) => void;
+  small?: boolean;
+  colors: ReturnType<typeof useTheme>['colors'];
+}): React.JSX.Element {
+  const c = colors;
   const size = small ? 36 : 44;
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center' }}>
@@ -35,24 +59,24 @@ function QtyStepper({ qty, onChange, small }: { qty: number; onChange: (q: numbe
         onPress={() => onChange(qty - 1)}
         accessibilityLabel="Decrease quantity"
         style={{
-          width: size, height: size, borderRadius: size / 2, backgroundColor: colors.cream,
+          width: size, height: size, borderRadius: size / 2, backgroundColor: c.surfaceAlt,
           alignItems: 'center', justifyContent: 'center',
         }}
       >
-        <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 18, color: colors.forest }}>−</Text>
+        <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 18, color: c.primary }}>−</Text>
       </TouchableOpacity>
-      <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 16, color: colors.ink, marginHorizontal: 12, minWidth: 24, textAlign: 'center' }}>
+      <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 16, color: c.text, marginHorizontal: 12, minWidth: 24, textAlign: 'center' }}>
         {qty}
       </Text>
       <TouchableOpacity
         onPress={() => onChange(qty + 1)}
         accessibilityLabel="Increase quantity"
         style={{
-          width: size, height: size, borderRadius: size / 2, backgroundColor: colors.forest,
+          width: size, height: size, borderRadius: size / 2, backgroundColor: c.primary,
           alignItems: 'center', justifyContent: 'center',
         }}
       >
-        <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 18, color: colors.cream }}>+</Text>
+        <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 18, color: c.card }}>+</Text>
       </TouchableOpacity>
     </View>
   );
@@ -67,6 +91,8 @@ function isUnauthorized(e: unknown): boolean {
 }
 
 export default function CartScreen(): React.JSX.Element {
+  const { colors: c } = useTheme();
+  const { t } = useLanguage();
   const [cart, setCart] = useState<Cart | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -79,9 +105,9 @@ export default function CartScreen(): React.JSX.Element {
       setCart(await getCart());
     } catch (e) {
       if (isUnauthorized(e)) { void clearSession(); router.replace('/(auth)/login'); return; }
-      setError(e instanceof Error ? e.message : 'The cart could not be loaded.');
+      setError(e instanceof Error ? e.message : t(STR.failedLoad));
     }
-  }, []);
+  }, [t]);
 
   useEffect(() => {
     load().finally(() => setLoading(false));
@@ -111,11 +137,11 @@ export default function CartScreen(): React.JSX.Element {
       await load();
     } catch (e) {
       if (isUnauthorized(e)) { void clearSession(); router.replace('/(auth)/login'); return; }
-      setError(e instanceof Error ? e.message : 'The quantity could not be updated.');
+      setError(e instanceof Error ? e.message : t(STR.failedQty));
     } finally {
       setBusyId(null);
     }
-  }, [load]);
+  }, [load, t]);
 
   const handleClear = useCallback(async () => {
     try {
@@ -123,9 +149,9 @@ export default function CartScreen(): React.JSX.Element {
       await load();
     } catch (e) {
       if (isUnauthorized(e)) { void clearSession(); router.replace('/(auth)/login'); return; }
-      setError(e instanceof Error ? e.message : 'The cart could not be cleared.');
+      setError(e instanceof Error ? e.message : t(STR.failedClear));
     }
-  }, [load]);
+  }, [load, t]);
 
   const goCheckout = useCallback(() => {
     router.push('/(customer)/checkout' as never);
@@ -137,9 +163,9 @@ export default function CartScreen(): React.JSX.Element {
 
   if (loading) {
     return (
-      <View style={{ flex: 1, backgroundColor: colors.cream, alignItems: 'center', justifyContent: 'center' }}>
-        <ActivityIndicator size="large" color={colors.forest} />
-        <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 14, color: colors.sage, marginTop: 12 }}>Loading...</Text>
+      <View style={{ flex: 1, backgroundColor: c.background, alignItems: 'center', justifyContent: 'center' }}>
+        <ActivityIndicator size="large" color={c.primary} />
+        <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 14, color: c.textMuted, marginTop: 12 }}>{t(STR.loading)}</Text>
       </View>
     );
   }
@@ -151,17 +177,17 @@ export default function CartScreen(): React.JSX.Element {
   const hasExpired = (cart?.items ?? []).some((item) => isExpiredProduct(item));
 
   return (
-    <View style={{ flex: 1, backgroundColor: colors.cream }}>
+    <View style={{ flex: 1, backgroundColor: c.background }}>
       <View style={{ padding: 16, paddingBottom: 8, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
         <View>
-          <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 24, color: colors.ink }}>Cart</Text>
-          <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 13, color: colors.sage, marginTop: 2 }}>
-            {cart?.total_items ?? 0} items
+          <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 24, color: c.text }}>{t(STR.title)}</Text>
+          <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 13, color: c.textMuted, marginTop: 2 }}>
+            {cart?.total_items ?? 0} {(cart?.total_items ?? 0) === 1 ? t(STR.item) : t(STR.items)}
           </Text>
         </View>
         {!empty ? (
           <TouchableOpacity onPress={handleClear} style={{ minHeight: 44, justifyContent: 'center' }}>
-            <Text style={{ fontFamily: 'BricolageGrotesque_600SemiBold', fontSize: 13, color: colors.danger }}>Clear cart</Text>
+            <Text style={{ fontFamily: 'BricolageGrotesque_600SemiBold', fontSize: 13, color: c.danger }}>{t(STR.clearCart)}</Text>
           </TouchableOpacity>
         ) : null}
       </View>
@@ -169,12 +195,12 @@ export default function CartScreen(): React.JSX.Element {
 
       {empty ? (
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 32 }}>
-          <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 18, color: colors.ink }}>Your cart is empty</Text>
-          <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 14, color: colors.sage, marginTop: 8, textAlign: 'center' }}>
-            Choose fresh milk and traditional dairy products from the marketplace.
+          <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 18, color: c.text }}>{t(STR.emptyTitle)}</Text>
+          <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 14, color: c.textMuted, marginTop: 8, textAlign: 'center' }}>
+            {t(STR.emptyBody)}
           </Text>
           <View style={{ marginTop: 20, width: '100%' }}>
-            <AppButton label="Browse marketplace" onPress={goMarketplace} />
+            <AppButton label={t(STR.browse)} onPress={goMarketplace} />
           </View>
         </View>
       ) : (
@@ -183,38 +209,39 @@ export default function CartScreen(): React.JSX.Element {
             data={cart?.items ?? []}
             keyExtractor={(item) => item.id}
             contentContainerStyle={{ padding: 16, paddingTop: 8, paddingBottom: 16 }}
-            refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.forest} />}
+            refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={c.primary} />}
             renderItem={({ item }) => {
               const expired = isExpiredProduct(item);
               return (
               <View
                 style={{
-                  backgroundColor: colors.ivory, borderRadius: 20, padding: 14,
+                  backgroundColor: c.surface, borderWidth: 1, borderColor: c.border,
+                  borderRadius: 20, padding: 14,
                   marginBottom: 12, flexDirection: 'row', alignItems: 'center',
                 }}
               >
                 <View style={{ flex: 1, marginRight: 8 }}>
-                  <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 15, color: colors.ink }} numberOfLines={2}>
+                  <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 15, color: c.text }} numberOfLines={2}>
                     {item.product_name}
                   </Text>
-                  <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 13, color: colors.sage, marginTop: 2 }}>
-                    {formatRs(item.unit_price)} per
+                  <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 13, color: c.textMuted, marginTop: 2 }}>
+                    {formatRs(item.unit_price)} {t(STR.per)}
                   </Text>
-                  <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 16, color: colors.forest, marginTop: 4 }}>
+                  <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 16, color: c.primary, marginTop: 4 }}>
                     {formatRs(item.line_total)}
                   </Text>
                   {expired ? (
-                    <View style={{ alignSelf: 'flex-start', backgroundColor: colors.dangerTint, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 3, marginTop: 6 }}>
-                      <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 11, color: colors.danger }}>
-                        Expired
+                    <View style={{ alignSelf: 'flex-start', backgroundColor: c.dangerTint, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 3, marginTop: 6 }}>
+                      <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 11, color: c.danger }}>
+                        {t(STR.expired)}
                       </Text>
                     </View>
                   ) : null}
                 </View>
                 {busyId === item.id ? (
-                  <ActivityIndicator size="small" color={colors.forest} />
+                  <ActivityIndicator size="small" color={c.primary} />
                 ) : (
-                  <QtyStepper small qty={item.quantity} onChange={(q) => changeQty(item, q)} />
+                  <QtyStepper small qty={item.quantity} onChange={(q) => changeQty(item, q)} colors={c} />
                 )}
               </View>
               );
@@ -224,28 +251,28 @@ export default function CartScreen(): React.JSX.Element {
           {/* Totals + checkout */}
           <View
             style={{
-              backgroundColor: colors.ivory, borderTopLeftRadius: 24, borderTopRightRadius: 24,
+              backgroundColor: c.surface, borderTopLeftRadius: 24, borderTopRightRadius: 24,
               padding: 20, paddingBottom: 28,
             }}
           >
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 6 }}>
-              <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 14, color: colors.sage }}>Subtotal</Text>
-              <Text style={{ fontFamily: 'BricolageGrotesque_600SemiBold', fontSize: 14, color: colors.ink }}>
+              <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 14, color: c.textMuted }}>{t(STR.subtotal)}</Text>
+              <Text style={{ fontFamily: 'BricolageGrotesque_600SemiBold', fontSize: 14, color: c.text }}>
                 {formatRs(cart?.total_amount ?? 0)}
               </Text>
             </View>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 14 }}>
-              <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 17, color: colors.ink }}>Total</Text>
-              <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 20, color: colors.forest }}>
+              <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 17, color: c.text }}>{t(STR.total)}</Text>
+              <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 20, color: c.primary }}>
                 {formatRs(cart?.total_amount ?? 0)}
               </Text>
             </View>
             {hasExpired ? (
-              <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 13, color: colors.danger, marginBottom: 12, textAlign: 'center' }}>
-                Remove the expired items to check out.
+              <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 13, color: c.danger, marginBottom: 12, textAlign: 'center' }}>
+                {t(STR.expiredNote)}
               </Text>
             ) : null}
-            <AppButton label="Proceed to checkout" onPress={goCheckout} disabled={hasExpired} />
+            <AppButton label={t(STR.checkout)} onPress={goCheckout} disabled={hasExpired} />
           </View>
         </View>
       )}

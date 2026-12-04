@@ -1,7 +1,12 @@
 // SearchBar — rounded search input used on home + search screens.
 import React from 'react';
 import { View, TextInput, StyleSheet, Pressable, Text } from 'react-native';
-import { colors } from '../../theme/colors';
+import { useTheme } from '../../theme/ThemeContext';
+import { useLanguage } from '../../i18n/LanguageContext';
+
+const STR = {
+  placeholder: { en: 'Search milk, ghee, shops…', ur: 'دودھ، گھی، دکانیں تلاش کریں…' },
+};
 
 interface Props {
   value: string;
@@ -13,25 +18,27 @@ interface Props {
 
 // FIX: a null/non-string value crashed on value.length below. Coerce to
 // a string so the field renders empty instead of closing the app.
-/** Cream search field with clear button. */
-export function SearchBar({ value, onChange, onSubmit, placeholder = 'Search milk, ghee, shops…', autoFocus }: Props) {
+/** Themed search field with clear button. */
+export function SearchBar({ value, onChange, onSubmit, placeholder, autoFocus }: Props) {
+  const { colors } = useTheme();
+  const { t } = useLanguage();
   const text = typeof value === 'string' ? value : '';
   return (
-    <View style={styles.wrap}>
+    <View style={[styles.wrap, { backgroundColor: colors.input, borderColor: colors.border }]}>
       <TextInput
-        style={styles.input}
+        style={[styles.input, { color: colors.text }]}
         value={text}
         onChangeText={onChange}
         onSubmitEditing={onSubmit}
         returnKeyType="search"
-        placeholder={placeholder}
-        placeholderTextColor={colors.sage}
+        placeholder={placeholder ?? t(STR.placeholder)}
+        placeholderTextColor={colors.textMuted}
         autoFocus={autoFocus}
         clearButtonMode="while-editing"
       />
       {text.length > 0 ? (
         <Pressable onPress={() => onChange('')} style={styles.clear}>
-          <Text style={styles.clearText}>✕</Text>
+          <Text style={[styles.clearText, { color: colors.textMuted }]}>✕</Text>
         </Pressable>
       ) : null}
     </View>
@@ -40,11 +47,11 @@ export function SearchBar({ value, onChange, onSubmit, placeholder = 'Search mil
 
 const styles = StyleSheet.create({
   wrap: {
-    flexDirection: 'row', alignItems: 'center', backgroundColor: colors.ivory,
-    borderRadius: 999, borderWidth: 1, borderColor: colors.line,
+    flexDirection: 'row', alignItems: 'center',
+    borderRadius: 999, borderWidth: 1,
     paddingHorizontal: 18, height: 52, marginHorizontal: 20, marginVertical: 8,
   },
-  input: { flex: 1, fontSize: 16, color: colors.ink, fontFamily: 'BricolageGrotesque_400Regular' },
+  input: { flex: 1, fontSize: 16, fontFamily: 'BricolageGrotesque_400Regular' },
   clear: { padding: 6 },
-  clearText: { fontSize: 14, color: colors.sage },
+  clearText: { fontSize: 14 },
 });

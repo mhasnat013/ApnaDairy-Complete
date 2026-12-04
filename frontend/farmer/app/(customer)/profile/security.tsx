@@ -7,13 +7,33 @@ import { View, Text, StyleSheet, Pressable, ScrollView, ActivityIndicator, Alert
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { Screen } from '../../../src/components/common/Screen';
 import { Card } from '../../../src/components/common/Card';
-import { colors } from '../../../src/theme/colors';
-import { darkColors, useDarkMode } from '../../../src/theme/darkMode';
+import { useTheme } from '../../../src/theme/ThemeContext';
+import { useLanguage, type LangEntry } from '../../../src/i18n/LanguageContext';
+import { STR_COMMON } from '../../../src/i18n/common';
 import { friendlyErrorMessage } from '../../../src/components/common/ErrorPopup';
 import { getProfile } from '../../../src/services/customer/accountService';
 import { getProfile as getFarmerProfile } from '../../../src/services/farmerService';
 import { clearSession } from '../../../src/api/client';
 
+const STR: Record<string, LangEntry> = {
+  title: { en: 'Security', ur: 'سیکیورٹی' },
+  subtitle: { en: 'Password and account protection', ur: 'پاس ورڈ اور اکاؤنٹ کی حفاظت' },
+  changePassword: { en: 'Change password', ur: 'پاس ورڈ تبدیل کریں' },
+  changeHintFarmer: { en: 'Update your account password', ur: 'اپنے اکاؤنٹ کا پاس ورڈ اپ ڈیٹ کریں' },
+  changeHintCustomer: { en: 'Reset your password by email', ur: 'ای میل کے ذریعے اپنا پاس ورڈ ری سیٹ کریں' },
+  verificationStatus: { en: 'Verification status', ur: 'تصدیق کی حیثیت' },
+  signedInAs: { en: 'Signed in as', ur: 'لاگ ان بطور' },
+  loginProtection: { en: 'Login protection', ur: 'لاگ ان کی حفاظت' },
+  passwordProtected: { en: 'Password protected', ur: 'پاس ورڈ سے محفوظ' },
+  note: {
+    en: 'Keep your password private. ApnaDairy will never ask for it.',
+    ur: 'اپنا پاس ورڈ خفیہ رکھیں۔ اپنا ڈیری آپ سے کبھی پاس ورڈ نہیں مانگے گا۔',
+  },
+  verifiedFarmer: { en: 'Verified farmer', ur: 'تصدیق شدہ کسان' },
+  rejected: { en: 'Verification rejected', ur: 'تصدیق مسترد کر دی گئی' },
+  inReview: { en: 'Verification in review', ur: 'تصدیق جائزے میں ہے' },
+  incomplete: { en: 'Verification incomplete', ur: 'تصدیق نامکمل ہے' },
+};
 
 // 401 after the client's silent token-refresh retry means the session is
 // dead: clear it and send the user back to login instead of rendering
@@ -22,26 +42,29 @@ function isUnauthorized(e: unknown): boolean {
   return e instanceof Error && /failed: 401\b/.test(e.message);
 }
 
-function farmerStatusLabel(status: string): string {
-  if (status === 'APPROVED') return 'Verified farmer';
-  if (status === 'REJECTED') return 'Verification rejected';
-  if (status === 'SUBMITTED' || status === 'PENDING') return 'Verification in review';
-  return 'Verification incomplete';
+function farmerStatusEntry(status: string): LangEntry {
+  if (status === 'APPROVED') return STR.verifiedFarmer;
+  if (status === 'REJECTED') return STR.rejected;
+  if (status === 'SUBMITTED' || status === 'PENDING') return STR.inReview;
+  return STR.incomplete;
 }
 
 export default function SecurityScreen() {
   const { role } = useLocalSearchParams<{ role?: string }>();
   const isFarmer = role === 'farmer';
-  const [dark] = useDarkMode();
+  const { colors: c } = useTheme();
+  const { t } = useLanguage();
   const [status, setStatus] = useState<string | null>(null);
+  const [statusEntry, setStatusEntry] = useState<LangEntry | null>(null);
   const [signedInAs, setSignedInAs] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const styles = makeStyles(c);
 
   const load = useCallback(async () => {
     try {
       if (isFarmer) {
         const f = await getFarmerProfile();
-        setStatus(farmerStatusLabel(f.verificationStatus));
+        setStatusEntry(farmerStatusEntry(f.verificationStatus));
         setSignedInAs(f.phone || null);
       } else {
         const p = await getProfile();
@@ -50,76 +73,72 @@ export default function SecurityScreen() {
       }
     } catch (e) {
       if (isUnauthorized(e)) { void clearSession(); router.replace('/(auth)/login'); return; }
-      Alert.alert('Error', friendlyErrorMessage(e));
+      Alert.alert(t(STR_COMMON.error), friendlyErrorMessage(e));
     } finally {
       setLoading(false);
     }
-  }, [isFarmer]);
+  }, [isFarmer, t]);
 
   useFocusEffect(useCallback(() => { load(); }, [load]));
 
   const changePasswordRoute = isFarmer ? '/profile/change-password' : '/(auth)/forgot-password';
 
   return (
-    <Screen title="Security" subtitle="Password and account protection">
+    <Screen title={t(STR.title)} subtitle={t(STR.subtitle)} backgroundColor={c.background}>
       {loading ? (
-        <View style={styles.center}><ActivityIndicator size="large" color={colors.forest} /></View>
+        <View style={styles.center}><ActivityIndicator size="large" color={c.primary} /></View>
       ) : (
-        <View style={[styles.bodyWrap, dark && { backgroundColor: darkColors.background }]}>
-          <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scroll}>
-            <Card style={[styles.card, dark && { backgroundColor: darkColors.surface }]}>
-              <Pressable style={styles.row} onPress={() => router.push(changePasswordRoute as never)}>
-                <View>
-                  <Text style={[styles.label, dark && { color: darkColors.text }]}>Change password</Text>
-                  <Text style={[styles.hint, dark && { color: darkColors.muted }]}>
-                    {isFarmer ? 'Update your account password' : 'Reset your password by email'}
-                  </Text>
-                </View>
-                <Text style={[styles.chevron, dark && { color: darkColors.muted }]}>›</Text>
-              </Pressable>
-            </Card>
-
-            <Card style={[styles.card, dark && { backgroundColor: darkColors.surface }]}>
-              <View style={[styles.row, styles.divider, dark && { borderBottomColor: darkColors.border }]}>
-                <Text style={[styles.label, dark && { color: darkColors.text }]}>Verification status</Text>
-                <Text style={[styles.value, dark && { color: darkColors.muted }]}>{status || '—'}</Text>
+        <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scroll}>
+          <Card style={[styles.card, { backgroundColor: c.surface }]}>
+            <Pressable style={styles.row} onPress={() => router.push(changePasswordRoute as never)}>
+              <View style={styles.info}>
+                <Text style={styles.label}>{t(STR.changePassword)}</Text>
+                <Text style={styles.hint}>{t(isFarmer ? STR.changeHintFarmer : STR.changeHintCustomer)}</Text>
               </View>
-              <View style={styles.row}>
-                <Text style={[styles.label, dark && { color: darkColors.text }]}>Signed in as</Text>
-                <Text style={[styles.value, dark && { color: darkColors.muted }]}>{signedInAs || '—'}</Text>
-              </View>
-            </Card>
+              <Text style={styles.chevron}>›</Text>
+            </Pressable>
+          </Card>
 
-            <Card style={[styles.card, dark && { backgroundColor: darkColors.surface }]}>
-              <View style={styles.row}>
-                <Text style={[styles.label, dark && { color: darkColors.text }]}>Login protection</Text>
-                <Text style={[styles.value, dark && { color: darkColors.muted }]}>Password protected</Text>
-              </View>
-            </Card>
+          <Card style={[styles.card, { backgroundColor: c.surface }]}>
+            <View style={[styles.row, styles.divider]}>
+              <Text style={styles.label}>{t(STR.verificationStatus)}</Text>
+              <Text style={styles.value}>{statusEntry ? t(statusEntry) : (status || '—')}</Text>
+            </View>
+            <View style={styles.row}>
+              <Text style={styles.label}>{t(STR.signedInAs)}</Text>
+              <Text style={styles.value}>{signedInAs || '—'}</Text>
+            </View>
+          </Card>
 
-            <Text style={[styles.note, dark && { color: darkColors.muted }]}>
-              Keep your password private. ApnaDairy will never ask for it.
-            </Text>
-          </ScrollView>
-        </View>
+          <Card style={[styles.card, { backgroundColor: c.surface }]}>
+            <View style={styles.row}>
+              <Text style={styles.label}>{t(STR.loginProtection)}</Text>
+              <Text style={styles.value}>{t(STR.passwordProtected)}</Text>
+            </View>
+          </Card>
+
+          <Text style={styles.note}>{t(STR.note)}</Text>
+        </ScrollView>
       )}
     </Screen>
   );
 }
 
-const styles = StyleSheet.create({
-  center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  bodyWrap: { flex: 1, marginHorizontal: -20, paddingHorizontal: 20 },
-  scroll: { paddingBottom: 32, paddingTop: 4 },
-  card: { marginBottom: 12, paddingVertical: 0, paddingHorizontal: 16 },
-  row: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-    paddingVertical: 14, minHeight: 56,
-  },
-  divider: { borderBottomWidth: 1, borderBottomColor: colors.line },
-  label: { fontSize: 16, color: colors.ink, fontFamily: 'BricolageGrotesque_700Bold' },
-  hint: { fontSize: 13, color: colors.sage, marginTop: 2 },
-  value: { fontSize: 14, color: colors.sage, textTransform: 'capitalize' },
-  chevron: { fontSize: 24, color: colors.sage },
-  note: { fontSize: 14, color: colors.sage, lineHeight: 20, marginTop: 4, marginLeft: 4 },
-});
+function makeStyles(c: ReturnType<typeof useTheme>['colors']) {
+  return StyleSheet.create({
+    center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+    scroll: { paddingBottom: 32, paddingTop: 4 },
+    card: { marginBottom: 12, paddingVertical: 0, paddingHorizontal: 16 },
+    row: {
+      flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
+      paddingVertical: 14, minHeight: 56,
+    },
+    divider: { borderBottomWidth: 1, borderBottomColor: c.border },
+    info: { flex: 1, marginRight: 12 },
+    label: { fontSize: 16, color: c.text, fontFamily: 'BricolageGrotesque_700Bold' },
+    hint: { fontSize: 13, color: c.textMuted, marginTop: 2 },
+    value: { fontSize: 14, color: c.textMuted, textTransform: 'capitalize', textAlign: 'right', flexShrink: 1 },
+    chevron: { fontSize: 24, color: c.textMuted },
+    note: { fontSize: 14, color: c.textMuted, lineHeight: 20, marginTop: 4, marginLeft: 4 },
+  });
+}

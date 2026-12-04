@@ -1,44 +1,69 @@
-// Language settings: the app is English-only by a hard rule, so English
-// is the only option and it is always selected.
+// Language settings: English (default) / Urdu. Switching applies app-wide
+// immediately via LanguageContext and persists in expo-secure-store.
 import React from 'react';
-import { View, Text, StyleSheet, ScrollView } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, Pressable } from 'react-native';
 import { Screen } from '../../../src/components/common/Screen';
 import { Card } from '../../../src/components/common/Card';
-import { colors } from '../../../src/theme/colors';
-import { darkColors, useDarkMode } from '../../../src/theme/darkMode';
+import { useTheme } from '../../../src/theme/ThemeContext';
+import { useLanguage, type LangEntry, type Language } from '../../../src/i18n/LanguageContext';
+
+const STR: Record<string, LangEntry> = {
+  title: { en: 'Language', ur: 'زبان' },
+  subtitle: { en: 'App language', ur: 'ایپ کی زبان' },
+  englishHint: { en: 'Default language', ur: 'پہلے سے منتخب زبان' },
+  urduHint: { en: 'Full Urdu translation', ur: 'مکمل اردو ترجمہ' },
+  note: {
+    en: 'ApnaDairy is available in English and Urdu. Your choice applies everywhere right away.',
+    ur: 'اپنا ڈیری انگریزی اور اردو میں دستیاب ہے۔ آپ کا انتخاب فوراً ہر جگہ لاگو ہو جاتا ہے۔',
+  },
+};
+
+const OPTIONS: Array<{ lang: Language; label: string; hint: LangEntry }> = [
+  { lang: 'en', label: 'English', hint: STR.englishHint },
+  { lang: 'ur', label: 'اردو', hint: STR.urduHint },
+];
 
 export default function LanguageScreen() {
-  const [dark] = useDarkMode();
+  const { colors: c } = useTheme();
+  const { lang, setLang, t } = useLanguage();
+  const styles = makeStyles(c);
 
   return (
-    <Screen title="Language" subtitle="App language">
-      <View style={[styles.bodyWrap, dark && { backgroundColor: darkColors.background }]}>
-        <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scroll}>
-          <Card style={[styles.card, dark && { backgroundColor: darkColors.surface }]}>
-            <View style={styles.row}>
+    <Screen title={t(STR.title)} subtitle={t(STR.subtitle)} backgroundColor={c.background}>
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scroll}>
+        <Card style={[styles.card, { backgroundColor: c.surface }]}>
+          {OPTIONS.map((o, i) => (
+            <Pressable
+              key={o.lang}
+              style={[styles.row, i < OPTIONS.length - 1 && styles.divider]}
+              onPress={() => setLang(o.lang)}
+            >
               <View>
-                <Text style={[styles.label, dark && { color: darkColors.text }]}>English</Text>
-                <Text style={[styles.hint, dark && { color: darkColors.muted }]}>Default language</Text>
+                <Text style={styles.label}>{o.label}</Text>
+                <Text style={styles.hint}>{t(o.hint)}</Text>
               </View>
-              <Text style={styles.check}>✓</Text>
-            </View>
-          </Card>
-          <Text style={[styles.note, dark && { color: darkColors.muted }]}>
-            ApnaDairy is available in English.
-          </Text>
-        </ScrollView>
-      </View>
+              {lang === o.lang && <Text style={styles.check}>✓</Text>}
+            </Pressable>
+          ))}
+        </Card>
+        <Text style={styles.note}>{t(STR.note)}</Text>
+      </ScrollView>
     </Screen>
   );
 }
 
-const styles = StyleSheet.create({
-  bodyWrap: { flex: 1, marginHorizontal: -20, paddingHorizontal: 20 },
-  scroll: { paddingBottom: 32, paddingTop: 4 },
-  card: { marginBottom: 12 },
-  row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  label: { fontSize: 16, color: colors.ink, fontFamily: 'BricolageGrotesque_700Bold' },
-  hint: { fontSize: 13, color: colors.sage, marginTop: 2 },
-  check: { fontSize: 22, color: colors.success, fontWeight: '700' },
-  note: { fontSize: 14, color: colors.sage, lineHeight: 20, marginTop: 4, marginLeft: 4 },
-});
+function makeStyles(c: ReturnType<typeof useTheme>['colors']) {
+  return StyleSheet.create({
+    scroll: { paddingBottom: 32, paddingTop: 4 },
+    card: { marginBottom: 12, paddingVertical: 0, paddingHorizontal: 16 },
+    row: {
+      flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
+      paddingVertical: 14, minHeight: 56,
+    },
+    divider: { borderBottomWidth: 1, borderBottomColor: c.border },
+    label: { fontSize: 16, color: c.text, fontFamily: 'BricolageGrotesque_700Bold' },
+    hint: { fontSize: 13, color: c.textMuted, marginTop: 2 },
+    check: { fontSize: 22, color: c.success, fontWeight: '700' },
+    note: { fontSize: 14, color: c.textMuted, lineHeight: 20, marginTop: 4, marginLeft: 4 },
+  });
+}

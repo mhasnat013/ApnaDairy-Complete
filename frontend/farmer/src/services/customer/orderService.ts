@@ -71,7 +71,23 @@ export async function listOrders(
   if (!res || typeof res !== 'object') {
     return { orders: [], total: 0, page, page_size: pageSize };
   }
-  const orders = Array.isArray(res.orders) ? res.orders.map(normalizeOrder) : [];
+  // BILAL BUG FIX (2026-12-04): the old code read ONLY res.orders, so any
+  // other envelope (bare array, {items}, {data}, {results}) silently
+  // became [] — the screen then showed 0/0/0 with "No orders yet" and no
+  // error, even though the rows existed. Accept those envelopes too.
+  const raw = res as unknown as Record<string, unknown>;
+  const list: unknown[] = Array.isArray(res)
+    ? res
+    : Array.isArray(raw.orders)
+      ? raw.orders
+      : Array.isArray(raw.items)
+        ? raw.items
+        : Array.isArray(raw.data)
+          ? raw.data
+          : Array.isArray(raw.results)
+            ? raw.results
+            : [];
+  const orders = (list as Order[]).map(normalizeOrder);
   return {
     ...res,
     orders,

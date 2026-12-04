@@ -1,3 +1,5 @@
+// REDESIGN v2 (2026-12-04): premium restyle — theme tokens via useTheme(),
+// EN/UR strings via useLanguage(). Logic, routes, service calls unchanged.
 // Milk request detail — shows where the request stands in the process:
 // a vertical timeline (sent -> viewed -> testing -> offer) plus request info.
 // When the manager has sent an offer, a button jumps to the offer detail.
@@ -10,10 +12,26 @@ import { Screen } from '../../../src/components/common/Screen';
 import { Card } from '../../../src/components/common/Card';
 import { AppButton } from '../../../src/components/common/AppButton';
 import { StatusBadge } from '../../../src/components/common/StatusBadge';
-import { colors } from '../../../src/theme/colors';
+import { useTheme } from '../../../src/theme/ThemeContext';
+import { useLanguage } from '../../../src/i18n/LanguageContext';
 import { ErrorPopup } from '../../../src/components/common/ErrorPopup';
 import { getRequest, getOfferForRequest } from '../../../src/services/milkService';
 import type { MilkRequest, Offer } from '../../../src/types/farmerModels';
+
+// User-visible strings (English + Urdu) for this screen.
+const STR = {
+  requestDetails: { en: 'Request details', ur: 'درخواست کی تفصیل' },
+  back: { en: '‹ Back', ur: '‹ واپس' },
+  progress: { en: 'Request progress', ur: 'درخواست کی پیش رفت' },
+  viewOffer: { en: 'View offer', ur: 'آفر دیکھیں' },
+  sent: { en: 'Sent', ur: 'بھیج دی گئی' },
+  viewed: { en: 'Viewed by manager', ur: 'مینجر نے دیکھ لی' },
+  testing: { en: 'Testing in progress', ur: 'جانچ جاری ہے' },
+  offerReceived: { en: 'Offer received', ur: 'آفر موصول ہو گئی' },
+  offerPending: { en: 'Offer pending', ur: 'آفر زیر التوا' },
+  closed: { en: 'Closed', ur: 'بند ہو گئی' },
+};
+
 
 /** One timeline step: label + visual state. */
 interface Step {
@@ -22,10 +40,10 @@ interface Step {
 }
 
 /** Build the 4 timeline steps from the request status. */
-function buildSteps(req: MilkRequest, hasOffer: boolean): Step[] {
+function buildSteps(req: MilkRequest, hasOffer: boolean, t: (e: { en: string; ur: string }) => string): Step[] {
   const order = ['SENT', 'VIEWED', 'TESTING', 'OFFERED'] as const;
   const idx = order.indexOf(req.status === 'CLOSED' ? 'OFFERED' : req.status);
-  const labels = ['Sent', 'Viewed by manager', 'Testing in progress', hasOffer ? 'Offer received' : 'Offer pending'];
+  const labels = [t(STR.sent), t(STR.viewed), t(STR.testing), hasOffer ? t(STR.offerReceived) : t(STR.offerPending)];
   return labels.map((label, i) => ({
     label,
     state: i < idx ? 'done' : i === idx ? 'current' : 'pending',
@@ -33,15 +51,18 @@ function buildSteps(req: MilkRequest, hasOffer: boolean): Step[] {
 }
 
 /** Display label for each request status. */
-function statusLabel(s: MilkRequest['status']): string {
-  const map: Record<MilkRequest['status'], string> = {
-    SENT: 'Sent', VIEWED: 'Viewed', TESTING: 'Testing',
-    OFFERED: 'Offer received', CLOSED: 'Closed',
+function statusLabel(s: MilkRequest['status'], t: (e: { en: string; ur: string }) => string): string {
+  const map: Record<MilkRequest['status'], { en: string; ur: string }> = {
+    SENT: STR.sent, VIEWED: STR.viewed, TESTING: STR.testing,
+    OFFERED: STR.offerReceived, CLOSED: STR.closed,
   };
-  return map[s];
+  return t(map[s]);
 }
 
 export default function RequestDetailScreen() {
+  const { colors: c } = useTheme();
+  const { t } = useLanguage();
+  const S = makeStyles(c);
   const router = useRouter();
   // Request id from route: /milk/request-detail?id=REQ-88
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -71,15 +92,15 @@ export default function RequestDetailScreen() {
 
   if (loading) {
     return (
-      <Screen title="Request details">
-        <View style={styles.center}><ActivityIndicator size="large" color={colors.forest} /></View>
+      <Screen title={t(STR.requestDetails)}>
+        <View style={S.center}><ActivityIndicator size="large" color={c.primary} /></View>
       </Screen>
     );
   }
 
   if (error || !request) {
     return (
-      <Screen title="Request details">
+      <Screen title={t(STR.requestDetails)}>
         <ErrorPopup
           visible
           message={error ?? 'Request not found'}
@@ -91,45 +112,45 @@ export default function RequestDetailScreen() {
     );
   }
 
-  const steps = buildSteps(request, offer !== null);
+  const steps = buildSteps(request, offer !== null, t);
 
   return (
-    <Screen title="Request details" subtitle={`Request ${request.id}`}>
+    <Screen title={t(STR.requestDetails)} subtitle={`Request ${request.id}`}>
       <ScrollView showsVerticalScrollIndicator={false}>
         <Pressable onPress={() => router.back()} hitSlop={12}>
-          <Text style={styles.back}>‹ Back</Text>
+          <Text style={S.back}>{t(STR.back)}</Text>
         </Pressable>
 
         {/* Request info card */}
         <Card>
-          <View style={styles.rowBetween}>
+          <View style={S.rowBetween}>
             <View>
-              <Text style={styles.litres}>{request.litres} litre</Text>
-              <Text style={styles.sub}>{request.managerName} • {request.createdAt}</Text>
+              <Text style={S.litres}>{request.litres} litre</Text>
+              <Text style={S.sub}>{request.managerName} • {request.createdAt}</Text>
             </View>
-            <StatusBadge status={request.status} label={statusLabel(request.status)} />
+            <StatusBadge status={request.status} label={statusLabel(request.status, t)} />
           </View>
         </Card>
 
         {/* Vertical timeline */}
         <Card>
-          <Text style={styles.cardTitle}>Request progress</Text>
+          <Text style={S.cardTitle}>{t(STR.progress)}</Text>
           {steps.map((step, i) => (
-            <View key={step.label} style={styles.stepRow}>
-              <View style={styles.dotCol}>
+            <View key={step.label} style={S.stepRow}>
+              <View style={S.dotCol}>
                 <View style={[
-                  styles.dot,
-                  step.state === 'done' && styles.dotDone,
-                  step.state === 'current' && styles.dotCurrent,
+                  S.dot,
+                  step.state === 'done' && S.dotDone,
+                  step.state === 'current' && S.dotCurrent,
                 ]} />
                 {i < steps.length - 1 && (
-                  <View style={[styles.line, step.state === 'done' && styles.lineDone]} />
+                  <View style={[S.line, step.state === 'done' && S.lineDone]} />
                 )}
               </View>
               <Text style={[
-                styles.stepLabel,
-                step.state === 'pending' && styles.stepPending,
-                step.state === 'current' && styles.stepCurrent,
+                S.stepLabel,
+                step.state === 'pending' && S.stepPending,
+                step.state === 'current' && S.stepCurrent,
               ]}>
                 {step.label}
               </Text>
@@ -140,7 +161,7 @@ export default function RequestDetailScreen() {
         {/* Jump to the offer when one exists */}
         {offer && (
           <AppButton
-            label="View offer"
+            label={t(STR.viewOffer)}
             onPress={() => router.push(`/milk/offer-detail?id=${offer.id}`)}
           />
         )}
@@ -150,22 +171,22 @@ export default function RequestDetailScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.create({
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  back: { fontSize: 16, color: colors.forest, fontWeight: '700', marginBottom: 12 },
-  errorText: { fontSize: 15, color: colors.danger, textAlign: 'center' },
+  back: { fontSize: 16, color: c.primary, fontWeight: '700', marginBottom: 12 },
+  errorText: { fontSize: 15, color: c.danger, textAlign: 'center' },
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  litres: { fontSize: 22, color: colors.ink, fontFamily: 'BricolageGrotesque_700Bold' },
-  sub: { fontSize: 13, color: colors.sage, marginTop: 4 },
-  cardTitle: { fontSize: 16, color: colors.ink, fontFamily: 'BricolageGrotesque_700Bold', marginBottom: 16 },
+  litres: { fontSize: 22, color: c.text, fontFamily: 'BricolageGrotesque_700Bold' },
+  sub: { fontSize: 13, color: c.textMuted, marginTop: 4 },
+  cardTitle: { fontSize: 16, color: c.text, fontFamily: 'BricolageGrotesque_700Bold', marginBottom: 16 },
   stepRow: { flexDirection: 'row', alignItems: 'flex-start' },
   dotCol: { width: 24, alignItems: 'center' },
-  dot: { width: 16, height: 16, borderRadius: 8, backgroundColor: colors.line, borderWidth: 2, borderColor: colors.sage },
-  dotDone: { backgroundColor: colors.forest, borderColor: colors.forest },
-  dotCurrent: { backgroundColor: colors.amber, borderColor: colors.amber },
-  line: { width: 2, height: 28, backgroundColor: colors.line, marginVertical: 2 },
-  lineDone: { backgroundColor: colors.forest },
-  stepLabel: { fontSize: 15, color: colors.ink, fontWeight: '600', marginLeft: 12, paddingTop: 1 },
-  stepPending: { color: colors.sage, fontWeight: '400' },
-  stepCurrent: { color: colors.forest, fontWeight: '700' },
+  dot: { width: 16, height: 16, borderRadius: 8, backgroundColor: c.line, borderWidth: 2, borderColor: c.textMuted },
+  dotDone: { backgroundColor: c.primary, borderColor: c.primary },
+  dotCurrent: { backgroundColor: c.accent, borderColor: c.accent },
+  line: { width: 2, height: 28, backgroundColor: c.line, marginVertical: 2 },
+  lineDone: { backgroundColor: c.primary },
+  stepLabel: { fontSize: 15, color: c.text, fontWeight: '600', marginLeft: 12, paddingTop: 1 },
+  stepPending: { color: c.textMuted, fontWeight: '400' },
+  stepCurrent: { color: c.primary, fontWeight: '700' },
 });

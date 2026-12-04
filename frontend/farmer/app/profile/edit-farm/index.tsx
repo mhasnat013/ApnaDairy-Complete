@@ -1,3 +1,5 @@
+// REDESIGN v2 (2026-12-04): premium restyle — theme tokens via useTheme(),
+// EN/UR strings via useLanguage(). Logic, routes, service calls unchanged.
 // Edit farm details: farm name, village, city, animal count stepper.
 import React, { useEffect, useRef, useState } from 'react';
 import { View, Text, TextInput, Pressable, StyleSheet, ActivityIndicator, ScrollView } from 'react-native';
@@ -5,13 +7,29 @@ import { useRouter } from 'expo-router';
 import { Screen } from '../../../src/components/common/Screen';
 import { Card } from '../../../src/components/common/Card';
 import { AppButton } from '../../../src/components/common/AppButton';
-import { colors } from '../../../src/theme/colors';
+import { useTheme } from '../../../src/theme/ThemeContext';
+import { useLanguage } from '../../../src/i18n/LanguageContext';
 import { ErrorPopup } from '../../../src/components/common/ErrorPopup';
-import { font } from '../../../src/theme/theme';
 import { getProfile, updateFarm } from '../../../src/services/farmerService';
+
+// User-visible strings (English + Urdu) for this screen.
+const STR = {
+  farmDetails: { en: 'Farm Details', ur: 'فارم کی تفصیلات' },
+  subtitle: { en: 'Update your farm information', ur: 'اپنے فارم کی معلومات اپ ڈیٹ کریں' },
+  farmName: { en: 'Farm Name', ur: 'فارم کا نام' },
+  village: { en: 'Village / Chak', ur: 'گاؤں / چک' },
+  city: { en: 'City', ur: 'شہر' },
+  numAnimals: { en: 'Number of Animals', ur: 'جانوروں کی تعداد' },
+  save: { en: 'Save', ur: 'محفوظ کریں' },
+  saved: { en: 'Saved successfully.', ur: 'کامیابی سے محفوظ ہو گیا۔' },
+};
+
 
 /** Edit farm details screen. */
 export default function EditFarmScreen() {
+  const { colors: c } = useTheme();
+  const { t } = useLanguage();
+  const S = makeStyles(c);
   const router = useRouter();
   const [farmName, setFarmName] = useState<string>('');
   const [village, setVillage] = useState<string>('');
@@ -58,92 +76,92 @@ export default function EditFarmScreen() {
   };
 
   if (loading) {
-    return <Screen title="Farm Details"><View style={styles.center}><ActivityIndicator size="large" color={colors.forest} /></View></Screen>;
+    return <Screen title={t(STR.farmDetails)}><View style={S.center}><ActivityIndicator size="large" color={c.primary} /></View></Screen>;
   }
 
   return (
-    <Screen title="Farm Details" subtitle="Update your farm information">
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.list}>
-        <Card style={styles.card}>
+    <Screen title={t(STR.farmDetails)} subtitle={t(STR.subtitle)}>
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={S.list}>
+        <Card style={S.card}>
           <View>
-            <Text style={styles.label}>Farm Name</Text>
+            <Text style={S.label}>{t(STR.farmName)}</Text>
             <TextInput
-              style={styles.input}
+              style={S.input}
               value={farmName}
               onChangeText={setFarmName}
               placeholder="Ramzan Dairy Farm"
-              placeholderTextColor={colors.sage}
+              placeholderTextColor={c.textMuted}
               autoCapitalize="words"
             />
           </View>
           <View>
-            <Text style={styles.label}>Village / Chak</Text>
+            <Text style={S.label}>{t(STR.village)}</Text>
             <TextInput
-              style={styles.input}
+              style={S.input}
               value={village}
               onChangeText={setVillage}
               placeholder="Chak 44"
-              placeholderTextColor={colors.sage}
+              placeholderTextColor={c.textMuted}
             />
           </View>
           <View>
-            <Text style={styles.label}>City</Text>
+            <Text style={S.label}>{t(STR.city)}</Text>
             <TextInput
-              style={styles.input}
+              style={S.input}
               value={city}
               onChangeText={setCity}
               placeholder="Sahiwal"
-              placeholderTextColor={colors.sage}
+              placeholderTextColor={c.textMuted}
               autoCapitalize="words"
             />
           </View>
         </Card>
 
-        <Card style={styles.card}>
-          <Text style={styles.label}>Number of Animals</Text>
-          <View style={styles.stepper}>
+        <Card style={S.card}>
+          <Text style={S.label}>{t(STR.numAnimals)}</Text>
+          <View style={S.stepper}>
             <Pressable
               accessibilityLabel="Decrease animal count"
-              style={styles.stepBtn}
+              style={S.stepBtn}
               onPress={() => step(-1)}
             >
-              <Text style={styles.stepText}>-</Text>
+              <Text style={S.stepText}>-</Text>
             </Pressable>
-            <Text style={styles.stepValue}>{animals}</Text>
+            <Text style={S.stepValue}>{animals}</Text>
             <Pressable
               accessibilityLabel="Increase animal count"
-              style={styles.stepBtn}
+              style={S.stepBtn}
               onPress={() => step(1)}
             >
-              <Text style={styles.stepText}>+</Text>
+              <Text style={S.stepText}>+</Text>
             </Pressable>
           </View>
         </Card>
 
         <ErrorPopup visible={!!error} message={error} onClose={() => setError(null)} />
-        {saved ? <Text style={styles.success}>Saved successfully.</Text> : null}
+        {saved ? <Text style={S.success}>{t(STR.saved)}</Text> : null}
 
-        <AppButton label="Save" onPress={onSave} loading={saving} />
+        <AppButton label={t(STR.save)} onPress={onSave} loading={saving} />
       </ScrollView>
     </Screen>
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.create({
   list: { paddingBottom: 32, gap: 12 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   card: { gap: 12 },
-  label: { fontSize: 15, color: colors.ink, marginBottom: 8, fontFamily: font.semibold },
+  label: { fontSize: 15, color: c.text, marginBottom: 8, fontFamily: 'BricolageGrotesque_600SemiBold' },
   input: {
-    backgroundColor: colors.ivory,
-    borderRadius: 14,
+    backgroundColor: c.surface,
+    borderRadius: 16,
     paddingHorizontal: 16,
     height: 60,
     fontSize: 17,
-    color: colors.ink,
+    color: c.text,
     borderWidth: 1,
-    borderColor: colors.line,
-    fontFamily: font.regular,
+    borderColor: c.line,
+    fontFamily: 'BricolageGrotesque_400Regular',
   },
   stepper: {
     flexDirection: 'row',
@@ -151,21 +169,21 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 24,
     paddingVertical: 8,
-    backgroundColor: colors.cream,
-    borderRadius: 14,
+    backgroundColor: c.background,
+    borderRadius: 16,
     borderWidth: 1,
-    borderColor: colors.line,
+    borderColor: c.line,
   },
   stepBtn: {
     width: 60,
     height: 60,
     borderRadius: 30,
-    backgroundColor: colors.forest,
+    backgroundColor: c.primary,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  stepText: { color: colors.ivory, fontSize: 30, fontFamily: font.bold, lineHeight: 34 },
-  stepValue: { fontSize: 30, color: colors.ink, fontFamily: font.bold, minWidth: 64, textAlign: 'center' },
-  error: { color: colors.danger, fontSize: 14, textAlign: 'center', fontFamily: font.regular },
-  success: { color: colors.success, fontSize: 14, textAlign: 'center', fontFamily: font.semibold },
+  stepText: { color: c.surface, fontSize: 30, fontFamily: 'BricolageGrotesque_700Bold', lineHeight: 34 },
+  stepValue: { fontSize: 30, color: c.text, fontFamily: 'BricolageGrotesque_700Bold', minWidth: 64, textAlign: 'center' },
+  error: { color: c.danger, fontSize: 14, textAlign: 'center', fontFamily: 'BricolageGrotesque_400Regular' },
+  success: { color: c.success, fontSize: 14, textAlign: 'center', fontFamily: 'BricolageGrotesque_600SemiBold' },
 });

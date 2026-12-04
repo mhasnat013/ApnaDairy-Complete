@@ -5,7 +5,9 @@ import { router, useFocusEffect } from 'expo-router';
 import { Screen } from '../../../src/components/common/Screen';
 import { Card } from '../../../src/components/common/Card';
 import { AppButton } from '../../../src/components/common/AppButton';
-import { colors } from '../../../src/theme/colors';
+import { useTheme } from '../../../src/theme/ThemeContext';
+import { useLanguage, type LangEntry } from '../../../src/i18n/LanguageContext';
+import { STR_COMMON } from '../../../src/i18n/common';
 import { friendlyErrorMessage } from '../../../src/components/common/ErrorPopup';
 import {
   listAddresses, createAddress, updateAddress, deleteAddress, setDefaultAddress,
@@ -15,6 +17,35 @@ import { clearSession } from '../../../src/api/client';
 
 const EMPTY: AddressForm = { label: '', recipient_name: '', phone: '', address_line: '', city: '', is_default: false };
 
+const STR: Record<string, LangEntry> = {
+  title: { en: 'Addresses', ur: 'پتے' },
+  subtitle: { en: 'Delivery addresses', ur: 'ڈیلیوری کے پتے' },
+  default: { en: 'Default', ur: 'پہلے سے منتخب' },
+  empty: { en: 'No addresses yet. Add one below.', ur: 'ابھی کوئی پتہ نہیں ہے۔ نیچے سے شامل کریں۔' },
+  addAddress: { en: 'Add address', ur: 'پتہ شامل کریں' },
+  editAddress: { en: 'Edit address', ur: 'پتے میں ترمیم کریں' },
+  newAddress: { en: 'New address', ur: 'نیا پتہ' },
+  defaultAddress: { en: 'Default address', ur: 'پہلے سے منتخب پتہ' },
+  setDefault: { en: 'Set default', ur: 'پہلے سے منتخب کریں' },
+  deleteTitle: { en: 'Delete', ur: 'حذف کریں' },
+  missing: { en: 'Missing', ur: 'نامکمل' },
+  labelRequired: { en: 'Enter a label (e.g. Home).', ur: 'لیبل لکھیں (مثلاً گھر)۔' },
+  nameRequired: { en: "Enter the recipient's name.", ur: 'وصول کنندہ کا نام لکھیں۔' },
+  phoneInvalid: { en: 'Enter a valid phone number.', ur: 'درست فون نمبر لکھیں۔' },
+  addressRequired: { en: 'Enter the address.', ur: 'پتہ لکھیں۔' },
+  cityRequired: { en: 'Enter the city.', ur: 'شہر لکھیں۔' },
+  labelPh: { en: 'Label', ur: 'لیبل' },
+  namePh: { en: 'Recipient name', ur: 'وصول کنندہ کا نام' },
+  phonePh: { en: 'Phone', ur: 'فون' },
+  addressPh: { en: 'Address', ur: 'پتہ' },
+  cityPh: { en: 'City', ur: 'شہر' },
+};
+
+const FIELD_KEYS = ['label', 'recipient_name', 'phone', 'address_line', 'city'] as const;
+const FIELD_PH: Record<string, LangEntry> = {
+  label: STR.labelPh, recipient_name: STR.namePh, phone: STR.phonePh,
+  address_line: STR.addressPh, city: STR.cityPh,
+};
 
 // 401 after the client's silent token-refresh retry means the session is
 // dead: clear it and send the user back to login instead of rendering
@@ -24,22 +55,25 @@ function isUnauthorized(e: unknown): boolean {
 }
 
 export default function AddressesScreen() {
+  const { colors: c } = useTheme();
+  const { t } = useLanguage();
   const [addresses, setAddresses] = useState<Address[]>([]);
   const [loading, setLoading] = useState(true);
   const [modalVisible, setModalVisible] = useState(false);
   const [editing, setEditing] = useState<Address | null>(null);
   const [form, setForm] = useState<AddressForm>(EMPTY);
   const [saving, setSaving] = useState(false);
+  const styles = makeStyles(c);
 
   const load = useCallback(async () => {
     try {
       setAddresses((await listAddresses()) ?? []);
     } catch (e) {
-      if (isUnauthorized(e)) { void clearSession(); router.replace('/(auth)/login'); } else { Alert.alert('Error', friendlyErrorMessage(e)); }
+      if (isUnauthorized(e)) { void clearSession(); router.replace('/(auth)/login'); } else { Alert.alert(t(STR_COMMON.error), friendlyErrorMessage(e)); }
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [t]);
 
   useFocusEffect(useCallback(() => { load(); }, [load]));
 
@@ -52,18 +86,18 @@ export default function AddressesScreen() {
 
   const set = (k: keyof AddressForm, v: string | boolean) => setForm((f) => ({ ...f, [k]: v }));
 
-  const validate = (): string | null => {
-    if (!form.label.trim()) return 'Enter a label (e.g. Home).';
-    if (!form.recipient_name.trim()) return "Enter the recipient's name.";
-    if (!/^[+()\-\s\d]{7,20}$/.test(form.phone)) return 'Enter a valid phone number.';
-    if (!form.address_line.trim()) return 'Enter the address.';
-    if (!form.city.trim()) return 'Enter the city.';
+  const validate = (): LangEntry | null => {
+    if (!form.label.trim()) return STR.labelRequired;
+    if (!form.recipient_name.trim()) return STR.nameRequired;
+    if (!/^[+()\-\s\d]{7,20}$/.test(form.phone)) return STR.phoneInvalid;
+    if (!form.address_line.trim()) return STR.addressRequired;
+    if (!form.city.trim()) return STR.cityRequired;
     return null;
   };
 
   const save = async () => {
     const err = validate();
-    if (err) { Alert.alert('Missing', err); return; }
+    if (err) { Alert.alert(t(STR.missing), t(err)); return; }
     setSaving(true);
     try {
       if (editing) {
@@ -77,20 +111,20 @@ export default function AddressesScreen() {
       setModalVisible(false);
       await load();
     } catch (e) {
-      if (isUnauthorized(e)) { void clearSession(); router.replace('/(auth)/login'); } else { Alert.alert('Error', friendlyErrorMessage(e)); }
+      if (isUnauthorized(e)) { void clearSession(); router.replace('/(auth)/login'); } else { Alert.alert(t(STR_COMMON.error), friendlyErrorMessage(e)); }
     } finally {
       setSaving(false);
     }
   };
 
   const remove = (a: Address) => {
-    Alert.alert('Delete', `Delete the "${a.label}" address?`, [
-      { text: 'Cancel', style: 'cancel' },
+    Alert.alert(t(STR.deleteTitle), `${t(STR.deleteTitle)} "${a.label}"?`, [
+      { text: t(STR_COMMON.cancel), style: 'cancel' },
       {
-        text: 'Delete', style: 'destructive',
+        text: t(STR_COMMON.delete), style: 'destructive',
         onPress: async () => {
           try { await deleteAddress(a.id); await load(); }
-          catch (e) { if (isUnauthorized(e)) { void clearSession(); router.replace('/(auth)/login'); } else { Alert.alert('Error', friendlyErrorMessage(e)); } }
+          catch (e) { if (isUnauthorized(e)) { void clearSession(); router.replace('/(auth)/login'); } else { Alert.alert(t(STR_COMMON.error), friendlyErrorMessage(e)); } }
         },
       },
     ]);
@@ -98,66 +132,66 @@ export default function AddressesScreen() {
 
   const makeDefault = async (a: Address) => {
     try { await setDefaultAddress(a.id); await load(); }
-    catch (e) { if (isUnauthorized(e)) { void clearSession(); router.replace('/(auth)/login'); } else { Alert.alert('Error', friendlyErrorMessage(e)); } }
+    catch (e) { if (isUnauthorized(e)) { void clearSession(); router.replace('/(auth)/login'); } else { Alert.alert(t(STR_COMMON.error), friendlyErrorMessage(e)); } }
   };
 
   return (
-    <Screen title="Addresses" subtitle="Delivery addresses">
+    <Screen title={t(STR.title)} subtitle={t(STR.subtitle)} backgroundColor={c.background}>
       {loading ? (
-        <View style={styles.center}><ActivityIndicator size="large" color={colors.forest} /></View>
+        <View style={styles.center}><ActivityIndicator size="large" color={c.primary} /></View>
       ) : (
         <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scroll}>
           {addresses.map((a) => (
-            <Card key={a.id} style={styles.card}>
+            <Card key={a.id} style={[styles.card, { backgroundColor: c.surface }]}>
               <View style={styles.row}>
                 <View style={styles.info}>
-                  <Text style={styles.label}>{a.label}{a.is_default ? '  •  Default' : ''}</Text>
+                  <Text style={styles.label}>{a.label}{a.is_default ? `  •  ${t(STR.default)}` : ''}</Text>
                   <Text style={styles.detail}>{a.recipient_name} — {a.phone}</Text>
                   <Text style={styles.detail}>{a.address_line}, {a.city}</Text>
                 </View>
               </View>
               <View style={styles.actions}>
-                <Pressable onPress={() => openEdit(a)}><Text style={styles.action}>Edit</Text></Pressable>
+                <Pressable onPress={() => openEdit(a)}><Text style={styles.action}>{t(STR_COMMON.edit)}</Text></Pressable>
                 {!a.is_default && (
-                  <Pressable onPress={() => makeDefault(a)}><Text style={styles.action}>Set default</Text></Pressable>
+                  <Pressable onPress={() => makeDefault(a)}><Text style={styles.action}>{t(STR.setDefault)}</Text></Pressable>
                 )}
-                <Pressable onPress={() => remove(a)}><Text style={[styles.action, styles.danger]}>Delete</Text></Pressable>
+                <Pressable onPress={() => remove(a)}><Text style={[styles.action, styles.danger]}>{t(STR_COMMON.delete)}</Text></Pressable>
               </View>
             </Card>
           ))}
           {addresses.length === 0 && (
-            <Text style={styles.empty}>No addresses yet. Add one below.</Text>
+            <Text style={styles.empty}>{t(STR.empty)}</Text>
           )}
-          <AppButton label="Add address" onPress={openAdd} />
+          <AppButton label={t(STR.addAddress)} onPress={openAdd} />
         </ScrollView>
       )}
 
       <Modal visible={modalVisible} animationType="slide" transparent>
         <View style={styles.overlay}>
-          <View style={styles.sheet}>
-            <Text style={styles.sheetTitle}>{editing ? 'Edit address' : 'New address'}</Text>
-            {(['label', 'recipient_name', 'phone', 'address_line', 'city'] as const).map((k) => (
+          <View style={[styles.sheet, { backgroundColor: c.surface }]}>
+            <Text style={styles.sheetTitle}>{editing ? t(STR.editAddress) : t(STR.newAddress)}</Text>
+            {FIELD_KEYS.map((k) => (
               <TextInput
                 key={k}
                 style={styles.input}
-                placeholder={k.replace('_', ' ')}
-                placeholderTextColor={colors.sage}
+                placeholder={t(FIELD_PH[k])}
+                placeholderTextColor={c.textMuted}
                 value={String(form[k])}
                 onChangeText={(v) => set(k, v)}
                 keyboardType={k === 'phone' ? 'phone-pad' : 'default'}
               />
             ))}
             <View style={styles.switchRow}>
-              <Text style={styles.switchLabel}>Default address</Text>
+              <Text style={styles.switchLabel}>{t(STR.defaultAddress)}</Text>
               <Switch
                 value={!!form.is_default}
                 onValueChange={(v) => set('is_default', v)}
-                trackColor={{ true: colors.forest, false: colors.line }}
+                trackColor={{ true: c.primary, false: c.border }}
               />
             </View>
-            <AppButton label={editing ? 'Save' : 'Add'} onPress={save} loading={saving} />
+            <AppButton label={editing ? t(STR_COMMON.save) : t(STR_COMMON.add)} onPress={save} loading={saving} />
             <Pressable style={styles.cancel} onPress={() => setModalVisible(false)}>
-              <Text style={styles.cancelText}>Cancel</Text>
+              <Text style={styles.cancelText}>{t(STR_COMMON.cancel)}</Text>
             </Pressable>
           </View>
         </View>
@@ -166,27 +200,29 @@ export default function AddressesScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  scroll: { paddingBottom: 32 },
-  card: { marginBottom: 12 },
-  row: { flexDirection: 'row' },
-  info: { flex: 1 },
-  label: { fontSize: 16, color: colors.ink, fontFamily: 'BricolageGrotesque_700Bold' },
-  detail: { fontSize: 14, color: colors.sage, marginTop: 4 },
-  actions: { flexDirection: 'row', marginTop: 12, gap: 20 },
-  action: { fontSize: 14, fontWeight: '600', color: colors.forest },
-  danger: { color: colors.danger },
-  empty: { textAlign: 'center', color: colors.sage, marginVertical: 24, fontSize: 15 },
-  overlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.4)', justifyContent: 'flex-end' },
-  sheet: { backgroundColor: colors.ivory, borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 20, paddingBottom: 32 },
-  sheetTitle: { fontSize: 20, color: colors.ink, fontFamily: 'BricolageGrotesque_700Bold', marginBottom: 16 },
-  input: {
-    backgroundColor: colors.cream, borderRadius: 12, padding: 14, marginBottom: 10,
-    fontSize: 16, color: colors.ink, borderWidth: 1, borderColor: colors.line,
-  },
-  switchRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginVertical: 8 },
-  switchLabel: { fontSize: 16, color: colors.ink, fontWeight: '600' },
-  cancel: { alignItems: 'center', marginTop: 12 },
-  cancelText: { fontSize: 15, color: colors.sage, fontWeight: '600' },
-});
+function makeStyles(c: ReturnType<typeof useTheme>['colors']) {
+  return StyleSheet.create({
+    center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+    scroll: { paddingBottom: 32 },
+    card: { marginBottom: 12 },
+    row: { flexDirection: 'row' },
+    info: { flex: 1 },
+    label: { fontSize: 16, color: c.text, fontFamily: 'BricolageGrotesque_700Bold' },
+    detail: { fontSize: 14, color: c.textMuted, marginTop: 4 },
+    actions: { flexDirection: 'row', marginTop: 12, gap: 20 },
+    action: { fontSize: 14, fontWeight: '600', color: c.primary },
+    danger: { color: c.danger },
+    empty: { textAlign: 'center', color: c.textMuted, marginVertical: 24, fontSize: 15 },
+    overlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.4)', justifyContent: 'flex-end' },
+    sheet: { borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 20, paddingBottom: 32 },
+    sheetTitle: { fontSize: 20, color: c.text, fontFamily: 'BricolageGrotesque_700Bold', marginBottom: 16 },
+    input: {
+      backgroundColor: c.surfaceAlt, borderRadius: 12, padding: 14, marginBottom: 10,
+      fontSize: 16, color: c.text, borderWidth: 1, borderColor: c.border,
+    },
+    switchRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginVertical: 8 },
+    switchLabel: { fontSize: 16, color: c.text, fontWeight: '600' },
+    cancel: { alignItems: 'center', marginTop: 12 },
+    cancelText: { fontSize: 15, color: c.textMuted, fontWeight: '600' },
+  });
+}

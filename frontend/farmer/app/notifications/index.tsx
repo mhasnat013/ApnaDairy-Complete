@@ -1,3 +1,5 @@
+// REDESIGN v2 (2026-12-04): premium restyle — theme tokens via useTheme(),
+// EN/UR strings via useLanguage(). Logic, routes, service calls unchanged.
 // Notifications tab — offers, payments, and verification updates.
 // Tapping a notification marks it read and opens the matching screen.
 // Real data via engagementService (GET /api/v1/farmer/notifications/).
@@ -17,7 +19,8 @@ import { Screen } from '../../src/components/common/Screen';
 import { Card } from '../../src/components/common/Card';
 import { ErrorRetry } from '../../src/components/common/ErrorRetry';
 import { EmptyState } from '../../src/components/common/EmptyState';
-import { colors } from '../../src/theme/colors';
+import { useTheme } from '../../src/theme/ThemeContext';
+import { useLanguage } from '../../src/i18n/LanguageContext';
 import type { AppNotification } from '../../src/types/farmerModels';
 import {
   getNotifications,
@@ -25,14 +28,28 @@ import {
   markAllRead,
 } from '../../src/services/engagementService';
 
-// Type label shown under each notification title.
-const TYPE_LABEL: Record<string, string> = {
-  offer_received: 'Offer',
-  payment_received: 'Payment',
-  verification: 'Verification',
-  manager_assigned: 'Manager',
-  complaint_reply: 'Complaint',
-  info: 'Notice',
+// User-visible strings (English + Urdu) for this screen.
+const STR = {
+  notifications: { en: 'Notifications', ur: 'اطلاعات' },
+  markAll: { en: 'Mark all as read', ur: 'سب کو پڑھا ہوا نشان زد کریں' },
+  noNotifications: { en: 'No notifications', ur: 'کوئی اطلاع نہیں' },
+  caughtUp: { en: 'You are all caught up.', ur: 'آپ مکمل اپ ڈیٹ ہیں۔' },
+  offer: { en: 'Offer', ur: 'آفر' },
+  payment: { en: 'Payment', ur: 'ادائیگی' },
+  verification: { en: 'Verification', ur: 'تصدیق' },
+  manager: { en: 'Manager', ur: 'مینجر' },
+  complaint: { en: 'Complaint', ur: 'شکایت' },
+  notice: { en: 'Notice', ur: 'اطلاع' },
+};
+
+// Type label shown under each notification title (STR keys).
+const TYPE_LABEL_KEY: Record<string, 'offer' | 'payment' | 'verification' | 'manager' | 'complaint' | 'notice'> = {
+  offer_received: 'offer',
+  payment_received: 'payment',
+  verification: 'verification',
+  manager_assigned: 'manager',
+  complaint_reply: 'complaint',
+  info: 'notice',
 };
 
 // Deep-link route per notification type; undefined means tap does nothing.
@@ -45,18 +62,21 @@ function routeFor(n: AppNotification): '/sales' | '/payments' | '/complaints' | 
 
 // Single notification row: unread gets an amber dot + bold title.
 function NotificationRow({ item, onPress }: { item: AppNotification; onPress: () => void }) {
+  const { colors: c } = useTheme();
+  const { t } = useLanguage();
+  const S = makeStyles(c);
   return (
-    <Pressable onPress={onPress} style={styles.rowPress}>
-      <Card style={styles.rowCard}>
-        <View style={styles.row}>
-          {!item.read && <View style={styles.dot} />}
-          <View style={styles.rowText}>
-            <Text style={[styles.title, !item.read && styles.titleUnread]}>{item.title}</Text>
-            <Text style={styles.type}>{TYPE_LABEL[item.type] ?? 'Notice'}</Text>
-            <Text style={styles.message} numberOfLines={2}>
+    <Pressable onPress={onPress} style={S.rowPress}>
+      <Card style={S.rowCard}>
+        <View style={S.row}>
+          {!item.read && <View style={S.dot} />}
+          <View style={S.rowText}>
+            <Text style={[S.title, !item.read && S.titleUnread]}>{item.title}</Text>
+            <Text style={S.type}>{t(STR[TYPE_LABEL_KEY[item.type] ?? 'notice'])}</Text>
+            <Text style={S.message} numberOfLines={2}>
               {item.message}
             </Text>
-            <Text style={styles.date}>{item.date}</Text>
+            <Text style={S.date}>{item.date}</Text>
           </View>
         </View>
       </Card>
@@ -66,6 +86,9 @@ function NotificationRow({ item, onPress }: { item: AppNotification; onPress: ()
 
 // Notifications tab screen.
 export default function NotificationsScreen() {
+  const { colors: c } = useTheme();
+  const { t } = useLanguage();
+  const S = makeStyles(c);
   const router = useRouter();
   const [items, setItems] = useState<AppNotification[]>([]);
   const [loading, setLoading] = useState(true);
@@ -122,9 +145,9 @@ export default function NotificationsScreen() {
 
   if (loading) {
     return (
-      <Screen title="Notifications">
-        <View style={styles.center}>
-          <ActivityIndicator size="large" color={colors.forest} />
+      <Screen title={t(STR.notifications)}>
+        <View style={S.center}>
+          <ActivityIndicator size="large" color={c.primary} />
         </View>
       </Screen>
     );
@@ -132,17 +155,17 @@ export default function NotificationsScreen() {
 
   if (error) {
     return (
-      <Screen title="Notifications">
+      <Screen title={t(STR.notifications)}>
         <ErrorRetry message={error} onRetry={load} />
       </Screen>
     );
   }
 
   return (
-    <Screen title="Notifications">
+    <Screen title={t(STR.notifications)}>
       {unreadCount > 0 && (
-        <Pressable onPress={handleMarkAll} style={styles.markAll}>
-          <Text style={styles.markAllText}>Mark all as read</Text>
+        <Pressable onPress={handleMarkAll} style={S.markAll}>
+          <Text style={S.markAllText}>{t(STR.markAll)}</Text>
         </Pressable>
       )}
       <FlatList
@@ -150,15 +173,15 @@ export default function NotificationsScreen() {
         keyExtractor={(n) => n.id}
         renderItem={({ item }) => <NotificationRow item={item} onPress={() => handlePress(item)} />}
         ListEmptyComponent={
-          <EmptyState title="No notifications" message="You are all caught up." />
+          <EmptyState title={t(STR.noNotifications)} message={t(STR.caughtUp)} />
         }
-        contentContainerStyle={items.length === 0 ? styles.emptyWrap : styles.list}
+        contentContainerStyle={items.length === 0 ? S.emptyWrap : S.list}
       />
     </Screen>
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.create({
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: 48 },
   markAll: {
     alignSelf: 'flex-end',
@@ -166,7 +189,7 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
     paddingHorizontal: 4,
   },
-  markAllText: { color: colors.forest, fontSize: 14, fontFamily: 'BricolageGrotesque_700Bold' },
+  markAllText: { color: c.primary, fontSize: 14, fontFamily: 'BricolageGrotesque_700Bold' },
   list: { paddingBottom: 24 },
   emptyWrap: { flexGrow: 1, justifyContent: 'center' },
   rowPress: { marginBottom: 12 },
@@ -176,25 +199,25 @@ const styles = StyleSheet.create({
     width: 10,
     height: 10,
     borderRadius: 5,
-    backgroundColor: colors.amber,
+    backgroundColor: c.accent,
     marginTop: 7,
     marginRight: 12,
   },
   rowText: { flex: 1 },
   title: {
     fontSize: 16,
-    color: colors.ink,
+    color: c.text,
     fontFamily: 'BricolageGrotesque_400Regular',
   },
   titleUnread: { fontFamily: 'BricolageGrotesque_700Bold' },
   type: {
     fontSize: 12,
-    color: colors.sage,
+    color: c.textMuted,
     marginTop: 4,
     fontFamily: 'BricolageGrotesque_600SemiBold',
     textTransform: 'uppercase',
     letterSpacing: 0.5,
   },
-  message: { fontSize: 14, color: colors.ink, marginTop: 4, fontFamily: 'BricolageGrotesque_400Regular', lineHeight: 20 },
-  date: { fontSize: 12, color: colors.sage, marginTop: 8, fontFamily: 'BricolageGrotesque_400Regular' },
+  message: { fontSize: 14, color: c.text, marginTop: 4, fontFamily: 'BricolageGrotesque_400Regular', lineHeight: 20 },
+  date: { fontSize: 12, color: c.textMuted, marginTop: 8, fontFamily: 'BricolageGrotesque_400Regular' },
 });

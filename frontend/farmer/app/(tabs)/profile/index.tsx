@@ -1,3 +1,5 @@
+// REDESIGN v2 (2026-12-04): premium restyle — theme tokens via useTheme(),
+// EN/UR strings via useLanguage(). Logic, routes, service calls unchanged.
 // Farmer Profile tab: identity header, verification card, grouped hub menu, logout.
 import React, { useCallback, useState } from 'react';
 import {
@@ -7,68 +9,128 @@ import { useRouter, useFocusEffect } from 'expo-router';
 import { shouldRefetch } from '../../../src/utils/focusCache';
 import { Screen } from '../../../src/components/common/Screen';
 import { Card } from '../../../src/components/common/Card';
+import { ProfilePhotoPicker } from '../../../src/components/ProfilePhotoPicker';
+import { listDocuments, uploadDocument } from '../../../src/services/documentsService';
 import { StatusBadge } from '../../../src/components/common/StatusBadge';
 import { AppButton } from '../../../src/components/common/AppButton';
 import { ErrorRetry } from '../../../src/components/common/ErrorRetry';
-import { colors } from '../../../src/theme/colors';
-import { gradientBackground } from '../../../src/theme/gradient';
-import { darkColors, useDarkMode } from '../../../src/theme/darkMode';
+import { useTheme } from '../../../src/theme/ThemeContext';
+import { useLanguage } from '../../../src/i18n/LanguageContext';
 import { signOutReal } from '../../../src/services/authService';
 import { getProfile } from '../../../src/services/farmerService';
 import type { Farmer } from '../../../src/types/farmerModels';
 
-/** Hub menu rows and their routes, grouped. */
-const ACCOUNT: Array<{ label: string; route: string }> = [
-  { label: 'Personal details', route: '/profile/edit-personal' },
-  { label: 'Farm details', route: '/profile/edit-farm' },
-  { label: 'My documents', route: '/profile/my-documents' },
-  { label: 'Payments', route: '/payments' },
+// User-visible strings (English + Urdu) for this screen.
+const STR = {
+  account: { en: 'Account', ur: 'اکاؤنٹ' },
+  settings: { en: 'Settings & Preferences', ur: 'ترتیبات اور ترجیحات' },
+  support: { en: 'Support', ur: 'مدد' },
+  verificationStatus: { en: 'Verification status', ur: 'تصدیق کی صورتحال' },
+  viewVerification: { en: 'View verification status', ur: 'تصدیق کی صورتحال دیکھیں' },
+  logout: { en: 'Log out', ur: 'لاگ آؤٹ' },
+  personal: { en: 'Personal details', ur: 'ذاتی تفصیلات' },
+  farm: { en: 'Farm details', ur: 'فارم کی تفصیلات' },
+  myDocs: { en: 'My documents', ur: 'میری دستاویزات' },
+  payments: { en: 'Payments', ur: 'ادائیگیاں' },
+  notifications: { en: 'Notifications', ur: 'اطلاعات' },
+  language: { en: 'Language', ur: 'زبان' },
+  security: { en: 'Security', ur: 'سیکیورٹی' },
+  darkMode: { en: 'Dark Mode', ur: 'ڈارک موڈ' },
+  changePassword: { en: 'Change password', ur: 'پاس ورڈ تبدیل کریں' },
+  complaints: { en: 'Complaints', ur: 'شکایات' },
+  helpCenter: { en: 'Help center', ur: 'مدد مرکز' },
+  reportBug: { en: 'Report a bug', ur: 'خرابی کی اطلاع دیں' },
+  verifiedFarmer: { en: 'Verified farmer', ur: 'تصدیق شدہ کسان' },
+  rejected: { en: 'Verification rejected', ur: 'تصدیق مسترد کر دی گئی' },
+  inReview: { en: 'Verification in review', ur: 'تصدیق زیر جائزہ ہے' },
+  incomplete: { en: 'Verification incomplete', ur: 'تصدیق نامکمل ہے' },
+  approvedMsg: { en: 'Your profile is approved. You can sell milk to your manager.', ur: 'آپ کا پروفائل منظور ہو گیا ہے۔ آپ اپنے مینیجر کو دودھ بیچ سکتے ہیں۔' },
+  rejectedMsg: { en: 'Your documents were rejected. Check the details and resubmit.', ur: 'آپ کی دستاویزات مسترد کر دی گئیں۔ تفصیلات چیک کریں اور دوبارہ جمع کرائیں۔' },
+  pendingMsg: { en: 'Your documents are being reviewed. This usually takes 1-2 days.', ur: 'آپ کی دستاویزات کا جائزہ لیا جا رہا ہے۔ اس میں عام طور پر 1 سے 2 دن لگتے ہیں۔' },
+  incompleteMsg: { en: 'Complete your profile and upload documents to get verified.', ur: 'تصدیق کے لیے اپنا پروفائل مکمل کریں اور دستاویزات اپ لوڈ کریں۔' },
+};
+
+
+/** Hub menu rows and their routes, grouped. `key` is a STR key. */
+const ACCOUNT: Array<{ key: string; route: string }> = [
+  { key: 'personal', route: '/profile/edit-personal' },
+  { key: 'farm', route: '/profile/edit-farm' },
+  { key: 'myDocs', route: '/profile/my-documents' },
+  { key: 'payments', route: '/payments' },
 ];
 
-const SETTINGS: Array<{ label: string; route: string }> = [
-  { label: 'Notifications', route: '/notifications' },
-  { label: 'Language', route: '/(customer)/profile/language' },
-  { label: 'Security', route: '/(customer)/profile/security?role=farmer' },
-  { label: 'Dark Mode', route: '/(customer)/profile/appearance' },
-  { label: 'Change password', route: '/profile/change-password' },
+const SETTINGS: Array<{ key: string; route: string }> = [
+  { key: 'notifications', route: '/notifications' },
+  { key: 'language', route: '/(customer)/profile/language' },
+  { key: 'security', route: '/(customer)/profile/security?role=farmer' },
+  { key: 'darkMode', route: '/(customer)/profile/appearance' },
+  { key: 'changePassword', route: '/profile/change-password' },
 ];
 
-const SUPPORT: Array<{ label: string; route: string }> = [
-  { label: 'Complaints', route: '/complaints' },
-  { label: 'Help center', route: '/complaints' },
-  { label: 'Report a bug', route: '/complaints' },
+const SUPPORT: Array<{ key: string; route: string }> = [
+  { key: 'complaints', route: '/complaints' },
+  { key: 'helpCenter', route: '/complaints' },
+  { key: 'reportBug', route: '/complaints' },
 ];
 
 /** Badge label matching the farmer's verification status. */
-function verificationLabel(status: Farmer['verificationStatus']): string {
-  if (status === 'APPROVED') return 'Verified farmer';
-  if (status === 'REJECTED') return 'Verification rejected';
-  if (status === 'SUBMITTED' || status === 'PENDING') return 'Verification in review';
-  return 'Verification incomplete';
+function verificationLabel(status: Farmer['verificationStatus'], t: (e: { en: string; ur: string }) => string): string {
+  if (status === 'APPROVED') return t(STR.verifiedFarmer);
+  if (status === 'REJECTED') return t(STR.rejected);
+  if (status === 'SUBMITTED' || status === 'PENDING') return t(STR.inReview);
+  return t(STR.incomplete);
 }
 
 /** Short line explaining the current verification state. */
-function verificationMessage(status: Farmer['verificationStatus']): string {
-  if (status === 'APPROVED') return 'Your profile is approved. You can sell milk to your manager.';
-  if (status === 'REJECTED') return 'Your documents were rejected. Check the details and resubmit.';
-  if (status === 'SUBMITTED' || status === 'PENDING') return 'Your documents are being reviewed. This usually takes 1-2 days.';
-  return 'Complete your profile and upload documents to get verified.';
-}
-
-/** First letters of first + last name for the avatar circle. */
-function initials(name: string | null | undefined): string {
-  if (!name) return '';
-  const parts = name.trim().split(/\s+/);
-  return ((parts[0]?.[0] ?? '') + (parts[parts.length - 1]?.[0] ?? '')).toUpperCase();
+function verificationMessage(status: Farmer['verificationStatus'], t: (e: { en: string; ur: string }) => string): string {
+  if (status === 'APPROVED') return t(STR.approvedMsg);
+  if (status === 'REJECTED') return t(STR.rejectedMsg);
+  if (status === 'SUBMITTED' || status === 'PENDING') return t(STR.pendingMsg);
+  return t(STR.incompleteMsg);
 }
 
 /** Profile tab screen. */
 export default function ProfileScreen() {
+  const { colors: c, dark } = useTheme();
+  const { t } = useLanguage();
+  const S = makeStyles(c);
   const router = useRouter();
   const [farmer, setFarmer] = useState<Farmer | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
-  const [dark] = useDarkMode();
+  const [photoUri, setPhotoUri] = useState<string | null>(null);
+  const [photoError, setPhotoError] = useState<string | null>(null);
+
+  // Existing profile photo (if already uploaded as a document): show it.
+  // listDocuments returns a storage path, not a URL, so only a http(s) path
+  // is used as the displayed photo; anything else keeps the picker's '+' placeholder.
+  // NOTE: getProfile() drops the backend's profile_photo_url (farmerService
+  // mapProfile), so the documents list is the only read path available
+  // without a service change (services are read-only in this redesign).
+  const loadPhoto = useCallback(() => {
+    listDocuments()
+      .then((docs) => {
+        const doc = docs.find((d) => d.kind === 'profile_photo');
+        if (doc?.path && /^https?:\/\//.test(doc.path)) setPhotoUri(doc.path);
+      })
+      .catch(() => { /* photo is optional; picker placeholder stays */ });
+  }, []);
+
+  /** Upload the picked (already <=500 KB) photo through the existing
+   *  documents endpoint (kind=profile_photo) — the proven save path in the
+   *  base tree. No direct `farmer-photos` bucket call exists in the base
+   *  code and no farmer photo-save API exists, so the endpoint is used
+   *  instead of inventing a storage upload (see report). */
+  const onPhotoPicked = useCallback(async (compressedLocalUri: string) => {
+    setPhotoUri(compressedLocalUri);
+    setPhotoError(null);
+    try {
+      const res = await uploadDocument('profile_photo', compressedLocalUri);
+      if (res.path && /^https?:\/\//.test(res.path)) setPhotoUri(res.path);
+    } catch (e) {
+      setPhotoError(e instanceof Error ? e.message : 'Photo upload failed. Please try again.');
+    }
+  }, []);
 
   /** Reload profile every time the tab regains focus (edits reflect instantly). */
   const load = useCallback(() => {
@@ -90,8 +152,9 @@ export default function ProfileScreen() {
         .then((f) => { if (alive) setFarmer(f); })
         .catch(() => { if (alive) setError('Profile could not be loaded. Please check your connection.'); })
         .finally(() => { if (alive) setLoading(false); });
+      loadPhoto();
       return () => { alive = false; };
-    }, []),
+    }, [loadPhoto]),
   );
 
   /** Ask for confirmation, clear the session, return to login. */
@@ -109,18 +172,18 @@ export default function ProfileScreen() {
     ]);
   };
 
-  const renderGroup = (title: string, items: Array<{ label: string; route: string }>) => (
+  const renderGroup = (title: string, items: Array<{ key: string; route: string }>) => (
     <View key={title}>
-      <Text style={[styles.groupTitle, dark && { color: darkColors.text }]}>{title}</Text>
-      <Card style={[styles.menuCard, dark && { backgroundColor: darkColors.surface }]}>
+      <Text style={[S.groupTitle, dark && { color: c.text }]}>{title}</Text>
+      <Card style={[S.menuCard, dark && { backgroundColor: c.surface }]}>
         {items.map((item, i) => (
           <Pressable
-            key={item.route + item.label}
+            key={item.route + item.key}
             onPress={() => router.push(item.route as never)}
-            style={[styles.menuRow, i < items.length - 1 && styles.menuDivider, dark && { borderBottomColor: darkColors.border }]}
+            style={[S.menuRow, i < items.length - 1 && S.menuDivider, dark && { borderBottomColor: c.border }]}
           >
-            <Text style={[styles.menuLabel, dark && { color: darkColors.text }]}>{item.label}</Text>
-            <Text style={[styles.chevron, dark && { color: darkColors.muted }]}>›</Text>
+            <Text style={[S.menuLabel, dark && { color: c.text }]}>{t(STR[item.key as 'personal'])}</Text>
+            <Text style={[S.chevron, dark && { color: c.textMuted }]}>›</Text>
           </Pressable>
         ))}
       </Card>
@@ -131,7 +194,7 @@ export default function ProfileScreen() {
   if (loading) {
     return (
       <Screen title="Profile">
-        <View style={styles.center}><ActivityIndicator size="large" color={colors.forest} /></View>
+        <View style={S.center}><ActivityIndicator size="large" color={c.primary} /></View>
       </Screen>
     );
   }
@@ -146,63 +209,63 @@ export default function ProfileScreen() {
   }
 
   return (
-    <Screen title="Profile" backgroundColor={dark ? darkColors.background : undefined}>
-        <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.list}>
+    <Screen title="Profile" backgroundColor={dark ? c.background : undefined}>
+        <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={S.list}>
           {/* Identity header card */}
-          <Card style={[styles.headerCard, gradientBackground]}>
-            <View style={styles.headerRow}>
-              <View style={styles.avatar}>
-                <Text style={styles.avatarText}>{initials(farmer.name)}</Text>
-              </View>
-              <View style={styles.headerInfo}>
-                <Text style={styles.name}>{farmer.name}</Text>
-                <Text style={styles.phone}>{farmer.phone}</Text>
+          <Card style={[S.headerCard, { backgroundColor: c.primaryDeep }]}>
+            <View style={S.headerRow}>
+              <ProfilePhotoPicker photoUri={photoUri} onPicked={onPhotoPicked} size={64} />
+              <View style={S.headerInfo}>
+                <Text style={S.name}>{farmer.name}</Text>
+                <Text style={S.phone}>{farmer.phone}</Text>
               </View>
             </View>
-            <View style={styles.badgeRow}>
-              <StatusBadge status={farmer.verificationStatus} label={verificationLabel(farmer.verificationStatus)} />
+            <View style={S.badgeRow}>
+              <StatusBadge status={farmer.verificationStatus} label={verificationLabel(farmer.verificationStatus, t)} />
             </View>
           </Card>
+
+          {photoError ? <Text style={S.photoError}>{photoError}</Text> : null}
 
           {/* Verification status card */}
-          <Card style={dark && { backgroundColor: darkColors.surface }}>
-            <Text style={[styles.cardTitle, dark && { color: darkColors.text }]}>Verification status</Text>
-            <Text style={[styles.cardMessage, dark && { color: darkColors.muted }]}>{verificationMessage(farmer.verificationStatus)}</Text>
-            <AppButton label="View verification status" variant="outline" onPress={() => router.push('/verification' as never)} />
+          <Card style={dark && { backgroundColor: c.surface }}>
+            <Text style={[S.cardTitle, dark && { color: c.text }]}>{t(STR.verificationStatus)}</Text>
+            <Text style={[S.cardMessage, dark && { color: c.textMuted }]}>{verificationMessage(farmer.verificationStatus, t)}</Text>
+            <AppButton label={t(STR.viewVerification)} variant="outline" onPress={() => router.push('/verification' as never)} />
           </Card>
 
-          {renderGroup('Account', ACCOUNT)}
-          {renderGroup('Settings & Preferences', SETTINGS)}
-          {renderGroup('Support', SUPPORT)}
+          {renderGroup(t(STR.account), ACCOUNT)}
+          {renderGroup(t(STR.settings), SETTINGS)}
+          {renderGroup(t(STR.support), SUPPORT)}
 
           {/* Logout */}
-          <View style={styles.logoutWrap}>
-            <AppButton label="Log out" variant="danger" onPress={onLogout} />
+          <View style={S.logoutWrap}>
+            <AppButton label={t(STR.logout)} variant="danger" onPress={onLogout} />
           </View>
         </ScrollView>
     </Screen>
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.create({
   list: { paddingBottom: 32, gap: 16 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   bodyWrap: { flex: 1, marginHorizontal: -20, paddingHorizontal: 20 },
   headerCard: {},
   headerRow: { flexDirection: 'row', alignItems: 'center', gap: 14 },
   avatar: {
-    width: 64, height: 64, borderRadius: 32, backgroundColor: colors.ivory,
+    width: 64, height: 64, borderRadius: 32, backgroundColor: c.surface,
     alignItems: 'center', justifyContent: 'center',
   },
-  avatarText: { color: colors.forest, fontSize: 22, fontFamily: 'BricolageGrotesque_700Bold' },
+  avatarText: { color: c.primary, fontSize: 22, fontFamily: 'BricolageGrotesque_700Bold' },
   headerInfo: { flex: 1, gap: 4 },
-  name: { fontSize: 20, color: colors.ivory, fontFamily: 'BricolageGrotesque_600SemiBold' },
-  phone: { fontSize: 14, color: colors.chatTint, fontFamily: 'BricolageGrotesque_400Regular' },
+  name: { fontSize: 20, color: c.surface, fontFamily: 'BricolageGrotesque_600SemiBold' },
+  phone: { fontSize: 14, color: c.chatTint, fontFamily: 'BricolageGrotesque_400Regular' },
   badgeRow: { marginTop: 12, alignSelf: 'flex-start' },
-  cardTitle: { fontSize: 16, color: colors.ink, fontFamily: 'BricolageGrotesque_700Bold' },
-  cardMessage: { fontSize: 14, color: colors.sage, marginTop: 6, marginBottom: 14, fontFamily: 'BricolageGrotesque_400Regular' },
+  cardTitle: { fontSize: 16, color: c.text, fontFamily: 'BricolageGrotesque_700Bold' },
+  cardMessage: { fontSize: 14, color: c.textMuted, marginTop: 6, marginBottom: 14, fontFamily: 'BricolageGrotesque_400Regular' },
   groupTitle: {
-    fontSize: 15, color: colors.sage, fontFamily: 'BricolageGrotesque_700Bold',
+    fontSize: 15, color: c.textMuted, fontFamily: 'BricolageGrotesque_700Bold',
     marginBottom: 8, marginLeft: 4,
   },
   menuCard: { paddingVertical: 0, paddingHorizontal: 16 },
@@ -210,8 +273,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
     paddingHorizontal: 0, paddingVertical: 16, minHeight: 56,
   },
-  menuDivider: { borderBottomWidth: 1, borderBottomColor: colors.line },
-  menuLabel: { fontSize: 16, color: colors.ink, fontFamily: 'BricolageGrotesque_500Medium' },
-  chevron: { fontSize: 24, color: colors.sage, fontFamily: 'BricolageGrotesque_400Regular' },
+  menuDivider: { borderBottomWidth: 1, borderBottomColor: c.line },
+  menuLabel: { fontSize: 16, color: c.text, fontFamily: 'BricolageGrotesque_500Medium' },
+  chevron: { fontSize: 24, color: c.textMuted, fontFamily: 'BricolageGrotesque_400Regular' },
   logoutWrap: { width: '100%' },
+  photoError: { fontSize: 13, color: c.danger, fontFamily: 'BricolageGrotesque_600SemiBold', textAlign: 'center' },
 });

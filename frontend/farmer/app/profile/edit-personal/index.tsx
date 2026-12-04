@@ -1,3 +1,5 @@
+// REDESIGN v2 (2026-12-04): premium restyle — theme tokens via useTheme(),
+// EN/UR strings via useLanguage(). Logic, routes, service calls unchanged.
 // Edit personal details: name and phone.
 import React, { useEffect, useRef, useState } from 'react';
 import { View, Text, TextInput, StyleSheet, ActivityIndicator, ScrollView } from 'react-native';
@@ -5,13 +7,28 @@ import { useRouter } from 'expo-router';
 import { Screen } from '../../../src/components/common/Screen';
 import { Card } from '../../../src/components/common/Card';
 import { AppButton } from '../../../src/components/common/AppButton';
-import { colors } from '../../../src/theme/colors';
+import { useTheme } from '../../../src/theme/ThemeContext';
+import { useLanguage } from '../../../src/i18n/LanguageContext';
 import { ErrorPopup } from '../../../src/components/common/ErrorPopup';
-import { font } from '../../../src/theme/theme';
 import { getProfile, updatePersonal } from '../../../src/services/farmerService';
+
+// User-visible strings (English + Urdu) for this screen.
+const STR = {
+  personalDetails: { en: 'Personal Details', ur: 'ذاتی تفصیلات' },
+  subtitle: { en: 'Update your personal information', ur: 'اپنی ذاتی معلومات اپ ڈیٹ کریں' },
+  fullName: { en: 'Full Name', ur: 'پورا نام' },
+  phone: { en: 'Phone Number', ur: 'فون نمبر' },
+  helper: { en: 'Use the 0300-1234567 format.', ur: '0300-1234567 کی شکل استعمال کریں۔' },
+  save: { en: 'Save', ur: 'محفوظ کریں' },
+  saved: { en: 'Saved successfully.', ur: 'کامیابی سے محفوظ ہو گیا۔' },
+};
+
 
 /** Edit personal details screen. */
 export default function EditPersonalScreen() {
+  const { colors: c } = useTheme();
+  const { t } = useLanguage();
+  const S = makeStyles(c);
   const router = useRouter();
   const [name, setName] = useState<string>('');
   const [phone, setPhone] = useState<string>('');
@@ -54,64 +71,64 @@ export default function EditPersonalScreen() {
   };
 
   if (loading) {
-    return <Screen title="Personal Details"><View style={styles.center}><ActivityIndicator size="large" color={colors.forest} /></View></Screen>;
+    return <Screen title={t(STR.personalDetails)}><View style={S.center}><ActivityIndicator size="large" color={c.primary} /></View></Screen>;
   }
 
   return (
-    <Screen title="Personal Details" subtitle="Update your personal information">
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.list}>
-        <Card style={styles.card}>
+    <Screen title={t(STR.personalDetails)} subtitle={t(STR.subtitle)}>
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={S.list}>
+        <Card style={S.card}>
           <View>
-            <Text style={styles.label}>Full Name</Text>
+            <Text style={S.label}>{t(STR.fullName)}</Text>
             <TextInput
-              style={styles.input}
+              style={S.input}
               value={name}
               onChangeText={setName}
               placeholder="Muhammad Ramzan"
-              placeholderTextColor={colors.sage}
+              placeholderTextColor={c.textMuted}
               autoCapitalize="words"
             />
           </View>
           <View>
-            <Text style={styles.label}>Phone Number</Text>
+            <Text style={S.label}>{t(STR.phone)}</Text>
             <TextInput
-              style={styles.input}
+              style={S.input}
               value={phone}
               onChangeText={setPhone}
               placeholder="0300-1234567"
-              placeholderTextColor={colors.sage}
+              placeholderTextColor={c.textMuted}
               keyboardType="phone-pad"
             />
-            <Text style={styles.helper}>Use the 0300-1234567 format.</Text>
+            <Text style={S.helper}>{t(STR.helper)}</Text>
           </View>
         </Card>
 
         <ErrorPopup visible={!!error} message={error} onClose={() => setError(null)} />
-        {saved ? <Text style={styles.success}>Saved successfully.</Text> : null}
+        {saved ? <Text style={S.success}>{t(STR.saved)}</Text> : null}
 
-        <AppButton label="Save" onPress={onSave} loading={saving} />
+        <AppButton label={t(STR.save)} onPress={onSave} loading={saving} />
       </ScrollView>
     </Screen>
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.create({
   list: { paddingBottom: 32, gap: 12 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   card: { gap: 12 },
-  label: { fontSize: 15, color: colors.ink, marginBottom: 8, fontFamily: font.semibold },
+  label: { fontSize: 15, color: c.text, marginBottom: 8, fontFamily: 'BricolageGrotesque_600SemiBold' },
   input: {
-    backgroundColor: colors.ivory,
-    borderRadius: 14,
+    backgroundColor: c.surface,
+    borderRadius: 16,
     paddingHorizontal: 16,
     height: 60,
     fontSize: 17,
-    color: colors.ink,
+    color: c.text,
     borderWidth: 1,
-    borderColor: colors.line,
-    fontFamily: font.regular,
+    borderColor: c.line,
+    fontFamily: 'BricolageGrotesque_400Regular',
   },
-  helper: { fontSize: 13, color: colors.sage, marginTop: 6, fontFamily: font.regular },
-  error: { color: colors.danger, fontSize: 14, textAlign: 'center', fontFamily: font.regular },
-  success: { color: colors.success, fontSize: 14, textAlign: 'center', fontFamily: font.semibold },
+  helper: { fontSize: 13, color: c.textMuted, marginTop: 6, fontFamily: 'BricolageGrotesque_400Regular' },
+  error: { color: c.danger, fontSize: 14, textAlign: 'center', fontFamily: 'BricolageGrotesque_400Regular' },
+  success: { color: c.success, fontSize: 14, textAlign: 'center', fontFamily: 'BricolageGrotesque_600SemiBold' },
 });
