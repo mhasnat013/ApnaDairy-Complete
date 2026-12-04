@@ -1,7 +1,7 @@
 // Delivery tracking: rider card, status timeline, call + message rider.
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, ActivityIndicator, Linking, Pressable } from 'react-native';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useLocalSearchParams, useFocusEffect, useRouter } from 'expo-router';
 import { Screen } from '../../../src/components/common/Screen';
 import { Card } from '../../../src/components/common/Card';
 import { AppButton } from '../../../src/components/common/AppButton';
@@ -31,6 +31,7 @@ const STR = {
   callRider: { en: 'Call Rider', ur: 'رائیڈر کو کال کریں' },
   messageRider: { en: 'Message Rider', ur: 'رائیڈر کو پیغام بھیجیں' },
   noRider: { en: 'Rider not assigned yet. The area manager will assign one soon.', ur: 'ابھی رائیڈر مقرر نہیں ہوا۔ ایریا مینیجر جلد مقرر کرے گا۔' },
+  noLiveLocation: { en: 'Rider location not available yet', ur: 'رائیڈر کی لوکیشن ابھی دستیاب نہیں ہے' },
   riderFallback: { en: 'Rider', ur: 'رائیڈر' },
   rating: { en: 'Rating', ur: 'درجہ بندی' },
   noOrder: { en: 'No order was selected. Please open an order from My Orders.', ur: 'کوئی آرڈر منتخب نہیں ہوا۔ براہ کرم میرے آرڈرز سے آرڈر کھولیں۔' },
@@ -86,7 +87,7 @@ export default function TrackOrderScreen() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (silent = false) => {
     // Missing orderId used to return before setLoading(false), leaving the
     // spinner on screen forever. Show the error state instead.
     if (!oid) {
@@ -94,8 +95,10 @@ export default function TrackOrderScreen() {
       setError(t(STR.noOrder));
       return;
     }
-    setLoading(true);
-    setError(null);
+    // Silent poll refreshes must not flash the loading spinner or
+    // dismiss an error the user is looking at.
+    if (!silent) setLoading(true);
+    if (!silent) setError(null);
     try {
       const [del, ord] = await Promise.all([
         trackOrder(oid).catch(() => null),
@@ -107,15 +110,33 @@ export default function TrackOrderScreen() {
       setOrderTimeline(ord.timeline ?? []);
     } catch (e) {
       if (isUnauthorized(e)) { void clearSession(); router.replace('/(auth)/login'); return; }
-      setError(e instanceof Error ? e.message : t(STR.failedLoad));
+      // Silent (poll) failures must not pop an error over the live screen.
+      if (!silent) setError(e instanceof Error ? e.message : t(STR.failedLoad));
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   }, [oid, t]);
 
   useEffect(() => {
     load();
   }, [load]);
+
+  // Live status: poll every 5s while focused and the order/delivery is
+  // not in a terminal state (delivered/cancelled/rejected). Stops on
+  // blur/unmount/terminal. Polling, not Realtime (see LEDGER-frontend.md).
+  const terminalRef = useRef(false);
+  terminalRef.current =
+    ['delivered', 'cancelled', 'rejected'].includes(orderStatus) ||
+    (delivery?.status != null && ['delivered', 'cancelled'].includes(delivery.status));
+  useFocusEffect(
+    useCallback(() => {
+      const id = setInterval(() => {
+        if (terminalRef.current) return;
+        void load(true);
+      }, 5_000);
+      return () => clearInterval(id);
+    }, [load]),
+  );
 
   const callRider = useCallback(() => {
     const phone = delivery?.rider?.phone;
@@ -210,11 +231,18 @@ export default function TrackOrderScreen() {
               ) : null}
             </View>
             {delivery ? (
-              <RiderLiveLine
-                latitude={delivery.live.latitude}
-                longitude={delivery.live.longitude}
-                updatedAt={delivery.live_updated_at}
-              />
+              <>
+                <RiderLiveLine
+                  latitude={delivery.live.latitude}
+                  longitude={delivery.live.longitude}
+                  updatedAt={delivery.live_updated_at}
+                />
+                {delivery.live.latitude == null || delivery.live.longitude == null ? (
+                  <Text style={[styles.muted, { color: c.textMuted, marginTop: 12 }]}>
+                    {t(STR.noLiveLocation)}
+                  </Text>
+                ) : null}
+              </>
             ) : null}
           </Card>
         ) : (
@@ -269,7 +297,7 @@ export default function TrackOrderScreen() {
           </>
         ) : null}
 
-        <Pressable onPress={load} style={styles.refresh}>
+        <Pressable onPress={() => void load()} style={styles.refresh}>
           {/* v3: refresh is the screen's primary action — red accent. */}
           <Text style={[styles.refreshText, { color: c.accentText }]}>{t(STR.refresh)}</Text>
         </Pressable>

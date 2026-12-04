@@ -6,7 +6,7 @@
 // Data: GET /orders/ + GET /rider/order/{id} via orderService.
 // Live location / chat UI only — the backend for live updates comes later;
 // existing service calls are kept, no new endpoints are invented.
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Linking,
@@ -16,7 +16,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import { router } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import { fetchOrders, trackOrder, type Order, type Delivery } from '../../../src/services/customer/orderService';
 import { AppButton } from '../../../src/components/common/AppButton';
 import { RiderLiveLine } from '../../../src/components/customer/RiderLiveLine';
@@ -62,9 +62,9 @@ export default function RiderScreen(): React.JSX.Element {
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (silent = false) => {
     try {
-      setError(null);
+      if (!silent) setError(null);
       const orders = await fetchOrders();
       const active = orders.find((o) => ACTIVE.has(o.status)) ?? null;
       setOrder(active);
@@ -79,13 +79,29 @@ export default function RiderScreen(): React.JSX.Element {
       }
     } catch (e) {
       if (isUnauthorized(e)) { void clearSession(); router.replace('/(auth)/login'); return; }
-      setError(e instanceof Error ? e.message : t(STR.failedLoad));
+      // Silent (poll) failures must not pop an error over the live screen.
+      if (!silent) setError(e instanceof Error ? e.message : t(STR.failedLoad));
     }
   }, [t]);
 
   useEffect(() => {
     load().finally(() => setLoading(false));
   }, [load]);
+
+  // Live status: poll every 5s while focused and an active delivery
+  // exists. Stops on blur/unmount/no-active-delivery. Polling, not
+  // Realtime (see LEDGER-frontend.md). Silent refresh — no spinner.
+  const hasActiveRef = useRef(false);
+  hasActiveRef.current = order !== null;
+  useFocusEffect(
+    useCallback(() => {
+      const id = setInterval(() => {
+        if (!hasActiveRef.current) return;
+        void load(true);
+      }, 5_000);
+      return () => clearInterval(id);
+    }, [load]),
+  );
 
   const onRefresh = useCallback(async () => {
     setRefreshing(true);

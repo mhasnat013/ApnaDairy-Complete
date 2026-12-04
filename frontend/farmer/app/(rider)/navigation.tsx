@@ -2,13 +2,11 @@
 // One ride at a time: this screen only ever shows the single active ride
 // (or the ride passed in rideId). The rider can cancel it here; cancelling
 // frees the delivery for another rider. Live location comes from the
-// RIDER'S PHONE: "Share my location" posts the device coordinates to the
-// backend, which the customer sees on their tracking screen.
-// NOTE: expo-location is not yet a dependency — the location button is
-// wired to navigator.geolocation on web and reports honestly when no
-// location provider is available on native. The coordinator adds
-// expo-location (or the native GPS read) as a follow-up; see report.
-import React, { useCallback, useEffect, useState } from 'react';
+// RIDER'S PHONE automatically while a ride is active (riderLocationService
+// watches GPS and POSTs each fresh fix; the customer sees it on their
+// tracking screen). The rider's own ride state is polled every 10s while
+// this screen is focused; no Realtime subscription (see LEDGER-frontend.md).
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Linking,
@@ -18,7 +16,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import { router, useLocalSearchParams } from 'expo-router';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../../src/theme/ThemeContext';
 import { useLanguage } from '../../src/i18n/LanguageContext';
@@ -30,9 +28,13 @@ import {
   cancelRide,
   getActiveRide,
   listRides,
-  postRideLocation,
   type RiderRide,
 } from '../../src/services/riderService';
+import {
+  startLiveLocation,
+  stopLiveLocation,
+  type LiveLocationState,
+} from '../../src/services/riderLocationService';
 import { clearSession } from '../../src/api/client';
 
 const STR = {
@@ -46,9 +48,10 @@ const STR = {
   callCustomer: { en: 'Call customer', ur: 'گاہک کو کال کریں' },
   chatCustomer: { en: 'Chat with customer', ur: 'گاہک سے بات کریں' },
   openMaps: { en: 'Open in Maps', ur: 'میپ میں کھولیں' },
-  shareLocation: { en: 'Share my live location', ur: 'اپنی لائیو لوکیشن شیئر کریں' },
-  locationShared: { en: 'Location shared with the customer.', ur: 'لوکیشن گاہک کے ساتھ شیئر کر دی گئی۔' },
-  locationUnavailable: { en: 'Live location is not available on this device yet.', ur: 'اس ڈیوائس پر لائیو لوکیشن ابھی دستیاب نہیں ہے۔' },
+  liveSharing: { en: 'Sharing live location', ur: 'لائیو لوکیشن شیئر ہو رہی ہے' },
+  liveStarting: { en: 'Starting live location…', ur: 'لائیو لوکیشن شروع ہو رہی ہے…' },
+  liveUnavailable: { en: 'Live location unavailable', ur: 'لائیو لوکیشن دستیاب نہیں ہے' },
+  tryAgain: { en: 'Try again', ur: 'دوبارہ کوشش کریں' },
   pickedUp: { en: 'Mark picked up', ur: 'پک اپ نشان زد کریں' },
   delivered: { en: 'Mark delivered', ur: 'ڈیلیور نشان زد کریں' },
   cancelRide: { en: 'Cancel ride', ur: 'رائیڈ منسوخ کریں' },
@@ -77,10 +80,13 @@ export default function RiderNavigationScreen(): React.JSX.Element {
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [liveState, setLiveState] = useState<LiveLocationState>('idle');
+  const [liveReason, setLiveReason] = useState<string | null>(null);
+  const [lastSharedAt, setLastSharedAt] = useState<Date | null>(null);
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (silent = false) => {
     try {
-      setError(null);
+      if (!silent) setError(null);
       if (rideId) {
         const rides = await listRides();
         setRide(rides.find((r) => r.id === rideId) ?? (await getActiveRide()));
@@ -89,13 +95,63 @@ export default function RiderNavigationScreen(): React.JSX.Element {
       }
     } catch (e) {
       if (isUnauthorized(e)) { void clearSession(); router.replace('/(auth)/login'); return; }
-      setError(e instanceof Error ? e.message : t(STR.failedLoad));
+      // Silent (poll) failures must not pop an error over the live screen.
+      if (!silent) setError(e instanceof Error ? e.message : t(STR.failedLoad));
     }
   }, [rideId, t]);
 
   useEffect(() => {
     load().finally(() => setLoading(false));
   }, [load]);
+
+  // Keep the rider's own ride state fresh while this screen is focused:
+  // poll getActiveRide every 10s. Stops on blur/unmount, and stops
+  // polling once the ride reaches a terminal state (delivered/cancelled).
+  const rideRef = useRef<RiderRide | null>(null);
+  rideRef.current = ride;
+  useFocusEffect(
+    useCallback(() => {
+      const tick = () => {
+        const r = rideRef.current;
+        if (r && (r.status === 'delivered' || r.status === 'cancelled')) return;
+        void load(true);
+      };
+      const id = setInterval(tick, 10_000);
+      return () => clearInterval(id);
+    }, [load]),
+  );
+
+  const startSharing = useCallback((id: string) => {
+    setLiveState('starting');
+    setLiveReason(null);
+    void startLiveLocation(id, {
+      onSharing: (at) => {
+        setLiveState('sharing');
+        setLiveReason(null);
+        setLastSharedAt(at);
+      },
+      onUnavailable: (reason) => {
+        setLiveState('unavailable');
+        setLiveReason(reason);
+      },
+    });
+  }, []);
+
+  // Automatic live location while an active ride is shown: start the GPS
+  // watcher when the screen is focused with an active ride, stop it when
+  // the ride ends (delivered/cancelled), when the screen loses focus, or
+  // on unmount. No manual button — sharing is part of the active ride.
+  const rideIdForLive = ride?.id;
+  const rideStatusForLive = ride?.status;
+  useFocusEffect(
+    useCallback(() => {
+      if (!rideIdForLive || (rideStatusForLive !== 'accepted' && rideStatusForLive !== 'picked_up')) {
+        return () => { stopLiveLocation(); };
+      }
+      startSharing(rideIdForLive);
+      return () => { stopLiveLocation(); };
+    }, [rideIdForLive, rideStatusForLive, startSharing]),
+  );
 
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
@@ -120,6 +176,7 @@ export default function RiderNavigationScreen(): React.JSX.Element {
     setBusy(true);
     try {
       await cancelRide(ride.id);
+      stopLiveLocation();
       setRide(null);
       router.replace('/(rider)/home');
     } catch (e) {
@@ -128,31 +185,6 @@ export default function RiderNavigationScreen(): React.JSX.Element {
       setBusy(false);
     }
   }, [ride, busy, t]);
-
-  const shareLocation = useCallback(async () => {
-    if (!ride) return;
-    setNotice(null);
-    setError(null);
-    // Web: browser geolocation. Native: expo-location is not installed yet
-    // (see file header) — report honestly instead of faking coordinates.
-    try {
-      if (typeof navigator !== 'undefined' && navigator.geolocation) {
-        navigator.geolocation.getCurrentPosition(
-          (pos) => {
-            void postRideLocation(ride.id, pos.coords.latitude, pos.coords.longitude)
-              .then(() => setNotice(t(STR.locationShared)))
-              .catch((e) => setError(e instanceof Error ? e.message : t(STR.failedLoad)));
-          },
-          () => setError(t(STR.locationUnavailable)),
-          { timeout: 10000 },
-        );
-      } else {
-        setError(t(STR.locationUnavailable));
-      }
-    } catch {
-      setError(t(STR.locationUnavailable));
-    }
-  }, [ride, t]);
 
   const openMaps = useCallback(() => {
     if (!ride?.delivery_address) return;
@@ -221,6 +253,35 @@ export default function RiderNavigationScreen(): React.JSX.Element {
         })}
       </View>
 
+      {/* Live location status (automatic while the ride is active). */}
+      {isActive ? (
+        <View style={{ backgroundColor: c.surface, borderColor: c.border, borderWidth: 1, borderRadius: 20, padding: 16, marginTop: 12 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+            <View
+              style={{
+                width: 10, height: 10, borderRadius: 5, marginRight: 10,
+                backgroundColor: liveState === 'sharing' ? c.primary : liveState === 'unavailable' ? c.crimson : c.textMuted,
+              }}
+            />
+            <Text style={{ flex: 1, fontFamily: 'BricolageGrotesque_400Regular', fontSize: 14, color: c.text }}>
+              {liveState === 'sharing'
+                ? `${t(STR.liveSharing)}${lastSharedAt ? ` · ${lastSharedAt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}` : ''}`
+                : liveState === 'unavailable'
+                  ? `${t(STR.liveUnavailable)}${liveReason ? ` — ${liveReason}` : ''}`
+                  : t(STR.liveStarting)}
+            </Text>
+            {liveState === 'unavailable' && ride ? (
+              <TouchableOpacity
+                onPress={() => startSharing(ride.id)}
+                style={{ paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999, backgroundColor: c.accent }}
+              >
+                <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 13, color: c.primaryDeep }}>{t(STR.tryAgain)}</Text>
+              </TouchableOpacity>
+            ) : null}
+          </View>
+        </View>
+      ) : null}
+
       <View style={{ backgroundColor: c.surface, borderColor: c.border, borderWidth: 1, borderRadius: 20, padding: 16, marginTop: 12 }}>
         <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 17, color: c.text }}>
           Rs {ride.total_amount}
@@ -264,7 +325,6 @@ export default function RiderNavigationScreen(): React.JSX.Element {
 
       {isActive ? (
         <View style={{ gap: 12, marginTop: 16 }}>
-          <AppButton label={t(STR.shareLocation)} variant="outline" onPress={() => void shareLocation()} />
           {ride.status === 'accepted' ? (
             <AppButton label={t(STR.pickedUp)} onPress={() => void advance('picked_up')} loading={busy} />
           ) : (

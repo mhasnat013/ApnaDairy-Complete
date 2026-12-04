@@ -74,6 +74,11 @@ export interface RiderRide {
   accepted_at: string | null;
   picked_up_at: string | null;
   delivered_at: string | null;
+  /** Live GPS from the rider's phone (SQL 14: location_updated_at).
+   *  Null until the rider's app has shared a fix for this ride. */
+  live_latitude?: number | null;
+  live_longitude?: number | null;
+  live_updated_at?: string | null;
 }
 
 /** An unassigned delivery the rider may accept (inDrive-style offer). */
