@@ -298,30 +298,34 @@ export default function SignupScreen() {
           ) : null}
 
           <Text style={S.label}>{t(STR.fullName)}</Text>
-          <TextInput style={S.input} value={name} onChangeText={setName} placeholder="Muhammad Ramzan" placeholderTextColor={c.textMuted} />
+          <TextInput style={S.input} value={name} onChangeText={setName} placeholder="Muhammad Ramzan" placeholderTextColor={c.textMuted} autoComplete="name" textContentType="name" />
 
           <Text style={S.label}>{t(STR.email)}</Text>
           <TextInput
             style={S.input} value={email} onChangeText={setEmail} placeholder="you@email.com"
             placeholderTextColor={c.textMuted} keyboardType="email-address" autoCapitalize="none"
+            autoComplete="email" textContentType="emailAddress"
           />
 
           <Text style={S.label}>{t(STR.mobile)}</Text>
           <TextInput
             style={S.input} value={phone} onChangeText={setPhone} placeholder="03xx-xxxxxxx"
             placeholderTextColor={c.textMuted} keyboardType="phone-pad" maxLength={12}
+            autoComplete="tel" textContentType="telephoneNumber"
           />
 
           <Text style={S.label}>{t(STR.password)}</Text>
           <TextInput
             style={S.input} value={password} onChangeText={setPassword} placeholder="Password"
             placeholderTextColor={c.textMuted} secureTextEntry
+            autoComplete="new-password" textContentType="newPassword"
           />
 
           <Text style={S.label}>{t(STR.confirmPw)}</Text>
           <TextInput
             style={S.input} value={confirm} onChangeText={setConfirm} placeholder={t(STR.confirmPw)}
             placeholderTextColor={c.textMuted} secureTextEntry
+            autoComplete="new-password" textContentType="newPassword"
           />
 
           <Pressable onPress={() => setTerms((t) => !t)} style={S.termsRow}>

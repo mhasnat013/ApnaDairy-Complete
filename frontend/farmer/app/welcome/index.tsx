@@ -14,11 +14,11 @@
 //      goes to login with no role, exactly as the old welcome did.
 // Returning users never see this flow (app/index.tsx checks the seen flag);
 // login/signup behaviour is unchanged.
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Platform } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useLanguage } from '../../src/i18n/LanguageContext';
-import { SplashScreen, type SplashArtKey } from '../../src/components/SplashScreen';
+import { SplashScreen, prefetchSplashArt, type SplashArtKey } from '../../src/components/SplashScreen';
 
 // User-visible strings (English + Urdu) for this screen.
 const STR = {
@@ -154,6 +154,19 @@ export default function Welcome() {
       ? params.role
       : null;
   const [step, setStep] = useState(0);
+
+  // LOGIN FIX 2026-12-04: preload the NEXT splash art while the current
+  // one shows, so no screen ever sits on blank green waiting for its PNG.
+  // (Placed before the early return below so the hook order is stable.)
+  useEffect(() => {
+    if (!role) {
+      prefetchSplashArt('cow');
+      return;
+    }
+    const list = SCREENS[role];
+    const next = list[Math.min(step + 1, list.length - 1)];
+    if (next?.art) prefetchSplashArt(next.art);
+  }, [role, step]);
 
   async function finish(pickedRole: Role | null) {
     await markWelcomeSeen();

@@ -11,8 +11,26 @@
 // mode, so the background comes from the theme (splashGreen + crimson,
 // identical in both palettes) and the white text is a literal brand value,
 // not a theme token.
-import React from 'react';
-import { Image, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+//
+// LOGIN FIX 2026-12-04:
+//  * Art scales responsively — much larger on wide screens (was capped at
+//    300px, ~200px in a 1920px viewport with huge empty green bands).
+//  * The art shows a loading spinner until it arrives — never a blank
+//    green screen while a 1–3 MB PNG is still downloading.
+//  * The Skip button is a pill with its own background + zIndex, so the
+//    red corner can never clip it.
+//  * prefetchSplashArt() lets the welcome flow preload the NEXT screen's
+//    art while the current one shows.
+import React, { useEffect, useState } from 'react';
+import {
+  ActivityIndicator,
+  Image,
+  Pressable,
+  StyleSheet,
+  Text,
+  useWindowDimensions,
+  View,
+} from 'react-native';
 import { useTheme } from '../theme/ThemeContext';
 
 /** Fixed white for the splash's headline/body/button text (brand surface). */
@@ -52,6 +70,19 @@ const ART: Record<string, number> = {
   'rider-verify': require('../../assets/splash-rider-verify.png'),
 };
 
+/** Preload a splash image so the next screen never shows blank green.
+ *  Safe to call on web and native; failures are ignored. */
+export function prefetchSplashArt(art: SplashArtKey) {
+  try {
+    const src = Image.resolveAssetSource(ART[art] ?? ART.cow);
+    if (src?.uri) {
+      Image.prefetch(src.uri).catch(() => undefined);
+    }
+  } catch {
+    // Never break the splash flow over a preload.
+  }
+}
+
 export interface SplashScreenProps {
   headline: string;
   body: string;
@@ -90,6 +121,13 @@ export function SplashScreen({
   const { colors: c } = useTheme();
   const { width, height } = useWindowDimensions();
   const S = makeStyles(c, width, height);
+  // Loading state: show a spinner in the art area until the image
+  // arrives, so the screen is never blank green. Reset per art key.
+  const [artLoaded, setArtLoaded] = useState(false);
+  useEffect(() => {
+    setArtLoaded(false);
+  }, [art]);
+
   return (
     <View style={S.root}>
       <View style={S.redCircle} />
@@ -111,11 +149,16 @@ export function SplashScreen({
       )}
 
       <View style={S.artWrap}>
+        {!artLoaded ? (
+          <ActivityIndicator size="large" color={SPLASH_WHITE} style={S.artSpinner} />
+        ) : null}
         <Image
           source={ART[art] ?? ART.cow}
-          style={S.art}
+          style={[S.art, !artLoaded && S.artHidden]}
           resizeMode="contain"
           accessibilityLabel={artLabel ?? 'Illustration'}
+          onLoad={() => setArtLoaded(true)}
+          onError={() => setArtLoaded(true)}
         />
       </View>
 
@@ -158,10 +201,12 @@ const makeStyles = (
   width: number,
   height: number,
 ) => {
-  // Art scales with the screen so nothing clips on small phones: at 360px
-  // wide the art is 264px; on larger screens it caps at 300px. Short
-  // screens get a smaller top pad so the CTA still fits.
-  const artSize = Math.min(300, Math.max(200, width - 96));
+  // Art fills the space: ~78% of the width on phones, ~42% of the height
+  // on wide screens, never above 560px (the source is 1024px, so 560px
+  // on screen stays crisp) and never below 200px. Phone 360x640 -> ~268
+  // (same as before); desktop 1920x1080 -> ~453 (was 300, looked tiny).
+  // Short screens get a smaller top pad so the CTA still fits.
+  const artSize = Math.round(Math.max(200, Math.min(width * 0.78, height * 0.42, 560)));
   const narrow = width < 380;
   const short = height < 700;
   return StyleSheet.create({
@@ -176,13 +221,30 @@ const makeStyles = (
       borderRadius: 150,
       backgroundColor: c.crimson,
     },
-    topRow: { flexDirection: 'row', alignItems: 'center', paddingTop: short ? 40 : 52, paddingHorizontal: 20 },
+    topRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      paddingTop: short ? 40 : 52,
+      paddingHorizontal: 20,
+      zIndex: 10,
+    },
     topPad: { height: short ? 72 : 104 },
     spacer: { flex: 1 },
-    skipButton: { paddingVertical: 12, paddingHorizontal: 16 },
+    // Pill with its own dark background so the red corner can never clip
+    // or wash it out — fully visible on every width.
+    skipButton: {
+      paddingVertical: 10,
+      paddingHorizontal: 18,
+      borderRadius: 999,
+      backgroundColor: 'rgba(0,0,0,0.28)',
+      zIndex: 10,
+    },
     skipText: { fontSize: 17, fontFamily: 'BricolageGrotesque_700Bold', color: SPLASH_WHITE },
     artWrap: { alignItems: 'center', justifyContent: 'center', paddingHorizontal: 24, flexShrink: 1 },
-    art: { width: artSize, height: artSize },
+    artSpinner: { position: 'absolute', zIndex: 1 },
+    art: { width: artSize, height: artSize, zIndex: 2 },
+    // Invisible but still laid out, so nothing jumps when the image pops in.
+    artHidden: { opacity: 0 },
     copy: { flex: 1, flexShrink: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 32, paddingTop: 8 },
     headline: {
       fontSize: narrow ? 25 : 28,

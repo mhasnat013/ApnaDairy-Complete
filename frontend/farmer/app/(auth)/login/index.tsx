@@ -1,10 +1,19 @@
 // REDESIGN v2 (2026-12-04): premium restyle — theme tokens via useTheme(),
 // EN/UR strings via useLanguage(). Logic, routes, service calls unchanged.
 // Login screen for the ApnaDairy unified app (v2).
-// Role MUST be picked first via the segmented control — it is saved with the
-// session (saveSession) and can never be changed afterwards.
-// Farmer lane is wired to the real web-Supabase auth service.
-// Customer lane is wired to the real customer (B2C) backend API.
+//
+// LOGIN FIX 2026-12-04: the role selector is GONE — no Farmer/Customer/
+// Rider picker on this screen. Login is email + password only; the app
+// routes automatically to the right home from the account's role:
+//   customer -> B2C backend (mobile project) profile role
+//   rider    -> same B2C backend, role='rider' (loginRider)
+//   farmer   -> web project Supabase (loginWithSupabase role='farmer')
+// Signup KEEPS its role step (role cards live on the signup screen).
+// Google: customer lane first (mobile project); a saved session routes by
+// its role, otherwise Continue-as. Farmers using Google must use
+// email+password for now (the farmer Google flow needs the role up front).
+// Everything else on this screen is unchanged (show/hide password, the
+// verification-link panel with its 60s cooldown, verified notice).
 import React, { useState, useEffect } from 'react';
 import {
   View,
@@ -24,11 +33,13 @@ import { Logo } from '../../../src/components/common/Logo';
 import { useTheme } from '../../../src/theme/ThemeContext';
 import { useLanguage } from '../../../src/i18n/LanguageContext';
 import { ErrorPopup } from '../../../src/components/common/ErrorPopup';
-import { loginWithSupabase, Role, getWebSupabaseClient } from '../../../src/services/authService';
-import { loginCustomer, sendCustomerVerificationLink } from '../../../src/services/customerAuthService';
+import { loginWithSupabase, getWebSupabaseClient } from '../../../src/services/authService';
+import { sendCustomerVerificationLink } from '../../../src/services/customerAuthService';
+import {
+  signInWithGoogle as signInWithGoogleCustomer,
+  loginCustomer as loginCustomerWithProfile,
+} from '../../../src/services/customer/authService';
 import { loginRider } from '../../../src/services/riderService';
-import { signInWithGoogle as signInWithGoogleFarmer } from '../../../src/api/googleAuth';
-import { signInWithGoogle as signInWithGoogleCustomer } from '../../../src/services/customer/authService';
 import {
   getSession,
   getAuthCallbackUrl,
@@ -40,11 +51,6 @@ import {
 const STR = {
   login: { en: 'Login', ur: 'لاگ ان' },
   subtitle: { en: 'Welcome to ApnaDairy', ur: 'اپنا ڈیری میں خوش آمدید' },
-  selectRole: { en: 'Select your role', ur: 'اپنا کردار منتخب کریں' },
-  farmer: { en: 'Farmer', ur: 'کسان' },
-  customer: { en: 'Customer', ur: 'گاہک' },
-  rider: { en: 'Rider', ur: 'رائیڈر' },
-  riderGoogle: { en: 'Rider accounts use email login. Please log in with your email and password.', ur: 'رائیڈر اکاؤنٹ ای میل سے لاگ ان ہوتا ہے۔ براہ کرم ای میل اور پاس ورڈ سے لاگ ان کریں۔' },
   email: { en: 'Email', ur: 'ای میل' },
   password: { en: 'Password', ur: 'پاس ورڈ' },
   loginBtn: { en: 'Login', ur: 'لاگ ان کریں' },
@@ -61,44 +67,21 @@ const STR = {
   panelGuard: { en: 'This only confirms your email address. Buying still needs SuperAdmin approval.', ur: 'اس سے صرف آپ کا ای میل پتہ تصدیق ہوتا ہے۔ خریداری کے لیے ابھی بھی سپر ایڈمن کی منظوری درکار ہے۔' },
 };
 
-/** Three-option segmented control: Farmer | Customer | Rider (v4).
- *  Nothing pre-selected. The selected option uses the landing-page
- *  yellow (amber token). LoginRole is local: the shared authService Role
- *  type stays farmer/customer-only (farmer signup must never see 'rider'). */
-export type LoginRole = Role | 'rider';
-function RoleSelector({ role, onSelect }: { role: LoginRole | null; onSelect: (r: LoginRole) => void }) {
-  const { colors: c } = useTheme();
-  const { t } = useLanguage();
-  const S = makeStyles(c);
-  const options: LoginRole[] = ['farmer', 'customer', 'rider'];
-  return (
-    <View style={S.segment}>
-      {options.map((o) => (
-        <Pressable
-          key={o}
-          onPress={() => onSelect(o)}
-          style={[S.segmentBtn, role === o && S.segmentActive]}
-        >
-          <Text style={[S.segmentText, role === o && S.segmentTextActive]}>
-            {o === 'farmer' ? t(STR.farmer) : o === 'customer' ? t(STR.customer) : t(STR.rider)}
-          </Text>
-        </Pressable>
-      ))}
-    </View>
-  );
+/** Rough network/timeout signal in an error message (Supabase / fetch).
+ *  Used so a dead connection is reported as a connection problem instead
+ *  of blaming the password. */
+function isNetworkErrorText(msg: string): boolean {
+  return /network|timeout|timed out|failed to fetch|econnrefused|enotfound/i.test(msg);
 }
 
-/** Login: role select -> email + password -> farmer home. */
+/** Login: email + password only, automatic role routing. No role picker. */
 export default function LoginScreen() {
   const { colors: c } = useTheme();
   const { t } = useLanguage();
   const S = makeStyles(c);
   const router = useRouter();
-  const params = useLocalSearchParams<{ role?: string; verified?: string }>();
-  const initialRole: LoginRole | null =
-    params.role === 'farmer' || params.role === 'customer' || params.role === 'rider' ? params.role : null;
+  const params = useLocalSearchParams<{ verified?: string }>();
   const verified = params.verified === '1';
-  const [role, setRole] = useState<LoginRole | null>(initialRole);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -106,6 +89,10 @@ export default function LoginScreen() {
   const [googleLoading, setGoogleLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [showLinkPanel, setShowLinkPanel] = useState(false);
+  // Which lane reported the unconfirmed email: 'b2c' (customer or rider)
+  // or 'farmer' (web project). Decides where the resend link / code
+  // screen points.
+  const [notConfirmedLane, setNotConfirmedLane] = useState<'b2c' | 'farmer' | null>(null);
   const [linkSending, setLinkSending] = useState(false);
   const [linkSent, setLinkSent] = useState(false);
   const [linkTimer, setLinkTimer] = useState(0);
@@ -117,74 +104,100 @@ export default function LoginScreen() {
     return () => clearInterval(id);
   }, [linkTimer]);
 
-  /** Validate, call the real auth service for the chosen role, route home. */
+  /** Automatic login: try the customer lane, then rider, then farmer.
+   *  Each lane either logs in (route home) or throws; only the
+   *  email-not-confirmed error stops the chain with the link panel.
+   *  A wrong password fails every lane and shows one generic message —
+   *  the screen never says which lane the account is on. */
   const handleLogin = async () => {
-    if (!role) {
-      setError('Select Farmer, Customer or Rider first.');
+    if (!email.includes('@') || !password) {
+      setError('Please enter your email and password.');
       return;
     }
     setError(null);
     setShowLinkPanel(false);
+    setNotConfirmedLane(null);
     setLoading(true);
+    let hadNetworkError = false;
     try {
-      if (role === 'rider') {
-        // Rider login via the B2C backend API (email+password only).
-        await loginRider(email.trim(), password);
-        router.replace('/(rider)/home');
-        return;
-      }
-      if (role === 'customer') {
-        // Real customer login via the B2C backend API.
-        await loginCustomer(email.trim(), password);
+      // Lane 1 — customer (B2C backend). loginCustomerWithProfile saves
+      // the session and checks the profile role; a rider account throws
+      // 'This account is not a customer account.' and an unconfirmed
+      // email throws the not-confirmed message.
+      try {
+        await loginCustomerWithProfile(email.trim(), password);
         router.replace('/(customer)/home');
         return;
+      } catch (e) {
+        const msg = e instanceof Error ? e.message : '';
+        if (isEmailNotConfirmedText(msg)) {
+          setError(EMAIL_NOT_CONFIRMED_MESSAGE);
+          setShowLinkPanel(true);
+          setNotConfirmedLane('b2c');
+          return;
+        }
+        if (msg === 'This account is not a customer account.') {
+          // Lane 2 — rider (same B2C backend, role='rider').
+          try {
+            await loginRider(email.trim(), password);
+            router.replace('/(rider)/home');
+            return;
+          } catch (e2) {
+            const msg2 = e2 instanceof Error ? e2.message : '';
+            if (isEmailNotConfirmedText(msg2)) {
+              setError(EMAIL_NOT_CONFIRMED_MESSAGE);
+              setShowLinkPanel(true);
+              setNotConfirmedLane('b2c');
+              return;
+            }
+            if (isNetworkErrorText(msg2)) hadNetworkError = true;
+            // Rider lane also failed — fall through to the farmer lane.
+          }
+        } else if (isNetworkErrorText(msg)) {
+          hadNetworkError = true;
+        }
       }
-      // Real Supabase Auth on the web project: the backend validates the JWT
-      // and confirms a linked farmer profile (failure -> session cleared).
-      await loginWithSupabase(email.trim(), password, role);
-      router.replace('/(tabs)/home');
-    } catch (e) {
-      const msg = e instanceof Error ? e.message : 'Login failed. Please try again.';
-      if (isEmailNotConfirmedText(msg)) {
-        // Account exists but the email is not verified yet — offer the
-        // verification link instead of a generic login failure. The link
-        // verifies email ownership ONLY; buying still needs SuperAdmin
-        // approval (see the panel below).
-        setError(EMAIL_NOT_CONFIRMED_MESSAGE);
-        setShowLinkPanel(true);
-      } else {
-        setError(msg);
+
+      // Lane 3 — farmer (web project Supabase). Validates via getMe() and
+      // clears the session on failure, same as before.
+      try {
+        await loginWithSupabase(email.trim(), password, 'farmer');
+        router.replace('/(tabs)/home');
+        return;
+      } catch (e) {
+        const msg = e instanceof Error ? e.message : '';
+        if (isEmailNotConfirmedText(msg)) {
+          setError(EMAIL_NOT_CONFIRMED_MESSAGE);
+          setShowLinkPanel(true);
+          setNotConfirmedLane('farmer');
+          return;
+        }
+        if (isNetworkErrorText(msg)) hadNetworkError = true;
       }
+
+      setError(
+        hadNetworkError
+          ? 'Connection problem. Check your internet and try again.'
+          : 'Email or password is incorrect. Please try again.',
+      );
     } finally {
       setLoading(false);
     }
   };
 
-  /** Role-based Google sign-in (Supabase PKCE, void contract). The customer
-   *  lane MUST NOT use the farmer flow: it runs on the web project, whose
-   *  JWT the customer backend cannot validate. Existing profile -> the app
-   *  session is saved, route home; new Google user -> no app session saved,
-   *  route to Continue-as to create the profile row. */
+  /** Google sign-in, customer lane first (mobile project). A saved
+   *  session routes by its role; a brand-new Google user (no session
+   *  saved) goes to Continue-as to pick Farmer or Customer. Riders do
+   *  not use Google. Farmers with an existing Google account: use
+   *  email+password on this screen for now (see LEDGER). */
   const handleGoogle = async () => {
-    if (role === 'rider') {
-      setError(t(STR.riderGoogle));
-      return;
-    }
-    if (!role) {
-      setError('Select Farmer, Customer or Rider first.');
-      return;
-    }
     setError(null);
     setGoogleLoading(true);
     try {
-      if (role === 'customer') {
-        await signInWithGoogleCustomer();
-      } else {
-        await signInWithGoogleFarmer();
-      }
+      await signInWithGoogleCustomer();
       const sess = await getSession();
       if (sess) {
-        router.replace(role === 'customer' ? '/(customer)/home' : '/(tabs)/home');
+        router.replace(sess.role === 'customer' ? '/(customer)/home' : '/(tabs)/home');
       } else {
         router.push('/(auth)/continue-as');
       }
@@ -196,9 +209,9 @@ export default function LoginScreen() {
   };
 
   /** Re-send the verification LINK for the entered email (60s cooldown).
-   *  Customer: the B2C backend resend (link or code, per email template).
-   *  Farmer: Supabase resend on the web project. The link verifies email
-   *  ownership ONLY — it never grants SuperAdmin approval. */
+   *  Customer/rider: the B2C backend resend (link or code, per email
+   *  template). Farmer: Supabase resend on the web project. The link
+   *  verifies email ownership ONLY — it never grants SuperAdmin approval. */
   const handleResendLink = async () => {
     const clean = email.trim();
     if (!clean || !clean.includes('@')) {
@@ -209,7 +222,7 @@ export default function LoginScreen() {
     setError(null);
     setLinkSending(true);
     try {
-      if (role === 'customer' || role === 'rider') {
+      if (notConfirmedLane === 'b2c') {
         await sendCustomerVerificationLink(clean);
       } else {
         const { error: resendError } = await getWebSupabaseClient().auth.resend({
@@ -228,12 +241,16 @@ export default function LoginScreen() {
     }
   };
 
-  /** Fall back to the 6-digit code screen for the same role and email. */
+  /** Fall back to the 6-digit code screen for the lane that reported the
+   *  unconfirmed email. B2C (customer/rider): no role param — the code
+   *  screen defaults to the customer flow and corrects the role from the
+   *  profile after verification. Farmer: the farmer code screen. */
   const handleUseCodeInstead = () => {
-    router.push({
-      pathname: role === 'farmer' ? '/(auth)/verify-email' : '/(auth)/verify-customer-email',
-      params: role === 'rider' ? { email: email.trim(), role: 'rider' } : { email: email.trim() },
-    });
+    if (notConfirmedLane === 'farmer') {
+      router.push({ pathname: '/(auth)/verify-email', params: { email: email.trim() } });
+    } else {
+      router.push({ pathname: '/(auth)/verify-customer-email', params: { email: email.trim() } });
+    }
   };
 
   return (
@@ -244,9 +261,6 @@ export default function LoginScreen() {
             <Logo size={100} />
             <Text style={S.brandTag}>{t(STR.brandTag)}</Text>
           </View>
-
-          <Text style={S.label}>{t(STR.selectRole)}</Text>
-          <RoleSelector role={role} onSelect={(r) => { setRole(r); setError(null); }} />
 
           {verified ? (
             <Text style={S.info}>{t(STR.verifiedInfo)}</Text>
@@ -261,6 +275,8 @@ export default function LoginScreen() {
             placeholderTextColor={c.textMuted}
             keyboardType="email-address"
             autoCapitalize="none"
+            autoComplete="email"
+            textContentType="emailAddress"
           />
 
           <Text style={S.label}>{t(STR.password)}</Text>
@@ -272,6 +288,8 @@ export default function LoginScreen() {
               placeholder="Enter your password"
               placeholderTextColor={c.textMuted}
               secureTextEntry={!showPassword}
+              autoComplete="password"
+              textContentType="password"
             />
             <Pressable onPress={() => setShowPassword((s) => !s)} style={S.eye}>
               <Text style={S.eyeText}>{showPassword ? 'Hide' : 'Show'}</Text>
@@ -312,13 +330,13 @@ export default function LoginScreen() {
           </View>
 
           <Pressable
-            onPress={() => router.push({ pathname: '/(auth)/forgot-password', params: role === 'farmer' || role === 'customer' ? { role } : {} })}
+            onPress={() => router.push('/(auth)/forgot-password')}
             style={S.linkRow}
           >
             <Text style={S.link}>{t(STR.forgot)}</Text>
           </Pressable>
           <Pressable
-            onPress={() => router.push({ pathname: '/(auth)/signup', params: role ? { role } : {} })}
+            onPress={() => router.push('/(auth)/signup')}
             style={S.linkRow}
           >
             <Text style={S.link}>{t(STR.signup)}</Text>
@@ -332,11 +350,6 @@ export default function LoginScreen() {
 const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.create({
   flex: { flex: 1 },
   label: { fontSize: 15, fontWeight: '700', color: c.text, marginTop: 16, marginBottom: 8 },
-  segment: { flexDirection: 'row', backgroundColor: c.surface, borderRadius: 999, padding: 4, borderWidth: 1, borderColor: c.line },
-  segmentBtn: { flex: 1, height: 48, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
-  segmentActive: { backgroundColor: c.crimson },
-  segmentText: { fontSize: 16, fontWeight: '700', color: c.textMuted },
-  segmentTextActive: { color: c.surface },
   input: {
     height: 56, backgroundColor: c.surface, borderRadius: 20, paddingHorizontal: 16,
     fontSize: 16, color: c.text, borderWidth: 1, borderColor: c.line,

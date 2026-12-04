@@ -27,6 +27,8 @@ import {
   resendCustomerVerification,
   sendCustomerVerificationLink,
 } from '../../../src/services/customerAuthService';
+import { getMyProfile } from '../../../src/services/customer/authService';
+import { getSession, saveSession } from '../../../src/api/client';
 
 // User-visible strings (English + Urdu) for this screen.
 const STR = {
@@ -115,10 +117,30 @@ export default function VerifyCustomerEmailScreen() {
       const { loginRequired } = await verifyCustomerEmail(email, code, verifyRole);
       if (loginRequired) {
         router.replace({ pathname: '/(auth)/login', params: { role: verifyRole } });
-      } else if (verifyRole === 'rider') {
-        router.replace('/(rider)/onboarding/splash');
       } else {
-        router.replace('/(customer)/home');
+        // LOGIN FIX 2026-12-04: the login screen no longer passes a role,
+        // so this screen may have verified with the default 'customer'
+        // role for a rider account. Read the profile back and correct the
+        // saved role (saveSession keeps the stored refresh token when
+        // none is passed). A failed read keeps the verified-with role.
+        let role: 'customer' | 'rider' = verifyRole;
+        try {
+          const profile = await getMyProfile();
+          if (profile.role === 'rider' || profile.role === 'customer') {
+            role = profile.role;
+            const sess = await getSession();
+            if (sess && sess.role !== role) {
+              await saveSession(sess.token, role);
+            }
+          }
+        } catch {
+          // Keep the role we verified with.
+        }
+        if (role === 'rider') {
+          router.replace('/(rider)/onboarding/splash');
+        } else {
+          router.replace('/(customer)/home');
+        }
       }
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Verification failed. Please try again.');
