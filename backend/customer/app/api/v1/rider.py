@@ -62,7 +62,7 @@ def _delivery_out(row: dict) -> DeliveryOut:
         rider=rider,
         message=message,
         live={"latitude": row.get("current_latitude"), "longitude": row.get("current_longitude")},
-        live_updated_at=row.get("updated_at"),
+        live_updated_at=row.get("location_updated_at") or row.get("updated_at"),
         messages=_normalize_messages(row.get("messages")),
         events=[_normalize_event(e) for e in row.get("events")]
         if isinstance(row.get("events"), list)

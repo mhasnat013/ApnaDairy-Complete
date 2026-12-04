@@ -70,6 +70,9 @@ class RideOut(BaseModel):
     delivery_address: Optional[str] = None
     total_amount: float = 0
     payment_method: Optional[str] = None
+    live_latitude: Optional[float] = None
+    live_longitude: Optional[float] = None
+    live_updated_at: Optional[str] = None
     created_at: Optional[str] = None
     accepted_at: Optional[str] = None
     picked_up_at: Optional[str] = None

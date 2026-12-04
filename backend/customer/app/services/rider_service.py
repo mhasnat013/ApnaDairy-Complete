@@ -114,6 +114,10 @@ def update_location(
     The updated_at stamp is best-effort: the column is added by
     migration 09 (database/customer/09_customer_deliveries_updated_at.sql)
     and may not exist yet — the coordinates are always saved either way.
+    The location_updated_at stamp (SQL 14,
+    database/customer/14_rider_live_location.sql) is stamped the same
+    best-effort way, so the customer view can tell how fresh the live
+    position is; it is skipped silently when the column is not applied yet.
     """
     row = get_delivery_by_id(delivery_id)
     if row is None:
@@ -134,6 +138,16 @@ def update_location(
     except Exception as exc:  # noqa: BLE001 - column may not exist yet
         logger.warning(
             "delivery updated_at stamp skipped for %s: %s", delivery_id, exc
+        )
+    try:
+        client.table(_TABLE).update({"location_updated_at": _now_iso()}).eq(
+            "id", delivery_id
+        ).execute()
+    except Exception as exc:  # noqa: BLE001 - SQL 14 column may not exist yet
+        logger.warning(
+            "delivery location_updated_at stamp skipped for %s: %s",
+            delivery_id,
+            exc,
         )
     return updated
 

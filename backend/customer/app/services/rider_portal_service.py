@@ -33,6 +33,7 @@ _RIDES = "rides"
 _DELIVERIES = "customer_deliveries"
 _ORDERS = "customer_orders"
 _CUSTOMERS = "customer_profiles"
+_NOTIFICATIONS = "customer_notifications"
 
 BUCKET = "rider-documents"  # private bucket; create in Supabase Storage first
 MAX_UPLOAD_BYTES = 5 * 1024 * 1024
@@ -257,8 +258,64 @@ def _order_info(order_id: Optional[str]) -> dict[str, Any]:
     }
 
 
+def _notify_customer(customer_id: Optional[str], title: str, body: str) -> None:
+    """Insert into mobile.customer_notifications (kind="delivery");
+    failures never break the caller. Same fail-open pattern as
+    order_service._notify. Skipped when the customer cannot be determined."""
+    if not customer_id:
+        return
+    try:
+        get_mobile_client().table(_NOTIFICATIONS).insert(
+            {
+                "customer_id": customer_id,
+                "title": title,
+                "body": body,
+                "kind": "delivery",
+            }
+        ).execute()
+    except Exception as exc:  # noqa: BLE001 - notifications must not break rides
+        logger.warning("rider notification insert failed: %s", exc)
+
+
+def _customer_id_for_order(order_id: Optional[str]) -> Optional[str]:
+    """customer_id from the order row, read defensively; None when the
+    order is missing or has no customer."""
+    if not order_id:
+        return None
+    try:
+        client = get_mobile_client()
+        resp = (
+            client.table(_ORDERS)
+            .select("customer_id")
+            .eq("id", order_id)
+            .limit(1)
+            .execute()
+        )
+        rows = resp.data or []
+        return rows[0].get("customer_id") if rows else None
+    except Exception as exc:  # noqa: BLE001 - notification lookup must not break rides
+        logger.warning("customer lookup failed for order %s: %s", order_id, exc)
+        return None
+
+
 def _ride_out(row: dict[str, Any]) -> dict[str, Any]:
     info = _order_info(row.get("order_id"))
+    live_latitude = None
+    live_longitude = None
+    live_updated_at = None
+    delivery_id = row.get("delivery_id")
+    if delivery_id:
+        try:
+            delivery = rider_service.get_delivery_by_id(delivery_id)
+        except Exception as exc:  # noqa: BLE001 - live position must never break the ride view
+            logger.warning("live location lookup failed for %s: %s", delivery_id, exc)
+            delivery = None
+        if delivery:
+            live_latitude = delivery.get("current_latitude")
+            live_longitude = delivery.get("current_longitude")
+            live_updated_at = (
+                delivery.get("location_updated_at") or delivery.get("updated_at")
+            )
     return {
         "id": str(row.get("id")),
         "order_id": row.get("order_id"),
@@ -270,6 +327,9 @@ def _ride_out(row: dict[str, Any]) -> dict[str, Any]:
         "delivery_address": info.get("delivery_address"),
         "total_amount": info.get("total_amount", 0),
         "payment_method": info.get("payment_method"),
+        "live_latitude": live_latitude,
+        "live_longitude": live_longitude,
+        "live_updated_at": live_updated_at,
         "created_at": row.get("created_at"),
         "accepted_at": row.get("accepted_at"),
         "picked_up_at": row.get("picked_up_at"),
@@ -436,6 +496,18 @@ def update_ride_status(
                 update["status"] = "delivered"
                 update["delivered_at"] = _now_iso()
             client.table(_DELIVERIES).update(update).eq("id", delivery_id).execute()
+    if status == "picked_up":
+        _notify_customer(
+            _customer_id_for_order(row.get("order_id")),
+            "Rider picked up your order",
+            "Your rider has picked up your order and is on the way.",
+        )
+    else:
+        _notify_customer(
+            _customer_id_for_order(row.get("order_id")),
+            "Your order was delivered",
+            "Your order has been delivered. Thank you!",
+        )
     return _ride_out({**row, **patch})
 
 
@@ -478,6 +550,11 @@ def cancel_ride(
                     "events": events,
                 }
             ).eq("id", delivery_id).execute()
+    _notify_customer(
+        _customer_id_for_order(row.get("order_id")),
+        "Your rider cancelled the delivery",
+        "Your rider cancelled the delivery. We will assign another rider shortly.",
+    )
     return _ride_out({**row, "status": "cancelled"})
 
 
