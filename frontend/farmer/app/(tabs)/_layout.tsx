@@ -1,7 +1,7 @@
 // REDESIGN v2 (2026-12-04): premium restyle — theme tokens via useTheme(),
 // EN/UR strings via useLanguage(). Logic, routes, service calls unchanged.
 // app/(tabs)/_layout.tsx
-// Bottom tab navigator for the farmer app: Home, Milk, Managers, Assistant,
+// Bottom tab navigator for the farmer app: Home, Milk, Managers,
 // Profile. Ionicons — filled when focused, outline when unfocused; active
 // tint is forest, inactive is sage. Styling follows the theme tokens; labels
 // stay in Bricolage Grotesque semibold.
@@ -17,7 +17,6 @@ import { STR_COMMON } from '../../src/i18n/common';
 const STR = {
   milk: { en: 'Milk', ur: 'دودھ' },
   managers: { en: 'Managers', ur: 'مینجرز' },
-  assistant: { en: 'Assistant', ur: 'اسسٹنٹ' },
 };
 
 function makeIcon(iconName: string, iconNameOutline: string) {
@@ -77,13 +76,6 @@ export default function TabsLayout() {
         options={{
           title: t(STR.managers),
           tabBarIcon: makeIcon('people', 'people-outline'),
-        }}
-      />
-      <Tabs.Screen
-        name="assistant"
-        options={{
-          title: t(STR.assistant),
-          tabBarIcon: makeIcon('chatbubbles', 'chatbubbles-outline'),
         }}
       />
       <Tabs.Screen

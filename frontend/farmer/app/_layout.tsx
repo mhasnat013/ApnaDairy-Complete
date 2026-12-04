@@ -130,10 +130,10 @@ export default function RootLayout() {
         <UnauthorizedWatcher />
         <RecoveryLinkHandler />
         {/* Flat farmer-only routes. Headers stay hidden; screens render their own UI.
-            The five tabbed sections (home, milk, managers, assistant, profile)
+            The four tabbed sections (home, milk, managers, profile)
             live inside the "(tabs)" group. The floating AI-chat button renders
             once here, next to the Stack, so it floats above every app screen
-            (it hides itself on pre-app screens and on /chat). */}
+            (it hides itself on pre-app screens and on any chat screen). */}
         <View style={{ flex: 1 }}>
           <Stack screenOptions={{ headerShown: false }}>
             <Stack.Screen name="index" />

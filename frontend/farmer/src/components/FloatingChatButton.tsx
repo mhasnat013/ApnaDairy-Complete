@@ -4,8 +4,9 @@
 // every screen. Positioned bottom-right; sits ABOVE the tab bar on tab
 // screens (tab-bar height 64 + 16) and 24 above the bottom edge on
 // full-screen stack pages. Hidden on pre-app screens (boot/index,
-// welcome, auth, onboarding, verification) and on the chatbot screen
-// itself (/chat). Opens the top-level /chat route — no role's tab bar.
+// welcome, auth, onboarding, verification) and on ANY chat screen, so it
+// can never sit on top of a chat input / Send button. Opens the top-level
+// /chat route — no role's tab bar.
 import React from 'react';
 import { Image, Pressable, StyleSheet, View } from 'react-native';
 import { useRouter, useSegments } from 'expo-router';
@@ -36,9 +37,14 @@ export function FloatingChatButton() {
 
   // Boot/index screen has no segments yet — nothing to float over.
   if (!segments[0]) return null;
-  // Pre-app screens, and the chatbot screen itself.
+  // Pre-app screens.
   if (HIDDEN_FIRST_SEGMENTS.has(segments[0])) return null;
   if (segments.includes('onboarding')) return null;
+  // NEVER on any chat screen — the button would sit on top of the chat
+  // input / Send button: top-level /chat, the (tabs) assistant tab,
+  // order chats (orders/[id]/chat) and rider chat. Any route segment
+  // named 'chat' or 'assistant' hides it, whatever group it sits in.
+  if (segments.includes('chat') || segments.includes('assistant')) return null;
 
   const inTabs = TAB_GROUPS.has(segments[0]);
   const bottom = inTabs ? ABOVE_TAB_BAR : ABOVE_BOTTOM_EDGE;
