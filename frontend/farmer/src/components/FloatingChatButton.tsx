@@ -7,8 +7,7 @@
 // welcome, auth, onboarding, verification) and on the chatbot screen
 // itself (/chat). Opens the top-level /chat route — no role's tab bar.
 import React from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { Image, Pressable, StyleSheet, View } from 'react-native';
 import { useRouter, useSegments } from 'expo-router';
 import { useTheme } from '../theme/ThemeContext';
 
@@ -56,7 +55,11 @@ export function FloatingChatButton() {
         onPress={() => router.push('/chat')}
         style={[styles.button, { backgroundColor: c.primary, borderColor: c.accent }]}
       >
-        <Ionicons name="chatbubbles" size={26} color={c.white} />
+        <Image
+          source={require('../../assets/ai-cow.png')}
+          style={styles.cowImage}
+          accessibilityIgnoresInvertColors
+        />
       </Pressable>
     </View>
   );
@@ -76,10 +79,16 @@ const styles = StyleSheet.create({
     borderWidth: 2,
     alignItems: 'center',
     justifyContent: 'center',
+    overflow: 'hidden',
     shadowColor: '#000',
     shadowOpacity: 0.25,
     shadowRadius: 8,
     shadowOffset: { width: 0, height: 4 },
     elevation: 8,
+  },
+  cowImage: {
+    width: 56,
+    height: 56,
+    borderRadius: 28,
   },
 });
