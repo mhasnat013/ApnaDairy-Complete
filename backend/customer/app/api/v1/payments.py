@@ -1,15 +1,55 @@
 """/payments — COD, bank-transfer proof upload, demo card charge."""
+import logging
 from typing import List, Optional
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 
 from app.core.deps import get_current_customer
-from app.schemas.payments import DuesOut, DueOrder, PaymentHistoryOut, PaymentOut
-from app.services import payment_service
+from app.db.supabase_client import get_web_client
+from app.schemas.payments import (
+    DuesOut,
+    DueOrder,
+    PaymentHistoryOut,
+    PaymentOut,
+    PaymentWithReceiptUrlOut,
+)
+from app.services import payment_service, storage_service
 
 router = APIRouter(prefix="/payments", tags=["payments"])
 
+logger = logging.getLogger(__name__)
+
 ALLOWED_METHODS = ("cod", "bank_transfer", "test_card")
+
+
+def _mirror_payment_proof_to_web(order: dict, receipt_path: str, client) -> None:
+    """Best-effort: signed receipt URL onto the mirrored web shop order.
+
+    The manager sees the screenshot through web shop_orders.payment_proof_url
+    (web SQL 46). The mobile order's web_order_id is the back-reference to
+    that row (set by order_service._sync_order_row_to_web at checkout).
+    No-op when the order has no web mirror. Fail-open: a missing column
+    (SQL 46 not yet applied) or any web error must never fail the payment
+    that was just recorded.
+    """
+    web_order_id = order.get("web_order_id")
+    if not web_order_id:
+        return
+    signed_url = storage_service.receipt_proof_url(client, receipt_path)
+    if not signed_url:
+        logger.warning(
+            "payment proof mirror skipped for order %s: could not sign receipt",
+            order.get("id"),
+        )
+        return
+    try:
+        get_web_client().table("shop_orders").update(
+            {"payment_proof_url": signed_url}
+        ).eq("id", str(web_order_id)).execute()
+    except Exception as exc:  # noqa: BLE001 - mirror must never break payments
+        logger.warning(
+            "payment proof mirror failed for web order %s: %s", web_order_id, exc
+        )
 
 
 @router.post("/", response_model=PaymentOut, status_code=201)
@@ -79,8 +119,45 @@ async def create_payment(
         receipt_path=receipt_path,
         payment_id=payment_id,
     )
+    # Mirror the screenshot path onto the order record so the order itself
+    # carries it (customer_orders.payment_receipt_path) for the manager side.
+    # Best-effort: the payment row above is the source of truth.
+    if receipt_path:
+        payment_service.set_order_receipt_path(
+            client, str(order.get("id")), receipt_path
+        )
+        _mirror_payment_proof_to_web(order, receipt_path, client)
     row["test_mode"] = payment_service.test_mode_enabled()
     return row
+
+
+@router.get("/by-order/{order_id}", response_model=PaymentWithReceiptUrlOut)
+def payment_for_order(
+    order_id: str, customer_id: str = Depends(get_current_customer)
+):
+    """The caller's active payment for one order, with a signed receipt URL.
+
+    Lets the order screens show the bank-transfer screenshot without
+    waiting for the order payload to carry it: receipt_url is a 1-hour
+    signed URL for the private payment-receipts bucket (None when the
+    payment has no receipt, e.g. COD).
+    """
+    client = payment_service.get_mobile_client()
+    order = payment_service.get_order(client, order_id)
+    if order is None or str(order.get("customer_id")) != customer_id:
+        raise HTTPException(status_code=404, detail="Order not found.")
+    payment = payment_service.get_active_payment_for_order(client, order_id)
+    if payment is None:
+        raise HTTPException(status_code=404, detail="No payment found for this order.")
+    out = dict(payment)
+    out["test_mode"] = payment_service.test_mode_enabled()
+    receipt_path = payment.get("receipt_path")
+    out["receipt_url"] = (
+        payment_service.receipt_signed_url(client, str(receipt_path))
+        if receipt_path
+        else None
+    )
+    return out
 
 
 @router.get("/history", response_model=List[PaymentHistoryOut])

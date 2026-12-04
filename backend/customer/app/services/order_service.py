@@ -251,6 +251,15 @@ def _manager_info(manager_ids: list) -> dict[str, dict]:
     return out
 
 
+def _opt_float(v) -> float | None:
+    """Best-effort float coercion for NUMERIC columns (PostgREST may
+    return them as strings); None when absent or unparseable."""
+    try:
+        return float(v) if v is not None else None
+    except (TypeError, ValueError):
+        return None
+
+
 def _order_out(row: dict, with_items: bool = True, with_timeline: bool = True, order_number: int | None = None, manager_name: str | None = None, manager_flags: dict | None = None) -> OrderOut:
     checkout = row.get("customer_checkout") or {}
     order_id = str(row.get("id", ""))
@@ -271,6 +280,13 @@ def _order_out(row: dict, with_items: bool = True, with_timeline: bool = True, o
         manager_name=manager_name,
         manager_is_verified=bool((manager_flags or {}).get("is_verified")),
         manager_has_iot_device=bool((manager_flags or {}).get("has_iot_device")),
+        # v4: bank-transfer receipt path (storage path, NOT a URL) + pickup/
+        # delivery fulfilment. Typed columns first; the checkout JSON
+        # payload is the fallback (orders placed while the columns lagged).
+        payment_receipt_path=row.get("payment_receipt_path"),
+        fulfilment_type=row.get("fulfilment_type") or checkout.get("fulfilment_type"),
+        distance_km=_opt_float(row.get("distance_km") if row.get("distance_km") is not None else checkout.get("distance_km")),
+        delivery_fee=_opt_float(row.get("delivery_fee") if row.get("delivery_fee") is not None else checkout.get("delivery_fee")),
         items=items,
         timeline=timeline,
     )
@@ -450,6 +466,9 @@ def _sync_order_row_to_web(
     - channel: 'app' (the admin's app-order channel, same as its SQL flow).
     - delivery_address: address_line + city from the checkout snapshot.
     - status: 'pending' (the admin Board's first column).
+    - payment_method: checkout's payment_method ('cod' | 'bank_transfer' |
+      'test_card'; web SQL 46 column — the insert fails until 46 is applied,
+      but the sync is fail-open so checkout itself is never affected).
     - total_amount: the mobile order total.
     Items go to shop_order_items (line_total is a generated column, so it
     is never inserted explicitly). On success the mobile row's web_order_id
@@ -534,6 +553,7 @@ def _sync_order_row_to_web(
                     "channel": "app",
                     "delivery_address": _format_delivery_address(address_snapshot),
                     "status": "pending",
+                    "payment_method": checkout.get("payment_method"),
                     "total_amount": float(order_row.get("total_amount") or 0),
                 }
             )
@@ -591,6 +611,9 @@ def checkout(
     note: str | None,
     idempotency_key: str | None = None,
     items: list[dict] | None = None,
+    fulfilment_type: str | None = None,
+    distance_km: float | None = None,
+    delivery_fee: float | None = None,
 ) -> list[OrderOut]:
     """Create ONE customer_orders row per area manager.
 
@@ -632,6 +655,17 @@ def checkout(
     #     idempotency check, so retrying an already-placed order still
     #     returns the existing orders).
     _require_verified_and_clear_dues(customer_id)
+
+    # 0c. v4 fulfilment normalisation: pickup is always Rs 0 with no
+    #     distance; delivery keeps the quoted distance/fee, or None when
+    #     the distance could not be calculated (never guessed). An
+    #     unexpected value is a 400, not a silent default.
+    if fulfilment_type is not None and fulfilment_type not in ("pickup", "delivery"):
+        raise HTTPException(status_code=400, detail="Invalid fulfilment type.")
+    if fulfilment_type == "pickup":
+        distance_km, delivery_fee = None, 0.0
+    elif fulfilment_type == "delivery" and distance_km is None:
+        delivery_fee = None
 
     # 1. Source lines: direct items (Order Now) or the cart.
     if direct:
@@ -727,6 +761,10 @@ def checkout(
             "payment_method": payment_method,
             "note": note,
             "idempotency_key": idempotency_key,
+            # v4 fulfilment, also stored as typed columns below (SQL 13).
+            "fulfilment_type": fulfilment_type,
+            "distance_km": distance_km,
+            "delivery_fee": delivery_fee,
         }
         ins = (
             mobile.table(_ORDERS)
@@ -737,6 +775,11 @@ def checkout(
                     "address_id": address_id,
                     "status": "pending",
                     "customer_checkout": checkout_payload,
+                    # v4 fulfilment columns (SQL 13 must run BEFORE this
+                    # backend deploys — ADD COLUMN IF NOT EXISTS).
+                    "fulfilment_type": fulfilment_type,
+                    "distance_km": distance_km,
+                    "delivery_fee": delivery_fee,
                     "total_amount": total,
                     "currency": "PKR",
                 }

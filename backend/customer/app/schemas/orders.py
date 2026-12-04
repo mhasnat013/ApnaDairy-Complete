@@ -70,6 +70,14 @@ class OrderOut(BaseModel):
     # an accepted milk_collections row with a device_serial).
     manager_is_verified: bool = False
     manager_has_iot_device: bool = False
+    # v4: bank-transfer receipt path (mirror of customer_payments.receipt_path;
+    # a storage path, NOT a viewable URL — the signed URL comes from
+    # GET /payments/by-order/{id}) + fulfilment (pickup/delivery, distance,
+    # fee). Additive; null on orders placed before v4.
+    payment_receipt_path: Optional[str] = None
+    fulfilment_type: Optional[str] = None
+    distance_km: Optional[float] = None
+    delivery_fee: Optional[float] = None
     items: list[OrderItemOut] = Field(default_factory=list)
     timeline: list[TimelineEvent] = Field(default_factory=list)
 

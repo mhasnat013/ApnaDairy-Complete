@@ -30,6 +30,9 @@ def place_order(
         address_id=payload.address_id,
         payment_method=payload.payment_method,
         note=payload.note,
+        fulfilment_type=payload.fulfilment_type,
+        distance_km=payload.distance_km,
+        delivery_fee=payload.delivery_fee,
         idempotency_key=idempotency_key,
         items=[item.model_dump() for item in payload.items]
         if payload.items is not None

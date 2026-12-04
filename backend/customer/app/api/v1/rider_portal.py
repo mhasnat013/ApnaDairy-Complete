@@ -1,0 +1,282 @@
+""" /rider-portal — the rider role's own API (v4, third role).
+
+Distinct from app/api/v1/rider.py, which is the CUSTOMER view of a
+delivery (rider card, live location, chat, rating). This router is the
+RIDER's side: profile/documents, available rides, the one-active-ride
+lifecycle, live location from the rider's phone, and chat with the
+customer. All state changes go through rider_portal_service, which
+enforces one active ride server-side and mirrors status onto
+customer_deliveries so the customer's tracking/chat screens keep working.
+
+Auth: every endpoint validates the Supabase JWT server-side (same
+validate_supabase_jwt as the other B2C routers) and resolves the rider
+from rider_profiles.auth_user_id. The rider signs up through the existing
+POST /auth/signup with role='rider'.
+"""
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
+
+from app.core.security import validate_supabase_jwt
+from app.db.supabase_client import get_mobile_client
+from app.schemas.rider_portal import (
+    AvailableRideOut,
+    RideCancelIn,
+    RideLocationIn,
+    RideMessageIn,
+    RideOut,
+    RiderDocumentOut,
+    RiderMeOut,
+    RiderNotificationOut,
+    RiderPerformanceOut,
+    RiderProfileOut,
+    RiderProfileUpdate,
+)
+from app.services import rider_portal_service
+from app.services import rider_service
+
+router = APIRouter(prefix="/rider-portal", tags=["rider-portal"])
+
+
+def get_current_rider(request: Request) -> dict:
+    """Validate the Bearer token and return {auth_user_id, email}.
+
+    Mirrors app/core/deps.py get_current_customer, but resolves the rider
+    identity instead of a customer_profiles row: the profile row itself
+    (rider_profiles) is looked up per-endpoint, because onboarding creates
+    it after signup. Kept in this module so core/deps.py needs no edit.
+    """
+    auth = request.headers.get("authorization", "")
+    token = auth[7:] if auth.lower().startswith("bearer ") else ""
+    if not token:
+        raise HTTPException(status_code=401, detail="Login required.")
+    claims = validate_supabase_jwt(token)
+    sub = claims.get("sub")
+    if not sub:
+        raise HTTPException(status_code=401, detail="Invalid login token.")
+    return {"auth_user_id": sub, "email": claims.get("email")}
+
+
+def _require_profile(rider: dict) -> dict:
+    row = rider_portal_service.get_rider_by_auth(rider["auth_user_id"])
+    if row is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Rider profile not found. Complete onboarding first.",
+        )
+    if row.get("verification_status") not in ("approved", "submitted", "pending", "rejected"):
+        raise HTTPException(status_code=403, detail="Rider account is not active.")
+    return row
+
+
+# ---------------------------------------------------------------- profile
+
+@router.get("/me", response_model=RiderMeOut)
+def me(rider: dict = Depends(get_current_rider)):
+    return rider_portal_service.get_me(rider["auth_user_id"], rider.get("email"))
+
+
+@router.put("/profile", response_model=RiderProfileOut)
+def update_profile(
+    payload: RiderProfileUpdate,
+    rider: dict = Depends(get_current_rider),
+):
+    # A rider whose customer_profiles row exists with a non-rider role
+    # cannot open a rider profile on the same account.
+    client = get_mobile_client()
+    existing = (
+        client.table("customer_profiles")
+        .select("role")
+        .eq("auth_user_id", rider["auth_user_id"])
+        .limit(1)
+        .execute()
+    )
+    rows = existing.data or []
+    if rows and rows[0].get("role") not in (None, "rider"):
+        raise HTTPException(
+            status_code=403, detail="This account is not a rider account."
+        )
+    return rider_portal_service.upsert_profile(
+        rider["auth_user_id"],
+        rider.get("email"),
+        payload.model_dump(exclude_none=True),
+    )
+
+
+# -------------------------------------------------------------- documents
+
+@router.get("/documents", response_model=list[RiderDocumentOut])
+def list_documents(rider: dict = Depends(get_current_rider)):
+    profile = _require_profile(rider)
+    docs = {
+        d.get("doc_type"): d.get("path")
+        for d in rider_portal_service.list_documents(profile["id"])
+    }
+    return [
+        {"doc_type": kind, "path": docs.get(kind)}
+        for kind in rider_portal_service.DOC_TYPES
+    ]
+
+
+@router.post("/documents", response_model=RiderDocumentOut)
+def upload_document(
+    file: Annotated[UploadFile, File()],
+    doc_type: Annotated[str, Form()],
+    rider: dict = Depends(get_current_rider),
+):
+    profile = _require_profile(rider)
+    try:
+        contents = file.file.read()
+        path = rider_portal_service.store_document(
+            profile["id"], contents, file.filename or "document", doc_type
+        )
+    except HTTPException:
+        raise
+    except Exception as exc:
+        if "not found" in str(exc).lower():
+            raise HTTPException(
+                status_code=503, detail="Document storage not configured yet."
+            ) from exc
+        raise HTTPException(status_code=500, detail="Document upload failed.") from exc
+    return {"doc_type": doc_type, "path": path}
+
+
+@router.post("/submit-verification")
+def submit_verification(rider: dict = Depends(get_current_rider)):
+    profile = _require_profile(rider)
+    status = rider_portal_service.submit_verification(profile["id"])
+    return {"status": status}
+
+
+# ------------------------------------------------------------------- rides
+
+@router.get("/rides/available", response_model=list[AvailableRideOut])
+def available_rides(rider: dict = Depends(get_current_rider)):
+    profile = _require_profile(rider)
+    if profile.get("verification_status") != "approved":
+        return []
+    return rider_portal_service.list_available_rides()
+
+
+@router.get("/rides/active", response_model=RideOut | None)
+def active_ride(rider: dict = Depends(get_current_rider)):
+    profile = _require_profile(rider)
+    row = rider_portal_service.get_active_ride_row(profile["id"])
+    if row is None:
+        return None
+    return rider_portal_service._ride_out(row)
+
+
+@router.get("/rides", response_model=list[RideOut])
+def ride_history(rider: dict = Depends(get_current_rider)):
+    profile = _require_profile(rider)
+    return rider_portal_service.list_rides(profile["id"])
+
+
+@router.post("/rides/{delivery_id}/accept", response_model=RideOut)
+def accept_ride(delivery_id: str, rider: dict = Depends(get_current_rider)):
+    profile = _require_profile(rider)
+    if profile.get("verification_status") != "approved":
+        raise HTTPException(
+            status_code=403,
+            detail="Your documents must be approved before you can accept rides.",
+        )
+    return rider_portal_service.accept_ride(profile, delivery_id)
+
+
+@router.post("/rides/{ride_id}/status", response_model=RideOut)
+def ride_status(
+    ride_id: str,
+    payload: RideStatusIn,
+    rider: dict = Depends(get_current_rider),
+):
+    profile = _require_profile(rider)
+    return rider_portal_service.update_ride_status(
+        profile["id"], ride_id, payload.status
+    )
+
+
+@router.post("/rides/{ride_id}/cancel", response_model=RideOut)
+def cancel_ride(
+    ride_id: str,
+    payload: RideCancelIn,
+    rider: dict = Depends(get_current_rider),
+):
+    profile = _require_profile(rider)
+    return rider_portal_service.cancel_ride(profile["id"], ride_id, payload.reason)
+
+
+@router.post("/rides/{ride_id}/location")
+def ride_location(
+    ride_id: str,
+    payload: RideLocationIn,
+    rider: dict = Depends(get_current_rider),
+):
+    """Live coordinates from the rider's phone (same delivery row the
+    customer tracking screen reads)."""
+    profile = _require_profile(rider)
+    rider_portal_service.post_location(
+        profile["id"], ride_id, payload.latitude, payload.longitude
+    )
+    return {"ok": True}
+
+
+# -------------------------------------------------------------------- chat
+
+@router.get("/rides/{ride_id}/messages")
+def ride_messages(ride_id: str, rider: dict = Depends(get_current_rider)):
+    profile = _require_profile(rider)
+    row = rider_portal_service._get_ride(profile["id"], ride_id)
+    if row is None:
+        raise HTTPException(status_code=404, detail="Ride not found.")
+    delivery = rider_service.get_delivery_by_id(row.get("delivery_id") or "")
+    messages = delivery.get("messages") if delivery else None
+    normalized = []
+    for m in messages if isinstance(messages, list) else []:
+        if isinstance(m, dict):
+            out = dict(m)
+            out["created_at"] = out.get("created_at") or out.get("at")
+            normalized.append(out)
+    return {"messages": normalized}
+
+
+@router.post("/rides/{ride_id}/messages")
+def send_ride_message(
+    ride_id: str,
+    payload: RideMessageIn,
+    rider: dict = Depends(get_current_rider),
+):
+    profile = _require_profile(rider)
+    row = rider_portal_service._get_ride(profile["id"], ride_id)
+    if row is None:
+        raise HTTPException(status_code=404, detail="Ride not found.")
+    messages = rider_service.append_rider_message(
+        row.get("delivery_id") or "", payload.text
+    )
+    if messages is None:
+        raise HTTPException(status_code=404, detail="Delivery not found.")
+    normalized = []
+    for m in messages:
+        out = dict(m)
+        out["created_at"] = out.get("created_at") or out.get("at")
+        normalized.append(out)
+    return {"messages": normalized}
+
+
+# ------------------------------------------------------------- performance
+
+@router.get("/performance", response_model=RiderPerformanceOut)
+def performance(rider: dict = Depends(get_current_rider)):
+    profile = _require_profile(rider)
+    return rider_portal_service.get_performance(profile["id"])
+
+
+@router.get("/notifications", response_model=list[RiderNotificationOut])
+def notifications(rider: dict = Depends(get_current_rider)):
+    profile = _require_profile(rider)
+    return [
+        {"id": n["id"], "ride_id": n["ride_id"], "order_id": n["order_id"],
+         "type": n["type"], "title": n["title"], "message": n["message"],
+         "created_at": n["created_at"]}
+        for n in rider_portal_service.list_notifications(profile["id"])
+    ]

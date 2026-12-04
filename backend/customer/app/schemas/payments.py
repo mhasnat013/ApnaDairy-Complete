@@ -31,6 +31,16 @@ class PaymentOut(BaseModel):
     test_mode: bool = False
 
 
+class PaymentWithReceiptUrlOut(PaymentOut):
+    """A payment plus a short-lived signed URL for its receipt screenshot.
+
+    The payment-receipts bucket is private, so receipt_path alone is not
+    viewable — receipt_url is a 1-hour signed URL (None for COD / no receipt).
+    """
+
+    receipt_url: Optional[str] = None
+
+
 class PaymentHistoryOut(BaseModel):
     id: str
     order_id: str

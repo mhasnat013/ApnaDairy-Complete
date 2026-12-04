@@ -35,6 +35,15 @@ class CheckoutIn(BaseModel):
     # Direct (Order Now) mode: when present, checkout uses these lines
     # instead of the cart. Absent means cart mode.
     items: Optional[list[DirectCheckoutItem]] = Field(default=None, min_length=1)
+    # v4: pickup vs delivery. 'pickup' (customer collects it, fee Rs 0) or
+    # 'delivery' (rider brings it home). distance_km is the shop-to-home
+    # haversine distance (1 decimal); delivery_fee is max(Rs 90,
+    # distance_km x Rs 15), Rs 0 for pickup. All optional: null when the
+    # distance could not be calculated (shop coordinates missing) — the
+    # app shows "not available", never a guessed fee.
+    fulfilment_type: Optional[Literal["pickup", "delivery"]] = None
+    distance_km: Optional[float] = Field(default=None, ge=0)
+    delivery_fee: Optional[float] = Field(default=None, ge=0)
 
 
 class CheckoutOut(BaseModel):

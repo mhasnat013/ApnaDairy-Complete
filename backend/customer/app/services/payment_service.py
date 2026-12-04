@@ -2,13 +2,23 @@
 
 Reads and writes the MOBILE project only (customer_orders, customer_payments).
 The WEB project is never touched here.
+
+Bank-transfer screenshots: the receipt file goes to the private
+`payment-receipts` bucket as {customer_id}/{payment_id}.jpg and its path is
+stored on the customer_payments row (receipt_path, the source of truth).
+The same path is mirrored onto customer_orders.payment_receipt_path (see
+database/customer/12_order_payment_screenshot.sql) so the order record
+itself carries the screenshot for the area-manager side.
 """
+import logging
 import os
 import uuid
 
 from fastapi import HTTPException
 
 from app.db.supabase_client import get_mobile_client
+
+logger = logging.getLogger(__name__)
 
 RECEIPT_BUCKET = "payment-receipts"
 
@@ -100,6 +110,45 @@ def upload_receipt(
         file_options={"content-type": content_type or "image/jpeg"},
     )
     return path
+
+
+def set_order_receipt_path(client, order_id: str, receipt_path: str) -> None:
+    """Mirror a payment receipt path onto customer_orders.payment_receipt_path.
+
+    Best-effort and never raises: the customer_payments row is the source of
+    truth, so a missing column (migration 12 not yet applied) must never
+    fail the payment that was just recorded.
+    """
+    try:
+        client.table("customer_orders").update(
+            {"payment_receipt_path": receipt_path}
+        ).eq("id", order_id).execute()
+    except Exception as exc:  # noqa: BLE001 - mirror must never break payments
+        logger.warning(
+            "payment receipt mirror failed for order %s: %s", order_id, exc
+        )
+
+
+def receipt_signed_url(
+    client, receipt_path: str, expires_in: int = 3600
+) -> str | None:
+    """Short-lived view URL for a receipt in the private payment-receipts bucket.
+
+    The bucket is service_role only, so the raw path is never viewable on
+    its own — callers (customer order screens, manager side) must use a
+    signed URL. Returns None when signing fails.
+    """
+    try:
+        res = client.storage.from_(RECEIPT_BUCKET).create_signed_url(
+            receipt_path, expires_in
+        )
+        if isinstance(res, dict):
+            return res.get("signedURL") or res.get("signed_url")
+        signed = getattr(res, "signed_url", None) or getattr(res, "signedURL", None)
+        return str(signed) if signed else None
+    except Exception as exc:  # noqa: BLE001 - a failed sign is a missing URL
+        logger.warning("receipt signed URL failed for %s: %s", receipt_path, exc)
+        return None
 
 
 def create_payment(

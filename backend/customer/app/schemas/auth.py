@@ -1,5 +1,9 @@
 """Auth schemas (pydantic v2).
 
+REDESIGN v4: SignupIn.role accepts "rider" (third role) — the rider signs
+up through POST /auth/signup and the profile row is created at verify-email
+with role from user_metadata (no CHECK constraint on customer_profiles.role).
+
 Google OAuth: the mobile app signs in with supabase-js signInWithOAuth
 ({provider: "google"}) using the app's custom URL scheme as the redirect;
 Supabase returns a session, and the app sends the access_token as
@@ -23,7 +27,7 @@ class SignupIn(BaseModel):
     first_name: str = Field(..., min_length=1, max_length=100)
     last_name: str = Field(..., min_length=1, max_length=100)
     phone: str = Field(..., min_length=7, max_length=20)
-    role: Literal["customer", "farmer"] = "customer"
+    role: Literal["customer", "farmer", "rider"] = "customer"
 
     @field_validator("email")
     @classmethod
