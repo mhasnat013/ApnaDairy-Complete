@@ -14,6 +14,7 @@ import {
 } from 'react-native';
 import { Screen } from '../../../src/components/common/Screen';
 import { colors } from '../../../src/theme/colors';
+import { ErrorPopup } from '../../../src/components/common/ErrorPopup';
 import { router } from 'expo-router';
 import { askAssistant } from '../../../src/services/customer/chatService';
 import { clearSession } from '../../../src/api/client';
@@ -160,7 +161,7 @@ export default function ChatScreen() {
           </View>
         ) : null}
 
-        {error && messages.length === 0 ? <Text style={styles.errorText}>{error}</Text> : null}
+        <ErrorPopup visible={!!error && messages.length === 0} message={error} onClose={() => setError(null)} />
 
         <View style={styles.inputRow}>
           <TextInput

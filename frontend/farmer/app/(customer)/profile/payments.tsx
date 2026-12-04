@@ -5,6 +5,7 @@ import { router, useFocusEffect } from 'expo-router';
 import { Screen } from '../../../src/components/common/Screen';
 import { Card } from '../../../src/components/common/Card';
 import { colors } from '../../../src/theme/colors';
+import { friendlyErrorMessage } from '../../../src/components/common/ErrorPopup';
 import { paymentDues, paymentHistory, type Dues, type PaymentRecord } from '../../../src/services/customer/accountService';
 import { createPayment } from '../../../src/services/customer/paymentService';
 import { clearSession } from '../../../src/api/client';
@@ -30,7 +31,7 @@ function uploadErrorMessage(e: unknown): string {
   const msg = e instanceof Error ? e.message : '';
   if (/failed: 413\b/.test(msg)) return 'The photo is too large. Please choose a smaller photo and try again.';
   if (/Request timeout/.test(msg)) return 'The upload timed out. Please try again.';
-  return msg || 'Upload failed.';
+  return friendlyErrorMessage(e, 'Upload failed.');
 }
 
 export default function PaymentsScreen() {
@@ -45,7 +46,7 @@ export default function PaymentsScreen() {
       setDues(d);
       setHistory(h ?? []);
     } catch (e) {
-      if (isUnauthorized(e)) { void clearSession(); router.replace('/(auth)/login'); } else { Alert.alert('Error', (e as Error).message); }
+      if (isUnauthorized(e)) { void clearSession(); router.replace('/(auth)/login'); } else { Alert.alert('Error', friendlyErrorMessage(e)); }
     } finally {
       setLoading(false);
     }

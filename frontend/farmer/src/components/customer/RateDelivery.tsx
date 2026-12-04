@@ -8,6 +8,7 @@ import { Alert, Text, TouchableOpacity, View } from 'react-native';
 import { rateDelivery } from '../../services/customer/riderService';
 import { AppButton } from '../common/AppButton';
 import { colors } from '../../theme/colors';
+import { friendlyErrorMessage } from '../common/ErrorPopup';
 
 export function RateDelivery({ deliveryId }: { deliveryId: string }): React.JSX.Element {
   const [rating, setRating] = useState(0);
@@ -21,7 +22,7 @@ export function RateDelivery({ deliveryId }: { deliveryId: string }): React.JSX.
       await rateDelivery(deliveryId, rating);
       setSubmitted(true);
     } catch (e) {
-      Alert.alert('Rating failed', e instanceof Error ? e.message : 'Please try again.');
+      Alert.alert('Rating failed', friendlyErrorMessage(e, 'Please try again.'));
     } finally {
       setSending(false);
     }

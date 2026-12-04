@@ -5,6 +5,7 @@ import { router, useFocusEffect } from 'expo-router';
 import { Screen } from '../../../src/components/common/Screen';
 import { Card } from '../../../src/components/common/Card';
 import { colors } from '../../../src/theme/colors';
+import { friendlyErrorMessage } from '../../../src/components/common/ErrorPopup';
 import {
   listNotifications, markNotificationRead, markAllNotificationsRead,
   type AppNotification,
@@ -30,7 +31,7 @@ export default function NotificationsScreen() {
       setItems(res.items ?? []);
       setUnread(res.unread_count ?? 0);
     } catch (e) {
-      if (isUnauthorized(e)) { void clearSession(); router.replace('/(auth)/login'); } else { Alert.alert('Error', (e as Error).message); }
+      if (isUnauthorized(e)) { void clearSession(); router.replace('/(auth)/login'); } else { Alert.alert('Error', friendlyErrorMessage(e)); }
     } finally {
       setLoading(false);
     }
@@ -45,7 +46,7 @@ export default function NotificationsScreen() {
       setItems((list) => list.map((x) => (x.id === n.id ? { ...x, is_read: true } : x)));
       setUnread((u) => Math.max(0, u - 1));
     } catch (e) {
-      if (isUnauthorized(e)) { void clearSession(); router.replace('/(auth)/login'); } else { Alert.alert('Error', (e as Error).message); }
+      if (isUnauthorized(e)) { void clearSession(); router.replace('/(auth)/login'); } else { Alert.alert('Error', friendlyErrorMessage(e)); }
     }
   };
 
@@ -55,7 +56,7 @@ export default function NotificationsScreen() {
       setItems((list) => list.map((x) => ({ ...x, is_read: true })));
       setUnread(0);
     } catch (e) {
-      if (isUnauthorized(e)) { void clearSession(); router.replace('/(auth)/login'); } else { Alert.alert('Error', (e as Error).message); }
+      if (isUnauthorized(e)) { void clearSession(); router.replace('/(auth)/login'); } else { Alert.alert('Error', friendlyErrorMessage(e)); }
     }
   };
 

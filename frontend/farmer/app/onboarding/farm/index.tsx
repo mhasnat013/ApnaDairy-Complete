@@ -25,6 +25,7 @@ import { Screen } from '../../../src/components/common/Screen';
 import { Card } from '../../../src/components/common/Card';
 import { AppButton } from '../../../src/components/common/AppButton';
 import { colors } from '../../../src/theme/colors';
+import { ErrorPopup } from '../../../src/components/common/ErrorPopup';
 import { font } from '../../../src/theme/theme';
 import { submitOnboarding } from '../../../src/services/onboardingService';
 import { uploadDocument } from '../../../src/services/documentsService';
@@ -226,7 +227,7 @@ export default function FarmDetailsScreen(): React.JSX.Element {
           )}
         </Card>
 
-        {error ? <Text style={styles.error}>{error}</Text> : null}
+        <ErrorPopup visible={!!error} message={error} onClose={() => setError('')} />
 
         <AppButton label="Submit" onPress={handleSubmit} loading={saving} />
       </ScrollView>

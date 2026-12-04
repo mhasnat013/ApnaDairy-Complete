@@ -11,6 +11,7 @@ import { Card } from '../../../src/components/common/Card';
 import { AppButton } from '../../../src/components/common/AppButton';
 import { StatusBadge } from '../../../src/components/common/StatusBadge';
 import { colors } from '../../../src/theme/colors';
+import { ErrorPopup } from '../../../src/components/common/ErrorPopup';
 import {
   acceptSale,
   getSaleOffer,
@@ -174,11 +175,13 @@ export default function OfferDetailScreen() {
   if (error && !offer) {
     return (
       <Screen title="Offer details">
-        <Card>
-          <Text style={styles.errorText}>{error}</Text>
-          <View style={{ height: 12 }} />
-          <AppButton label="Please try again" onPress={load} />
-        </Card>
+        <ErrorPopup
+          visible
+          message={error}
+          onClose={() => setError(null)}
+          onRetry={load}
+          dismissable={false}
+        />
       </Screen>
     );
   }
@@ -201,7 +204,7 @@ export default function OfferDetailScreen() {
           <Text style={styles.back}>‹ Back</Text>
         </Pressable>
 
-        {error ? <Text style={styles.inlineError}>{error}</Text> : null}
+        <ErrorPopup visible={!!error} message={error} onClose={() => setError(null)} onRetry={load} />
 
         {/* (a) Header card: manager, litres, status */}
         <Card>

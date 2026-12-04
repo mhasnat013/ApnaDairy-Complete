@@ -18,6 +18,7 @@ import { Screen } from '../../../src/components/common/Screen';
 import { AppButton } from '../../../src/components/common/AppButton';
 import { Card } from '../../../src/components/common/Card';
 import { colors } from '../../../src/theme/colors';
+import { ErrorPopup } from '../../../src/components/common/ErrorPopup';
 import {
   verifyCustomerEmail,
   resendCustomerVerification,
@@ -167,7 +168,7 @@ export default function VerifyCustomerEmailScreen() {
         ))}
       </View>
 
-      {error ? <Text style={styles.error}>{error}</Text> : null}
+      <ErrorPopup visible={!!error} message={error} onClose={() => setError(null)} />
       {info ? <Text style={styles.notice}>{info}</Text> : null}
 
       <View style={styles.gap}>

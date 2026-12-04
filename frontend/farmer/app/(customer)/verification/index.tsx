@@ -19,6 +19,7 @@ import { Card } from '../../../src/components/common/Card';
 import { AppButton } from '../../../src/components/common/AppButton';
 import { StatusBadge } from '../../../src/components/common/StatusBadge';
 import { colors } from '../../../src/theme/colors';
+import { ErrorPopup, friendlyErrorMessage } from '../../../src/components/common/ErrorPopup';
 import {
   getVerificationStatus,
   submitVerification,
@@ -60,7 +61,7 @@ function uploadErrorMessage(e: unknown): string {
   const msg = e instanceof Error ? e.message : '';
   if (/failed: 413\b/.test(msg)) return 'The photo is too large. Please choose a smaller photo and try again.';
   if (/Request timeout/.test(msg)) return 'The upload timed out. Please try again.';
-  return msg || 'Upload failed.';
+  return friendlyErrorMessage(e, 'Upload failed.');
 }
 
 export default function VerificationScreen() {
@@ -74,6 +75,7 @@ export default function VerificationScreen() {
   const [docs, setDocs] = useState<DocState>(emptyDocs);
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
+  const [uploadError, setUploadError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -119,8 +121,10 @@ export default function VerificationScreen() {
       }
       setDocs((d) => ({
         ...d,
-        [docType]: { ...d[docType], uploading: false, error: uploadErrorMessage(e) },
+        [docType]: { ...d[docType], uploading: false },
       }));
+      const label = DOCS.find((d) => d.key === docType)?.label ?? 'Document';
+      setUploadError(`${label} upload failed. ${uploadErrorMessage(e)}`);
     }
   };
 
@@ -164,8 +168,13 @@ export default function VerificationScreen() {
     if (error || !status) {
       return (
         <View style={styles.center}>
-          <Text style={styles.error}>{error ?? 'Something went wrong.'}</Text>
-          <AppButton label="Retry" onPress={() => void load()} variant="outline" />
+          <ErrorPopup
+            visible={!!error}
+            message={error ?? 'Something went wrong.'}
+            onClose={() => setError(null)}
+            onRetry={() => void load()}
+            dismissable={false}
+          />
         </View>
       );
     }
@@ -254,8 +263,6 @@ export default function VerificationScreen() {
                   <Text style={styles.docLabel}>{d.label}</Text>
                   {st.path ? (
                     <Text style={styles.docOk}>Uploaded</Text>
-                  ) : st.error ? (
-                    <Text style={styles.error}>{st.error}</Text>
                   ) : null}
                 </View>
                 <Pressable
@@ -274,7 +281,6 @@ export default function VerificationScreen() {
           })}
         </Card>
 
-        {formError ? <Text style={styles.error}>{formError}</Text> : null}
         <AppButton label="Submit for verification" onPress={() => void onSubmit()} loading={submitting} />
       </>
     );
@@ -285,6 +291,16 @@ export default function VerificationScreen() {
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.list}>
         {renderBody()}
       </ScrollView>
+      <ErrorPopup
+        visible={!!formError}
+        message={formError}
+        onClose={() => setFormError(null)}
+      />
+      <ErrorPopup
+        visible={!!uploadError}
+        message={uploadError}
+        onClose={() => setUploadError(null)}
+      />
     </Screen>
   );
 }

@@ -15,8 +15,10 @@ import { router, useFocusEffect } from 'expo-router';
 import { clearSession } from '../../../src/api/client';
 import { getCart, updateCartItem, removeCartItem, clearCart } from '../../../src/services/customer/cartService';
 import type { Cart, CartItem } from '../../../src/types/customerModels';
+import { isExpiredProduct } from '../../../src/types/customerModels';
 import { AppButton } from '../../../src/components/common/AppButton';
 import { colors } from '../../../src/theme/colors';
+import { ErrorPopup } from '../../../src/components/common/ErrorPopup';
 import { font } from '../../../src/theme/theme';
 
 const F = font.family;
@@ -143,6 +145,10 @@ export default function CartScreen(): React.JSX.Element {
   }
 
   const empty = !cart || (cart.items ?? []).length === 0;
+  // Expired items stay visible with an "Expired" badge and block
+  // checkout until removed (stepper down to 0 removes the item). The
+  // checkout gate rejects them server-side as well.
+  const hasExpired = (cart?.items ?? []).some((item) => isExpiredProduct(item));
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.cream }}>
@@ -160,11 +166,6 @@ export default function CartScreen(): React.JSX.Element {
         ) : null}
       </View>
 
-      {error ? (
-        <View style={{ marginHorizontal: 16, backgroundColor: colors.dangerTint, borderRadius: 16, padding: 14, marginBottom: 8 }}>
-          <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 14, color: colors.ink }}>{error}</Text>
-        </View>
-      ) : null}
 
       {empty ? (
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 32 }}>
@@ -183,7 +184,9 @@ export default function CartScreen(): React.JSX.Element {
             keyExtractor={(item) => item.id}
             contentContainerStyle={{ padding: 16, paddingTop: 8, paddingBottom: 16 }}
             refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.forest} />}
-            renderItem={({ item }) => (
+            renderItem={({ item }) => {
+              const expired = isExpiredProduct(item);
+              return (
               <View
                 style={{
                   backgroundColor: colors.ivory, borderRadius: 20, padding: 14,
@@ -200,6 +203,13 @@ export default function CartScreen(): React.JSX.Element {
                   <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 16, color: colors.forest, marginTop: 4 }}>
                     {formatRs(item.line_total)}
                   </Text>
+                  {expired ? (
+                    <View style={{ alignSelf: 'flex-start', backgroundColor: colors.dangerTint, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 3, marginTop: 6 }}>
+                      <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 11, color: colors.danger }}>
+                        Expired
+                      </Text>
+                    </View>
+                  ) : null}
                 </View>
                 {busyId === item.id ? (
                   <ActivityIndicator size="small" color={colors.forest} />
@@ -207,7 +217,8 @@ export default function CartScreen(): React.JSX.Element {
                   <QtyStepper small qty={item.quantity} onChange={(q) => changeQty(item, q)} />
                 )}
               </View>
-            )}
+              );
+            }}
           />
 
           {/* Totals + checkout */}
@@ -229,10 +240,21 @@ export default function CartScreen(): React.JSX.Element {
                 {formatRs(cart?.total_amount ?? 0)}
               </Text>
             </View>
-            <AppButton label="Proceed to checkout" onPress={goCheckout} />
+            {hasExpired ? (
+              <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 13, color: colors.danger, marginBottom: 12, textAlign: 'center' }}>
+                Remove the expired items to check out.
+              </Text>
+            ) : null}
+            <AppButton label="Proceed to checkout" onPress={goCheckout} disabled={hasExpired} />
           </View>
         </View>
       )}
+      <ErrorPopup
+        visible={!!error}
+        message={error}
+        onClose={() => setError(null)}
+        onRetry={() => void load()}
+      />
     </View>
   );
 }

@@ -11,6 +11,7 @@ import { Card } from '../../../src/components/common/Card';
 import { AppButton } from '../../../src/components/common/AppButton';
 import { StatusBadge } from '../../../src/components/common/StatusBadge';
 import { colors } from '../../../src/theme/colors';
+import { ErrorPopup } from '../../../src/components/common/ErrorPopup';
 import { getRequest, getOfferForRequest } from '../../../src/services/milkService';
 import type { MilkRequest, Offer } from '../../../src/types/farmerModels';
 
@@ -79,11 +80,13 @@ export default function RequestDetailScreen() {
   if (error || !request) {
     return (
       <Screen title="Request details">
-        <Card>
-          <Text style={styles.errorText}>{error ?? 'Request not found'}</Text>
-          <View style={{ height: 12 }} />
-          <AppButton label="Please try again" onPress={load} />
-        </Card>
+        <ErrorPopup
+          visible
+          message={error ?? 'Request not found'}
+          onClose={() => setError(null)}
+          onRetry={load}
+          dismissable={false}
+        />
       </Screen>
     );
   }

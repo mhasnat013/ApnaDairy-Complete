@@ -20,6 +20,7 @@ import { Screen } from '../../../src/components/common/Screen';
 import { AppButton } from '../../../src/components/common/AppButton';
 import { Card } from '../../../src/components/common/Card';
 import { colors } from '../../../src/theme/colors';
+import { ErrorPopup } from '../../../src/components/common/ErrorPopup';
 import { font } from '../../../src/theme/theme';
 import { getWebSupabaseClient } from '../../../src/services/authService';
 import { saveSession, getAuthCallbackUrl } from '../../../src/api/client';
@@ -186,7 +187,7 @@ export default function VerifyEmailScreen() {
         <Text style={styles.hint}>If you cannot find the code in your inbox, please check your spam folder.</Text>
       </Card>
 
-      {error ? <Text style={styles.error}>{error}</Text> : null}
+      <ErrorPopup visible={!!error} message={error} onClose={() => setError(null)} />
       {info ? <Text style={styles.info}>{info}</Text> : null}
 
       <View style={styles.gap}>

@@ -15,6 +15,7 @@ import { AppButton } from '../../src/components/common/AppButton';
 import { Card } from '../../src/components/common/Card';
 import { StatusBadge } from '../../src/components/common/StatusBadge';
 import { colors } from '../../src/theme/colors';
+import { ErrorPopup } from '../../src/components/common/ErrorPopup';
 import { font } from '../../src/theme/theme';
 import {
   getVerificationStatus,
@@ -107,20 +108,18 @@ export default function VerificationStatusScreen(): React.JSX.Element {
       <Screen title="Verification status">
         <View style={styles.center}>
           {error ? (
-            <View style={styles.errorBox}>
-              <Text style={styles.error}>{error}</Text>
-              <View style={{ height: 16 }} />
-              <AppButton
-                label="Retry"
-                variant="outline"
-                onPress={() => {
-                  setLoading(true);
-                  loadStatus()
-                    .catch(() => setError('Status could not be loaded. Please try again.'))
-                    .finally(() => setLoading(false));
-                }}
-              />
-            </View>
+            <ErrorPopup
+              visible
+              message={error}
+              onClose={() => setError('')}
+              onRetry={() => {
+                setLoading(true);
+                loadStatus()
+                  .catch(() => setError('Status could not be loaded. Please try again.'))
+                  .finally(() => setLoading(false));
+              }}
+              dismissable={false}
+            />
           ) : (
             <ActivityIndicator size="large" color={colors.forest} />
           )}
@@ -188,7 +187,7 @@ export default function VerificationStatusScreen(): React.JSX.Element {
         </Card>
       ) : null}
 
-      {error ? <Text style={styles.error}>{error}</Text> : null}
+      <ErrorPopup visible={!!error} message={error} onClose={() => setError('')} onRetry={() => void refresh()} />
     </Screen>
   );
 }

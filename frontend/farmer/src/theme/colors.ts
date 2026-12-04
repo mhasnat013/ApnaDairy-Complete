@@ -17,4 +17,5 @@ export const colors = {
   amberDark: '#9a6511', // dark amber for text on light tints (landing --color-amber)
   chatTint: '#cfe3d4', // pale green for timestamps on forest chat bubbles (no landing token; kept)
   line: '#e6dbc2', // dividers (landing --color-line)
+  verifiedBlue: '#1D9BF0', // verified blue tick (ShopBadge)
 };

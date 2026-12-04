@@ -25,8 +25,6 @@ import {
 import { useRouter, useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { shouldRefetch } from '../../src/utils/focusCache';
-import { AppButton } from '../../src/components/common/AppButton';
-import { Card } from '../../src/components/common/Card';
 import { CategoryChips } from '../../src/components/customer/CategoryChips';
 import { SectionHeader } from '../../src/components/customer/SectionHeader';
 import { CompactHeader } from '../../src/components/customer/CompactHeader';
@@ -36,6 +34,7 @@ import { ShopCarousel } from '../../src/components/customer/ShopCarousel';
 import { ActiveOrderCard } from '../../src/components/customer/ActiveOrderCard';
 import { QuickActionsRow } from '../../src/components/customer/QuickActionsRow';
 import { colors } from '../../src/theme/colors';
+import { ErrorPopup, friendlyErrorMessage } from '../../src/components/common/ErrorPopup';
 import { clearSession } from '../../src/api/client';
 import { getMyProfile } from '../../src/services/customer/authService';
 import { getHomeFeed } from '../../src/services/customer/homeService';
@@ -78,6 +77,43 @@ function countTestedToday(products: Product[]): number {
     if (!Number.isNaN(d.getTime()) && d.toDateString() === today) count += 1;
   }
   return count;
+}
+
+// Fresh today order: milk first, desi ghee second, then the rest
+// grouped by category in Cheese, Butter, Yogurt, Cream, Lassi order.
+// Values are the marketplace DB enum values (see marketplace_service
+// VALID_CATEGORIES); matching is case-insensitive. An unknown or
+// missing category sorts last, keeping its server order.
+const CATEGORY_ORDER = ['milk', 'ghee', 'cheese', 'butter', 'yogurt', 'cream', 'lassi'];
+
+function categoryRank(product: Product): number {
+  const rank = CATEGORY_ORDER.indexOf((product.category ?? '').trim().toLowerCase());
+  return rank === -1 ? CATEGORY_ORDER.length : rank;
+}
+
+// Keep the first occurrence of each product id, in order. Products
+// without an id cannot be matched, so they are always kept.
+function dedupeProducts(products: Product[]): Product[] {
+  const seen = new Set<string>();
+  const kept: Product[] = [];
+  for (const p of products) {
+    const id = p.id || null;
+    if (id !== null) {
+      if (seen.has(id)) continue;
+      seen.add(id);
+    }
+    kept.push(p);
+  }
+  return kept;
+}
+
+// Fresh today order: stable sort by category rank. The index tiebreak
+// keeps the server order inside each category.
+function orderFreshToday(products: Product[]): Product[] {
+  return products
+    .map((p, index) => ({ p, index }))
+    .sort((a, b) => categoryRank(a.p) - categoryRank(b.p) || a.index - b.index)
+    .map(({ p }) => p);
 }
 
 export default function CustomerHomeScreen() {
@@ -180,8 +216,24 @@ export default function CustomerHomeScreen() {
     ? me.verification_status === 'approved'
     : (feed?.is_verified ?? false);
 
-  const featured = feed?.featured ?? [];
-  const valuePicks = feed?.value_picks ?? [];
+  // One product id appears in at most one Home section. Fresh today
+  // wins: it is the featured list, ordered by category, plus any milk
+  // product the feed only put in Value picks. The feed builds both
+  // sections from the same six newest products (featured is the first
+  // four, Value picks the discounted ones among the six), so a milk
+  // product outside the first four would otherwise never reach Fresh
+  // today at all. Value picks then drops every id already in Fresh
+  // today, and each list is deduped within itself.
+  const featured = orderFreshToday(
+    dedupeProducts([
+      ...(feed?.featured ?? []),
+      ...(feed?.value_picks ?? []).filter((p) => categoryRank(p) === 0),
+    ]),
+  );
+  const featuredIds = new Set(featured.map((p) => p.id).filter(Boolean));
+  const valuePicks = dedupeProducts(feed?.value_picks ?? []).filter(
+    (p) => !p.id || !featuredIds.has(p.id),
+  );
   const nearbyManagers = feed?.nearby_managers ?? [];
   const testedToday = countTestedToday([
     ...new Map([...featured, ...valuePicks].map((p) => [p.id, p])).values(),
@@ -191,8 +243,8 @@ export default function CustomerHomeScreen() {
     if (id) router.push(`/(customer)/marketplace/${encodeURIComponent(id)}` as never);
   };
 
-  const openCity = (city: string | null | undefined) => {
-    if (city) router.push(`/(customer)/marketplace?city=${encodeURIComponent(city)}` as never);
+  const openShop = (id: string | null | undefined) => {
+    if (id) router.push(`/(customer)/shops/${encodeURIComponent(id)}` as never);
   };
 
   const openCategory = (label: string) => {
@@ -219,7 +271,7 @@ export default function CustomerHomeScreen() {
         }
         Alert.alert(
           'Could not add to cart',
-          e instanceof Error ? e.message : 'Please try again.',
+          friendlyErrorMessage(e, 'Please try again.'),
         );
         throw e;
       }
@@ -244,6 +296,7 @@ export default function CustomerHomeScreen() {
         contentContainerStyle={styles.scroll}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.forest} />}
       >
+        <View style={styles.wide}>
         {profileLoaded ? (
           <CompactHeader name={displayName} isVerified={isVerified} />
         ) : (
@@ -267,13 +320,6 @@ export default function CustomerHomeScreen() {
             <View style={[styles.skeletonBlock, styles.heroSkeleton]} />
             <View style={[styles.skeletonBlock, styles.cardsSkeleton]} />
           </>
-        ) : feedError && !feed ? (
-          <Card style={styles.errorCard}>
-            <Text style={styles.error}>{feedError}</Text>
-            <View style={styles.gap}>
-              <AppButton label="Retry" onPress={() => void load()} />
-            </View>
-          </Card>
         ) : (
           <>
             <HomeHeroCard
@@ -330,7 +376,7 @@ export default function CustomerHomeScreen() {
                   actionLabel="See all"
                   onAction={() => router.push('/(customer)/marketplace')}
                 />
-                <ShopCarousel managers={nearbyManagers} onPress={(m) => openCity(m.city)} />
+                <ShopCarousel managers={nearbyManagers} onPress={(m) => openShop(m.id)} />
               </View>
             ) : null}
           </>
@@ -340,6 +386,13 @@ export default function CustomerHomeScreen() {
           cartCount={cartCount}
           onNavigate={(route) => router.push(route as never)}
         />
+        <ErrorPopup
+          visible={!!feedError && !feed}
+          message={feedError}
+          onClose={() => setFeedError(null)}
+          onRetry={() => void load()}
+        />
+        </View>
       </ScrollView>
     </SafeAreaView>
   );
@@ -348,6 +401,12 @@ export default function CustomerHomeScreen() {
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.cream },
   scroll: { paddingBottom: 24 },
+  // Wide (web) screens: centre the Home content in a capped column so
+  // cards do not stretch full-width. On a phone the cap never binds
+  // (width 100%), so the phone layout is unchanged. No existing
+  // max-width pattern was found in the customer screens, so this is a
+  // plain wrapper instead of a shared component.
+  wide: { width: '100%', maxWidth: 1120, alignSelf: 'center' },
   headerSkeleton: {
     flexDirection: 'row',
     alignItems: 'center',

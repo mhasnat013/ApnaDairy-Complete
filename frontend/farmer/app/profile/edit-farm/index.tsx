@@ -6,6 +6,7 @@ import { Screen } from '../../../src/components/common/Screen';
 import { Card } from '../../../src/components/common/Card';
 import { AppButton } from '../../../src/components/common/AppButton';
 import { colors } from '../../../src/theme/colors';
+import { ErrorPopup } from '../../../src/components/common/ErrorPopup';
 import { font } from '../../../src/theme/theme';
 import { getProfile, updateFarm } from '../../../src/services/farmerService';
 
@@ -119,7 +120,7 @@ export default function EditFarmScreen() {
           </View>
         </Card>
 
-        {error ? <Text style={styles.error}>{error}</Text> : null}
+        <ErrorPopup visible={!!error} message={error} onClose={() => setError(null)} />
         {saved ? <Text style={styles.success}>Saved successfully.</Text> : null}
 
         <AppButton label="Save" onPress={onSave} loading={saving} />

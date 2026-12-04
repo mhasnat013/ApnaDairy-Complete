@@ -20,6 +20,7 @@ import { AppButton } from '../../../src/components/common/AppButton';
 import { Card } from '../../../src/components/common/Card';
 import { Logo } from '../../../src/components/common/Logo';
 import { colors } from '../../../src/theme/colors';
+import { ErrorPopup } from '../../../src/components/common/ErrorPopup';
 import { signupWithSupabase, Role } from '../../../src/services/authService';
 import { signupCustomer } from '../../../src/services/customerAuthService';
 import { signInWithGoogle as signInWithGoogleFarmer } from '../../../src/api/googleAuth';
@@ -229,7 +230,7 @@ export default function SignupScreen() {
             <Text style={styles.termsText}>I agree to the terms and conditions.</Text>
           </Pressable>
 
-          {error ? <Text style={styles.error}>{error}</Text> : null}
+          <ErrorPopup visible={!!error} message={error} onClose={() => setError(null)} />
 
           <View style={styles.gap}>
             <AppButton label="Create account" onPress={handleSignup} loading={loading} />

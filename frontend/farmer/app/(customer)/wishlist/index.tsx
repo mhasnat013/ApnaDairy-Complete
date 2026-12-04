@@ -18,6 +18,7 @@ import { Card } from '../../../src/components/common/Card';
 import { AppButton } from '../../../src/components/common/AppButton';
 import { WishlistHeart } from '../../../src/components/customer/WishlistHeart';
 import { colors } from '../../../src/theme/colors';
+import { ErrorPopup } from '../../../src/components/common/ErrorPopup';
 import {
   listWishlist,
   removeFromWishlist,
@@ -149,18 +150,8 @@ export default function WishlistScreen() {
         <View style={styles.center}>
           <ActivityIndicator size="large" color={colors.forest} />
         </View>
-      ) : error && items.length === 0 ? (
-        <View style={styles.center}>
-          <Text style={styles.errorText}>{error}</Text>
-          <AppButton label="Retry" onPress={() => load()} variant="outline" />
-        </View>
       ) : (
         <>
-          {error ? (
-            <View style={styles.errorWrap}>
-              <Text style={styles.errorText}>{error}</Text>
-            </View>
-          ) : null}
           <FlatList
           data={items}
           keyExtractor={(i) => i.product_id}
@@ -185,6 +176,12 @@ export default function WishlistScreen() {
           />
         </>
       )}
+      <ErrorPopup
+        visible={!!error}
+        message={error}
+        onClose={() => setError(null)}
+        onRetry={() => load()}
+      />
     </Screen>
   );
 }

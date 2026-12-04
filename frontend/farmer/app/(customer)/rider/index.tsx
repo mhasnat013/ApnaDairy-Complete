@@ -20,6 +20,7 @@ import { AppButton } from '../../../src/components/common/AppButton';
 import { RiderLiveLine } from '../../../src/components/customer/RiderLiveLine';
 import { clearSession } from '../../../src/api/client';
 import { colors } from '../../../src/theme/colors';
+import { ErrorPopup } from '../../../src/components/common/ErrorPopup';
 import { font } from '../../../src/theme/theme';
 
 const F = font.family;
@@ -109,11 +110,6 @@ export default function RiderScreen(): React.JSX.Element {
         Delivery information
       </Text>
 
-      {error ? (
-        <View style={{ backgroundColor: colors.dangerTint, borderRadius: 16, padding: 14, marginBottom: 12 }}>
-          <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 14, color: colors.ink }}>{error}</Text>
-        </View>
-      ) : null}
 
       {!order ? (
         <View style={{ backgroundColor: colors.ivory, borderRadius: 20, padding: 24, alignItems: 'center' }}>
@@ -198,6 +194,12 @@ export default function RiderScreen(): React.JSX.Element {
           </TouchableOpacity>
         </View>
       )}
+      <ErrorPopup
+        visible={!!error}
+        message={error}
+        onClose={() => setError(null)}
+        onRetry={() => void load()}
+      />
     </ScrollView>
   );
 }

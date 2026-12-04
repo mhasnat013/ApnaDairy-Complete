@@ -15,6 +15,7 @@ import {
   ActivityIndicator,
   FlatList,
   Image,
+  Pressable,
   RefreshControl,
   Text,
   TextInput,
@@ -24,11 +25,14 @@ import {
 import { router, useLocalSearchParams } from 'expo-router';
 import { listProducts } from '../../../src/services/customer/marketplaceService';
 import type { Product } from '../../../src/types/customerModels';
+import { isExpiredProduct } from '../../../src/types/customerModels';
 import { colors } from '../../../src/theme/colors';
+import { ErrorPopup } from '../../../src/components/common/ErrorPopup';
 import { font } from '../../../src/theme/theme';
 import { Ionicons } from '@expo/vector-icons';
 import { CategoryIcon } from '../../../src/components/marketplace/CategoryIcon';
 import { AiMilkReading } from '../../../src/components/customer/AiMilkReading';
+import { ShopBadge } from '../../../src/components/common/ShopBadge';
 import { pictureForCategory } from '../../../src/components/marketplace/categoryPictures';
 import { FilterDrawer, type MarketplaceFilters } from '../../../src/components/marketplace/FilterDrawer';
 import { clearSession } from '../../../src/api/client';
@@ -105,12 +109,15 @@ function isOutOfStock(item: Product): boolean {
   return Number(qty) <= 0;
 }
 
-function ProductCard({ item, onPress }: { item: Product; onPress: () => void }): React.JSX.Element {
+function ProductCard({ item, onPress, onShopPress }: { item: Product; onPress: () => void; onShopPress: () => void }): React.JSX.Element {
   const price = item.final_price ?? item.price;
   const hasDiscount = (item.discount_pct ?? 0) > 0;
   const picture = item.category ? pictureForCategory(item.category) : null;
   const outOfStock = isOutOfStock(item);
-  const shopLine = [item.manager?.center_name, item.manager?.city].filter(Boolean).join(' • ');
+  // Expired cards stay visible with an "Expired" badge; the detail
+  // screen disables Add to cart and Order Now for them.
+  const expired = isExpiredProduct(item);
+  const shopName = item.manager?.center_name ?? null;
   return (
     <TouchableOpacity
       onPress={onPress}
@@ -135,10 +142,16 @@ function ProductCard({ item, onPress }: { item: Product; onPress: () => void }):
         <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 14, color: colors.ink }} numberOfLines={2}>
           {item.name ?? 'Product'}
         </Text>
-        {shopLine ? (
-          <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 11, color: colors.sage, marginTop: 2 }} numberOfLines={1}>
-            {shopLine}
-          </Text>
+        {shopName ? (
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 2 }}>
+            <Pressable onPress={onShopPress} hitSlop={6} style={{ flexShrink: 1 }}>
+              <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 11, color: colors.sage }} numberOfLines={1}>
+                {shopName}
+                {item.manager?.city ? ` • ${item.manager.city}` : ''}
+              </Text>
+            </Pressable>
+            <ShopBadge isVerified={item.manager?.is_verified} hasIot={item.manager?.has_iot_device} />
+          </View>
         ) : null}
         <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 6 }}>
           <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 16, color: colors.forest }}>
@@ -175,6 +188,13 @@ function ProductCard({ item, onPress }: { item: Product; onPress: () => void }):
             <View style={{ backgroundColor: colors.dangerTint, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 3 }}>
               <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 11, color: colors.danger }}>
                 Out of stock
+              </Text>
+            </View>
+          ) : null}
+          {expired ? (
+            <View style={{ backgroundColor: colors.dangerTint, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 3 }}>
+              <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 11, color: colors.danger }}>
+                Expired
               </Text>
             </View>
           ) : null}
@@ -279,8 +299,13 @@ export default function MarketplaceScreen(): React.JSX.Element {
     if (id) router.push(`/(customer)/marketplace/${encodeURIComponent(id)}`);
   }, []);
 
+  const openShop = useCallback((id: string | null | undefined) => {
+    if (id) router.push(`/(customer)/shops/${encodeURIComponent(id)}`);
+  }, []);
+
   return (
-    <View style={{ flex: 1, backgroundColor: colors.cream }}>
+    <View style={{ flex: 1, backgroundColor: colors.cream, alignItems: 'center' }}>
+      <View style={{ flex: 1, width: '100%', maxWidth: 1024 }}>
       <View style={{ padding: 16, paddingBottom: 8 }}>
         <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 24, color: colors.ink }}>Marketplace</Text>
         <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 13, color: colors.sage, marginTop: 2 }}>
@@ -350,15 +375,6 @@ export default function MarketplaceScreen(): React.JSX.Element {
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
           <ActivityIndicator size="large" color={colors.forest} />
         </View>
-      ) : error ? (
-        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 }}>
-          <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 14, color: colors.ink, textAlign: 'center' }}>{error}</Text>
-          <TouchableOpacity onPress={onRefresh} style={{ marginTop: 12 }}>
-            <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 15, color: colors.forest }}>
-              Try again
-            </Text>
-          </TouchableOpacity>
-        </View>
       ) : (
         <FlatList
           numColumns={2}
@@ -367,7 +383,7 @@ export default function MarketplaceScreen(): React.JSX.Element {
           keyExtractor={(item, i) => String(item.id ?? i)}
           contentContainerStyle={{ padding: 16, paddingTop: 4, paddingBottom: 32 }}
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.forest} />}
-          renderItem={({ item }) => <ProductCard item={item} onPress={() => openProduct(item.id)} />}
+          renderItem={({ item }) => <ProductCard item={item} onPress={() => openProduct(item.id)} onShopPress={() => openShop(item.manager?.id)} />}
           ListEmptyComponent={
             <View style={{ alignItems: 'center', marginTop: 48 }}>
               <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 15, color: colors.sage }}>No products found.</Text>
@@ -375,6 +391,7 @@ export default function MarketplaceScreen(): React.JSX.Element {
           }
         />
       )}
+      </View>
       <FilterDrawer
         visible={filterVisible}
         onClose={() => setFilterVisible(false)}
@@ -395,6 +412,12 @@ export default function MarketplaceScreen(): React.JSX.Element {
           setSort('newest');
           setFilterVisible(false);
         }}
+      />
+      <ErrorPopup
+        visible={!!error}
+        message={error}
+        onClose={() => setError(null)}
+        onRetry={onRefresh}
       />
     </View>
   );

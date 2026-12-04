@@ -13,6 +13,7 @@ import { useRouter } from 'expo-router';
 import { Screen } from '../../src/components/common/Screen';
 import { AppButton } from '../../src/components/common/AppButton';
 import { colors } from '../../src/theme/colors';
+import { ErrorPopup } from '../../src/components/common/ErrorPopup';
 import { clearSession, saveSession, getSupabaseClient } from '../../src/api/client';
 import { linkGoogleProfile } from '../../src/api/googleAuth';
 import { linkCustomerGoogleProfile } from '../../src/services/customerAuthService';
@@ -217,7 +218,7 @@ export default function ContinueAsScreen() {
         This selection is permanent. If you need the other role, create a separate account.
       </Text>
 
-      {error ? <Text style={styles.error}>{error}</Text> : null}
+      <ErrorPopup visible={!!error} message={error} onClose={() => setError(null)} />
 
       <View style={styles.gap}>
         <AppButton label="Continue" onPress={handleContinue} loading={saving} />

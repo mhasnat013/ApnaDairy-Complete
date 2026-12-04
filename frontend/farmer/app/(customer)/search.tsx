@@ -12,6 +12,7 @@ import { EmptyState } from '../../src/components/common/EmptyState';
 import { ErrorRetry } from '../../src/components/common/ErrorRetry';
 import { colors } from '../../src/theme/colors';
 import { listProducts } from '../../src/services/customer/marketplaceService';
+import { ShopBadge } from '../../src/components/common/ShopBadge';
 import { clearSession } from '../../src/api/client';
 import type { Product } from '../../src/types/customerModels';
 
@@ -152,9 +153,12 @@ export default function CustomerSearch() {
                 </View>
                 <View style={styles.col}>
                   <Text style={styles.name} numberOfLines={1}>{item.name ?? 'Product'}</Text>
-                  <Text style={styles.sub} numberOfLines={1}>
-                    {[item.manager?.center_name, item.category].filter(Boolean).join(' · ')}
-                  </Text>
+                  <View style={styles.subRow}>
+                    <Text style={styles.sub} numberOfLines={1}>
+                      {[item.manager?.center_name, item.category].filter(Boolean).join(' · ')}
+                    </Text>
+                    <ShopBadge isVerified={item.manager?.is_verified} hasIot={item.manager?.has_iot_device} />
+                  </View>
                 </View>
                 <Text style={styles.price}>{priceOf(item)}</Text>
               </Pressable>
@@ -199,8 +203,9 @@ const styles = StyleSheet.create({
   },
   thumbText: { fontSize: 20, color: colors.forest, fontFamily: 'BricolageGrotesque_700Bold' },
   col: { flex: 1, marginRight: 8 },
+  subRow: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 2 },
   name: { fontSize: 15, color: colors.ink, fontFamily: 'BricolageGrotesque_700Bold' },
-  sub: { fontSize: 12, color: colors.sage, marginTop: 2, fontFamily: 'BricolageGrotesque_400Regular' },
+  sub: { flexShrink: 1, fontSize: 12, color: colors.sage, fontFamily: 'BricolageGrotesque_400Regular' },
   price: { fontSize: 14, color: colors.forest, fontFamily: 'BricolageGrotesque_700Bold' },
   recentWrap: { paddingHorizontal: 20, paddingTop: 8 },
   recentHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 },

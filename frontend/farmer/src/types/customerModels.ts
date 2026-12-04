@@ -7,6 +7,20 @@ export interface ManagerOut {
   center_name?: string | null;
   city?: string | null;
   phone?: string | null;
+  // Shop display fields (additive, from the customer API): the shop's
+  // address and raw shop type (area_managers.address / .type), whether
+  // the manager is verified, and whether the manager has an IoT device.
+  address?: string | null;
+  shop_type?: string | null;
+  is_verified?: boolean | null;
+  has_iot_device?: boolean | null;
+}
+
+// One shop storefront: GET /marketplace/shops/{manager_id}.
+export interface ShopDetail {
+  manager?: ManagerOut | null;
+  products: Product[];
+  total: number;
 }
 
 // Sale-time IoT test result for one milk product, from the customer
@@ -82,6 +96,39 @@ export interface CartItem {
   quantity: number;
   unit_price: number;
   line_total: number;
+  // Expiry of the product at read time (from the cart API):
+  // freshness_days is (expires_on - today).days, the same figure the
+  // catalog uses. Below 0 means expired. Both are null when the
+  // product has no expiry date.
+  expires_on?: string | null;
+  freshness_days?: number | null;
+}
+
+// Expired exactly as the backend defines it: the product's expiry date
+// is before today, i.e. the API's freshness_days is below 0. A product
+// expiring today (freshness_days 0) is still orderable. Prefer the
+// server-computed freshness_days when present (same value the checkout
+// gate uses); fall back to comparing expires_on against the device's
+// local date only when freshness_days is missing. The freshness
+// category alone cannot tell this apart: the backend labels both
+// near-expiry and expired products "C". A product with no expiry
+// information is never treated as expired.
+export function isExpiredProduct(product: {
+  freshness_days?: number | null;
+  expires_on?: string | null;
+}): boolean {
+  if (typeof product.freshness_days === 'number') {
+    return product.freshness_days < 0;
+  }
+  if (product.expires_on) {
+    const exp = product.expires_on.slice(0, 10);
+    const now = new Date();
+    const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(
+      now.getDate(),
+    ).padStart(2, '0')}`;
+    return exp < today;
+  }
+  return false;
 }
 
 export interface Cart {
@@ -138,6 +185,9 @@ export interface Order {
   // and the shop name; present on list, detail, and checkout responses.
   order_number?: number | null;
   manager_name?: string | null;
+  // Shop badges for the order card (additive, from the customer API).
+  manager_is_verified?: boolean | null;
+  manager_has_iot_device?: boolean | null;
 }
 
 export interface OrderList {

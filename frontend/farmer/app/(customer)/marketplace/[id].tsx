@@ -21,11 +21,14 @@ import { getProduct, listWishlist, addToWishlist, removeFromWishlist } from '../
 import { addToCart } from '../../../src/services/customer/cartService';
 import { clearSession } from '../../../src/api/client';
 import type { Product } from '../../../src/types/customerModels';
+import { isExpiredProduct } from '../../../src/types/customerModels';
 import { AppButton } from '../../../src/components/common/AppButton';
 import { colors } from '../../../src/theme/colors';
+import { ErrorPopup } from '../../../src/components/common/ErrorPopup';
 import { font } from '../../../src/theme/theme';
 import { CategoryIcon } from '../../../src/components/marketplace/CategoryIcon';
 import { AiMilkReading } from '../../../src/components/customer/AiMilkReading';
+import { ShopBadge } from '../../../src/components/common/ShopBadge';
 import { pictureForCategory } from '../../../src/components/marketplace/categoryPictures';
 
 const F = font.family;
@@ -36,8 +39,11 @@ function formatRs(value: number | null | undefined): string {
 }
 
 // Freshness badge color: green = fresh, amber = use soon, red-ish = low.
+// An expired product (expiry date before today) shows "Expired", never
+// a negative "days remaining" label.
 function freshnessStyle(days: number | null | undefined): { bg: string; label: string } {
   if (days == null) return { bg: colors.sage, label: 'Unknown' };
+  if (days < 0) return { bg: colors.danger, label: 'Expired' };
   if (days >= 7) return { bg: colors.forest, label: `Fresh (${days} days)` };
   if (days >= 2) return { bg: colors.amber, label: `${days} days remaining` };
   return { bg: colors.danger, label: `${days} days remaining` };
@@ -55,6 +61,7 @@ function isOutOfStock(product: Product): boolean {
 }
 
 function availabilityText(product: Product): string {
+  if (isExpiredProduct(product)) return 'Expired';
   if (product.is_available === false) return 'Currently unavailable';
   if (product.category === 'milk') {
     const qty = product.available_qty ?? product.listed_l;
@@ -74,11 +81,12 @@ function categoryBadgeBg(category: string | null | undefined): string {
   return colors.sage;
 }
 
-function Stepper({ qty, onChange }: { qty: number; onChange: (q: number) => void }): React.JSX.Element {
+function Stepper({ qty, onChange, disabled }: { qty: number; onChange: (q: number) => void; disabled?: boolean }): React.JSX.Element {
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center' }}>
       <TouchableOpacity
         onPress={() => onChange(Math.max(1, qty - 1))}
+        disabled={disabled}
         accessibilityLabel="Decrease quantity"
         style={{
           width: 48, height: 48, borderRadius: 24, backgroundColor: colors.ivory,
@@ -92,6 +100,7 @@ function Stepper({ qty, onChange }: { qty: number; onChange: (q: number) => void
       </Text>
       <TouchableOpacity
         onPress={() => onChange(Math.min(99, qty + 1))}
+        disabled={disabled}
         accessibilityLabel="Increase quantity"
         style={{
           width: 48, height: 48, borderRadius: 24, backgroundColor: colors.forest,
@@ -156,7 +165,7 @@ export default function ProductDetailScreen(): React.JSX.Element {
   }, [product, wishlisted]);
 
   const handleAddToCart = useCallback(async () => {
-    if (!product?.id) return;
+    if (!product?.id || isExpiredProduct(product)) return;
     setAdding(true);
     setAdded(false);
     try {
@@ -177,7 +186,7 @@ export default function ProductDetailScreen(): React.JSX.Element {
   // Order Now: direct checkout for this product + quantity. The cart is
   // never touched — the checkout screen opens in direct mode.
   const handleOrderNow = useCallback(() => {
-    if (!product?.id) return;
+    if (!product?.id || isExpiredProduct(product)) return;
     router.push({
       pathname: '/(customer)/checkout' as never,
       params: { direct: '1', productId: product.id, quantity: String(qty) },
@@ -188,12 +197,14 @@ export default function ProductDetailScreen(): React.JSX.Element {
     return (
       <View style={{ flex: 1, backgroundColor: colors.cream, alignItems: 'center', justifyContent: 'center' }}>
         {error ? (
-          <View style={{ padding: 24, alignItems: 'center' }}>
-            <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 14, color: colors.ink, textAlign: 'center' }}>{error}</Text>
-            <TouchableOpacity onPress={() => router.back()} style={{ marginTop: 12 }}>
-              <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 15, color: colors.forest }}>Go back</Text>
-            </TouchableOpacity>
-          </View>
+          <ErrorPopup
+            visible
+            message={error}
+            onClose={() => router.back()}
+            onRetry={() => router.back()}
+            actionLabel="Go back"
+            dismissable={false}
+          />
         ) : (
           <ActivityIndicator size="large" color={colors.forest} />
         )}
@@ -205,6 +216,10 @@ export default function ProductDetailScreen(): React.JSX.Element {
   const fresh = freshnessStyle(product.freshness_days);
   const picture = product.category ? pictureForCategory(product.category) : null;
   const outOfStock = isOutOfStock(product);
+  // Expired products cannot be added or ordered from this screen; the
+  // checkout gate rejects them server-side as well.
+  const expired = isExpiredProduct(product);
+  const buyDisabled = outOfStock || expired;
 
   return (
     <ScrollView style={{ flex: 1, backgroundColor: colors.cream }} contentContainerStyle={{ paddingBottom: 32 }}>
@@ -265,10 +280,28 @@ export default function ProductDetailScreen(): React.JSX.Element {
         <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 24, color: colors.ink }}>
           {product.name ?? 'Product'}
         </Text>
-        <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 14, color: colors.sage, marginTop: 4 }}>
-          {[product.manager?.center_name, product.manager?.city].filter(Boolean).join(' • ')}
-          {product.milk_type ? ` • ${product.milk_type}` : ''}
-        </Text>
+        {product.manager?.center_name ? (
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 4 }}>
+            <TouchableOpacity
+              onPress={() => {
+                if (product.manager?.id) router.push(`/(customer)/shops/${encodeURIComponent(product.manager.id)}`);
+              }}
+              hitSlop={6}
+              style={{ flexShrink: 1 }}
+            >
+              <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 14, color: colors.forest }} numberOfLines={1}>
+                {product.manager.center_name}
+                {product.manager?.city ? ` • ${product.manager.city}` : ''}
+                {product.milk_type ? ` • ${product.milk_type}` : ''}
+              </Text>
+            </TouchableOpacity>
+            <ShopBadge isVerified={product.manager?.is_verified} hasIot={product.manager?.has_iot_device} />
+          </View>
+        ) : (
+          <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 14, color: colors.sage, marginTop: 4 }}>
+            {product.milk_type ?? ''}
+          </Text>
+        )}
 
         {/* Price */}
         <View style={{ flexDirection: 'row', alignItems: 'baseline', marginTop: 12 }}>
@@ -313,7 +346,7 @@ export default function ProductDetailScreen(): React.JSX.Element {
 
         {/* Quantity + Add to cart */}
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 20 }}>
-          <Stepper qty={qty} onChange={setQty} />
+          <Stepper qty={qty} onChange={setQty} disabled={buyDisabled} />
           <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 18, color: colors.ink }}>
             {formatRs((price ?? 0) * qty)}
           </Text>
@@ -322,10 +355,10 @@ export default function ProductDetailScreen(): React.JSX.Element {
         <View style={{ marginTop: 16, flexDirection: 'row', columnGap: 12 }}>
           <View style={{ flex: 1 }}>
             <AppButton
-              label={outOfStock ? 'Out of stock' : added ? 'Added to cart' : 'Add to cart'}
+              label={expired ? 'Expired' : outOfStock ? 'Out of stock' : added ? 'Added to cart' : 'Add to cart'}
               onPress={handleAddToCart}
               loading={adding}
-              disabled={outOfStock}
+              disabled={buyDisabled}
             />
           </View>
           <View style={{ flex: 1 }}>
@@ -333,7 +366,7 @@ export default function ProductDetailScreen(): React.JSX.Element {
               label="Order Now"
               variant="outline"
               onPress={handleOrderNow}
-              disabled={outOfStock}
+              disabled={buyDisabled}
             />
           </View>
         </View>
@@ -345,10 +378,12 @@ export default function ProductDetailScreen(): React.JSX.Element {
           </TouchableOpacity>
         ) : null}
 
-        {error ? (
-          <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 13, color: colors.danger, marginTop: 12 }}>{error}</Text>
-        ) : null}
       </View>
+      <ErrorPopup
+        visible={!!error}
+        message={error}
+        onClose={() => setError(null)}
+      />
     </ScrollView>
   );
 }

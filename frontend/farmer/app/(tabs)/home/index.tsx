@@ -30,6 +30,7 @@ import {
 import { AppButton } from '../../../src/components/common/AppButton';
 import { Card } from '../../../src/components/common/Card';
 import { colors } from '../../../src/theme/colors';
+import { ErrorPopup } from '../../../src/components/common/ErrorPopup';
 import { font } from '../../../src/theme/theme';
 
 // Formats a number with thousands separators for Rs values.
@@ -142,10 +143,13 @@ export default function FarmerHomeScreen(): React.JSX.Element {
   if (!stats) {
     return (
       <ScrollView style={styles.page} contentContainerStyle={styles.content}>
-        <View style={styles.errorBanner}>
-          <Text style={styles.errorText}>{error ?? 'Could not load data. Please try again.'}</Text>
-          <AppButton label="Please try again" onPress={onRefresh} variant="outline" />
-        </View>
+        <ErrorPopup
+          visible
+          message={error ?? 'Could not load data. Please try again.'}
+          onClose={() => setError(null)}
+          onRetry={onRefresh}
+          dismissable={false}
+        />
       </ScrollView>
     );
   }
@@ -162,13 +166,12 @@ export default function FarmerHomeScreen(): React.JSX.Element {
         <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.forest} />
       }
     >
-      {/* Error banner with retry */}
-      {error && (
-        <View style={styles.errorBanner}>
-          <Text style={styles.errorText}>{error}</Text>
-          <AppButton label="Please try again" onPress={onRefresh} variant="outline" />
-        </View>
-      )}
+      <ErrorPopup
+        visible={!!error}
+        message={error}
+        onClose={() => setError(null)}
+        onRetry={onRefresh}
+      />
 
       {/* Simple greeting */}
       <Text style={styles.hello}>Hello,</Text>

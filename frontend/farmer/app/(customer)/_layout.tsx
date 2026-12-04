@@ -89,6 +89,7 @@ export default function CustomerTabsLayout() {
       <Tabs.Screen name="checkout" options={{ href: null }} />
       <Tabs.Screen name="checkout/success" options={{ href: null }} />
       <Tabs.Screen name="marketplace/[id]" options={{ href: null }} />
+      <Tabs.Screen name="shops/[id]" options={{ href: null }} />
       <Tabs.Screen name="orders/track" options={{ href: null }} />
       <Tabs.Screen name="orders/[id]" options={{ href: null }} />
       <Tabs.Screen name="orders/[id]/chat" options={{ href: null }} />

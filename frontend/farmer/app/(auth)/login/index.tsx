@@ -20,6 +20,7 @@ import { AppButton } from '../../../src/components/common/AppButton';
 import { Card } from '../../../src/components/common/Card';
 import { Logo } from '../../../src/components/common/Logo';
 import { colors } from '../../../src/theme/colors';
+import { ErrorPopup } from '../../../src/components/common/ErrorPopup';
 import { loginWithSupabase, Role, getWebSupabaseClient } from '../../../src/services/authService';
 import { loginCustomer, sendCustomerVerificationLink } from '../../../src/services/customerAuthService';
 import { signInWithGoogle as signInWithGoogleFarmer } from '../../../src/api/googleAuth';
@@ -229,7 +230,7 @@ export default function LoginScreen() {
             </Pressable>
           </View>
 
-          {error ? <Text style={styles.error}>{error}</Text> : null}
+          <ErrorPopup visible={!!error} message={error} onClose={() => setError(null)} />
 
           {showLinkPanel ? (
             <Card style={styles.panel}>

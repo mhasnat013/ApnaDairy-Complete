@@ -6,6 +6,7 @@ import { Screen } from '../../../src/components/common/Screen';
 import { Card } from '../../../src/components/common/Card';
 import { AppButton } from '../../../src/components/common/AppButton';
 import { colors } from '../../../src/theme/colors';
+import { friendlyErrorMessage } from '../../../src/components/common/ErrorPopup';
 import {
   verificationStatus, uploadVerificationDocument, submitVerification, getProfile,
   type VerificationStatus, type DocType,
@@ -45,7 +46,7 @@ function uploadErrorMessage(e: unknown): string {
   const msg = e instanceof Error ? e.message : '';
   if (/failed: 413\b/.test(msg)) return 'The photo is too large. Please choose a smaller photo and try again.';
   if (/Request timeout/.test(msg)) return 'The upload timed out. Please try again.';
-  return msg || 'Upload failed.';
+  return friendlyErrorMessage(e, 'Upload failed.');
 }
 
 export default function VerificationScreen() {
@@ -67,7 +68,7 @@ export default function VerificationScreen() {
         setPhone(p.phone || '');
       }
     } catch (e) {
-      if (isUnauthorized(e)) { void clearSession(); router.replace('/(auth)/login'); } else { Alert.alert('Error', (e as Error).message); }
+      if (isUnauthorized(e)) { void clearSession(); router.replace('/(auth)/login'); } else { Alert.alert('Error', friendlyErrorMessage(e)); }
     } finally {
       setLoading(false);
     }
@@ -109,7 +110,7 @@ export default function VerificationScreen() {
       Alert.alert('Submitted', 'Your verification has been submitted to the SuperAdmin.');
       await load();
     } catch (e) {
-      if (isUnauthorized(e)) { void clearSession(); router.replace('/(auth)/login'); } else { Alert.alert('Error', (e as Error).message); }
+      if (isUnauthorized(e)) { void clearSession(); router.replace('/(auth)/login'); } else { Alert.alert('Error', friendlyErrorMessage(e)); }
     } finally {
       setSubmitting(false);
     }

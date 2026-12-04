@@ -8,6 +8,7 @@ import { View, Text, StyleSheet } from 'react-native';
 import { colors } from '../../theme/colors';
 import { AppButton } from '../common/AppButton';
 import { OrderStatusChip } from './OrderStatusChip';
+import { ShopBadge } from '../common/ShopBadge';
 import type { Order } from '../../types/customerModels';
 
 const STAGES = [
@@ -41,7 +42,6 @@ export function ActiveOrderCard({ order, riderName, onTrack }: Props) {
   const detailLine = [
     formatRs(order.total_amount),
     itemCount > 0 ? `${itemCount} ${itemCount === 1 ? 'item' : 'items'}` : null,
-    order.manager_name ? `From ${order.manager_name}` : null,
   ]
     .filter(Boolean)
     .join(' · ');
@@ -54,6 +54,14 @@ export function ActiveOrderCard({ order, riderName, onTrack }: Props) {
       <Text style={styles.detail} numberOfLines={1}>
         {detailLine}
       </Text>
+      {order.manager_name ? (
+        <View style={styles.shopRow}>
+          <Text style={styles.shop} numberOfLines={1}>
+            From {order.manager_name}
+          </Text>
+          <ShopBadge isVerified={order.manager_is_verified} hasIot={order.manager_has_iot_device} />
+        </View>
+      ) : null}
       {current >= 0 ? (
         <View style={styles.progress}>
           <View style={styles.dotsRow}>
@@ -115,6 +123,13 @@ const styles = StyleSheet.create({
     color: colors.sage,
     fontFamily: 'BricolageGrotesque_400Regular',
     marginTop: 6,
+  },
+  shopRow: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 4 },
+  shop: {
+    flexShrink: 1,
+    fontSize: 13,
+    color: colors.ink,
+    fontFamily: 'BricolageGrotesque_600SemiBold',
   },
   progress: { marginTop: 16 },
   dotsRow: { flexDirection: 'row', alignItems: 'center' },

@@ -6,6 +6,7 @@ import { Screen } from '../../../src/components/common/Screen';
 import { Card } from '../../../src/components/common/Card';
 import { AppButton } from '../../../src/components/common/AppButton';
 import { colors } from '../../../src/theme/colors';
+import { friendlyErrorMessage } from '../../../src/components/common/ErrorPopup';
 import {
   listAddresses, createAddress, updateAddress, deleteAddress, setDefaultAddress,
   type Address, type AddressForm,
@@ -34,7 +35,7 @@ export default function AddressesScreen() {
     try {
       setAddresses((await listAddresses()) ?? []);
     } catch (e) {
-      if (isUnauthorized(e)) { void clearSession(); router.replace('/(auth)/login'); } else { Alert.alert('Error', (e as Error).message); }
+      if (isUnauthorized(e)) { void clearSession(); router.replace('/(auth)/login'); } else { Alert.alert('Error', friendlyErrorMessage(e)); }
     } finally {
       setLoading(false);
     }
@@ -76,7 +77,7 @@ export default function AddressesScreen() {
       setModalVisible(false);
       await load();
     } catch (e) {
-      if (isUnauthorized(e)) { void clearSession(); router.replace('/(auth)/login'); } else { Alert.alert('Error', (e as Error).message); }
+      if (isUnauthorized(e)) { void clearSession(); router.replace('/(auth)/login'); } else { Alert.alert('Error', friendlyErrorMessage(e)); }
     } finally {
       setSaving(false);
     }
@@ -89,7 +90,7 @@ export default function AddressesScreen() {
         text: 'Delete', style: 'destructive',
         onPress: async () => {
           try { await deleteAddress(a.id); await load(); }
-          catch (e) { if (isUnauthorized(e)) { void clearSession(); router.replace('/(auth)/login'); } else { Alert.alert('Error', (e as Error).message); } }
+          catch (e) { if (isUnauthorized(e)) { void clearSession(); router.replace('/(auth)/login'); } else { Alert.alert('Error', friendlyErrorMessage(e)); } }
         },
       },
     ]);
@@ -97,7 +98,7 @@ export default function AddressesScreen() {
 
   const makeDefault = async (a: Address) => {
     try { await setDefaultAddress(a.id); await load(); }
-    catch (e) { if (isUnauthorized(e)) { void clearSession(); router.replace('/(auth)/login'); } else { Alert.alert('Error', (e as Error).message); } }
+    catch (e) { if (isUnauthorized(e)) { void clearSession(); router.replace('/(auth)/login'); } else { Alert.alert('Error', friendlyErrorMessage(e)); } }
   };
 
   return (

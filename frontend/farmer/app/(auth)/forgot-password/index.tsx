@@ -8,6 +8,7 @@ import { Screen } from '../../../src/components/common/Screen';
 import { AppButton } from '../../../src/components/common/AppButton';
 import { Card } from '../../../src/components/common/Card';
 import { colors } from '../../../src/theme/colors';
+import { ErrorPopup } from '../../../src/components/common/ErrorPopup';
 import { forgotPasswordFarmer } from '../../../src/services/authService';
 
 /** Request a password reset link; shows a success card when "sent". */
@@ -56,7 +57,7 @@ export default function ForgotPasswordScreen() {
             keyboardType="email-address"
             autoCapitalize="none"
           />
-          {error ? <Text style={styles.error}>{error}</Text> : null}
+          <ErrorPopup visible={!!error} message={error} onClose={() => setError(null)} />
           <View style={styles.gap}>
             <AppButton label="Send reset link" onPress={handleSend} loading={sending} />
           </View>

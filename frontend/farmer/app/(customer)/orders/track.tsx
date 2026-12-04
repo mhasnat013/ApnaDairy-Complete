@@ -6,6 +6,7 @@ import { Screen } from '../../../src/components/common/Screen';
 import { Card } from '../../../src/components/common/Card';
 import { AppButton } from '../../../src/components/common/AppButton';
 import { colors } from '../../../src/theme/colors';
+import { ErrorPopup } from '../../../src/components/common/ErrorPopup';
 import { OrderStatusChip, statusCardStyle } from '../../../src/components/customer/OrderStatusChip';
 import { RiderLiveLine } from '../../../src/components/customer/RiderLiveLine';
 import { RateDelivery } from '../../../src/components/customer/RateDelivery';
@@ -137,10 +138,12 @@ export default function TrackOrderScreen() {
   if (error) {
     return (
       <Screen title="Track order">
-        <View style={styles.center}>
-          <Text style={styles.errorText}>{error}</Text>
-          <AppButton label="Retry" variant="outline" onPress={load} />
-        </View>
+        <ErrorPopup
+          visible
+          message={error}
+          onClose={() => setError(null)}
+          onRetry={load}
+        />
       </Screen>
     );
   }

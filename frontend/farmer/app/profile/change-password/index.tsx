@@ -8,6 +8,7 @@ import { Screen } from '../../../src/components/common/Screen';
 import { Card } from '../../../src/components/common/Card';
 import { AppButton } from '../../../src/components/common/AppButton';
 import { colors } from '../../../src/theme/colors';
+import { ErrorPopup } from '../../../src/components/common/ErrorPopup';
 import { font } from '../../../src/theme/theme';
 import { changeFarmerPassword } from '../../../src/services/authService';
 
@@ -95,7 +96,7 @@ export default function ChangePasswordScreen() {
           </View>
         </Card>
 
-        {error ? <Text style={styles.error}>{error}</Text> : null}
+        <ErrorPopup visible={!!error} message={error} onClose={() => setError(null)} />
         {saved ? <Text style={styles.success}>Password updated successfully.</Text> : null}
 
         <AppButton label="Save Password" onPress={onSave} loading={saving} />

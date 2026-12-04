@@ -19,6 +19,7 @@ import { AppButton } from '../../../src/components/common/AppButton';
 import { StatusBadge } from '../../../src/components/common/StatusBadge';
 import { EmptyState } from '../../../src/components/common/EmptyState';
 import { colors } from '../../../src/theme/colors';
+import { ErrorPopup } from '../../../src/components/common/ErrorPopup';
 import { font } from '../../../src/theme/theme';
 import {
   cancelManagerRequest,
@@ -349,7 +350,7 @@ export default function ManagersScreen() {
         </View>
       ) : (
         <>
-          {error ? <Text style={styles.errorText}>{error}</Text> : null}
+          <ErrorPopup visible={!!error} message={error} onClose={() => setError(null)} onRetry={() => void load()} />
           {phase === 'linked' && request ? renderLinked(request) : null}
           {phase === 'pending' && request ? renderPending(request) : null}
           {phase === 'pick' ? renderPick() : null}

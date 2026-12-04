@@ -2,7 +2,7 @@
 // Products come from the WEB project (read-only); wishlist is customer-isolated
 // server-side (identity from JWT).
 import { b2cGet, b2cPost, b2cDelete, qs } from '../../api/b2cClient';
-import type { Product, ProductList, WishlistItem } from '../../types/customerModels';
+import type { Product, ProductList, ShopDetail, WishlistItem } from '../../types/customerModels';
 
 export interface ProductFilters {
   category?: string;
@@ -38,6 +38,11 @@ export async function listProducts(filters: ProductFilters = {}): Promise<Produc
     page: finiteNumber(res.page, 1),
     page_size: finiteNumber(res.page_size, filters.page_size ?? 20),
   };
+}
+
+/** One shop storefront: the shop plus its products. */
+export async function getShop(managerId: string): Promise<ShopDetail> {
+  return b2cGet<ShopDetail>(`/api/v1/marketplace/shops/${encodeURIComponent(managerId)}`);
 }
 
 /** Single product detail. */

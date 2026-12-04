@@ -11,7 +11,9 @@ import { colors } from '../../theme/colors';
 import { CategoryIcon } from '../marketplace/CategoryIcon';
 import { pictureForCategory } from '../marketplace/categoryPictures';
 import { AiMilkReading } from './AiMilkReading';
+import { ShopBadge } from '../common/ShopBadge';
 import type { Product } from '../../types/customerModels';
+import { isExpiredProduct } from '../../types/customerModels';
 
 function formatRs(value: number | null | undefined): string {
   if (value == null) return '—';
@@ -90,9 +92,11 @@ export function HomeProductCarousel({ products, onPress, onAdd }: Props) {
         const hasDiscount = (p.discount_pct ?? 0) > 0;
         const picture = productImage(p);
         const outOfStock = isOutOfStock(p);
+        const expired = isExpiredProduct(p);
         const shopLine = [p.manager?.center_name, p.manager?.city].filter(Boolean).join(' • ');
         const busy = busyId === id;
         const added = addedId === id && !busy;
+        const addDisabled = outOfStock || expired || busy;
         return (
           <View key={id} style={styles.card}>
             <Pressable onPress={() => onPress(p)}>
@@ -112,9 +116,12 @@ export function HomeProductCarousel({ products, onPress, onAdd }: Props) {
                 {p.name ?? 'Product'}
               </Text>
               {shopLine ? (
-                <Text style={styles.manager} numberOfLines={1}>
-                  {shopLine}
-                </Text>
+                <View style={styles.managerRow}>
+                  <Text style={styles.manager} numberOfLines={1}>
+                    {shopLine}
+                  </Text>
+                  <ShopBadge isVerified={p.manager?.is_verified} hasIot={p.manager?.has_iot_device} />
+                </View>
               ) : null}
               <View style={styles.priceRow}>
                 <Text style={styles.price}>{formatRs(price)}</Text>
@@ -142,15 +149,20 @@ export function HomeProductCarousel({ products, onPress, onAdd }: Props) {
                     <Text style={styles.outOfStockText}>Out of stock</Text>
                   </View>
                 ) : null}
+                {expired ? (
+                  <View style={styles.outOfStockBadge}>
+                    <Text style={styles.outOfStockText}>Expired</Text>
+                  </View>
+                ) : null}
               </View>
             </Pressable>
             <Pressable
               onPress={() => void handleAdd(p)}
-              disabled={outOfStock || busy}
-              style={[styles.addButton, (outOfStock || busy) && styles.addButtonDisabled]}
+              disabled={addDisabled}
+              style={[styles.addButton, addDisabled && styles.addButtonDisabled]}
             >
-              <Text style={[styles.addText, (outOfStock || busy) && styles.addTextDisabled]}>
-                {outOfStock ? 'Out of stock' : busy ? 'Adding...' : added ? 'Added' : 'Add'}
+              <Text style={[styles.addText, addDisabled && styles.addTextDisabled]}>
+                {expired ? 'Expired' : outOfStock ? 'Out of stock' : busy ? 'Adding...' : added ? 'Added' : 'Add'}
               </Text>
             </Pressable>
           </View>
@@ -198,10 +210,11 @@ const styles = StyleSheet.create({
     fontFamily: 'BricolageGrotesque_700Bold',
     minHeight: 36,
   },
+  managerRow: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 2 },
   manager: {
+    flexShrink: 1,
     fontSize: 12,
     color: colors.sage,
-    marginTop: 2,
     fontFamily: 'BricolageGrotesque_400Regular',
   },
   priceRow: { flexDirection: 'row', alignItems: 'baseline', marginTop: 6 },

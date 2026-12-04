@@ -8,9 +8,9 @@ import {
 import { useRouter } from 'expo-router';
 import { Screen } from '../../../src/components/common/Screen';
 import { Card } from '../../../src/components/common/Card';
-import { AppButton } from '../../../src/components/common/AppButton';
 import { StatusBadge } from '../../../src/components/common/StatusBadge';
 import { colors } from '../../../src/theme/colors';
+import { ErrorPopup } from '../../../src/components/common/ErrorPopup';
 import { listSales, type SaleRecord } from '../../../src/services/salesService';
 
 /** Formats a number as "Rs 3,700". */
@@ -79,11 +79,12 @@ export default function OffersScreen() {
   if (error) {
     return (
       <Screen title="My offers" subtitle="All your offers in one place">
-        <Card>
-          <Text style={styles.errorText}>{error}</Text>
-          <View style={{ height: 12 }} />
-          <AppButton label="Please try again" onPress={load} />
-        </Card>
+        <ErrorPopup
+          visible
+          message={error}
+          onClose={() => setError(null)}
+          onRetry={load}
+        />
       </Screen>
     );
   }

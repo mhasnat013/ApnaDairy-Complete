@@ -5,6 +5,7 @@
 import React from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { colors } from '../../theme/colors';
+import { ShopBadge } from '../common/ShopBadge';
 import type { ManagerOut } from '../../types/customerModels';
 
 interface Props {
@@ -26,9 +27,12 @@ export function ShopCarousel({ managers, onPress }: Props) {
             <View style={styles.avatar}>
               <Text style={styles.avatarText}>{name.slice(0, 1).toUpperCase()}</Text>
             </View>
-            <Text style={styles.name} numberOfLines={1}>
-              {name}
-            </Text>
+            <View style={styles.nameRow}>
+              <Text style={styles.name} numberOfLines={1}>
+                {name}
+              </Text>
+              <ShopBadge isVerified={m.is_verified} hasIot={m.has_iot_device} />
+            </View>
             {city ? (
               <Text style={styles.city} numberOfLines={1}>
                 {city}
@@ -64,7 +68,8 @@ const styles = StyleSheet.create({
     marginBottom: 10,
   },
   avatarText: { fontSize: 20, color: colors.forest, fontFamily: 'BricolageGrotesque_700Bold' },
-  name: { fontSize: 15, color: colors.ink, fontFamily: 'BricolageGrotesque_700Bold' },
+  nameRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  name: { flexShrink: 1, fontSize: 15, color: colors.ink, fontFamily: 'BricolageGrotesque_700Bold' },
   city: {
     fontSize: 13,
     color: colors.sage,

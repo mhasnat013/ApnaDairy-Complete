@@ -4,10 +4,11 @@ import { View, Text, StyleSheet, FlatList, Pressable, ActivityIndicator, Refresh
 import { router } from 'expo-router';
 import { Screen } from '../../../src/components/common/Screen';
 import { Card } from '../../../src/components/common/Card';
-import { AppButton } from '../../../src/components/common/AppButton';
 import { colors } from '../../../src/theme/colors';
+import { ErrorPopup } from '../../../src/components/common/ErrorPopup';
 import { OrderStatusChip, statusCardStyle, statusColors } from '../../../src/components/customer/OrderStatusChip';
 import { listOrders } from '../../../src/services/customer/orderService';
+import { ShopBadge } from '../../../src/components/common/ShopBadge';
 import { clearSession } from '../../../src/api/client';
 import type { Order, OrderStatus } from '../../../src/types/customerModels';
 
@@ -82,7 +83,10 @@ export default function OrdersScreen() {
               <Text style={styles.meta}>+ {items.length - shown.length} more items</Text>
             ) : null}
             {item.manager_name ? (
-              <Text style={styles.meta}>Shop: {item.manager_name}</Text>
+              <View style={styles.shopRow}>
+                <Text style={styles.meta} numberOfLines={1}>Shop: {item.manager_name}</Text>
+                <ShopBadge isVerified={item.manager_is_verified} hasIot={item.manager_has_iot_device} />
+              </View>
             ) : null}
             <Text style={styles.meta}>
               Rs {(item.total_amount ?? 0).toFixed(2)}
@@ -132,11 +136,6 @@ export default function OrdersScreen() {
         <View style={styles.center}>
           <ActivityIndicator size="large" color={colors.forest} />
         </View>
-      ) : error ? (
-        <View style={styles.center}>
-          <Text style={styles.errorText}>{error}</Text>
-          <AppButton label="Retry" variant="outline" onPress={() => { setLoading(true); load(filter === 'all' ? undefined : filter); }} />
-        </View>
       ) : (
         <>
           {activeOrder ? (
@@ -172,6 +171,12 @@ export default function OrdersScreen() {
         />
         </>
       )}
+      <ErrorPopup
+        visible={!!error}
+        message={error}
+        onClose={() => setError(null)}
+        onRetry={() => { setLoading(true); load(filter === 'all' ? undefined : filter); }}
+      />
     </Screen>
   );
 }
@@ -191,6 +196,7 @@ const styles = StyleSheet.create({
   trackButton: { marginTop: 12, alignItems: 'center', minHeight: 44, justifyContent: 'center' },
   trackText: { fontSize: 15, color: colors.forest, fontFamily: 'BricolageGrotesque_700Bold' },
   row: { flexDirection: 'row', alignItems: 'center' },
+  shopRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   flex: { flex: 1, marginRight: 8 },
   orderId: { fontSize: 16, color: colors.ink, fontFamily: 'BricolageGrotesque_700Bold' },
   meta: { fontSize: 14, color: colors.ink, marginTop: 4 },

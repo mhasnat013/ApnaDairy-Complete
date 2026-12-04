@@ -6,6 +6,7 @@ import { Screen } from '../../../src/components/common/Screen';
 import { Card } from '../../../src/components/common/Card';
 import { AppButton } from '../../../src/components/common/AppButton';
 import { colors } from '../../../src/theme/colors';
+import { ErrorPopup } from '../../../src/components/common/ErrorPopup';
 import {
   listAddresses,
 } from '../../../src/services/customer/addressService';
@@ -52,6 +53,7 @@ export default function CheckoutScreen() {
   const [loading, setLoading] = useState(true);
   const [placing, setPlacing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [placeError, setPlaceError] = useState<string | null>(null);
   // Idempotency key: generated ONCE per checkout session and reused across
   // retries. Only rotated after a SUCCESSFUL order, so a failed attempt
   // followed by a retry hits the same idempotency key server-side (no
@@ -126,7 +128,7 @@ export default function CheckoutScreen() {
       });
     } catch (e) {
       if (isUnauthorized(e)) { void clearSession(); router.replace('/(auth)/login'); return; }
-      Alert.alert('Order failed', e instanceof Error ? e.message : 'Please try again.');
+      setPlaceError(e instanceof Error ? e.message : 'Please try again.');
     } finally {
       setPlacing(false);
     }
@@ -145,12 +147,6 @@ export default function CheckoutScreen() {
   return (
     <Screen title="Checkout" subtitle="Review and place your order">
       <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
-        {error ? (
-          <Card style={styles.errorCard}>
-            <Text style={styles.errorText}>{error}</Text>
-            <AppButton label="Retry" variant="outline" onPress={load} />
-          </Card>
-        ) : null}
 
         <Text style={styles.sectionTitle}>Delivery address</Text>
         {addresses.length === 0 ? (
@@ -257,6 +253,17 @@ export default function CheckoutScreen() {
             disabled={!selectedAddress || (direct ? !directProduct : (cart?.total_items ?? 0) === 0)}
           />
         </View>
+        <ErrorPopup
+          visible={!!error}
+          message={error}
+          onClose={() => setError(null)}
+          onRetry={load}
+        />
+        <ErrorPopup
+          visible={!!placeError}
+          message={placeError}
+          onClose={() => setPlaceError(null)}
+        />
       </ScrollView>
     </Screen>
   );

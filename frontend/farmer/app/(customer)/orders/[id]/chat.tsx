@@ -16,6 +16,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Screen } from '../../../../src/components/common/Screen';
 import { Card } from '../../../../src/components/common/Card';
 import { colors } from '../../../../src/theme/colors';
+import { ErrorPopup } from '../../../../src/components/common/ErrorPopup';
 import {
   sendRiderMessage,
   type RiderMessage,
@@ -136,14 +137,12 @@ export default function RiderChatScreen() {
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         keyboardVerticalOffset={90}
       >
-        {error ? (
-          <Card style={styles.errorCard}>
-            <Text style={styles.errorText}>{error}</Text>
-            <Pressable onPress={() => { setError(null); refresh(); }}>
-              <Text style={styles.retryText}>Try again</Text>
-            </Pressable>
-          </Card>
-        ) : null}
+        <ErrorPopup
+          visible={!!error}
+          message={error}
+          onClose={() => setError(null)}
+          onRetry={() => { setError(null); refresh(); }}
+        />
 
         <FlatList
           ref={listRef}

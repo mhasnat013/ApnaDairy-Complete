@@ -13,6 +13,7 @@ import { Screen } from '../../../src/components/common/Screen';
 import { AppButton } from '../../../src/components/common/AppButton';
 import { Card } from '../../../src/components/common/Card';
 import { colors } from '../../../src/theme/colors';
+import { ErrorPopup } from '../../../src/components/common/ErrorPopup';
 import { getSupabaseClient } from '../../../src/api/client';
 import { getWebSupabaseClient } from '../../../src/services/authService';
 
@@ -143,7 +144,7 @@ export default function ResetPasswordScreen() {
             placeholderTextColor={colors.sage}
             secureTextEntry
           />
-          {error ? <Text style={styles.error}>{error}</Text> : null}
+          <ErrorPopup visible={!!error} message={error} onClose={() => setError(null)} />
           <View style={styles.gap}>
             <AppButton label="Save password" onPress={handleReset} loading={saving} />
           </View>

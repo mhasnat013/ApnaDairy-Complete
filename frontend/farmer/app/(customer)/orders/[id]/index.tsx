@@ -6,7 +6,9 @@ import { Screen } from '../../../../src/components/common/Screen';
 import { Card } from '../../../../src/components/common/Card';
 import { AppButton } from '../../../../src/components/common/AppButton';
 import { colors } from '../../../../src/theme/colors';
+import { ErrorPopup, friendlyErrorMessage } from '../../../../src/components/common/ErrorPopup';
 import { OrderStatusChip, statusCardStyle } from '../../../../src/components/customer/OrderStatusChip';
+import { ShopBadge } from '../../../../src/components/common/ShopBadge';
 import { RateDelivery } from '../../../../src/components/customer/RateDelivery';
 import {
   CANCELLABLE,
@@ -105,7 +107,7 @@ export default function OrderDetailScreen() {
             setOrder(updated);
           } catch (e) {
             if (isUnauthorized(e)) { void clearSession(); router.replace('/(auth)/login'); return; }
-            Alert.alert('Cancel failed', e instanceof Error ? e.message : 'Try again.');
+            Alert.alert('Cancel failed', friendlyErrorMessage(e, 'Try again.'));
           } finally {
             setActing(false);
           }
@@ -125,7 +127,7 @@ export default function OrderDetailScreen() {
       );
     } catch (e) {
       if (isUnauthorized(e)) { void clearSession(); router.replace('/(auth)/login'); return; }
-      Alert.alert('Reorder failed', e instanceof Error ? e.message : 'Try again.');
+      Alert.alert('Reorder failed', friendlyErrorMessage(e, 'Try again.'));
     } finally {
       setActing(false);
     }
@@ -144,10 +146,13 @@ export default function OrderDetailScreen() {
   if (error || !order) {
     return (
       <Screen title="Order">
-        <View style={styles.center}>
-          <Text style={styles.errorText}>{error ?? 'Order not found.'}</Text>
-          <AppButton label="Retry" variant="outline" onPress={load} />
-        </View>
+        <ErrorPopup
+          visible
+          message={error ?? 'Order not found.'}
+          onClose={() => setError(null)}
+          onRetry={load}
+          dismissable={false}
+        />
       </Screen>
     );
   }
@@ -169,7 +174,10 @@ export default function OrderDetailScreen() {
             Payment: {order.payment_method ? order.payment_method.replace('_', ' ').toUpperCase() : '—'}
           </Text>
           {order.manager_name ? (
-            <Text style={styles.meta}>Shop: {order.manager_name}</Text>
+            <View style={styles.shopRow}>
+              <Text style={styles.meta} numberOfLines={1}>Shop: {order.manager_name}</Text>
+              <ShopBadge isVerified={order.manager_is_verified} hasIot={order.manager_has_iot_device} />
+            </View>
           ) : null}
           <Text style={styles.meta}>Ref: {String(order.id ?? '').slice(0, 8)}</Text>
         </Card>
@@ -250,6 +258,7 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   total: { fontSize: 22, color: colors.forest, fontFamily: 'BricolageGrotesque_700Bold' },
   meta: { fontSize: 13, color: colors.sage, marginTop: 6 },
+  shopRow: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 6 },
   sectionTitle: {
     fontSize: 17, color: colors.ink,
     fontFamily: 'BricolageGrotesque_700Bold', marginTop: 20, marginBottom: 10 },

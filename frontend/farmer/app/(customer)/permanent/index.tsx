@@ -17,6 +17,7 @@ import { Card } from '../../../src/components/common/Card';
 import { AppButton } from '../../../src/components/common/AppButton';
 import { StatusBadge } from '../../../src/components/common/StatusBadge';
 import { colors } from '../../../src/theme/colors';
+import { ErrorPopup } from '../../../src/components/common/ErrorPopup';
 import {
   getLedger,
   getPermanentStatus,
@@ -102,8 +103,12 @@ export default function PermanentScreen() {
     if (error || !req) {
       return (
         <View style={styles.center}>
-          <Text style={styles.error}>{error ?? 'Something went wrong.'}</Text>
-          <AppButton label="Retry" onPress={() => void load()} variant="outline" />
+          <ErrorPopup
+            visible={!!error}
+            message={error ?? 'Something went wrong.'}
+            onClose={() => setError(null)}
+            onRetry={() => void load()}
+          />
         </View>
       );
     }
@@ -142,7 +147,7 @@ export default function PermanentScreen() {
             <TextInput style={styles.input} value={startDate} onChangeText={setStartDate}
               placeholder={todayISO()} placeholderTextColor={colors.sage} />
           </Card>
-          {formError ? <Text style={styles.error}>{formError}</Text> : null}
+          <ErrorPopup visible={!!formError} message={formError} onClose={() => setFormError(null)} />
           <AppButton label="Request subscription" onPress={() => void onRequest()} loading={submitting} />
         </>
       );

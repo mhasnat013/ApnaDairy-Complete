@@ -5,6 +5,7 @@ import { useFocusEffect, useRouter } from 'expo-router';
 import { Screen } from '../../../src/components/common/Screen';
 import { Card } from '../../../src/components/common/Card';
 import { colors } from '../../../src/theme/colors';
+import { friendlyErrorMessage } from '../../../src/components/common/ErrorPopup';
 import { getProfile, logout, type CustomerProfile } from '../../../src/services/customer/accountService';
 import { clearSession } from '../../../src/api/client';
 
@@ -61,7 +62,7 @@ export default function CustomerProfileScreen() {
       // 401: the global B2C handler is not registered for these calls, so
       // redirect here instead of rendering the placeholder profile.
       if (isUnauthorized(e)) { void clearSession(); router.replace('/(auth)/login'); return; }
-      Alert.alert('Error', (e as Error).message);
+      Alert.alert('Error', friendlyErrorMessage(e));
     } finally {
       setLoading(false);
     }

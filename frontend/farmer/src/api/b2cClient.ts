@@ -7,6 +7,7 @@
 // inlines that exact form (a globalThis read silently becomes undefined
 // in the bundle). When the env var is missing, the production customer
 // API URL below is used so the app never bricks on a missing env file.
+import { Platform } from 'react-native';
 import { getSession, setOnUnauthorized, refreshCustomerSession } from './client';
 import { compressImage } from '../utils/imageCompression';
 
@@ -210,11 +211,26 @@ export async function b2cPostForm<T>(
       // Shrink photos to max 500 KB before upload (Vercel serverless
       // rejects bodies over 4.5 MB; phone camera photos are 4-8 MB).
       const uri = isImage ? await compressImage(f.uri) : f.uri;
-      form.append(key, {
-        uri,
-        name: f.name,
-        type: isImage ? 'image/jpeg' : mimeType,
-      } as unknown as Blob);
+      if (Platform.OS === 'web') {
+        // On web a plain { uri, name, type } object stringifies inside
+        // FormData, so the backend receives a string instead of a file
+        // (422). Convert the picked URI to a real Blob first — the same
+        // fix documentsService already uses for the farmer endpoint.
+        let blob: Blob;
+        try {
+          blob = await (await fetch(uri)).blob();
+        } catch {
+          throw new Error('Could not read the selected photo. Please try again.');
+        }
+        const type = isImage ? 'image/jpeg' : mimeType || blob.type;
+        form.append(key, type ? new Blob([blob], { type }) : blob, f.name);
+      } else {
+        form.append(key, {
+          uri,
+          name: f.name,
+          type: isImage ? 'image/jpeg' : mimeType,
+        } as unknown as Blob);
+      }
     }
   }
   return request<T>('POST', path, {

@@ -6,6 +6,7 @@ import { Screen } from '../../../../src/components/common/Screen';
 import { Card } from '../../../../src/components/common/Card';
 import { AppButton } from '../../../../src/components/common/AppButton';
 import { colors } from '../../../../src/theme/colors';
+import { friendlyErrorMessage } from '../../../../src/components/common/ErrorPopup';
 import {
   getComplaint, postComplaintMessage, type Complaint,
 } from '../../../../src/services/customer/accountService';
@@ -45,7 +46,7 @@ export default function ComplaintDetailScreen() {
     try {
       setComplaint(await getComplaint(id));
     } catch (e) {
-      if (isUnauthorized(e)) { void clearSession(); router.replace('/(auth)/login'); } else { Alert.alert('Error', (e as Error).message); }
+      if (isUnauthorized(e)) { void clearSession(); router.replace('/(auth)/login'); } else { Alert.alert('Error', friendlyErrorMessage(e)); }
     } finally {
       setLoading(false);
     }
@@ -61,7 +62,7 @@ export default function ComplaintDetailScreen() {
       setComplaint((c) => (c ? { ...c, messages: msgs } : c));
       setMessage('');
     } catch (e) {
-      if (isUnauthorized(e)) { void clearSession(); router.replace('/(auth)/login'); } else { Alert.alert('Error', (e as Error).message); }
+      if (isUnauthorized(e)) { void clearSession(); router.replace('/(auth)/login'); } else { Alert.alert('Error', friendlyErrorMessage(e)); }
     } finally {
       setSending(false);
     }
