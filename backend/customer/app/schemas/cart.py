@@ -5,6 +5,8 @@ customer owns exactly one cart, keyed by their customer id in the
 customer_cart_items table (mobile project).
 """
 
+from typing import Optional
+
 from pydantic import BaseModel, Field
 
 
@@ -25,6 +27,12 @@ class CartItemOut(BaseModel):
     quantity: int
     unit_price: float
     line_total: float
+    # Expiry of the product at read time, so the cart can show "Expired"
+    # and block checkout of expired items. freshness_days is
+    # (expires_on - today).days, the same figure the catalog uses; below
+    # 0 means expired. Both are None when the product has no expiry date.
+    expires_on: Optional[str] = None
+    freshness_days: Optional[int] = None
 
 
 class CartOut(BaseModel):

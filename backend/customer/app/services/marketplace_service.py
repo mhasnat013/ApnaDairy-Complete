@@ -34,11 +34,28 @@ MILK_COLLECTION_COLUMNS = (
 # this cap is far above the distinct manager+milk_type pairs on a page.
 READING_LOOKBACK_LIMIT = 500
 
+# Manager verification lives on the WEB project's area_managers table:
+# verification_status is a public.account_status value (documented in
+# database/farmer/tables/area_managers.sql; the web admin approves a
+# manager there). The exact live vocabulary is not visible from this
+# repo (the web admin is not in it), so a manager counts as verified
+# when the status is any affirmative terminal value: 'approved' (the
+# customer-verification vocabulary), 'active' (the observed
+# account_status value for an approved account), or 'verified'.
+# Anything else (pending, rejected, unknown, missing) shows no tick.
+VERIFIED_STATUSES = frozenset({"approved", "active", "verified"})
+
+# IoT device presence: a manager has an IoT device when at least one
+# ACCEPTED milk_collections row for the manager carries a non-empty
+# device_serial (the IoT device that ran the test). Manual entries
+# carry no device_serial, so they never set this flag.
+IOT_LOOKBACK_LIMIT = 500
+
 PRODUCT_COLUMNS = (
     "id,area_manager_id,name,category,milk_type,unit,price,discount_pct,"
     "stock_qty,listed_l,made_on,expires_on,is_available,is_sample,description,created_at"
 )
-MANAGER_COLUMNS = "id,center_name,city"
+MANAGER_COLUMNS = "id,center_name,city,address,type,verification_status"
 
 VALID_SORTS = {"price_asc", "price_desc", "newest"}
 MAX_PAGE_SIZE = 100
@@ -284,6 +301,58 @@ def _available_qty(row: Dict[str, Any]) -> Optional[float]:
         return None
 
 
+def _manager_iot_ids(manager_ids: List[Any]) -> set:
+    """Manager ids with an IoT device (see IOT_LOOKBACK_LIMIT note above).
+
+    Enrichment only: a failed lookup degrades to "no device" instead of
+    breaking the listing.
+    """
+    ids = [str(i) for i in dict.fromkeys(manager_ids) if i]
+    if not ids:
+        return set()
+    try:
+        rows = (
+            get_web_client()
+            .table(MILK_COLLECTIONS_TABLE)
+            .select("area_manager_id,device_serial")
+            .eq("status", "accepted")
+            .in_("area_manager_id", ids)
+            .limit(IOT_LOOKBACK_LIMIT)
+            .execute()
+            .data
+            or []
+        )
+    except Exception:
+        return set()
+    return {
+        str(r.get("area_manager_id"))
+        for r in rows
+        if str(r.get("device_serial") or "").strip()
+    }
+
+
+def manager_display_info(manager_rows: List[Dict[str, Any]]) -> Dict[str, Dict[str, Any]]:
+    """Additive display flags for area_manager rows, keyed by manager id.
+
+    One shared derivation (marketplace + orders both use it): is_verified
+    from area_managers.verification_status, has_iot_device from an
+    accepted milk_collections row with a device_serial, shop_type from
+    the raw area_managers.type value. Unknown/missing values degrade to
+    unverified / no device / no type, never to an error.
+    """
+    rows = [r for r in (manager_rows or []) if r.get("id") is not None]
+    iot_ids = _manager_iot_ids([r.get("id") for r in rows])
+    info: Dict[str, Dict[str, Any]] = {}
+    for r in rows:
+        status = str(r.get("verification_status") or "").strip().lower()
+        info[str(r.get("id"))] = {
+            "is_verified": status in VERIFIED_STATUSES,
+            "has_iot_device": str(r.get("id")) in iot_ids,
+            "shop_type": r.get("type"),
+        }
+    return info
+
+
 def _managers_by_id(manager_ids: List[Any]) -> Dict[str, Dict[str, Any]]:
     ids = [str(i) for i in dict.fromkeys(manager_ids) if i]
     if not ids:
@@ -297,7 +366,15 @@ def _managers_by_id(manager_ids: List[Any]) -> Dict[str, Dict[str, Any]]:
         .data
         or []
     )
-    return {str(r.get("id")): r for r in rows}
+    # Attach the display flags (verified / IoT / shop type) to each row
+    # so every serialize_product manager object carries them.
+    info = manager_display_info(rows)
+    out: Dict[str, Dict[str, Any]] = {}
+    for r in rows:
+        row = dict(r)
+        row.update(info.get(str(r.get("id")), {}))
+        out[str(r.get("id"))] = row
+    return out
 
 
 def serialize_product(
@@ -310,6 +387,7 @@ def serialize_product(
         freshness_days=_freshness_days(row.get("expires_on")),
         made_on=row.get("made_on"),
         expires_on=row.get("expires_on"),
+        product_category=row.get("category"),
         final_price=_final_price(row.get("price"), row.get("discount_pct")),
     )
     return {
@@ -339,6 +417,12 @@ def serialize_product(
             "id": str(mgr.get("id")) if mgr.get("id") is not None else None,
             "center_name": mgr.get("center_name"),
             "city": mgr.get("city"),
+            # Additive display fields; absent (None/False) on old rows
+            # is the same as unverified / no device.
+            "address": mgr.get("address"),
+            "shop_type": mgr.get("shop_type"),
+            "is_verified": bool(mgr.get("is_verified")),
+            "has_iot_device": bool(mgr.get("has_iot_device")),
         }
         if mgr
         else None,
@@ -349,6 +433,7 @@ def list_products(
     category: Optional[str] = None,
     milk_type: Optional[str] = None,
     city: Optional[str] = None,
+    manager_id: Optional[str] = None,
     min_price: Optional[float] = None,
     max_price: Optional[float] = None,
     q: Optional[str] = None,
@@ -401,6 +486,8 @@ def list_products(
         query = query.eq("category", db_category)
     if milk_type:
         query = query.eq("milk_type", milk_type)
+    if manager_id:
+        query = query.eq("area_manager_id", manager_id)
     if manager_ids is not None:
         query = query.in_("area_manager_id", manager_ids)
     if q:
@@ -461,6 +548,40 @@ def get_product(product_id: str) -> Optional[Dict[str, Any]]:
         managers.get(str(row.get("area_manager_id"))),
         _reading_for_row(row, readings),
     )
+
+
+def get_shop(manager_id: str) -> Optional[Dict[str, Any]]:
+    """One shop storefront: the manager (with verified/IoT flags) plus
+    that shop's listable products (newest first, up to 100).
+
+    Returns None when the manager id is unknown. The manager row comes
+    from _managers_by_id, so its flags use the same derivation as the
+    product listings; products reuse list_products so readings,
+    freshness categories and AI prices match the marketplace exactly.
+    """
+    if not manager_id:
+        return None
+    managers = _managers_by_id([manager_id])
+    manager_row = managers.get(str(manager_id))
+    if not manager_row:
+        return None
+    products = list_products(manager_id=manager_id, page=1, page_size=100)
+    items = products.get("items", [])
+    return {
+        "manager": {
+            "id": str(manager_row.get("id"))
+            if manager_row.get("id") is not None
+            else None,
+            "center_name": manager_row.get("center_name"),
+            "city": manager_row.get("city"),
+            "address": manager_row.get("address"),
+            "shop_type": manager_row.get("shop_type"),
+            "is_verified": bool(manager_row.get("is_verified")),
+            "has_iot_device": bool(manager_row.get("has_iot_device")),
+        },
+        "products": items,
+        "total": products.get("total", len(items)),
+    }
 
 
 def get_wishlist(customer_id: str) -> Dict[str, Any]:

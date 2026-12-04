@@ -5,7 +5,9 @@ Two grading paths:
    rows carry no sensor readings, so the category comes from expiry math
    (freshness_days + shelf-life fraction) and ai_price is a near-expiry
    discount on the final price. The label is a freshness category, never
-   an AI grade claim.
+   an AI grade claim. The shelf-life fraction uses the realistic
+   per-category shelf life in SHELF_LIFE_DAYS when the product category
+   is known, else the product row's own made_on/expires_on span.
 2. Sensor-linked batches (future): grade_from_reading() applies the
    firmware-derived rule set (pH 6.55-6.68, EC25 4.0-5.5 mS/cm,
    storage <= 4C, Water% = (5.0-EC25)/5.0*100, SNF% = 0.67*EC25+5.8).
@@ -26,6 +28,49 @@ PH_SOUR = 6.4
 EC25_LOW, EC25_HIGH = 4.0, 5.5
 EC25_WATERED, EC25_MASTITIS = 3.5, 6.0
 MAX_STORAGE_C = 4.0
+
+# Realistic shelf life in days per product category. Keys are the DB
+# product_category enum values. Lassi has no ordered value, so it falls
+# back to the product row's own made_on/expires_on span.
+SHELF_LIFE_DAYS = {
+    "milk": 3,
+    "yogurt": 7,
+    "cream": 7,
+    "butter": 30,
+    "cheese": 30,
+    "ghee": 180,
+}
+
+# Label-style spellings that map to an enum key above.
+_SHELF_LIFE_ALIASES = {
+    "desi ghee": "ghee",
+    "desi_ghee": "ghee",
+}
+
+
+def shelf_life_days(category: Any) -> Optional[int]:
+    """Shelf life in days for a product category, or None if unknown."""
+    if category is None:
+        return None
+    key = str(category).strip().lower()
+    key = _SHELF_LIFE_ALIASES.get(key, key)
+    return SHELF_LIFE_DAYS.get(key)
+
+
+def _shelf_span_days(
+    category: Any, made_on: Any, expires_on: Any
+) -> Optional[int]:
+    """Denominator for the shelf-life fraction: the per-category shelf
+    life when the category is known, else the product row's own
+    made_on/expires_on span. Returns None when neither is known."""
+    shelf = shelf_life_days(category)
+    if shelf is not None:
+        return shelf
+    made = _parse_date(made_on)
+    exp = _parse_date(expires_on)
+    if made is not None and exp is not None and (exp - made).days > 0:
+        return (exp - made).days
+    return None
 
 
 def _parse_date(value: Any) -> Optional[date]:
@@ -62,11 +107,15 @@ def categorize_product(
     made_on: Any = None,
     expires_on: Any = None,
     final_price: Optional[float] = None,
+    product_category: Any = None,
 ) -> Dict[str, Any]:
     """Freshness category + dynamic price for one catalog product row.
 
     Category: A = fresh, B = mid-life, C = near expiry, None = unknown
-    dates (never invent a grade without dates).
+    dates (never invent a grade without dates). The shelf-life fraction
+    is measured against the realistic per-category shelf life
+    (SHELF_LIFE_DAYS) when product_category is known, else against the
+    product row's own made_on/expires_on span.
     """
     if freshness_days is None:
         freshness_days = _freshness_days(expires_on)
@@ -76,10 +125,9 @@ def categorize_product(
             category = "C"
         else:
             fraction: Optional[float] = None
-            made = _parse_date(made_on)
-            exp = _parse_date(expires_on)
-            if made is not None and exp is not None and (exp - made).days > 0:
-                fraction = freshness_days / (exp - made).days
+            span = _shelf_span_days(product_category, made_on, expires_on)
+            if span is not None and span > 0:
+                fraction = freshness_days / span
             if freshness_days >= 3 and (fraction is None or fraction >= 0.5):
                 category = "A"
             elif freshness_days >= 1 and (fraction is None or fraction >= 0.2):

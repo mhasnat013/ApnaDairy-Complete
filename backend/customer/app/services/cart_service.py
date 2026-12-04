@@ -11,6 +11,8 @@ the unit price (price * (1 - discount_pct / 100)) and the product name at
 add time. Never insert/update/delete through the web client.
 """
 
+from datetime import date
+
 from fastapi import HTTPException
 
 from app.db.supabase_client import get_mobile_client, get_web_client
@@ -74,6 +76,44 @@ def _product_names(product_ids: list[str]) -> dict[str, str]:
     return {str(r["id"]): _product_name(r) for r in (res.data or [])}
 
 
+def _freshness_days(expires_on) -> int | None:
+    """(expires_on - today).days, the same figure the catalog uses for
+    freshness. None when the product has no (parseable) expiry date."""
+    if not expires_on:
+        return None
+    if isinstance(expires_on, date):
+        exp = expires_on
+    else:
+        try:
+            exp = date.fromisoformat(str(expires_on)[:10])
+        except (ValueError, TypeError):
+            return None
+    return (exp - date.today()).days
+
+
+def _product_expiry(product_ids: list[str]) -> dict[str, dict]:
+    """Batch expiry lookup from WEB (read-only); never raises for missing
+    rows. {product_id: {"expires_on": str|None, "freshness_days": int|None}}.
+    A missing row simply has no entry, so the item shows no expiry."""
+    if not product_ids:
+        return {}
+    web = get_web_client()
+    res = (
+        web.table(_PRODUCTS_TABLE)
+        .select("id,expires_on")
+        .in_("id", list(product_ids))
+        .execute()
+    )
+    out: dict[str, dict] = {}
+    for r in res.data or []:
+        expires_on = r.get("expires_on")
+        out[str(r["id"])] = {
+            "expires_on": str(expires_on)[:10] if expires_on else None,
+            "freshness_days": _freshness_days(expires_on),
+        }
+    return out
+
+
 # ---------- cart rows (mobile, read+write) ----------
 
 def _resolve_cart_id(customer_id: str, area_manager_id: str | None = None) -> str:
@@ -121,9 +161,14 @@ def _own_item(customer_id: str, item_id: str) -> dict:
     return res.data[0]
 
 
-def _item_out(item: dict, product_name: str) -> CartItemOut:
+def _item_out(
+    item: dict,
+    product_name: str,
+    expiry: dict | None = None,
+) -> CartItemOut:
     unit_price = float(item.get("unit_price") or 0)
     quantity = int(item.get("quantity") or 0)
+    expiry = expiry or {}
     return CartItemOut(
         id=str(item["id"]),
         product_id=str(item["product_id"]),
@@ -131,6 +176,8 @@ def _item_out(item: dict, product_name: str) -> CartItemOut:
         quantity=quantity,
         unit_price=unit_price,
         line_total=round(unit_price * quantity, 2),
+        expires_on=expiry.get("expires_on"),
+        freshness_days=expiry.get("freshness_days"),
     )
 
 
@@ -152,7 +199,11 @@ def get_cart(customer_id: str) -> CartOut:
     )
     rows = res.data or []
     names = _product_names([str(r["product_id"]) for r in rows])
-    items = [_item_out(r, names.get(str(r["product_id"]), "")) for r in rows]
+    expiry = _product_expiry([str(r["product_id"]) for r in rows])
+    items = [
+        _item_out(r, names.get(str(r["product_id"]), ""), expiry.get(str(r["product_id"])))
+        for r in rows
+    ]
     return CartOut(
         items=items,
         total_items=sum(i.quantity for i in items),
@@ -188,7 +239,16 @@ def add_item(customer_id: str, product_id: str, quantity: int) -> CartItemOut:
             .execute()
         )
         row = upd.data[0] if upd.data else {**existing, "quantity": new_qty, "unit_price": unit_price}
-        return _item_out(row, name)
+        return _item_out(
+            row,
+            name,
+            {
+                "expires_on": str(product.get("expires_on"))[:10]
+                if product.get("expires_on")
+                else None,
+                "freshness_days": _freshness_days(product.get("expires_on")),
+            },
+        )
 
     ins = (
         mobile.table(_CART_TABLE)
@@ -202,7 +262,16 @@ def add_item(customer_id: str, product_id: str, quantity: int) -> CartItemOut:
         )
         .execute()
     )
-    return _item_out(ins.data[0], name)
+    return _item_out(
+        ins.data[0],
+        name,
+        {
+            "expires_on": str(product.get("expires_on"))[:10]
+            if product.get("expires_on")
+            else None,
+            "freshness_days": _freshness_days(product.get("expires_on")),
+        },
+    )
 
 
 def update_item(customer_id: str, item_id: str, quantity: int) -> CartItemOut | None:
@@ -223,7 +292,12 @@ def update_item(customer_id: str, item_id: str, quantity: int) -> CartItemOut | 
         raise HTTPException(status_code=404, detail="Cart item not found.")
     row = upd.data[0]
     names = _product_names([str(row["product_id"])])
-    return _item_out(row, names.get(str(row["product_id"]), ""))
+    expiry = _product_expiry([str(row["product_id"])])
+    return _item_out(
+        row,
+        names.get(str(row["product_id"]), ""),
+        expiry.get(str(row["product_id"])),
+    )
 
 
 def delete_item(customer_id: str, item_id: str) -> None:

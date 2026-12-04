@@ -15,6 +15,7 @@ def list_products(
     category: Optional[str] = Query(default=None),
     milk_type: Optional[str] = Query(default=None),
     city: Optional[str] = Query(default=None),
+    manager_id: Optional[str] = Query(default=None),
     min_price: Optional[float] = Query(default=None, ge=0),
     max_price: Optional[float] = Query(default=None, ge=0),
     q: Optional[str] = Query(default=None),
@@ -26,6 +27,7 @@ def list_products(
         category=category,
         milk_type=milk_type,
         city=city,
+        manager_id=manager_id,
         min_price=min_price,
         max_price=max_price,
         q=q,
@@ -33,6 +35,15 @@ def list_products(
         page=page,
         page_size=page_size,
     )
+
+
+@router.get("/shops/{manager_id}", response_model=schemas.ShopOut)
+def shop_detail(manager_id: str):
+    """One shop storefront: manager + that shop's products."""
+    shop = svc.get_shop(manager_id)
+    if shop is None:
+        raise HTTPException(status_code=404, detail="Shop not found.")
+    return shop
 
 
 @router.get("/products/{product_id}", response_model=schemas.ProductOut)

@@ -65,6 +65,11 @@ class OrderOut(BaseModel):
     # (first order ever is #1). manager_name is the shop's center_name.
     order_number: Optional[int] = None
     manager_name: Optional[str] = None
+    # Additive shop badges for the order card: same derivation as the
+    # marketplace manager flags (area_managers.verification_status and
+    # an accepted milk_collections row with a device_serial).
+    manager_is_verified: bool = False
+    manager_has_iot_device: bool = False
     items: list[OrderItemOut] = Field(default_factory=list)
     timeline: list[TimelineEvent] = Field(default_factory=list)
 

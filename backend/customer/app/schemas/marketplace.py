@@ -8,6 +8,15 @@ class ManagerOut(BaseModel):
     id: Optional[str] = None
     center_name: Optional[str] = None
     city: Optional[str] = None
+    # Shop info (additive): address and shop type are the raw
+    # area_managers.address / .type values; is_verified derives from
+    # area_managers.verification_status (see marketplace_service) and
+    # has_iot_device from an accepted milk_collections row carrying a
+    # device_serial for the manager.
+    address: Optional[str] = None
+    shop_type: Optional[str] = None
+    is_verified: bool = False
+    has_iot_device: bool = False
 
 
 class AiReadingOut(BaseModel):
@@ -46,6 +55,13 @@ class ProductOut(BaseModel):
     discount_pct: Optional[float] = None
     final_price: Optional[float] = None
     stock_qty: Optional[float] = None
+    # Milk availability, from serialize_product: listed_l is the web
+    # products table figure (stock_qty is NULL for milk rows by
+    # constraint); available_qty is the unified figure — listed_l for
+    # milk, stock_qty otherwise. Both are Optional[float] to match the
+    # serializer (None when the row carries no figure).
+    listed_l: Optional[float] = None
+    available_qty: Optional[float] = None
     made_on: Optional[str] = None
     expires_on: Optional[str] = None
     freshness_days: Optional[int] = None
@@ -65,6 +81,14 @@ class ProductListOut(BaseModel):
     items: List[ProductOut] = []
     page: int = 1
     page_size: int = 20
+    total: int = 0
+
+
+class ShopOut(BaseModel):
+    """One shop storefront: the manager plus that shop's products."""
+
+    manager: Optional[ManagerOut] = None
+    products: List[ProductOut] = []
     total: int = 0
 
 

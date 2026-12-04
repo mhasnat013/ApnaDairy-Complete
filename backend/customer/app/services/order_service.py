@@ -23,12 +23,13 @@ shop_order_items tables (see _sync_order_row_to_web, fail-open).
 """
 
 import logging
+from datetime import date
 
 from fastapi import HTTPException
 
 from app.db.supabase_client import get_mobile_client, get_web_client
 from app.services.cart_service import _is_available, _resolve_cart_id
-from app.services import ledger_service, payment_service
+from app.services import ledger_service, marketplace_service, payment_service
 from app.schemas.orders import (
     OrderItemOut,
     OrderListOut,
@@ -101,6 +102,27 @@ def _snapshot_price(product: dict) -> float:
     price = float(product.get("price") or 0)
     discount_pct = float(product.get("discount_pct") or 0)
     return round(price * (1 - discount_pct / 100), 2)
+
+
+def _is_expired(product: dict) -> bool:
+    """Expired exactly as the catalog defines it: the product's expires_on
+    is a date before today, i.e. freshness_days is below 0. A product
+    expiring today (freshness_days 0) is still orderable. The freshness
+    category alone cannot tell this apart: batch_service.categorize_product
+    labels both near-expiry and expired rows "C", so the gate uses the
+    date itself. A missing or unparseable expires_on never counts as
+    expired."""
+    expires_on = product.get("expires_on")
+    if not expires_on:
+        return False
+    if isinstance(expires_on, date):
+        exp = expires_on
+    else:
+        try:
+            exp = date.fromisoformat(str(expires_on)[:10])
+        except (ValueError, TypeError):
+            return False
+    return (exp - date.today()).days < 0
 
 
 # ---------- row -> schema ----------
@@ -192,9 +214,13 @@ def customer_order_number(customer_id: str, order_id: str) -> int | None:
     return _order_ranks(res.data or []).get(str(order_id))
 
 
-def _manager_names(manager_ids: list) -> dict[str, str]:
-    """center_name per area_manager_id, from the WEB project (read-only).
+def _manager_info(manager_ids: list) -> dict[str, dict]:
+    """Shop display info per area_manager_id, from the WEB project (read-only).
 
+    {manager_id: {"name": center_name, "is_verified": bool,
+    "has_iot_device": bool}}. The flags use the shared derivation in
+    marketplace_service.manager_display_info (area_managers
+    .verification_status + accepted milk_collections device_serial).
     Display-only: a lookup failure returns {} instead of breaking orders.
     """
     ids = [str(i) for i in dict.fromkeys(manager_ids) if i]
@@ -204,19 +230,28 @@ def _manager_names(manager_ids: list) -> dict[str, str]:
         rows = (
             get_web_client()
             .table("area_managers")
-            .select("id,center_name")
+            .select("id,center_name,verification_status")
             .in_("id", ids)
             .execute()
             .data
             or []
         )
     except Exception as exc:  # noqa: BLE001 - shop name must not break orders
-        logger.warning("manager name lookup failed: %s", exc)
+        logger.warning("manager info lookup failed: %s", exc)
         return {}
-    return {str(r.get("id")): str(r.get("center_name") or "") for r in rows}
+    flags = marketplace_service.manager_display_info(rows)
+    out: dict[str, dict] = {}
+    for r in rows:
+        mid = str(r.get("id"))
+        out[mid] = {
+            "name": str(r.get("center_name") or ""),
+            "is_verified": bool(flags.get(mid, {}).get("is_verified")),
+            "has_iot_device": bool(flags.get(mid, {}).get("has_iot_device")),
+        }
+    return out
 
 
-def _order_out(row: dict, with_items: bool = True, with_timeline: bool = True, order_number: int | None = None, manager_name: str | None = None) -> OrderOut:
+def _order_out(row: dict, with_items: bool = True, with_timeline: bool = True, order_number: int | None = None, manager_name: str | None = None, manager_flags: dict | None = None) -> OrderOut:
     checkout = row.get("customer_checkout") or {}
     order_id = str(row.get("id", ""))
     items = [_item_out(r) for r in _order_items(order_id)] if with_items else []
@@ -234,6 +269,8 @@ def _order_out(row: dict, with_items: bool = True, with_timeline: bool = True, o
         created_at=row.get("created_at"),
         order_number=order_number,
         manager_name=manager_name,
+        manager_is_verified=bool((manager_flags or {}).get("is_verified")),
+        manager_has_iot_device=bool((manager_flags or {}).get("has_iot_device")),
         items=items,
         timeline=timeline,
     )
@@ -649,6 +686,14 @@ def checkout(
                 status_code=404,
                 detail=f"Product {line['product_id']} not available.",
             )
+        # Expired products can never be ordered, in cart mode or direct
+        # (Order Now) mode. The gate runs here, before any order row is
+        # created, so a mixed cart places nothing at all.
+        if _is_expired(product):
+            raise HTTPException(
+                status_code=400,
+                detail="This product has expired and cannot be ordered.",
+            )
         if direct and not _is_available(product):
             raise HTTPException(
                 status_code=400,
@@ -757,7 +802,7 @@ def list_orders(
     total = len(rows)
     start = (page - 1) * page_size
     page_rows = rows[start : start + page_size]
-    names = _manager_names([r.get("area_manager_id") for r in page_rows])
+    info = _manager_info([r.get("area_manager_id") for r in page_rows])
     return OrderListOut(
         orders=[
             _order_out(
@@ -765,7 +810,8 @@ def list_orders(
                 with_items=True,
                 with_timeline=False,
                 order_number=ranks.get(str(r.get("id"))),
-                manager_name=names.get(str(r.get("area_manager_id"))) or None,
+                manager_name=(info.get(str(r.get("area_manager_id"))) or {}).get("name") or None,
+                manager_flags=info.get(str(r.get("area_manager_id"))),
             )
             for r in page_rows
         ],
@@ -777,13 +823,14 @@ def list_orders(
 
 def get_order_detail(customer_id: str, order_id: str) -> OrderOut:
     row = _get_order_or_404(customer_id, order_id)
-    names = _manager_names([row.get("area_manager_id")])
+    info = _manager_info([row.get("area_manager_id")])
     return _order_out(
         row,
         with_items=True,
         with_timeline=True,
         order_number=customer_order_number(customer_id, order_id),
-        manager_name=names.get(str(row.get("area_manager_id"))) or None,
+        manager_name=(info.get(str(row.get("area_manager_id"))) or {}).get("name") or None,
+        manager_flags=info.get(str(row.get("area_manager_id"))),
     )
 
 
@@ -812,13 +859,14 @@ def cancel_order(customer_id: str, order_id: str) -> OrderOut:
         f"Your order of Rs {float(row.get('total_amount') or 0)} was cancelled.",
         kind="order",
     )
-    names = _manager_names([updated.get("area_manager_id")])
+    info = _manager_info([updated.get("area_manager_id")])
     return _order_out(
         updated,
         with_items=True,
         with_timeline=False,
         order_number=customer_order_number(customer_id, order_id),
-        manager_name=names.get(str(updated.get("area_manager_id"))) or None,
+        manager_name=(info.get(str(updated.get("area_manager_id"))) or {}).get("name") or None,
+        manager_flags=info.get(str(updated.get("area_manager_id"))),
     )
 
 
