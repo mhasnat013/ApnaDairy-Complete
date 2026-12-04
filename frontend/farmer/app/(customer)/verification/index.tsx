@@ -115,11 +115,11 @@ const makeStyles = (c: Palette) =>
   StyleSheet.create({
     list: { gap: 12, paddingBottom: 24 },
     center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12, paddingTop: 60 },
-    title: { fontSize: 18, color: c.text, fontFamily: 'BricolageGrotesque_700Bold', marginVertical: 8 },
+    title: { fontSize: 20, color: c.text, fontFamily: 'BricolageGrotesque_700Bold', marginVertical: 8 },
     body: { fontSize: 15, color: c.textMuted, lineHeight: 22, marginBottom: 8 },
     label: { fontSize: 14, fontWeight: '600', color: c.text, marginTop: 10, marginBottom: 6 },
     input: {
-      backgroundColor: c.input, borderRadius: 12, paddingHorizontal: 14, height: 48,
+      backgroundColor: c.input, borderRadius: 16, paddingHorizontal: 14, height: 48,
       fontSize: 16, color: c.text, borderWidth: 1, borderColor: c.border,
     },
     multiline: { height: 84, textAlignVertical: 'top', paddingTop: 12 },

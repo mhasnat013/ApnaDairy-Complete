@@ -328,7 +328,7 @@ const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.crea
   statSub: { fontSize: 12, color: c.surface, opacity: 0.85, fontFamily: 'BricolageGrotesque_400Regular', marginTop: 4 },
   managerCard: { marginTop: 16, borderWidth: 2, borderColor: c.primary },
   managerAccent: {
-    backgroundColor: c.accent,
+    backgroundColor: c.crimson,
     borderRadius: 4,
     height: 8,
     width: 64,

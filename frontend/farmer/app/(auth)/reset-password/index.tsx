@@ -187,7 +187,7 @@ export default function ResetPasswordScreen() {
 const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.create({
   label: { fontSize: 15, fontWeight: '700', color: c.text, marginTop: 16, marginBottom: 8 },
   input: {
-    height: 56, backgroundColor: c.surface, borderRadius: 16, paddingHorizontal: 16,
+    height: 56, backgroundColor: c.surface, borderRadius: 20, paddingHorizontal: 16,
     fontSize: 16, color: c.text, borderWidth: 1, borderColor: c.line,
   },
   error: { color: c.danger, fontSize: 14, marginTop: 12, fontWeight: '600' },

@@ -156,10 +156,12 @@ export function AiMilkReading({
         marginTop: 16,
         borderWidth: 1,
         borderColor: c.border,
+        shadowColor: '#000', shadowOpacity: 0.06, shadowRadius: 8,
+        shadowOffset: { width: 0, height: 2 }, elevation: 2,
       }}
     >
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
-        <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 16, color: c.text }}>{t(STR.aiMilkTest)}</Text>
+        <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 18, color: c.text }}>{t(STR.aiMilkTest)}</Text>
         {grade ? (
           <View style={{ backgroundColor: gradeChip.bg, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 4 }}>
             <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 12, color: gradeChip.text }}>

@@ -217,7 +217,7 @@ function makeStyles(c: ReturnType<typeof useTheme>['colors']) {
     sheet: { borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 20, paddingBottom: 32 },
     sheetTitle: { fontSize: 20, color: c.text, fontFamily: 'BricolageGrotesque_700Bold', marginBottom: 16 },
     input: {
-      backgroundColor: c.surfaceAlt, borderRadius: 12, padding: 14, marginBottom: 10,
+      backgroundColor: c.surfaceAlt, borderRadius: 16, padding: 14, marginBottom: 10,
       fontSize: 16, color: c.text, borderWidth: 1, borderColor: c.border,
     },
     switchRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginVertical: 8 },

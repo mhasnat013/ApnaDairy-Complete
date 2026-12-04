@@ -247,7 +247,7 @@ const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.crea
   },
   dotDone: { backgroundColor: c.primary },
   dotCurrent: { backgroundColor: c.accent, borderWidth: 4, borderColor: c.amberTint },
-  dotCheck: { color: c.background, fontSize: 18, fontFamily: 'BricolageGrotesque_700Bold' },
+  dotCheck: { color: c.surface, fontSize: 18, fontFamily: 'BricolageGrotesque_700Bold' },
   dotInner: { width: 10, height: 10, borderRadius: 5, backgroundColor: c.primaryDeep },
   stageLabel: {
     fontSize: 13,

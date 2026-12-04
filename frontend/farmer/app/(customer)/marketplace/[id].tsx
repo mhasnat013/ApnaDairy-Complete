@@ -14,6 +14,7 @@ import {
   Image,
   ScrollView,
   Text,
+  TextInput,
   TouchableOpacity,
   View,
 } from 'react-native';
@@ -46,6 +47,9 @@ const STR = {
   available: { en: 'Available', ur: 'دستیاب' },
   orderNow: { en: 'Order Now', ur: 'ابھی آرڈر کریں' },
   aiPrice: { en: 'AI price', ur: 'AI قیمت' },
+  description: { en: 'Description', ur: 'تفصیل' },
+  orderComment: { en: 'Order comment', ur: 'آرڈر پر تبصرہ' },
+  orderCommentPlaceholder: { en: 'Anything the shop should know? (optional)', ur: 'دکان کو کچھ بتانا چاہتے ہیں؟ (اختیاری)' },
   product: { en: 'Product', ur: 'مصنوعات' },
 };
 
@@ -98,11 +102,11 @@ function Stepper({ qty, onChange, disabled, c }: { qty: number; onChange: (q: nu
         disabled={disabled}
         accessibilityLabel="Decrease quantity"
         style={{
-          width: 48, height: 48, borderRadius: 24, backgroundColor: c.card,
-          alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: c.border,
+          width: 48, height: 48, borderRadius: 24, backgroundColor: c.primary,
+          alignItems: 'center', justifyContent: 'center',
         }}
       >
-        <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 22, color: c.primary }}>−</Text>
+        <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 22, color: c.surface }}>−</Text>
       </TouchableOpacity>
       <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 20, color: c.text, marginHorizontal: 18, minWidth: 32, textAlign: 'center' }}>
         {qty}
@@ -112,7 +116,7 @@ function Stepper({ qty, onChange, disabled, c }: { qty: number; onChange: (q: nu
         disabled={disabled}
         accessibilityLabel="Increase quantity"
         style={{
-          width: 48, height: 48, borderRadius: 24, backgroundColor: c.primary,
+          width: 48, height: 48, borderRadius: 24, backgroundColor: c.crimson,
           alignItems: 'center', justifyContent: 'center',
         }}
       >
@@ -130,6 +134,7 @@ export default function ProductDetailScreen(): React.JSX.Element {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [qty, setQty] = useState(1);
+  const [comment, setComment] = useState('');
   const [wishlisted, setWishlisted] = useState(false);
 
   // Freshness badge label: green = fresh, amber = use soon, red-ish = low.
@@ -193,9 +198,9 @@ export default function ProductDetailScreen(): React.JSX.Element {
     if (!product?.id || isExpiredProduct(product)) return;
     router.push({
       pathname: '/(customer)/checkout' as never,
-      params: { direct: '1', productId: product.id, quantity: String(qty) },
+      params: { direct: '1', productId: product.id, quantity: String(qty), comment: comment.trim() },
     });
-  }, [product, qty]);
+  }, [product, qty, comment]);
 
   if (loading || !product) {
     return (
@@ -246,7 +251,7 @@ export default function ProductDetailScreen(): React.JSX.Element {
   return (
     <ScrollView style={{ flex: 1, backgroundColor: c.background }} contentContainerStyle={{ paddingBottom: 32, maxWidth: 1024, alignSelf: 'center', width: '100%' }}>
       {/* Distinct product photo + back + wishlist */}
-      <View style={{ height: 280, backgroundColor: c.surfaceAlt, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
+      <View style={{ height: 320, backgroundColor: c.surfaceAlt, alignItems: 'center', justifyContent: 'center', overflow: 'hidden', borderBottomLeftRadius: 24, borderBottomRightRadius: 24 }}>
         <Image source={productImageFor(product)} style={{ width: '100%', height: '100%' }} resizeMode="cover" />
         <TouchableOpacity
           onPress={() => router.back()}
@@ -330,9 +335,16 @@ export default function ProductDetailScreen(): React.JSX.Element {
             <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 15, color: c.textMuted }}> / {unitLabel}</Text>
           ) : null}
           {(product.discount_pct ?? 0) > 0 ? (
-            <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 14, color: c.textMuted, marginLeft: 10, textDecorationLine: 'line-through' }}>
-              {formatRs(product.price)}
-            </Text>
+            <>
+              <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 14, color: c.textMuted, marginLeft: 10, textDecorationLine: 'line-through' }}>
+                {formatRs(product.price)}
+              </Text>
+              <View style={{ backgroundColor: c.crimson, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 3, marginLeft: 8 }}>
+                <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 12, color: c.surface }}>
+                  -{product.discount_pct}%
+                </Text>
+              </View>
+            </>
           ) : null}
         </View>
 
@@ -351,10 +363,35 @@ export default function ProductDetailScreen(): React.JSX.Element {
 
         {/* Description */}
         {product.description ? (
-          <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 14, color: c.text, marginTop: 14, lineHeight: 22 }}>
-            {product.description}
-          </Text>
+          <View style={{ marginTop: 16 }}>
+            <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 16, color: c.text }}>
+              {t(STR.description)}
+            </Text>
+            <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 14, color: c.text, marginTop: 6, lineHeight: 22 }}>
+              {product.description}
+            </Text>
+          </View>
         ) : null}
+
+        {/* Order comment (sent with the direct order) */}
+        <View style={{ marginTop: 16 }}>
+          <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 16, color: c.text }}>
+            {t(STR.orderComment)}
+          </Text>
+          <TextInput
+            value={comment}
+            onChangeText={setComment}
+            placeholder={t(STR.orderCommentPlaceholder)}
+            placeholderTextColor={c.textMuted}
+            multiline
+            style={{
+              marginTop: 8, backgroundColor: c.input, borderRadius: 16,
+              borderWidth: 1, borderColor: c.border, paddingHorizontal: 14,
+              paddingVertical: 12, minHeight: 48, fontFamily: 'BricolageGrotesque_400Regular',
+              fontSize: 14, color: c.text, textAlignVertical: 'top',
+            }}
+          />
+        </View>
 
         {/* Stock: milk availability comes from listed_l (available_qty). */}
         <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 13, color: outOfStock ? c.danger : c.textMuted, marginTop: 10 }}>

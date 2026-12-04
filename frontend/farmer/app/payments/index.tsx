@@ -246,5 +246,5 @@ const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.crea
   ref: { fontSize: 15, color: c.text, fontFamily: 'BricolageGrotesque_700Bold' },
   sub: { fontSize: 12, color: c.textMuted, fontFamily: 'BricolageGrotesque_400Regular', marginTop: 2 },
   meta: { fontSize: 13, color: c.textMuted, fontFamily: 'BricolageGrotesque_400Regular' },
-  amount: { fontSize: 18, color: c.primary, fontFamily: 'BricolageGrotesque_800ExtraBold' },
+  amount: { fontSize: 20, color: c.primary, fontFamily: 'BricolageGrotesque_800ExtraBold' },
 });

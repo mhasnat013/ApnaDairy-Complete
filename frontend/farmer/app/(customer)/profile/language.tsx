@@ -55,7 +55,11 @@ export default function LanguageScreen() {
 function makeStyles(c: ReturnType<typeof useTheme>['colors']) {
   return StyleSheet.create({
     scroll: { paddingBottom: 32, paddingTop: 4 },
-    card: { marginBottom: 12, paddingVertical: 0, paddingHorizontal: 16 },
+    card: {
+      marginBottom: 12, paddingVertical: 0, paddingHorizontal: 16,
+      shadowColor: '#000', shadowOpacity: 0.06, shadowRadius: 8,
+      shadowOffset: { width: 0, height: 2 }, elevation: 2,
+    },
     row: {
       flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
       paddingVertical: 14, minHeight: 56,

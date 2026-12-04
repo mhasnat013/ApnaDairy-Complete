@@ -49,6 +49,7 @@ const STR = {
   totalServer: { en: 'Total (server-calculated)', ur: 'کل رقم (سرور سے حساب شدہ)' },
   serverNote: { en: 'Prices are calculated by the server — never edited on device.', ur: 'قیمتیں سرور سے حساب ہوتی ہیں — ڈیوائس پر تبدیل نہیں کی جا سکتیں۔' },
   placeOrder: { en: 'Place Order', ur: 'آرڈر کریں' },
+  orderComment: { en: 'Order comment', ur: 'آرڈر پر تبصرہ' },
   placing: { en: 'Placing order…', ur: 'آرڈر کیا جا رہا ہے…' },
   selectAddress: { en: 'Select address', ur: 'پتہ منتخب کریں' },
   selectAddressBody: { en: 'Please select a delivery address first.', ur: 'پہلے ڈیلیوری کا پتہ منتخب کریں۔' },
@@ -90,7 +91,8 @@ export default function CheckoutScreen() {
   // product detail screen. The cart is never read or touched; the summary
   // shows the single product (display only — the server prices at place
   // time) and Place Order sends items instead of the cart.
-  const params = useLocalSearchParams<{ direct?: string; productId?: string; quantity?: string }>();
+  const params = useLocalSearchParams<{ direct?: string; productId?: string; quantity?: string; comment?: string }>();
+  const orderComment = (params.comment ?? '').trim();
   const direct = params.direct === '1' && typeof params.productId === 'string';
   const directProductId = direct ? (params.productId as string) : '';
   const directQty = Math.min(99, Math.max(1, Number(params.quantity) || 1));
@@ -130,14 +132,17 @@ export default function CheckoutScreen() {
 
   // Human-readable delivery choice, sent as the order note — the checkout
   // API accepts no delivery-slot field, so this is the only channel.
+  // The product-detail order comment rides along in the same note.
   const deliveryNote = useCallback((): string => {
-    if (delivery === 'fast') return 'Delivery: Fast delivery (express)';
-    if (delivery === 'schedule') {
+    let note: string;
+    if (delivery === 'fast') note = 'Delivery: Fast delivery (express)';
+    else if (delivery === 'schedule') {
       const dateLabel = scheduleDates.find((d) => d.iso === scheduleDate)?.label ?? scheduleDate;
-      return `Delivery: Scheduled — ${dateLabel}, ${scheduleSlot}`;
-    }
-    return 'Delivery: Now (immediate)';
-  }, [delivery, scheduleDate, scheduleSlot, scheduleDates]);
+      note = `Delivery: Scheduled — ${dateLabel}, ${scheduleSlot}`;
+    } else note = 'Delivery: Now (immediate)';
+    if (orderComment) note += ` | Comment: ${orderComment}`;
+    return note;
+  }, [delivery, scheduleDate, scheduleSlot, scheduleDates, orderComment]);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -211,7 +216,7 @@ export default function CheckoutScreen() {
     } finally {
       setPlacing(false);
     }
-  }, [selectedAddress, payment, cart, direct, directProduct, directProductId, directQty, deliveryNote, t]);
+  }, [selectedAddress, payment, cart, direct, directProduct, directProductId, directQty, deliveryNote, orderComment, t]);
 
   if (loading) {
     return (
@@ -353,6 +358,11 @@ export default function CheckoutScreen() {
                     Rs {(((directProduct.final_price ?? directProduct.price) ?? 0) * directQty).toFixed(2)}
                   </Text>
                 </View>
+                {orderComment ? (
+                  <Text style={[styles.muted, { color: c.text }]}>
+                    {t(STR.orderComment)}: {orderComment}
+                  </Text>
+                ) : null}
                 <View style={[styles.divider, { backgroundColor: c.line }]} />
                 <View style={styles.lineRow}>
                   <Text style={[styles.totalLabel, { color: c.text }]}>{t(STR.totalServer)}</Text>
@@ -411,8 +421,8 @@ const styles = StyleSheet.create({
   scroll: { paddingBottom: 32 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   sectionTitle: {
-    fontSize: 17,
-    fontFamily: 'BricolageGrotesque_700Bold', marginTop: 20, marginBottom: 10 },
+    fontSize: 18,
+    fontFamily: 'BricolageGrotesque_700Bold', marginTop: 24, marginBottom: 12 },
   addrCard: { marginBottom: 10 },
   optActive: { borderRadius: 12, padding: 16, marginBottom: 10 },
   subLabel: { fontSize: 14, fontFamily: 'BricolageGrotesque_700Bold', marginTop: 8, marginBottom: 8 },

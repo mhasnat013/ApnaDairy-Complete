@@ -148,7 +148,7 @@ const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.crea
   topButton: { marginBottom: 16 },
   success: {
     backgroundColor: c.successTint,
-    borderRadius: 18,
+    borderRadius: 20,
     borderLeftWidth: 4,
     borderLeftColor: c.success,
     paddingHorizontal: 16,

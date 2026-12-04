@@ -72,9 +72,9 @@ function makeStyles(c: ReturnType<typeof useTheme>['colors'], size: number) {
     },
     badge: {
       position: 'absolute', right: 0, bottom: 0, width: 24, height: 24, borderRadius: 12,
-      backgroundColor: c.accent, alignItems: 'center', justifyContent: 'center',
+      backgroundColor: c.crimson, alignItems: 'center', justifyContent: 'center',
       borderWidth: 2, borderColor: c.surface,
     },
-    badgeText: { color: c.primaryDeep, fontSize: 12, fontWeight: '700' },
+    badgeText: { color: c.surface, fontSize: 12, fontWeight: '700' },
   });
 }

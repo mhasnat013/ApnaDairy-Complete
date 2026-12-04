@@ -15,7 +15,7 @@
     "icon": "./assets/icon.png",
     "splash": {
       "image": "./assets/splash.png",
-      "backgroundColor": "#f7f1e3",
+      "backgroundColor": "#055634",
       "resizeMode": "contain"
     },
     "android": {

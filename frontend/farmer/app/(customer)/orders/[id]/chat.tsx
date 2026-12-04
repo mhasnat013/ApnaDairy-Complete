@@ -216,7 +216,8 @@ export default function RiderChatScreen() {
           <Pressable
             onPress={send}
             disabled={sending || !draft.trim()}
-            style={[styles.sendBtn, { backgroundColor: c.primary }, (!draft.trim() || sending) && styles.sendBtnDim]}
+            // v3: Send is the primary action — red CTA (theme's red token).
+            style={[styles.sendBtn, { backgroundColor: c.crimson }, (!draft.trim() || sending) && styles.sendBtnDim]}
           >
             {sending ? (
               <ActivityIndicator size="small" color={c.card} />

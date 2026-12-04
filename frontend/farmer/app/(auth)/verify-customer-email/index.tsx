@@ -236,7 +236,7 @@ const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.crea
   box: {
     width: 48,
     height: 56,
-    borderRadius: 16,
+    borderRadius: 20,
     borderWidth: 1,
     borderColor: c.line,
     backgroundColor: c.surface,

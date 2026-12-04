@@ -218,11 +218,11 @@ function makeStyles(c: ReturnType<typeof useTheme>['colors']) {
     chipText: { fontSize: 14, color: c.textMuted, textTransform: 'capitalize' },
     chipTextActive: { color: c.surface, fontWeight: '600' },
     input: {
-      backgroundColor: c.surfaceAlt, borderRadius: 12, padding: 14, marginBottom: 10,
+      backgroundColor: c.surfaceAlt, borderRadius: 16, padding: 14, marginBottom: 10,
       fontSize: 16, color: c.text, borderWidth: 1, borderColor: c.border,
     },
     multiline: { minHeight: 100 },
-    photoBtn: { borderWidth: 1.5, borderStyle: 'dashed', borderColor: c.border, borderRadius: 12, padding: 14, marginBottom: 12, alignItems: 'center' },
+    photoBtn: { borderWidth: 1.5, borderStyle: 'dashed', borderColor: c.border, borderRadius: 16, padding: 14, marginBottom: 12, alignItems: 'center' },
     photoText: { fontSize: 14, color: c.primary, fontWeight: '600' },
     cancel: { alignItems: 'center', marginTop: 12 },
     cancelText: { fontSize: 15, color: c.textMuted, fontWeight: '600' },

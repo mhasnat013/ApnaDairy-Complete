@@ -17,7 +17,9 @@ const makeStyles = (c: Palette) =>
       paddingHorizontal: 20, marginTop: 16, marginBottom: 8,
     },
     title: { fontSize: 18, color: c.text, fontFamily: 'BricolageGrotesque_700Bold' },
-    action: { fontSize: 14, color: c.primary, fontFamily: 'BricolageGrotesque_600SemiBold' },
+    // v3: the "See all ›" action is the video's red accent, like the
+    // "Top picks >" header in the reference frames.
+    action: { fontSize: 14, color: c.crimson, fontFamily: 'BricolageGrotesque_600SemiBold' },
   });
 
 // FIX: non-string title/actionLabel crash <Text>. Coerce to strings.

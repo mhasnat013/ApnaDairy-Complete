@@ -77,7 +77,9 @@ const makeStyles = (c: Palette) =>
     list: { paddingHorizontal: 20, paddingBottom: 24 },
     row: {
       flexDirection: 'row', alignItems: 'center', backgroundColor: c.card,
-      borderRadius: 16, padding: 12, marginBottom: 10, borderWidth: 1, borderColor: c.border,
+      borderRadius: 20, padding: 12, marginBottom: 10, borderWidth: 1, borderColor: c.border,
+      shadowColor: '#000', shadowOpacity: 0.05, shadowRadius: 6,
+      shadowOffset: { width: 0, height: 2 }, elevation: 1,
     },
     thumb: {
       width: 48, height: 48, borderRadius: 12, backgroundColor: c.surfaceAlt,
@@ -88,14 +90,14 @@ const makeStyles = (c: Palette) =>
     subRow: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 2 },
     name: { fontSize: 15, color: c.text, fontFamily: 'BricolageGrotesque_700Bold' },
     sub: { flexShrink: 1, fontSize: 12, color: c.textMuted, fontFamily: 'BricolageGrotesque_400Regular' },
-    price: { fontSize: 14, color: c.primary, fontFamily: 'BricolageGrotesque_700Bold' },
+    price: { fontSize: 15, color: c.primary, fontFamily: 'BricolageGrotesque_700Bold' },
     recentWrap: { paddingHorizontal: 20, paddingTop: 8 },
     recentHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 },
     recentTitle: { fontSize: 16, color: c.text, fontFamily: 'BricolageGrotesque_700Bold' },
     clearAll: { fontSize: 14, color: c.danger, fontFamily: 'BricolageGrotesque_400Regular' },
     recentEmpty: { fontSize: 14, color: c.textMuted, fontFamily: 'BricolageGrotesque_400Regular' },
     recentRow: {
-      backgroundColor: c.card, borderRadius: 12, paddingVertical: 12,
+      backgroundColor: c.card, borderRadius: 16, paddingVertical: 12,
       paddingHorizontal: 16, marginBottom: 8, borderWidth: 1, borderColor: c.border,
     },
     recentText: { fontSize: 15, color: c.text, fontFamily: 'BricolageGrotesque_400Regular' },

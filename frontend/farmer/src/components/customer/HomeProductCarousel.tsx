@@ -95,12 +95,12 @@ const makeStyles = (c: Palette) =>
       position: 'absolute',
       top: 8,
       right: 8,
-      backgroundColor: c.accent,
+      backgroundColor: c.crimson,
       borderRadius: 999,
       paddingHorizontal: 8,
       paddingVertical: 3,
     },
-    offText: { fontSize: 11, color: c.primaryDeep, fontFamily: 'BricolageGrotesque_700Bold' },
+    offText: { fontSize: 11, color: c.surface, fontFamily: 'BricolageGrotesque_700Bold' },
     name: {
       fontSize: 14,
       color: c.text,
@@ -134,7 +134,7 @@ const makeStyles = (c: Palette) =>
     aiTick: { color: c.success, fontSize: 13, fontFamily: 'BricolageGrotesque_700Bold' },
     aiLine: { flex: 1 },
     addButton: {
-      backgroundColor: c.primary,
+      backgroundColor: c.crimson,
       borderRadius: 999,
       minHeight: 38,
       alignItems: 'center',

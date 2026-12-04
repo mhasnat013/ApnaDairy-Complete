@@ -259,7 +259,7 @@ const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.crea
   },
   avatarText: { color: c.primary, fontSize: 22, fontFamily: 'BricolageGrotesque_700Bold' },
   headerInfo: { flex: 1, gap: 4 },
-  name: { fontSize: 20, color: c.surface, fontFamily: 'BricolageGrotesque_600SemiBold' },
+  name: { fontSize: 22, color: c.surface, fontFamily: 'BricolageGrotesque_600SemiBold' },
   phone: { fontSize: 14, color: c.chatTint, fontFamily: 'BricolageGrotesque_400Regular' },
   badgeRow: { marginTop: 12, alignSelf: 'flex-start' },
   cardTitle: { fontSize: 16, color: c.text, fontFamily: 'BricolageGrotesque_700Bold' },
@@ -268,7 +268,11 @@ const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.crea
     fontSize: 15, color: c.textMuted, fontFamily: 'BricolageGrotesque_700Bold',
     marginBottom: 8, marginLeft: 4,
   },
-  menuCard: { paddingVertical: 0, paddingHorizontal: 16 },
+  menuCard: {
+    paddingVertical: 0, paddingHorizontal: 16,
+    shadowColor: '#000', shadowOpacity: 0.05, shadowRadius: 6,
+    shadowOffset: { width: 0, height: 2 }, elevation: 1,
+  },
   menuRow: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
     paddingHorizontal: 0, paddingVertical: 16, minHeight: 56,

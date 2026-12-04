@@ -29,7 +29,7 @@ const makeStyles = (c: Palette) =>
   StyleSheet.create({
     row: { paddingHorizontal: 20, paddingVertical: 8, gap: 8 },
     chip: {
-      backgroundColor: c.card, borderRadius: 999, paddingHorizontal: 16, paddingVertical: 10,
+      backgroundColor: c.card, borderRadius: 999, paddingHorizontal: 18, paddingVertical: 12,
       borderWidth: 1, borderColor: c.border,
     },
     chipActive: { backgroundColor: c.primary, borderColor: c.primary },

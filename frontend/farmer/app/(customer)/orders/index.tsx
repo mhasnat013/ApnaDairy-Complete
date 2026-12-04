@@ -180,12 +180,14 @@ export default function OrdersScreen() {
         </View>
         <Pressable
           onPress={() => router.push('/(customer)/cart' as never)}
-          style={[styles.cartButton, { backgroundColor: c.surface, borderColor: c.border }]}
+          // v3: Cart is a red CTA (theme's crimson token) — video's
+          // crimson accent for discount/CTA elements.
+          style={[styles.cartButton, { backgroundColor: c.crimson }]}
           accessibilityLabel="Open cart"
           accessibilityRole="button"
         >
-          <Ionicons name="cart-outline" size={24} color={c.primary} />
-          <Text style={[styles.cartLabel, { color: c.primary }]}>{t(STR.cart)}</Text>
+          <Ionicons name="cart-outline" size={24} color={c.card} />
+          <Text style={[styles.cartLabel, { color: c.card }]}>{t(STR.cart)}</Text>
         </Pressable>
       </View>
       <View style={styles.dashboard}>
@@ -250,7 +252,8 @@ export default function OrdersScreen() {
                 onPress={() => router.push(`/(customer)/orders/track?orderId=${encodeURIComponent(activeOrder.id)}` as never)}
                 style={styles.trackButton}
               >
-                <Text style={[styles.trackText, { color: statusColors(activeOrder.status, c).fg }]}>{t(STR.trackDelivery)}</Text>
+                {/* v3: Track is the primary action — red accent (theme token). */}
+                <Text style={[styles.trackText, { color: c.crimson }]}>{t(STR.trackDelivery)}</Text>
               </Pressable>
             </Card>
           ) : null}
@@ -283,19 +286,18 @@ const styles = StyleSheet.create({
   title: { fontSize: 24, fontFamily: 'BricolageGrotesque_700Bold' },
   subtitle: { fontSize: 14, marginTop: 4 },
   cartButton: {
-    flexDirection: 'row', alignItems: 'center', gap: 4,
-    borderWidth: 1,
-    borderRadius: 999, paddingHorizontal: 12, paddingVertical: 8, minHeight: 44,
+    flexDirection: 'row', alignItems: 'center', gap: 6,
+    borderRadius: 999, paddingHorizontal: 14, paddingVertical: 10, minHeight: 44,
   },
   cartLabel: { fontSize: 14, fontWeight: '600' },
   dashboard: { flexDirection: 'row', gap: 8, marginTop: 8 },
-  statCard: { flex: 1, alignItems: 'center', paddingVertical: 12, borderRadius: 12, marginBottom: 0 },
-  statValue: { fontSize: 20, fontFamily: 'BricolageGrotesque_700Bold' },
+  statCard: { flex: 1, alignItems: 'center', paddingVertical: 14, borderRadius: 16, marginBottom: 0 },
+  statValue: { fontSize: 22, fontFamily: 'BricolageGrotesque_700Bold' },
   statLabel: { fontSize: 12, marginTop: 2 },
   filters: { marginVertical: 8 },
   filterPill: {
-    borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8,
-    marginRight: 8, borderWidth: 1,
+    borderRadius: 999, paddingHorizontal: 14, paddingVertical: 10,
+    marginRight: 8, borderWidth: 1, minHeight: 40, justifyContent: 'center',
   },
   filterText: { fontSize: 13, fontWeight: '600' },
   list: { paddingBottom: 24 },

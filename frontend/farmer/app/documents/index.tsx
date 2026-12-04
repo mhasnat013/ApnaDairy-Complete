@@ -243,7 +243,7 @@ const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.crea
   list: { paddingBottom: 24 },
   errorBanner: {
     backgroundColor: c.dangerTint,
-    borderRadius: 16,
+    borderRadius: 20,
     padding: 12,
     marginBottom: 12,
   },
@@ -252,7 +252,10 @@ const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.crea
     color: c.danger,
     fontFamily: 'BricolageGrotesque_600SemiBold',
   },
-  progressCard: { marginBottom: 16 },
+  progressCard: {
+    marginBottom: 16, shadowColor: '#000', shadowOpacity: 0.06, shadowRadius: 8,
+    shadowOffset: { width: 0, height: 2 }, elevation: 2,
+  },
   progressRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -261,7 +264,7 @@ const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.crea
   },
   progressText: { flex: 1, marginRight: 12 },
   progressLabel: {
-    fontSize: 18,
+    fontSize: 20,
     color: c.text,
     fontFamily: 'BricolageGrotesque_700Bold',
   },

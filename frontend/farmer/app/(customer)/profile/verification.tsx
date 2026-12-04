@@ -225,7 +225,7 @@ function makeStyles(c: ReturnType<typeof useTheme>['colors']) {
     uploadedBtn: { backgroundColor: c.success },
     uploadText: { color: c.surface, fontSize: 14, fontWeight: '700' },
     input: {
-      backgroundColor: c.surface, borderRadius: 12, padding: 14, marginBottom: 10,
+      backgroundColor: c.surface, borderRadius: 16, padding: 14, marginBottom: 10,
       fontSize: 16, color: c.text, borderWidth: 1, borderColor: c.border,
     },
     multiline: { minHeight: 80 },

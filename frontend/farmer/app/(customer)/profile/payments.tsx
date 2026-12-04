@@ -186,7 +186,7 @@ function makeStyles(c: ReturnType<typeof useTheme>['colors']) {
     section: { fontSize: 18, color: c.text, fontFamily: 'BricolageGrotesque_700Bold', marginTop: 8, marginBottom: 12 },
     row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
     info: { flex: 1 },
-    amount: { fontSize: 18, color: c.text, fontFamily: 'BricolageGrotesque_700Bold' },
+    amount: { fontSize: 20, color: c.text, fontFamily: 'BricolageGrotesque_700Bold' },
     detail: { fontSize: 13, color: c.textMuted, marginTop: 2 },
     status: { fontSize: 14, fontWeight: '700', textTransform: 'capitalize' },
     empty: { textAlign: 'center', color: c.textMuted, marginVertical: 24, fontSize: 15 },

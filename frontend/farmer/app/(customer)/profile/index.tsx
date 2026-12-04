@@ -238,7 +238,10 @@ function makeStyles(c: ReturnType<typeof useTheme>['colors']) {
   return StyleSheet.create({
     center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
     scroll: { paddingBottom: 32 },
-    headerCard: { marginBottom: 4 },
+    headerCard: {
+      marginBottom: 4, shadowColor: '#000', shadowOpacity: 0.06, shadowRadius: 8,
+      shadowOffset: { width: 0, height: 2 }, elevation: 2,
+    },
     identityRow: { flexDirection: 'row', alignItems: 'center' },
     identityText: { flex: 1, marginLeft: 16 },
     name: { fontSize: 20, color: c.text, fontFamily: 'BricolageGrotesque_700Bold' },
@@ -252,7 +255,7 @@ function makeStyles(c: ReturnType<typeof useTheme>['colors']) {
     // for text on a filled brand colour).
     verifiedPillText: { color: c.surface, fontSize: 13, fontWeight: '700' },
     banner: {
-      marginTop: 12, borderWidth: 1.5, borderRadius: 12, padding: 12,
+      marginTop: 12, borderWidth: 1.5, borderRadius: 16, padding: 12,
       flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
     },
     bannerText: { fontSize: 15, fontFamily: 'BricolageGrotesque_700Bold' },
@@ -262,7 +265,11 @@ function makeStyles(c: ReturnType<typeof useTheme>['colors']) {
       fontSize: 15, color: c.textMuted, fontFamily: 'BricolageGrotesque_700Bold',
       marginBottom: 8, marginLeft: 4,
     },
-    groupCard: { paddingVertical: 0, paddingHorizontal: 16 },
+    groupCard: {
+      paddingVertical: 0, paddingHorizontal: 16,
+      shadowColor: '#000', shadowOpacity: 0.05, shadowRadius: 6,
+      shadowOffset: { width: 0, height: 2 }, elevation: 1,
+    },
     menuRow: {
       flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
       paddingVertical: 14, minHeight: 56,
@@ -272,7 +279,10 @@ function makeStyles(c: ReturnType<typeof useTheme>['colors']) {
     menuLabel: { fontSize: 16, color: c.text, fontFamily: 'BricolageGrotesque_700Bold' },
     menuHint: { fontSize: 13, color: c.textMuted, marginTop: 2 },
     chevron: { fontSize: 24, color: c.textMuted },
-    logoutRow: { borderRadius: 16, padding: 16, marginTop: 20, alignItems: 'center' },
+    logoutRow: {
+      borderRadius: 20, padding: 16, marginTop: 20, alignItems: 'center',
+      borderWidth: 1, borderColor: c.border,
+    },
     logoutLabel: { fontSize: 16, color: c.danger, fontFamily: 'BricolageGrotesque_700Bold' },
   });
 }

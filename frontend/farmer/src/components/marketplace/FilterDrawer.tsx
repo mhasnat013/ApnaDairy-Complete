@@ -95,7 +95,7 @@ export function FilterDrawer({ visible, onClose, initial, onApply, onClear }: {
 
   const inputStyle = {
     backgroundColor: c.input,
-    borderRadius: 12,
+    borderRadius: 16,
     paddingHorizontal: 14,
     minHeight: 48,
     fontFamily: 'BricolageGrotesque_400Regular',
@@ -154,7 +154,7 @@ export function FilterDrawer({ visible, onClose, initial, onApply, onClear }: {
                   style={{
                     flexDirection: 'row', alignItems: 'center', gap: 10,
                     backgroundColor: active ? c.card : 'transparent',
-                    borderRadius: 12, paddingVertical: 10, paddingHorizontal: 10, marginBottom: 4,
+                    borderRadius: 16, paddingVertical: 10, paddingHorizontal: 10, marginBottom: 4,
                   }}
                 >
                   <CategoryIcon category={cat.value || 'all'} name={null} size={22} color={active ? c.primary : c.textMuted} />
@@ -211,7 +211,7 @@ export function FilterDrawer({ visible, onClose, initial, onApply, onClear }: {
                   style={{
                     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
                     backgroundColor: active ? c.card : 'transparent',
-                    borderRadius: 12, paddingVertical: 12, paddingHorizontal: 10, marginBottom: 4,
+                    borderRadius: 16, paddingVertical: 12, paddingHorizontal: 10, marginBottom: 4,
                   }}
                 >
                   <Text style={{ fontFamily: 'BricolageGrotesque_600SemiBold', fontSize: 15, color: active ? c.primary : c.text }}>

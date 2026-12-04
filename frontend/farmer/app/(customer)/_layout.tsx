@@ -86,6 +86,7 @@ export default function CustomerTabsLayout() {
       {/* Hidden routes: reachable via navigation, never shown in the tab bar. */}
       <Tabs.Screen name="cart" options={{ href: null }} />
       <Tabs.Screen name="search" options={{ href: null }} />
+      <Tabs.Screen name="section" options={{ href: null }} />
       <Tabs.Screen name="chat" options={{ href: null }} />
       <Tabs.Screen name="checkout" options={{ href: null }} />
       <Tabs.Screen name="checkout/success" options={{ href: null }} />

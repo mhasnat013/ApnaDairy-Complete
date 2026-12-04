@@ -176,7 +176,7 @@ const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.crea
   back: { fontSize: 16, color: c.primary, fontWeight: '700', marginBottom: 12 },
   errorText: { fontSize: 15, color: c.danger, textAlign: 'center' },
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  litres: { fontSize: 22, color: c.text, fontFamily: 'BricolageGrotesque_700Bold' },
+  litres: { fontSize: 24, color: c.text, fontFamily: 'BricolageGrotesque_700Bold' },
   sub: { fontSize: 13, color: c.textMuted, marginTop: 4 },
   cardTitle: { fontSize: 16, color: c.text, fontFamily: 'BricolageGrotesque_700Bold', marginBottom: 16 },
   stepRow: { flexDirection: 'row', alignItems: 'flex-start' },

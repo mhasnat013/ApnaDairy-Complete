@@ -154,7 +154,7 @@ const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.crea
   label: { fontSize: 15, color: c.text, marginBottom: 8, fontFamily: 'BricolageGrotesque_600SemiBold' },
   input: {
     backgroundColor: c.surface,
-    borderRadius: 16,
+    borderRadius: 20,
     paddingHorizontal: 16,
     height: 60,
     fontSize: 17,
@@ -170,7 +170,7 @@ const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.crea
     gap: 24,
     paddingVertical: 8,
     backgroundColor: c.background,
-    borderRadius: 16,
+    borderRadius: 20,
     borderWidth: 1,
     borderColor: c.line,
   },

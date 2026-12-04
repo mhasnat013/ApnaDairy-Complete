@@ -211,7 +211,8 @@ export default function TrackOrderScreen() {
             <View style={styles.ctaRow}>
               {rider.phone ? (
                 <View style={styles.ctaHalf}>
-                  <AppButton label={t(STR.callRider)} onPress={callRider} />
+                  {/* v3: Call is the primary action — red CTA (theme red). */}
+                  <AppButton label={t(STR.callRider)} variant="red" onPress={callRider} />
                 </View>
               ) : null}
               {delivery?.delivery_id ? (
@@ -295,7 +296,8 @@ export default function TrackOrderScreen() {
         ) : null}
 
         <Pressable onPress={load} style={styles.refresh}>
-          <Text style={[styles.refreshText, { color: c.primary }]}>{t(STR.refresh)}</Text>
+          {/* v3: refresh is the screen's primary action — red accent. */}
+          <Text style={[styles.refreshText, { color: c.crimson }]}>{t(STR.refresh)}</Text>
         </Pressable>
       </ScrollView>
     </Screen>
@@ -311,8 +313,8 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   label: { fontSize: 14 },
   sectionTitle: {
-    fontSize: 17,
-    fontFamily: 'BricolageGrotesque_700Bold', marginTop: 20, marginBottom: 10 },
+    fontSize: 18,
+    fontFamily: 'BricolageGrotesque_700Bold', marginTop: 22, marginBottom: 10 },
   riderName: { fontSize: 18, fontFamily: 'BricolageGrotesque_700Bold' },
   riderRow: { flexDirection: 'row', alignItems: 'center' },
   avatar: {

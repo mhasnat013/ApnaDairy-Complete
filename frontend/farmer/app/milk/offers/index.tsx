@@ -160,11 +160,14 @@ const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.crea
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   errorText: { fontSize: 15, color: c.danger, textAlign: 'center' },
   empty: { fontSize: 15, color: c.textMuted, textAlign: 'center' },
-  card: { marginBottom: 12 },
+  card: {
+    marginBottom: 12, shadowColor: '#000', shadowOpacity: 0.06, shadowRadius: 8,
+    shadowOffset: { width: 0, height: 2 }, elevation: 2,
+  },
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' },
   left: { flex: 1, marginRight: 12 },
   manager: { fontSize: 17, color: c.text, fontFamily: 'BricolageGrotesque_700Bold' },
   sub: { fontSize: 13, color: c.textMuted, marginTop: 4 },
-  total: { fontSize: 19, color: c.primary, fontFamily: 'BricolageGrotesque_700Bold', marginTop: 6 },
+  total: { fontSize: 20, color: c.primary, fontFamily: 'BricolageGrotesque_700Bold', marginTop: 6 },
   tap: { fontSize: 13, color: c.primary, fontWeight: '700', marginTop: 10 },
 });

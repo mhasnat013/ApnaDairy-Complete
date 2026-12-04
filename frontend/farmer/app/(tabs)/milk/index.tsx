@@ -184,9 +184,9 @@ export default function MilkTab() {
 const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.create({
   list: { paddingBottom: 32, gap: 12 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  sectionTitle: { fontSize: 18, color: c.text, fontFamily: 'BricolageGrotesque_700Bold', marginTop: 16 },
+  sectionTitle: { fontSize: 20, color: c.text, fontFamily: 'BricolageGrotesque_700Bold', marginTop: 16 },
   rowTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
-  litres: { fontSize: 24, color: c.text, fontFamily: 'BricolageGrotesque_800ExtraBold', flexShrink: 1 },
+  litres: { fontSize: 26, color: c.text, fontFamily: 'BricolageGrotesque_800ExtraBold', flexShrink: 1 },
   sub: { fontSize: 14, color: c.textMuted, fontFamily: 'BricolageGrotesque_400Regular', marginTop: 6 },
   total: { fontSize: 18, color: c.primary, fontFamily: 'BricolageGrotesque_800ExtraBold', marginTop: 8 },
   hint: { fontSize: 12, color: c.textMuted, fontFamily: 'BricolageGrotesque_600SemiBold', marginTop: 10 },

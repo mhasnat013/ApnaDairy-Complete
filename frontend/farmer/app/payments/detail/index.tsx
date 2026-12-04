@@ -213,7 +213,10 @@ const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.crea
     fontFamily: 'BricolageGrotesque_700Bold',
     marginLeft: 4,
   },
-  card: { marginBottom: 12 },
+  card: {
+    marginBottom: 12, shadowColor: '#000', shadowOpacity: 0.05, shadowRadius: 6,
+    shadowOffset: { width: 0, height: 2 }, elevation: 1,
+  },
   refRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 },
   ref: { fontSize: 18, color: c.text, fontFamily: 'BricolageGrotesque_700Bold' },
   row: {

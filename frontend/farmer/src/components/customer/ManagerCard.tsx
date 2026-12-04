@@ -30,10 +30,10 @@ const makeStyles = (c: Palette) =>
       shadowColor: '#000', shadowOpacity: 0.05, shadowRadius: 8, elevation: 2,
     },
     avatar: {
-      width: 48, height: 48, borderRadius: 24, backgroundColor: c.surfaceAlt,
+      width: 48, height: 48, borderRadius: 24, backgroundColor: c.primary,
       alignItems: 'center', justifyContent: 'center', marginRight: 12,
     },
-    avatarText: { fontSize: 20, color: c.primary, fontFamily: 'BricolageGrotesque_700Bold' },
+    avatarText: { fontSize: 20, color: c.surface, fontFamily: 'BricolageGrotesque_700Bold' },
     col: { flex: 1 },
     name: { fontSize: 16, color: c.text, fontFamily: 'BricolageGrotesque_700Bold' },
     sub: { fontSize: 13, color: c.textMuted, marginTop: 2, fontFamily: 'BricolageGrotesque_400Regular' },

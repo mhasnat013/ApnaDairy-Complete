@@ -258,8 +258,11 @@ export default function OrderDetailScreen() {
         ) : null}
 
         <View style={styles.cta}>
+          {/* v3: Track is the primary action — red CTA (AppButton variant red).
+              Reorder stays outline, Cancel stays danger. */}
           <AppButton
             label={t(STR.track)}
+            variant="red"
             onPress={() => router.push({ pathname: '/(customer)/orders/track', params: { orderId: order.id } } as never)}
           />
           <View style={styles.gap} />
@@ -295,8 +298,8 @@ const styles = StyleSheet.create({
   meta: { fontSize: 13, marginTop: 6 },
   shopRow: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 6 },
   sectionTitle: {
-    fontSize: 17,
-    fontFamily: 'BricolageGrotesque_700Bold', marginTop: 20, marginBottom: 10 },
+    fontSize: 18,
+    fontFamily: 'BricolageGrotesque_700Bold', marginTop: 22, marginBottom: 10 },
   lineRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 },
   itemName: { fontSize: 15, fontWeight: '600' },
   lineAmount: { fontSize: 15, fontWeight: '600' },

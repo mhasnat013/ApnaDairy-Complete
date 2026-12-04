@@ -40,6 +40,9 @@ export default function CheckoutSuccessScreen() {
     <Screen title={t(STR.title)} backgroundColor={c.background}>
       <View style={styles.wrap}>
         <Card style={styles.card}>
+          <View style={[styles.check, { backgroundColor: c.success }]}>
+            <Text style={[styles.checkMark, { color: c.surface }]}>✓</Text>
+          </View>
           <Text style={[styles.heading, { color: c.primary }]}>{t(STR.heading)}</Text>
           <Text style={[styles.body, { color: c.text }]}>
             {hasSummary
@@ -80,12 +83,17 @@ export default function CheckoutSuccessScreen() {
 const styles = StyleSheet.create({
   wrap: { flex: 1, justifyContent: 'center' },
   card: { alignItems: 'center', paddingVertical: 28 },
+  check: {
+    width: 64, height: 64, borderRadius: 32,
+    alignItems: 'center', justifyContent: 'center', marginBottom: 16,
+  },
+  checkMark: { fontSize: 32, fontFamily: 'BricolageGrotesque_700Bold' },
   heading: {
-    fontSize: 22,
+    fontSize: 24,
     fontFamily: 'BricolageGrotesque_700Bold', marginBottom: 10, textAlign: 'center' },
   body: { fontSize: 15, textAlign: 'center', lineHeight: 22 },
   idBox: {
-    marginTop: 16, borderRadius: 12,
+    marginTop: 16, borderRadius: 16,
     padding: 12, width: '100%',
   },
   idLabel: { fontSize: 12, marginBottom: 4 },

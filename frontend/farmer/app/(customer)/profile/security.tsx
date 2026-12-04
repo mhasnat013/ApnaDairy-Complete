@@ -128,7 +128,11 @@ function makeStyles(c: ReturnType<typeof useTheme>['colors']) {
   return StyleSheet.create({
     center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
     scroll: { paddingBottom: 32, paddingTop: 4 },
-    card: { marginBottom: 12, paddingVertical: 0, paddingHorizontal: 16 },
+    card: {
+      marginBottom: 12, paddingVertical: 0, paddingHorizontal: 16,
+      shadowColor: '#000', shadowOpacity: 0.05, shadowRadius: 6,
+      shadowOffset: { width: 0, height: 2 }, elevation: 1,
+    },
     row: {
       flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
       paddingVertical: 14, minHeight: 56,

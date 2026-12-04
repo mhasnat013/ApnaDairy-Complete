@@ -38,7 +38,7 @@ export default function AppearanceScreen() {
               <Switch
                 value={dark}
                 onValueChange={setDark}
-                trackColor={{ false: colors.border, true: colors.success }}
+                trackColor={{ false: colors.border, true: colors.primary }}
                 thumbColor={colors.surface}
               />
             </View>
@@ -54,7 +54,10 @@ export default function AppearanceScreen() {
 const styles = StyleSheet.create({
   bodyWrap: { flex: 1, marginHorizontal: -20, paddingHorizontal: 20 },
   scroll: { paddingBottom: 32, paddingTop: 4 },
-  card: { marginBottom: 12 },
+  card: {
+    marginBottom: 12, shadowColor: '#000', shadowOpacity: 0.06, shadowRadius: 8,
+    shadowOffset: { width: 0, height: 2 }, elevation: 2,
+  },
   row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   info: { flex: 1, marginRight: 12 },
   label: { fontSize: 16, fontFamily: 'BricolageGrotesque_700Bold' },

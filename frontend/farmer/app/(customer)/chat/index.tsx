@@ -193,7 +193,7 @@ export default function ChatScreen() {
             onSubmitEditing={() => void send(input)}
           />
           <Pressable
-            style={[styles.sendBtn, { backgroundColor: c.primary }, (!input.trim() || sending) && styles.sendBtnDim]}
+            style={[styles.sendBtn, { backgroundColor: c.crimson }, (!input.trim() || sending) && styles.sendBtnDim]}
             onPress={() => void send(input)}
             disabled={!input.trim() || sending}
           >
@@ -214,7 +214,7 @@ const styles = StyleSheet.create({
   list: { paddingVertical: 12, gap: 10 },
   bubble: {
     maxWidth: '82%',
-    borderRadius: 18,
+    borderRadius: 20,
     paddingHorizontal: 14,
     paddingVertical: 10,
   },

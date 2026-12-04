@@ -18,11 +18,11 @@ const makeStyles = (c: Palette) =>
     hit: { padding: 6 },
     dim: { opacity: 0.5 },
     heart: { fontWeight: '700' },
-    filled: { color: c.accent },
+    filled: { color: c.crimson },
     outline: { color: c.border },
   });
 
-/** Heart button: filled amber when wishlisted, outline otherwise. */
+/** Heart button: filled red when wishlisted, outline otherwise. */
 export function WishlistHeart({ productId, initialWishlisted, onToggle, size = 22 }: Props) {
   const { colors: c } = useTheme();
   const s = makeStyles(c);

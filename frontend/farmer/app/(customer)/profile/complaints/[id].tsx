@@ -144,7 +144,7 @@ function makeStyles(c: ReturnType<typeof useTheme>['colors']) {
     meta: { fontSize: 13, color: c.textMuted, marginTop: 4, textTransform: 'capitalize' },
     desc: { fontSize: 15, color: c.text, marginTop: 10, lineHeight: 22 },
     section: { fontSize: 18, color: c.text, fontFamily: 'BricolageGrotesque_700Bold', marginTop: 8, marginBottom: 12 },
-    bubble: { borderRadius: 16, padding: 12, marginBottom: 8, maxWidth: '85%' },
+    bubble: { borderRadius: 20, padding: 12, marginBottom: 8, maxWidth: '85%' },
     mine: { backgroundColor: c.primary, alignSelf: 'flex-end' },
     theirs: { backgroundColor: c.surface, alignSelf: 'flex-start', borderWidth: 1, borderColor: c.border },
     bubbleSender: { fontSize: 12, fontWeight: '700', color: c.accent, marginBottom: 4 },
@@ -154,7 +154,7 @@ function makeStyles(c: ReturnType<typeof useTheme>['colors']) {
     empty: { textAlign: 'center', color: c.textMuted, marginVertical: 16, fontSize: 15 },
     composer: { paddingVertical: 8 },
     input: {
-      backgroundColor: c.surface, borderRadius: 12, padding: 14, marginBottom: 10,
+      backgroundColor: c.surface, borderRadius: 16, padding: 14, marginBottom: 10,
       fontSize: 16, color: c.text, borderWidth: 1, borderColor: c.border, minHeight: 48,
     },
   });

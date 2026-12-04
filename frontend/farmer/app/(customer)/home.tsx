@@ -1,9 +1,9 @@
 // Customer home screen — the landing tab after customer login/signup.
-// Storefront layout: compact header, search, category chips, hero banner,
-// product carousels (Fresh today, Value picks, Discount offers), nearby
-// shops. No brand block, no profile data dump and no log out here —
-// email/phone and log out live on the Profile tab
-// (app/(customer)/profile/index.tsx).
+// Storefront layout: compact header, search, category chips, red
+// discount hero banner, product carousels (Fresh today, Value picks,
+// Discount offers, one section per category), nearby shops. No brand
+// block, no profile data dump and no log out here — email/phone and
+// log out live on the Profile tab (app/(customer)/profile/index.tsx).
 //
 // Loading is partial, not full-screen: profile and feed load
 // independently, so the feed renders while the profile is still
@@ -11,6 +11,17 @@
 // section shows a lightweight skeleton until its own data arrives;
 // only a failed feed with nothing to show renders the error card
 // with Retry.
+//
+// v3: the Home is fed by the FULL catalogue, not just the feed's
+// ~6-item pool — getHomeFeed plus listProducts (page_size 50, the
+// same call marketplace/index.tsx makes). Fresh today is every
+// product with made_on == today. A section's "See all" arrow opens
+// that section's own list inside the Home tab
+// (app/(customer)/section.tsx), never the Categories tab. One
+// product id appears in at most one Home section: the Fresh today
+// rail is a preview of the first few same-day products (the full
+// same-day list lives behind its "See all"), then Value picks,
+// Discount offers, then one section per remaining category.
 import React, { useCallback, useState } from 'react';
 import {
   View,
@@ -36,6 +47,7 @@ import { ErrorPopup } from '../../src/components/common/ErrorPopup';
 import { clearSession } from '../../src/api/client';
 import { getMyProfile } from '../../src/services/customer/authService';
 import { getHomeFeed } from '../../src/services/customer/homeService';
+import { listProducts } from '../../src/services/customer/marketplaceService';
 import type { CustomerProfile, HomeFeed, Product } from '../../src/types/customerModels';
 
 const STR = {
@@ -49,6 +61,13 @@ const STR = {
   discountOffers: { en: 'Discount offers', ur: 'رعایتی پیشکشیں' },
   nearbyShops: { en: 'Nearby shops', ur: 'قریبی دکانیں' },
   seeAll: { en: 'See all', ur: 'سب دیکھیں' },
+  catMilk: { en: 'Milk', ur: 'دودھ' },
+  catGhee: { en: 'Desi Ghee', ur: 'دیسی گھی' },
+  catCheese: { en: 'Cheese', ur: 'پنیر' },
+  catButter: { en: 'Butter', ur: 'مکھن' },
+  catYogurt: { en: 'Yogurt', ur: 'دہی' },
+  catCream: { en: 'Cream', ur: 'کریم' },
+  catLassi: { en: 'Lassi', ur: 'لسی' },
 };
 
 // Chip label -> marketplace DB enum value (marketplace/index.tsx
@@ -107,6 +126,20 @@ function categoryRank(product: Product): number {
   return rank === -1 ? CATEGORY_ORDER.length : rank;
 }
 
+// "Today" is the product's made_on date == the device's local date.
+// made_on is a YYYY-MM-DD date (no time), so compare date strings,
+// not timestamps. This is NOT ai_reading.tested_at: that stamps when
+// the milk was AI-tested and only feeds the hero badge count.
+function isMadeToday(product: Product): boolean {
+  const madeOn = (product.made_on ?? '').slice(0, 10);
+  if (!madeOn) return false;
+  const now = new Date();
+  const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(
+    now.getDate(),
+  ).padStart(2, '0')}`;
+  return madeOn === today;
+}
+
 // Keep the first occurrence of each product id, in order. Products
 // without an id cannot be matched, so they are always kept.
 function dedupeProducts(products: Product[]): Product[] {
@@ -131,6 +164,26 @@ function orderFreshToday(products: Product[]): Product[] {
     .sort((a, b) => categoryRank(a.p) - categoryRank(b.p) || a.index - b.index)
     .map(({ p }) => p);
 }
+
+// Category enum -> home section title. Only categories in
+// CATEGORY_ORDER get a Home section.
+const CATEGORY_LABELS: Record<string, keyof typeof STR> = {
+  milk: 'catMilk',
+  ghee: 'catGhee',
+  cheese: 'catCheese',
+  butter: 'catButter',
+  yogurt: 'catYogurt',
+  cream: 'catCream',
+  lassi: 'catLassi',
+};
+
+// The Fresh today rail is a preview: the first few same-day products,
+// milk first. The FULL same-day list lives behind its "See all"
+// (section.tsx ?section=fresh-today). The cap also leaves products
+// for the per-category sections below, under the one-product-one-
+// section rule — without it, on a day when everything was made
+// today the category sections would be empty.
+const FRESH_RAIL_LIMIT = 8;
 
 type Palette = ReturnType<typeof useTheme>['colors'];
 const makeStyles = (c: Palette) =>
@@ -178,6 +231,7 @@ export default function CustomerHomeScreen() {
   const router = useRouter();
   const [me, setMe] = useState<CustomerProfile | null>(null);
   const [feed, setFeed] = useState<HomeFeed | null>(null);
+  const [catalogue, setCatalogue] = useState<Product[] | null>(null);
   const [profileLoaded, setProfileLoaded] = useState(false);
   const [feedLoaded, setFeedLoaded] = useState(false);
   const [feedError, setFeedError] = useState<string | null>(null);
@@ -211,7 +265,18 @@ export default function CustomerHomeScreen() {
       })
       .finally(() => setFeedLoaded(true));
 
-    await Promise.allSettled([profileP, feedP]);
+    // Full catalogue for the Home sections (same listProducts call the
+    // marketplace makes: page_size 50, newest first). A failure here
+    // must not break Home: the feed-only sections below still render.
+    const catalogueP = listProducts({ page_size: 50, sort: 'newest' })
+      .then((res) => {
+        setCatalogue(res.items ?? []);
+      })
+      .catch(() => {
+        // Keep the previous catalogue (or null -> feed-only Home).
+      });
+
+    await Promise.allSettled([profileP, feedP, catalogueP]);
   }, [router]);
 
   useFocusEffect(
@@ -234,36 +299,46 @@ export default function CustomerHomeScreen() {
     ? me.verification_status === 'approved'
     : (feed?.is_verified ?? false);
 
-  // One product id appears in at most one Home section. Fresh today
-  // wins: it is the featured list, ordered by category, plus any milk
-  // product the feed only put in Value picks. The feed builds both
-  // sections from the same six newest products (featured is the first
-  // four, Value picks the discounted ones among the six), so a milk
-  // product outside the first four would otherwise never reach Fresh
-  // today at all. Discount offers then takes the lower-grade products
-  // from the remaining pool, and Value picks keeps the rest — so a
-  // lower-grade product shows under Discount offers, never twice.
-  const featured = orderFreshToday(
-    dedupeProducts([
-      ...(feed?.featured ?? []),
-      ...(feed?.value_picks ?? []).filter((p) => categoryRank(p) === 0),
-    ]),
-  );
-  const featuredIds = new Set(featured.map((p) => p.id).filter(Boolean));
-  const discountOffers = dedupeProducts([
+  // One product id appears in at most one Home section. The pool is
+  // the full catalogue plus the feed's featured / value picks (the
+  // feed can carry a product the catalogue page missed). Fresh today
+  // wins: every same-day product, milk first — the rail previews the
+  // first few and "See all" lists them all. Value picks are the
+  // discounted products (feed picks plus any discounted catalogue
+  // product); Discount offers then takes the lower-grade products
+  // from what is left. Category sections take the remainder, grouped
+  // by category in CATEGORY_ORDER, so every category with products
+  // gets its own left-to-right rail on Home.
+  const pool = dedupeProducts([
+    ...(catalogue ?? []),
     ...(feed?.featured ?? []),
     ...(feed?.value_picks ?? []),
-  ]).filter((p) => isLowerGrade(p) && (!p.id || !featuredIds.has(p.id)));
-  const discountIds = new Set(discountOffers.map((p) => p.id).filter(Boolean));
-  const valuePicks = dedupeProducts(feed?.value_picks ?? []).filter(
-    (p) => !p.id || (!featuredIds.has(p.id) && !discountIds.has(p.id)),
-  );
-  const nearbyManagers = feed?.nearby_managers ?? [];
-  const testedToday = countTestedToday([
-    ...new Map(
-      [...featured, ...valuePicks, ...discountOffers].map((p) => [p.id, p]),
-    ).values(),
   ]);
+  const freshAll = orderFreshToday(pool.filter(isMadeToday));
+  const freshRail = freshAll.slice(0, FRESH_RAIL_LIMIT);
+  const freshRailIds = new Set(freshRail.map((p) => p.id).filter(Boolean));
+  const valuePicks = dedupeProducts([
+    ...(feed?.value_picks ?? []),
+    ...pool.filter((p) => (p.discount_pct ?? 0) > 0),
+  ]).filter((p) => !p.id || !freshRailIds.has(p.id));
+  const valueIds = new Set(valuePicks.map((p) => p.id).filter(Boolean));
+  const discountOffers = dedupeProducts(pool).filter(
+    (p) => isLowerGrade(p) && (!p.id || (!freshRailIds.has(p.id) && !valueIds.has(p.id))),
+  );
+  const discountIds = new Set(discountOffers.map((p) => p.id).filter(Boolean));
+  const usedIds = new Set([...freshRailIds, ...valueIds, ...discountIds]);
+  const categorySections: Array<{ key: string; products: Product[] }> = CATEGORY_ORDER.map(
+    (key) => ({
+      key,
+      products: pool.filter(
+        (p) =>
+          (p.category ?? '').trim().toLowerCase() === key &&
+          (!p.id || !usedIds.has(p.id)),
+      ),
+    }),
+  ).filter((section) => section.products.length > 0);
+  const nearbyManagers = feed?.nearby_managers ?? [];
+  const testedToday = countTestedToday(pool);
 
   const openProduct = (id: string | null | undefined) => {
     if (id) router.push(`/(customer)/marketplace/${encodeURIComponent(id)}` as never);
@@ -282,6 +357,12 @@ export default function CustomerHomeScreen() {
     if (value) {
       router.push(`/(customer)/marketplace?category=${encodeURIComponent(value)}` as never);
     }
+  };
+
+  // A section's "See all" opens that section's own list inside the
+  // Home tab — never the Categories tab.
+  const openSection = (section: string) => {
+    router.push(`/(customer)/section?section=${encodeURIComponent(section)}` as never);
   };
 
   // Tapping Order goes straight to checkout for that product — no cart:
@@ -343,15 +424,15 @@ export default function CustomerHomeScreen() {
               onShopPress={() => openCategory('Milk')}
             />
 
-            {featured.length ? (
+            {freshRail.length ? (
               <View style={s.section}>
                 <SectionHeader
                   title={t(STR.freshToday)}
                   actionLabel={t(STR.seeAll)}
-                  onAction={() => router.push('/(customer)/marketplace')}
+                  onAction={() => openSection('fresh-today')}
                 />
                 <HomeProductCarousel
-                  products={featured}
+                  products={freshRail}
                   onPress={(p) => openProduct(p.id)}
                   onOrder={handleOrder}
                 />
@@ -363,7 +444,7 @@ export default function CustomerHomeScreen() {
                 <SectionHeader
                   title={t(STR.valuePicks)}
                   actionLabel={t(STR.seeAll)}
-                  onAction={() => router.push('/(customer)/marketplace')}
+                  onAction={() => openSection('value-picks')}
                 />
                 <HomeProductCarousel
                   products={valuePicks}
@@ -378,7 +459,7 @@ export default function CustomerHomeScreen() {
                 <SectionHeader
                   title={t(STR.discountOffers)}
                   actionLabel={t(STR.seeAll)}
-                  onAction={() => router.push('/(customer)/marketplace')}
+                  onAction={() => openSection('discount-offers')}
                 />
                 <HomeProductCarousel
                   products={discountOffers}
@@ -388,12 +469,27 @@ export default function CustomerHomeScreen() {
               </View>
             ) : null}
 
+            {categorySections.map((section) => (
+              <View style={s.section} key={section.key}>
+                <SectionHeader
+                  title={t(STR[CATEGORY_LABELS[section.key]])}
+                  actionLabel={t(STR.seeAll)}
+                  onAction={() => openSection(`category:${section.key}`)}
+                />
+                <HomeProductCarousel
+                  products={section.products}
+                  onPress={(p) => openProduct(p.id)}
+                  onOrder={handleOrder}
+                />
+              </View>
+            ))}
+
             {nearbyManagers.length ? (
               <View style={s.section}>
                 <SectionHeader
                   title={t(STR.nearbyShops)}
                   actionLabel={t(STR.seeAll)}
-                  onAction={() => router.push('/(customer)/marketplace')}
+                  onAction={() => openSection('nearby-shops')}
                 />
                 <ShopCarousel managers={nearbyManagers} onPress={(m) => openShop(m.id)} />
               </View>

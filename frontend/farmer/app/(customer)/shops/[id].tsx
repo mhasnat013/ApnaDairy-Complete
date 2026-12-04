@@ -144,15 +144,17 @@ export default function ShopScreen(): React.JSX.Element {
                 style={{
                   backgroundColor: c.card, borderRadius: 20, padding: 16,
                   flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderColor: c.border,
+                  shadowColor: '#000', shadowOpacity: 0.06, shadowRadius: 8,
+                  shadowOffset: { width: 0, height: 2 }, elevation: 2,
                 }}
               >
                 <View
                   style={{
-                    width: 56, height: 56, borderRadius: 28, backgroundColor: c.surfaceAlt,
+                    width: 56, height: 56, borderRadius: 28, backgroundColor: c.primary,
                     alignItems: 'center', justifyContent: 'center', marginRight: 12,
                   }}
                 >
-                  <Text style={{ fontSize: 24, color: c.primary, fontFamily: 'BricolageGrotesque_700Bold' }}>
+                  <Text style={{ fontSize: 24, color: c.surface, fontFamily: 'BricolageGrotesque_700Bold' }}>
                     {name.slice(0, 1).toUpperCase()}
                   </Text>
                 </View>
@@ -176,9 +178,11 @@ export default function ShopScreen(): React.JSX.Element {
                 </View>
               </View>
               {manager?.has_iot_device ? (
-                <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 13, color: c.textMuted, marginTop: 12 }}>
-                  {t(STR.iotNote)}
-                </Text>
+                <View style={{ alignSelf: 'flex-start', backgroundColor: c.successTint, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6, marginTop: 12 }}>
+                  <Text style={{ fontFamily: 'BricolageGrotesque_600SemiBold', fontSize: 12, color: c.success }}>
+                    {t(STR.iotNote)}
+                  </Text>
+                </View>
               ) : null}
               <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 18, color: c.text, marginTop: 20, marginBottom: 12 }}>
                 {t(STR.products)}
@@ -219,7 +223,9 @@ function ShopProductRow({ item, onPress }: { item: Product; onPress: () => void 
       onPress={onPress}
       style={{
         flexDirection: 'row', alignItems: 'center', backgroundColor: c.card,
-        borderRadius: 16, padding: 12, marginBottom: 10, borderWidth: 1, borderColor: c.border,
+        borderRadius: 20, padding: 12, marginBottom: 10, borderWidth: 1, borderColor: c.border,
+        shadowColor: '#000', shadowOpacity: 0.05, shadowRadius: 6,
+        shadowOffset: { width: 0, height: 2 }, elevation: 1,
       }}
     >
       <View
@@ -234,7 +240,7 @@ function ShopProductRow({ item, onPress }: { item: Product; onPress: () => void 
         <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 15, color: c.text }} numberOfLines={1}>
           {item.name ?? t(STR.product)}
         </Text>
-        <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 15, color: c.primary, marginTop: 2 }}>
+        <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 16, color: c.primary, marginTop: 2 }}>
           {formatRs(price)}
           {item.unit ? (
             <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 12, color: c.textMuted }}> / {item.unit}</Text>

@@ -230,6 +230,8 @@ function ProductRow({ item, onPress, onShopPress }: { item: Product; onPress: ()
         backgroundColor: c.card, borderRadius: 20, padding: 12,
         marginBottom: 12, flexDirection: 'row', gap: 12,
         borderWidth: 1, borderColor: c.border,
+        shadowColor: '#000', shadowOpacity: 0.06, shadowRadius: 8,
+        shadowOffset: { width: 0, height: 2 }, elevation: 2,
       }}
     >
       <View
@@ -264,7 +266,7 @@ function ProductRow({ item, onPress, onShopPress }: { item: Product; onPress: ()
           </View>
         ) : null}
         <View style={{ flexDirection: 'row', alignItems: 'baseline', marginTop: 6 }}>
-          <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 17, color: c.primary }}>
+          <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 18, color: c.primary }}>
             {formatRs(price)}
           </Text>
           {unitLabel ? (
@@ -273,8 +275,8 @@ function ProductRow({ item, onPress, onShopPress }: { item: Product; onPress: ()
             </Text>
           ) : null}
           {hasDiscount ? (
-            <View style={{ backgroundColor: c.accent, borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2, marginLeft: 8 }}>
-              <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 11, color: c.primaryDeep }}>
+            <View style={{ backgroundColor: c.crimson, borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2, marginLeft: 8 }}>
+              <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 11, color: c.surface }}>
                 -{item.discount_pct}%
               </Text>
             </View>
@@ -507,7 +509,7 @@ export default function MarketplaceScreen(): React.JSX.Element {
                   style={{
                     width: 56, height: 56, borderRadius: 28, overflow: 'hidden',
                     backgroundColor: active ? c.primary : c.card,
-                    borderWidth: active ? 2 : 1, borderColor: active ? c.accent : c.border,
+                    borderWidth: active ? 2 : 1, borderColor: active ? c.crimson : c.border,
                     alignItems: 'center', justifyContent: 'center',
                   }}
                 >

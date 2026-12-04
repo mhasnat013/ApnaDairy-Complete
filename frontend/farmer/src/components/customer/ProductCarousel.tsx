@@ -37,10 +37,10 @@ const makeStyles = (c: Palette) =>
     price: { fontSize: 16, color: c.primary, fontFamily: 'BricolageGrotesque_700Bold' },
     unit: { fontSize: 12, color: c.textMuted, marginLeft: 2, fontFamily: 'BricolageGrotesque_400Regular' },
     offBadge: {
-      position: 'absolute', top: 8, right: 8, backgroundColor: c.accent,
+      position: 'absolute', top: 8, right: 8, backgroundColor: c.crimson,
       borderRadius: 999, paddingHorizontal: 8, paddingVertical: 3,
     },
-    offText: { fontSize: 11, color: c.primaryDeep, fontFamily: 'BricolageGrotesque_700Bold' },
+    offText: { fontSize: 11, color: c.surface, fontFamily: 'BricolageGrotesque_700Bold' },
   });
 
 // FIX: a null products list crashed on .map (feed featured/value_picks

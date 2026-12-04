@@ -27,7 +27,7 @@ const makeStyles = (c: Palette) =>
     row: { flexDirection: 'row', alignItems: 'center', gap: 12 },
     textCol: { flex: 1 },
     greeting: {
-      fontSize: 19,
+      fontSize: 21,
       color: c.text,
       fontFamily: 'BricolageGrotesque_700Bold',
     },

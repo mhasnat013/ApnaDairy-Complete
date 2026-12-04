@@ -1,30 +1,58 @@
-// REDESIGN v2 (2026-12-04): premium restyle — theme tokens via useTheme(),
-// EN/UR strings via useLanguage(). Logic, routes, service calls unchanged.
-// Welcome — 3-step onboarding shown once after the native splash, before auth.
-// Single screen with an internal pager: dots indicator, "Skip" top-right and a
-// primary AppButton ("Next" on steps 1-2, "Get started" on step 3). Illustrations
-// are pure View styling around the square brand mark (IconMark) — no external images.
-import React, { useEffect, useRef, useState } from 'react';
-import { Animated, View, Text, Pressable, StyleSheet, Platform } from 'react-native';
+// REDESIGN v3 (2026-12-04): splash flow in the Dribbble-video style — deep
+// green, big red circle, engraved cow art, white headline, red button.
+// Flow: role picker first (Customer / Farmer), then that role's TWO splash
+// screens (A then B, same style, different headline/copy), then "Get started"
+// goes to login with the chosen role pre-selected (login already accepts a
+// `role` param; signup does too). Skip on any screen goes to login with no
+// role, exactly as the old welcome did. Login/signup behavior is unchanged;
+// the welcome-seen flag works as before, so returning users never see this.
+// Farmer A/B copy reuses the v2 welcome steps 1-2 verbatim; customer A
+// mirrors the video's own headline.
+import React, { useState } from 'react';
+import { Platform } from 'react-native';
 import { useRouter } from 'expo-router';
-import { useTheme } from '../../src/theme/ThemeContext';
 import { useLanguage } from '../../src/i18n/LanguageContext';
-import { AppButton } from '../../src/components/common/AppButton';
-import { IconMark } from '../../src/components/common/IconMark';
+import { SplashScreen } from '../../src/components/SplashScreen';
 
 // User-visible strings (English + Urdu) for this screen.
 const STR = {
   skip: { en: 'Skip', ur: 'چھوڑیں' },
   next: { en: 'Next', ur: 'اگلا' },
   getStarted: { en: 'Get started', ur: 'شروع کریں' },
-  step1H: { en: 'Sell your milk daily', ur: 'اپنا دودھ روزانہ بیچیں' },
-  step1B: { en: 'Choose your area manager once, then sell your milk to them every day with one tap.', ur: 'ایک بار اپنا ایریا مینیجر منتخب کریں، پھر روزانہ ایک تھپتھپاہٹ سے اسے اپنا دودھ بیچیں۔' },
-  step2H: { en: 'AI-tested quality, fair price', ur: 'اے آئی سے جانچا گیا معیار، منصفانہ قیمت' },
-  step2B: { en: 'Your manager tests your milk with the IoT device. The AI freshness score and the AI price are shown to both of you.', ur: 'آپ کا مینیجر آپ کے دودھ کی جانچ آئی او ٹی ڈیوائس سے کرتا ہے۔ اے آئی تازگی اسکور اور اے آئی قیمت آپ دونوں کو دکھائی جاتی ہے۔' },
-  step3H: { en: 'Get paid, track everything', ur: 'ادائیگی پائیں، سب کچھ دیکھیں' },
-  step3B: { en: 'See every payment, your milk history and notifications in one simple place.', ur: 'ہر ادائیگی، اپنے دودھ کی تاریخ اور اطلاعات ایک ہی سادہ جگہ پر دیکھیں۔' },
+  roleH: { en: 'Welcome to ApnaDairy', ur: 'اپنا ڈیری میں خوش آمدید' },
+  roleB: {
+    en: 'Buy fresh AI-tested milk, or sell your milk daily to your area manager.',
+    ur: 'تازہ اے آئی سے جانچا گیا دودھ خریدیں، یا اپنا دودھ روزانہ اپنے ایریا مینیجر کو بیچیں۔',
+  },
+  iAmCustomer: { en: 'I am a Customer', ur: 'میں گاہک ہوں' },
+  iAmFarmer: { en: 'I am a Farmer', ur: 'میں کسان ہوں' },
+  customerAH: {
+    en: 'Get fresh milk from local farms, fast and easily',
+    ur: 'مقامی فارموں سے تازہ دودھ جلدی اور آسانی سے حاصل کریں',
+  },
+  customerAB: {
+    en: 'Buy fresh AI-tested milk from verified area managers near you.',
+    ur: 'اپنے قریب کے تصدیق شدہ ایریا مینیجرز سے تازہ اے آئی سے جانچا گیا دودھ خریدیں۔',
+  },
+  customerBH: {
+    en: 'Pure milk, tested by AI every day',
+    ur: 'خالص دودھ، روزانہ اے آئی سے جانچا گیا',
+  },
+  customerBB: {
+    en: 'Every batch is checked for freshness and purity before it reaches your home.',
+    ur: 'ہر کھیپ آپ کے گھر پہنچنے سے پہلے تازگی اور خالص پن کے لیے جانچی جاتی ہے۔',
+  },
+  farmerAH: { en: 'Sell your milk daily to your manager', ur: 'اپنا دودھ روزانہ اپنے مینیجر کو بیچیں' },
+  farmerAB: {
+    en: 'Choose your area manager once, then sell your milk to them every day with one tap.',
+    ur: 'ایک بار اپنا ایریا مینیجر منتخب کریں، پھر روزانہ ایک تھپتھپاہٹ سے اسے اپنا دودھ بیچیں۔',
+  },
+  farmerBH: { en: 'AI-tested quality, fair price', ur: 'اے آئی سے جانچا گیا معیار، منصفانہ قیمت' },
+  farmerBB: {
+    en: 'Your manager tests your milk with the IoT device. The AI freshness score and the AI price are shown to both of you.',
+    ur: 'آپ کا مینیجر آپ کے دودھ کی جانچ آئی او ٹی ڈیوائس سے کرتا ہے۔ اے آئی تازگی اسکور اور اے آئی قیمت آپ دونوں کو دکھائی جاتی ہے۔',
+  },
 };
-
 
 // Lazy require follows src/api/client.ts: the SecureStore native module throws
 // on web, so it is loaded lazily and localStorage is used there instead.
@@ -32,13 +60,7 @@ declare const require: { (id: string): any } | undefined;
 
 const SEEN_KEY = 'ad_welcome_seen';
 
-// Step copy lives in STR (translated at render); the array is built inside
-// the component so t() is available.
-const STEP_KEYS = [
-  { headline: 'step1H', body: 'step1B' },
-  { headline: 'step2H', body: 'step2B' },
-  { headline: 'step3H', body: 'step3B' },
-] as const;
+type Role = 'customer' | 'farmer';
 
 async function markWelcomeSeen(): Promise<void> {
   try {
@@ -55,209 +77,59 @@ async function markWelcomeSeen(): Promise<void> {
   }
 }
 
-/** Step 1 illustration: square brand mark inside layered cream/amber circles.
- *  The mark is 112 px so it fits inside the 168 px inner circle
- *  (inscribed square of a 168 px circle is ~119 px). */
-function StepOneArt() {
-  const { colors: c } = useTheme();
-  const S = makeStyles(c);
-  return (
-    <View style={S.artWrap}>
-      <View style={S.outerCircle}>
-        <View style={S.innerCircle}>
-          <IconMark size={112} />
-        </View>
-      </View>
-    </View>
-  );
-}
-
-/** Step 2 illustration: square brand mark with a freshness-score badge ("95%"). */
-function StepTwoArt() {
-  const { colors: c } = useTheme();
-  const S = makeStyles(c);
-  return (
-    <View style={S.artWrap}>
-      <View style={S.outerCircle}>
-        <IconMark size={140} />
-      </View>
-      <View style={S.badge}>
-        <Text style={S.badgeText}>95%</Text>
-      </View>
-    </View>
-  );
-}
-
-/** Step 3 illustration: square brand mark over two offset rounded card rectangles. */
-function StepThreeArt() {
-  const { colors: c } = useTheme();
-  const S = makeStyles(c);
-  return (
-    <View style={S.artWrap}>
-      <View style={S.cardBack} />
-      <View style={S.cardFront}>
-        <IconMark size={96} />
-      </View>
-    </View>
-  );
-}
-
+/** Welcome — role picker, then that role's A/B splash pair, then login. */
 export default function Welcome() {
-  const { colors: c } = useTheme();
   const { t } = useLanguage();
-  const S = makeStyles(c);
   const router = useRouter();
-  const [index, setIndex] = useState(0);
-  const STEPS = STEP_KEYS.map((s) => ({
-    headline: t(STR[s.headline as 'step1H']),
-    body: t(STR[s.body as 'step1B']),
-  }));
-  const last = index === STEPS.length - 1;
+  const [role, setRole] = useState<Role | null>(null);
+  const [step, setStep] = useState(0); // 0 = A screen, 1 = B screen
 
-  // Logo entrance: the brand mark fades + grows in on every welcome step.
-  const artAnim = useRef(new Animated.Value(0)).current;
-  useEffect(() => {
-    artAnim.setValue(0);
-    Animated.timing(artAnim, { toValue: 1, duration: 500, useNativeDriver: true }).start();
-  }, [index, artAnim]);
-
-  async function finish() {
+  async function finish(pickedRole: Role | null) {
     await markWelcomeSeen();
-    router.replace('/(auth)/login');
+    if (pickedRole) {
+      router.replace({ pathname: '/(auth)/login', params: { role: pickedRole } });
+    } else {
+      router.replace('/(auth)/login');
+    }
   }
 
+  // Step 1: pick a role — the splash screens that follow depend on it.
+  if (!role) {
+    return (
+      <SplashScreen
+        headline={t(STR.roleH)}
+        body={t(STR.roleB)}
+        buttonLabel={t(STR.iAmCustomer)}
+        onButton={() => setRole('customer')}
+        secondButtonLabel={t(STR.iAmFarmer)}
+        onSecondButton={() => setRole('farmer')}
+        skipLabel={t(STR.skip)}
+        onSkip={() => finish(null)}
+      />
+    );
+  }
+
+  // Steps 2-3: the role's A screen, then its B screen.
+  const last = step === 1;
+  const copy =
+    role === 'customer'
+      ? step === 0
+        ? { headline: STR.customerAH, body: STR.customerAB }
+        : { headline: STR.customerBH, body: STR.customerBB }
+      : step === 0
+        ? { headline: STR.farmerAH, body: STR.farmerAB }
+        : { headline: STR.farmerBH, body: STR.farmerBB };
+
   return (
-    <View style={S.root}>
-      <View style={S.topRow}>
-        <View style={S.spacer} />
-        <Pressable
-          onPress={finish}
-          accessibilityRole="button"
-          accessibilityLabel="Skip welcome"
-          hitSlop={16}
-          style={S.skipButton}
-        >
-          <Text style={S.skipText}>{t(STR.skip)}</Text>
-        </Pressable>
-      </View>
-
-      <View style={S.content}>
-        <Animated.View
-          style={{
-            opacity: artAnim,
-            transform: [
-              {
-                scale: artAnim.interpolate({
-                  inputRange: [0, 1],
-                  outputRange: [0.85, 1],
-                }),
-              },
-            ],
-          }}
-        >
-          {index === 0 && <StepOneArt />}
-          {index === 1 && <StepTwoArt />}
-          {index === 2 && <StepThreeArt />}
-        </Animated.View>
-        <Text style={S.headline}>{STEPS[index].headline}</Text>
-        <Text style={S.body}>{STEPS[index].body}</Text>
-
-        <View style={S.dots}>
-          {STEPS.map((_, i) => (
-            <View key={i} style={[S.dot, i === index ? S.dotActive : S.dotIdle]} />
-          ))}
-        </View>
-      </View>
-
-      <View style={S.cta}>
-        <AppButton
-          label={last ? 'Get started' : 'Next'}
-          onPress={() => (last ? finish() : setIndex(index + 1))}
-        />
-      </View>
-    </View>
+    <SplashScreen
+      headline={t(copy.headline)}
+      body={t(copy.body)}
+      buttonLabel={t(last ? STR.getStarted : STR.next)}
+      onButton={() => (last ? finish(role) : setStep(1))}
+      dotIndex={step}
+      dotTotal={2}
+      skipLabel={t(STR.skip)}
+      onSkip={() => finish(null)}
+    />
   );
 }
-
-const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.create({
-  root: { flex: 1, backgroundColor: c.background },
-  topRow: { flexDirection: 'row', alignItems: 'center', paddingTop: 52, paddingHorizontal: 20 },
-  spacer: { flex: 1 },
-  skipButton: { paddingVertical: 12, paddingHorizontal: 16 },
-  skipText: { fontSize: 17, fontFamily: 'BricolageGrotesque_700Bold', color: c.primary },
-  content: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 32 },
-  headline: {
-    fontSize: 28,
-    fontFamily: 'BricolageGrotesque_700Bold',
-    color: c.text,
-    textAlign: 'center',
-    marginTop: 40,
-  },
-  body: {
-    fontSize: 16,
-    fontFamily: 'BricolageGrotesque_400Regular',
-    color: c.textMuted,
-    textAlign: 'center',
-    marginTop: 12,
-    lineHeight: 24,
-  },
-  dots: { flexDirection: 'row', alignItems: 'center', marginTop: 28 },
-  dot: { height: 10, borderRadius: 5, marginHorizontal: 5 },
-  dotActive: { width: 32, backgroundColor: c.primary },
-  dotIdle: { width: 10, backgroundColor: c.line },
-  cta: { paddingHorizontal: 24, paddingBottom: 44 },
-  // Illustrations
-  artWrap: { width: 232, height: 232, alignItems: 'center', justifyContent: 'center' },
-  outerCircle: {
-    width: 232,
-    height: 232,
-    borderRadius: 116,
-    backgroundColor: c.amberTint,
-    borderWidth: 3,
-    borderColor: c.accent,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  innerCircle: {
-    width: 168,
-    height: 168,
-    borderRadius: 84,
-    backgroundColor: c.surface,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  badge: {
-    position: 'absolute',
-    right: 12,
-    bottom: 16,
-    width: 92,
-    height: 92,
-    borderRadius: 46,
-    backgroundColor: c.surface,
-    borderWidth: 3,
-    borderColor: c.primary,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  badgeText: { fontSize: 24, fontFamily: 'BricolageGrotesque_700Bold', color: c.primary },
-  cardBack: {
-    position: 'absolute',
-    width: 190,
-    height: 130,
-    borderRadius: 18,
-    backgroundColor: c.accent,
-    transform: [{ rotate: '-8deg' }],
-  },
-  cardFront: {
-    position: 'absolute',
-    width: 190,
-    height: 130,
-    borderRadius: 18,
-    backgroundColor: c.surface,
-    borderWidth: 2,
-    borderColor: c.line,
-    transform: [{ rotate: '6deg' }],
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-});

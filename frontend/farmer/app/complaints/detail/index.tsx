@@ -150,7 +150,7 @@ const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.crea
   category: { fontSize: 13, color: c.textMuted, fontFamily: 'BricolageGrotesque_700Bold' },
   message: { fontSize: 16, color: c.text, lineHeight: 24, fontFamily: 'BricolageGrotesque_400Regular' },
   date: { fontSize: 12, color: c.textMuted, marginTop: 10, fontFamily: 'BricolageGrotesque_400Regular' },
-  section: { fontSize: 16, color: c.text, marginTop: 20, marginBottom: 12, fontFamily: 'BricolageGrotesque_700Bold' },
+  section: { fontSize: 18, color: c.text, marginTop: 20, marginBottom: 12, fontFamily: 'BricolageGrotesque_700Bold' },
   timeline: { flexDirection: 'row', alignItems: 'flex-start', paddingVertical: 10 },
   step: { alignItems: 'center', width: 72 },
   dot: {
@@ -163,7 +163,7 @@ const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.crea
   },
   dotDone: { backgroundColor: c.primary },
   dotActive: { backgroundColor: c.accent, borderWidth: 4, borderColor: c.amberTint },
-  dotCheck: { color: c.background, fontSize: 15, fontFamily: 'BricolageGrotesque_700Bold' },
+  dotCheck: { color: c.surface, fontSize: 15, fontFamily: 'BricolageGrotesque_700Bold' },
   stepLabel: { fontSize: 12, color: c.textMuted, marginTop: 8, fontFamily: 'BricolageGrotesque_600SemiBold' },
   stepLabelActive: { color: c.text, fontFamily: 'BricolageGrotesque_700Bold' },
   connector: { flex: 1, height: 3, borderRadius: 2, backgroundColor: c.line, marginTop: 13 },

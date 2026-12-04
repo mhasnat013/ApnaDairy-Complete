@@ -1,4 +1,5 @@
-// HomeHeroCard — green-gradient banner for the customer home: one strong
+// HomeHeroCard — RED discount banner for the customer home, in the
+// video's style (crimson red + cream, like the 45% banner): one strong
 // visual with a freshness badge and a single call to action. The badge
 // text comes from real feed data (milk batches with an AI test today);
 // when none was tested today it falls back to generic copy, never a
@@ -7,7 +8,6 @@ import React from 'react';
 import { View, Text, Pressable, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../../theme/ThemeContext';
-import { useGradient } from '../../theme/gradient';
 import { useLanguage } from '../../i18n/LanguageContext';
 
 const STR = {
@@ -35,28 +35,42 @@ const makeStyles = (c: Palette) =>
       padding: 18,
       marginHorizontal: 20,
       marginTop: 16,
+      backgroundColor: c.crimson,
+      overflow: 'hidden',
+    },
+    // Echo of the video's big red circle: a soft translucent disc
+    // tucked into the banner's top-right corner.
+    disc: {
+      position: 'absolute',
+      top: -56,
+      right: -56,
+      width: 168,
+      height: 168,
+      borderRadius: 84,
+      backgroundColor: '#ffffff',
+      opacity: 0.08,
     },
     badge: {
       alignSelf: 'flex-start',
-      backgroundColor: c.accent,
+      backgroundColor: '#ffffff', // brand pill — stays white in dark mode so crimson text keeps contrast
       borderRadius: 999,
       paddingHorizontal: 10,
       paddingVertical: 4,
     },
     badgeText: {
       fontSize: 12,
-      color: c.primaryDeep,
+      color: c.crimson,
       fontFamily: 'BricolageGrotesque_700Bold',
     },
     title: {
       fontSize: 22,
-      color: c.chatTint,
+      color: c.surface,
       fontFamily: 'BricolageGrotesque_700Bold',
       marginTop: 12,
     },
     sub: {
       fontSize: 14,
-      color: c.chatTint,
+      color: c.surface,
       fontFamily: 'BricolageGrotesque_400Regular',
       marginTop: 6,
       lineHeight: 20,
@@ -66,7 +80,7 @@ const makeStyles = (c: Palette) =>
       flexDirection: 'row',
       alignItems: 'center',
       alignSelf: 'flex-start',
-      backgroundColor: c.accent,
+      backgroundColor: '#ffffff', // brand pill — stays white in dark mode so crimson text keeps contrast
       borderRadius: 999,
       paddingHorizontal: 16,
       paddingVertical: 10,
@@ -75,7 +89,7 @@ const makeStyles = (c: Palette) =>
     },
     ctaText: {
       fontSize: 14,
-      color: c.primaryDeep,
+      color: c.crimson,
       fontFamily: 'BricolageGrotesque_700Bold',
     },
   });
@@ -87,7 +101,6 @@ export function HomeHeroCard({ testedToday, onShopPress }: Props) {
   const { colors: c } = useTheme();
   const { t, lang } = useLanguage();
   const s = makeStyles(c);
-  const gradient = useGradient();
   const count = Number.isFinite(testedToday) && testedToday > 0 ? Math.floor(testedToday) : 0;
   const badge =
     count > 0
@@ -97,7 +110,8 @@ export function HomeHeroCard({ testedToday, onShopPress }: Props) {
       : t(STR.testedGeneric);
   const title = count > 0 ? t(STR.titleToday) : t(STR.titleGeneric);
   return (
-    <View style={[s.card, gradient]}>
+    <View style={s.card}>
+      <View style={s.disc} />
       <View style={s.badge}>
         <Text style={s.badgeText}>{badge}</Text>
       </View>
@@ -105,7 +119,7 @@ export function HomeHeroCard({ testedToday, onShopPress }: Props) {
       <Text style={s.sub}>{t(STR.sub)}</Text>
       <Pressable style={s.cta} onPress={onShopPress}>
         <Text style={s.ctaText}>{t(STR.cta)}</Text>
-        <Ionicons name="arrow-forward" size={16} color={c.primaryDeep} />
+        <Ionicons name="arrow-forward" size={16} color={c.crimson} />
       </Pressable>
     </View>
   );

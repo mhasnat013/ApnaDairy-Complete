@@ -138,11 +138,11 @@ export default function RiderScreen(): React.JSX.Element {
         {order ? (
           <View
             style={{
-              alignSelf: 'flex-start', backgroundColor: c.accent, borderRadius: 999,
+              alignSelf: 'flex-start', backgroundColor: c.crimson, borderRadius: 999,
               paddingHorizontal: 12, paddingVertical: 5, marginTop: 12,
             }}
           >
-            <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 12, color: c.accentText }}>
+            <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 12, color: c.surface }}>
               {statusLabel(order.status)}
             </Text>
           </View>
@@ -150,7 +150,7 @@ export default function RiderScreen(): React.JSX.Element {
       </View>
 
       {!order ? (
-        <View style={{ backgroundColor: c.surface, borderRadius: 20, padding: 24, alignItems: 'center', borderWidth: 1, borderColor: c.border }}>
+        <View style={{ backgroundColor: c.surface, borderRadius: 20, padding: 24, alignItems: 'center', borderWidth: 1, borderColor: c.border, shadowColor: '#000', shadowOpacity: 0.06, shadowRadius: 8, shadowOffset: { width: 0, height: 2 }, elevation: 2 }}>
           <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 17, color: c.text }}>
             {t(STR.noActive)}
           </Text>
@@ -162,7 +162,7 @@ export default function RiderScreen(): React.JSX.Element {
           </View>
         </View>
       ) : (
-        <View style={{ backgroundColor: c.surface, borderRadius: 20, padding: 20, borderWidth: 1, borderColor: c.border }}>
+        <View style={{ backgroundColor: c.surface, borderRadius: 20, padding: 20, borderWidth: 1, borderColor: c.border, shadowColor: '#000', shadowOpacity: 0.06, shadowRadius: 8, shadowOffset: { width: 0, height: 2 }, elevation: 2 }}>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
             <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 15, color: c.text }}>
               Order #{order.order_number ?? order.id.slice(0, 8)}

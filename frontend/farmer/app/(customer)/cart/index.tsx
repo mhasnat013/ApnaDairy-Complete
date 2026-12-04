@@ -59,11 +59,11 @@ function QtyStepper({ qty, onChange, small, colors }: {
         onPress={() => onChange(qty - 1)}
         accessibilityLabel="Decrease quantity"
         style={{
-          width: size, height: size, borderRadius: size / 2, backgroundColor: c.surfaceAlt,
+          width: size, height: size, borderRadius: size / 2, backgroundColor: c.primary,
           alignItems: 'center', justifyContent: 'center',
         }}
       >
-        <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 18, color: c.primary }}>−</Text>
+        <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 18, color: c.surface }}>−</Text>
       </TouchableOpacity>
       <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 16, color: c.text, marginHorizontal: 12, minWidth: 24, textAlign: 'center' }}>
         {qty}
@@ -72,11 +72,11 @@ function QtyStepper({ qty, onChange, small, colors }: {
         onPress={() => onChange(qty + 1)}
         accessibilityLabel="Increase quantity"
         style={{
-          width: size, height: size, borderRadius: size / 2, backgroundColor: c.primary,
+          width: size, height: size, borderRadius: size / 2, backgroundColor: c.crimson,
           alignItems: 'center', justifyContent: 'center',
         }}
       >
-        <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 18, color: c.card }}>+</Text>
+        <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 18, color: c.surface }}>+</Text>
       </TouchableOpacity>
     </View>
   );
@@ -218,6 +218,8 @@ export default function CartScreen(): React.JSX.Element {
                   backgroundColor: c.surface, borderWidth: 1, borderColor: c.border,
                   borderRadius: 20, padding: 14,
                   marginBottom: 12, flexDirection: 'row', alignItems: 'center',
+                  shadowColor: '#000', shadowOpacity: 0.05, shadowRadius: 6,
+                  shadowOffset: { width: 0, height: 2 }, elevation: 1,
                 }}
               >
                 <View style={{ flex: 1, marginRight: 8 }}>
@@ -252,7 +254,7 @@ export default function CartScreen(): React.JSX.Element {
           <View
             style={{
               backgroundColor: c.surface, borderTopLeftRadius: 24, borderTopRightRadius: 24,
-              padding: 20, paddingBottom: 28,
+              padding: 20, paddingBottom: 28, borderTopWidth: 1, borderTopColor: c.border,
             }}
           >
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 6 }}>

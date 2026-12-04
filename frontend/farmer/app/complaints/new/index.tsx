@@ -131,7 +131,7 @@ const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.crea
   chipTextActive: { color: c.surface, fontFamily: 'BricolageGrotesque_700Bold' },
   input: {
     backgroundColor: c.surface,
-    borderRadius: 18,
+    borderRadius: 20,
     borderWidth: 1,
     borderColor: c.line,
     padding: 16,

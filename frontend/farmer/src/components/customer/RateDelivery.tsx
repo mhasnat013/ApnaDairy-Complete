@@ -68,8 +68,10 @@ export function RateDelivery({ deliveryId }: { deliveryId: string }): React.JSX.
         ))}
       </View>
       <View style={{ marginTop: 16 }}>
+        {/* v3: Submit is the primary action — red CTA (theme red). */}
         <AppButton
           label={sending ? t(STR.submitting) : t(STR.submit)}
+          variant="red"
           onPress={submit}
           loading={sending}
           disabled={rating === 0}

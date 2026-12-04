@@ -121,7 +121,10 @@ export default function MyDocumentsScreen() {
 const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.create({
   list: { paddingBottom: 32, gap: 12 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: 48, gap: 12 },
-  docCard: { paddingVertical: 14 },
+  docCard: {
+    paddingVertical: 14, shadowColor: '#000', shadowOpacity: 0.05, shadowRadius: 6,
+    shadowOffset: { width: 0, height: 2 }, elevation: 1,
+  },
   row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   label: { fontSize: 17, color: c.text, fontFamily: 'BricolageGrotesque_600SemiBold' },
   hintCard: { backgroundColor: c.amberTint, borderWidth: 0 },

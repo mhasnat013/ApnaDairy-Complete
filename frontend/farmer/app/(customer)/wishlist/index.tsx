@@ -73,10 +73,13 @@ type Palette = ReturnType<typeof useTheme>['colors'];
 const makeStyles = (c: Palette) =>
   StyleSheet.create({
     list: { paddingBottom: 24, gap: 12 },
-    card: { marginBottom: 4 },
+    card: {
+      marginBottom: 4, shadowColor: '#000', shadowOpacity: 0.06, shadowRadius: 8,
+      shadowOffset: { width: 0, height: 2 }, elevation: 2,
+    },
     row: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between' },
     thumb: {
-      width: 56, height: 56, borderRadius: 12, backgroundColor: c.surfaceAlt,
+      width: 56, height: 56, borderRadius: 16, backgroundColor: c.surfaceAlt,
       alignItems: 'center', justifyContent: 'center', marginRight: 12, overflow: 'hidden',
     },
     thumbImage: { width: '100%', height: '100%' },
@@ -87,7 +90,7 @@ const makeStyles = (c: Palette) =>
       fontFamily: 'BricolageGrotesque_700Bold' },
     shopRow: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 2 },
     shop: { flexShrink: 1, fontSize: 12, color: c.textMuted, fontFamily: 'BricolageGrotesque_400Regular' },
-    price: { fontSize: 15, fontWeight: '600', color: c.primary, marginTop: 4 },
+    price: { fontSize: 16, color: c.primary, marginTop: 4, fontFamily: 'BricolageGrotesque_700Bold' },
     actions: { flexDirection: 'row', alignItems: 'center', marginTop: 12, gap: 12 },
     removeHit: { padding: 8 },
     removeText: { fontSize: 14, color: c.danger, fontWeight: '600' },

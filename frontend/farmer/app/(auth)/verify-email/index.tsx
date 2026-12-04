@@ -246,7 +246,7 @@ const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.crea
   card: { marginTop: 16 },
   boxes: { flexDirection: 'row', justifyContent: 'space-between' },
   box: {
-    width: 48, height: 56, backgroundColor: c.surface, borderRadius: 16,
+    width: 48, height: 56, backgroundColor: c.surface, borderRadius: 20,
     borderWidth: 1, borderColor: c.line, textAlign: 'center',
     fontSize: 22, fontFamily: 'BricolageGrotesque_700Bold', color: c.text,
   },

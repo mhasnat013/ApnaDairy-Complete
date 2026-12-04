@@ -251,9 +251,13 @@ export default function FarmerSaleScreen(): React.JSX.Element {
 const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.create({
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: 48 },
   list: { paddingBottom: 24 },
-  resultCard: { marginBottom: 12, alignItems: 'center', paddingVertical: 24 },
+  resultCard: {
+    marginBottom: 12, alignItems: 'center', paddingVertical: 24,
+    shadowColor: '#000', shadowOpacity: 0.06, shadowRadius: 8,
+    shadowOffset: { width: 0, height: 2 }, elevation: 2,
+  },
   resultTitle: {
-    fontSize: 20,
+    fontSize: 22,
     color: c.text,
     fontFamily: 'BricolageGrotesque_700Bold',
   },
@@ -282,7 +286,10 @@ const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.crea
     fontFamily: 'BricolageGrotesque_700Bold',
     marginBottom: 12,
   },
-  offerCard: { marginBottom: 16 },
+  offerCard: {
+    marginBottom: 16, shadowColor: '#000', shadowOpacity: 0.05, shadowRadius: 6,
+    shadowOffset: { width: 0, height: 2 }, elevation: 1,
+  },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -329,7 +336,7 @@ const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.crea
   refuseBtn: { backgroundColor: c.surface, borderWidth: 2, borderColor: c.danger },
   hugeBtnText: {
     fontSize: 24,
-    color: c.background,
+    color: c.surface,
     fontFamily: 'BricolageGrotesque_700Bold',
   },
   refuseText: { color: c.danger },

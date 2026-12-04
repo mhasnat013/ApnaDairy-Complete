@@ -199,7 +199,7 @@ const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.crea
     width: 10,
     height: 10,
     borderRadius: 5,
-    backgroundColor: c.accent,
+    backgroundColor: c.crimson,
     marginTop: 7,
     marginRight: 12,
   },
