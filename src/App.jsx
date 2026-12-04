@@ -37,6 +37,7 @@ const Farmers = lazy(() => import('./pages/manager/Farmers'))
 const FarmerDetail = lazy(() => import('./pages/manager/FarmerDetail'))
 const Inventory = lazy(() => import('./pages/manager/Inventory'))
 const ShopOrders = lazy(() => import('./pages/manager/ShopOrders'))
+const ShopOrderDetail = lazy(() => import('./pages/manager/ShopOrderDetail'))
 const IotReadings = lazy(() => import('./pages/manager/IotReadings'))
 const AiPricing = lazy(() => import('./pages/manager/AiPricing'))
 const Billing = lazy(() => import('./pages/manager/Billing'))
@@ -112,6 +113,7 @@ export default function App() {
               <Route path="farmers/:id" element={<MilkOnly><FarmerDetail /></MilkOnly>} />
               <Route path="inventory" element={<MilkOnly><Inventory /></MilkOnly>} />
               <Route path="orders" element={<ShopOrders />} />
+              <Route path="orders/:id" element={<ShopOrderDetail />} />
               <Route path="iot" element={<MilkOnly><IotReadings /></MilkOnly>} />
               <Route path="ai-pricing" element={<MilkOnly><AiPricing /></MilkOnly>} />
               <Route path="billing" element={<Billing />} />

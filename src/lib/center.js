@@ -16,6 +16,11 @@ export const orderStatusLabel = {
   pending: 'New', preparing: 'Preparing', out_for_delivery: 'On the way', delivered: 'Delivered', cancelled: 'Cancelled',
 }
 export const orderTone = { pending: 'amber', preparing: 'blue', out_for_delivery: 'blue', delivered: 'green', cancelled: 'grey' }
+// how the customer pays (mobile checkout): cod, bank_transfer, test_card.
+// Filled by the customer-backend mirror into shop_orders.payment_method;
+// 'Not recorded' until the staged 46_shop_order_payment.sql is applied.
+export const orderPaymentLabel = { cod: 'Cash on delivery', bank_transfer: 'Bank transfer', test_card: 'Card (demo)', card: 'Card' }
+export const paymentMethodLabel = (m) => orderPaymentLabel[m] ?? (m ? m.charAt(0).toUpperCase() + m.slice(1).replace(/_/g, ' ') : 'Not recorded')
 export const nextOrderStep = {
   pending: ['preparing', 'Start preparing'],
   preparing: ['out_for_delivery', 'Send for delivery'],
@@ -123,6 +128,9 @@ export const pastOrders = async (status, day) => {
   const col = status === 'delivered' ? 'delivered_at' : 'created_at'
   return must(await supabase.from('shop_orders').select(ORDER_FIELDS).eq('status', status).gte(col, from).lt(col, to).order(col, { ascending: false }).limit(300))
 }
+
+export const shopOrderById = async (id) =>
+  must(await supabase.from('shop_orders').select(ORDER_FIELDS).eq('id', id).single())
 
 // ---------- writes ----------
 const rpc = async (fn, args) => must(await supabase.rpc(fn, args))
