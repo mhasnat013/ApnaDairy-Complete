@@ -1,7 +1,8 @@
 // REDESIGN v4 (2026-12-04): splash flow in the Dribbble-video style — deep
-// green, big red circle, a DIFFERENT line-art picture per screen, white
-// headline, red button. The v3 role picker / top sliding bar is GONE from
-// this flow: role selection happens AT SIGNUP (three cards there).
+// green, big amber circle, a DIFFERENT full-color picture per screen, white
+// headline, amber button. The v3 role picker / top sliding bar is GONE from
+// this flow: role selection happens on the category screen (first install)
+// or AT SIGNUP (three cards there).
 //
 // FLOW — CATEGORY-FIRST (2026-12-04, Worker B; replaces the 8-screens-in-
 // order first-install sequence):
@@ -40,6 +41,12 @@ const STR = {
     en: 'Buy fresh AI-tested milk, sell your milk daily to your area manager, or deliver orders as a rider.',
     ur: 'تازہ اے آئی سے جانچا گیا دودھ خریدیں، اپنا دودھ روزانہ اپنے ایریا مینیجر کو بیچیں، یا رائیڈر بن کر آرڈر پہنچائیں۔',
   },
+  // Trust pills on the generic welcome screen (redesign 2026-12-04).
+  chips: [
+    { en: 'AI-tested milk', ur: 'اے آئی سے جانچا گیا دودھ' },
+    { en: 'Verified managers', ur: 'تصدیق شدہ مینیجرز' },
+    { en: 'Fast delivery', ur: 'تیز ڈیلیوری' },
+  ],
   categoryH: {
     en: 'How will you use ApnaDairy?',
     ur: 'آپ اپنا ڈیری کیسے استعمال کریں گے؟',
@@ -294,6 +301,7 @@ export default function Welcome() {
         artLabel="Cow"
         headline={t(STR.welcomeH)}
         body={t(STR.welcomeB)}
+        chips={STR.chips.map((chip) => t(chip))}
         buttonLabel={t(STR.getStarted)}
         onButton={() => router.push('/(auth)/signup')}
         skipLabel={t(STR.skip)}
@@ -302,16 +310,21 @@ export default function Welcome() {
     );
   }
 
-  // The role's splash story, one screen at a time.
+  // The role's splash story, one screen at a time. The eyebrow names the
+  // role whose story is showing (Customer / Farmer / Rider).
   const screens = SCREENS[effectiveRole];
   const last = step >= screens.length - 1;
   const copy = screens[Math.min(step, screens.length - 1)];
   const fromCategory = pickedRole !== null;
+  const roleName = { customer: STR.roleCustomer, farmer: STR.roleFarmer, rider: STR.roleRider }[
+    effectiveRole
+  ];
 
   return (
     <SplashScreen
       art={copy.art}
       artLabel={copy.headline.en}
+      eyebrow={t(roleName.name)}
       headline={t(copy.headline)}
       body={t(copy.body)}
       buttonLabel={t(last ? STR.getStarted : STR.next)}

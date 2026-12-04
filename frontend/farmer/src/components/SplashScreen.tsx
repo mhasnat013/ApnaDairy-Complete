@@ -1,39 +1,39 @@
-// REDESIGN v4 (2026-12-04): shared splash screen, one layout for every
-// role. Deep-green background, big amber circle top-right, a DIFFERENT
-// picture per screen, white headline, amber pill CTA, dots, Skip. The art is
-// picked by key so the rider flow can reuse this component too
-// (rider-welcome / rider-verify).
-// Layout is fully flex-based with dimensions from useWindowDimensions: no
-// fixed heights that clip on small (360px) screens.
-// The splash is a fixed brand surface: it looks the same in light and dark
-// mode, so the background comes from the theme (splashGreen + crimson,
-// identical in both palettes) and the white text is a literal brand value,
-// not a theme token. The CTA label is DARK (c.primaryDeep, 6.0:1 on the
-// amber fill) — white on amber is 2.1:1 and must never be used.
+// Shared splash screen — one layout for every welcome screen (generic
+// welcome + each role's 4 story screens). Deep-green brand surface,
+// full-bleed square art (the whole scene, never cropped), white copy,
+// amber pill CTA, dots, Skip.
 //
-// RESPONSIVE FIX 2026-12-04 (phone screenshot: text clipped, Skip cut to
-// "Ski", amber corner clipped, picture in a small box whose green did not
-// match the screen):
-//  * Root has overflow: 'hidden' — the amber circle (right: -150) used to
-//    stick 150px past the right edge, which expanded the mobile layout
-//    viewport from 360px to 510px and clipped everything on the right.
-//  * Art is FULL-BLEED at the top: width 100% (capped at 640px on wide
-//    screens), square, no side margins, no rounded box, no separate green
-//    box behind it — so there is no visible seam or box edge around it.
-//    The new full-color scene pictures are square, so cover == contain.
-//  * Skip is an absolute overlay at the top with its own dark pill
-//    background + zIndex, inside safe padding — never under or clipped by
-//    the amber corner decoration.
-//  * Art side is capped by the available height on very short screens so
-//    the headline + CTA still fit without clipping.
+// REDESIGN 2026-12-04 ("make it the best"): the old layout centred the
+// copy in a flex:1 area, which left a big dead green void above the
+// headline and another one above the button — the screen felt empty.
+// The new layout is a tight vertical rhythm: art, then a top-aligned copy
+// group (eyebrow + headline + body + dots/chips), one flex spacer that
+// absorbs leftover height as a single intentional band, then the CTA
+// pinned at the bottom. No scroll, no void, no clipped text at 360px.
+// The art is picked by key so the rider flow can reuse this component
+// too (rider-welcome / rider-verify / rider-earn / rider-chat).
 //
-// LOGIN FIX 2026-12-04:
-//  * Art scales responsively — much larger on wide screens (was capped at
-//    300px, ~200px in a 1920px viewport with huge empty green bands).
-//  * The art shows a loading spinner until it arrives — never a blank
-//    green screen while a 1–3 MB PNG is still downloading.
-//  * prefetchSplashArt() lets the welcome flow preload the NEXT screen's
-//    art while the current one shows.
+// The splash is a fixed brand surface: it looks the same in light and
+// dark mode, so the background comes from the theme (splashGreen + amber,
+// identical in both palettes) and the white text is a literal brand
+// value, not a theme token. The CTA label is DARK (c.primaryDeep, 6.0:1
+// on the amber fill) — white on amber is 2.1:1 and must never be used.
+//
+// RESPONSIVE (2026-12-04): root has overflow: 'hidden' — the amber
+// circle (right: -150) used to stick 150px past the right edge, which
+// expanded the mobile layout viewport from 360px to 510px and clipped
+// everything on the right. Art is full-bleed at the top on normal
+// screens (width 100%, square, no margins/box) so there is no visible
+// seam; on very short screens it shrinks (centred, plain green margins)
+// so headline + CTA still fit without scrolling. Skip is an absolute
+// overlay with its own dark pill background + zIndex, inside safe
+// padding — never under or clipped by the amber corner.
+//
+// LOADING (2026-12-04): the art shows a spinner until it arrives, and
+// a prefetched/cached image can fire onLoad before a reset effect runs,
+// so there is NO reset — `loadedArt` records WHICH art has loaded and
+// `artLoaded` is derived from it. A 3s safety timeout shows the image
+// anyway so it can NEVER spin forever; onError falls back to the cow.
 import React, { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
@@ -44,10 +44,13 @@ import {
   useWindowDimensions,
   View,
 } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../theme/ThemeContext';
 
 /** Fixed white for the splash's headline/body/button text (brand surface). */
 const SPLASH_WHITE = '#ffffff';
+/** Light amber for the eyebrow label on the deep-green surface (~7:1). */
+const EYEBROW_AMBER = '#f5c95c';
 
 /** One art key per splash screen. The ART map below lists every image in
  *  assets/ — a key with no file falls back to the v3 cow so the bundle
@@ -106,18 +109,20 @@ export interface SplashScreenProps {
   art?: SplashArtKey;
   /** Accessibility label for the illustration. */
   artLabel?: string;
+  /** Small caps label above the headline (e.g. the role name). */
+  eyebrow?: string;
+  /** Small trust pills under the body (generic welcome only). */
+  chips?: string[];
   /** Current dot (0-based) and total dots; omit to hide the indicator. */
   dotIndex?: number;
   dotTotal?: number;
-  /** Optional second button under the primary CTA (role picker). */
-  secondButtonLabel?: string;
-  onSecondButton?: () => void;
   /** Optional Skip link, top-right. */
   skipLabel?: string;
   onSkip?: () => void;
 }
 
-/** One v4 splash screen: green + amber circle + per-screen art + white copy + amber CTA. */
+/** One splash screen: deep green + amber circle + full-bleed art + white
+ *  copy with eyebrow hierarchy + amber CTA. */
 export function SplashScreen({
   headline,
   body,
@@ -125,10 +130,10 @@ export function SplashScreen({
   onButton,
   art = 'cow',
   artLabel,
+  eyebrow,
+  chips,
   dotIndex,
   dotTotal,
-  secondButtonLabel,
-  onSecondButton,
   skipLabel,
   onSkip,
 }: SplashScreenProps): React.JSX.Element {
@@ -136,23 +141,9 @@ export function SplashScreen({
   const { width, height } = useWindowDimensions();
   const S = makeStyles(c, width, height);
   // Loading state: show a spinner in the art area until the image
-  // arrives, so the screen is never blank green.
-  //
-  // RACE FIX 2026-12-04 (UI feedback: story pictures spun forever):
-  // the old code kept `artLoaded` as a boolean and reset it in a
-  // useEffect on [art]. A prefetched/cached image can fire onLoad
-  // BEFORE that effect runs (passive effects flush after the commit,
-  // a cached <img> load is a queued task that can win the race), so
-  // the reset wiped the flag after the load — spinner forever with the
-  // image stuck at opacity 0. The cow worked because it is first and
-  // uncached, so its load always landed after the reset.
-  // The fix removes the reset entirely: `loadedArt` records WHICH art
-  // has reported loaded, and `artLoaded` is derived (loadedArt ===
-  // shownArt). When `art` changes, the derived flag is false by
-  // construction — there is no reset to race. The Image is also keyed
-  // by art so it remounts per screen, and onLoad is guarded by a ref
-  // of the current art. A 3s safety timeout shows the image anyway so
-  // it can NEVER spin forever; onError falls back to the cow.
+  // arrives, so the screen is never blank green. `loadedArt` records
+  // WHICH art has reported loaded (see the header comment for the race
+  // this avoids); the Image is keyed by art so it remounts per screen.
   const [artFailed, setArtFailed] = useState(false);
   const shownArt: SplashArtKey = artFailed ? 'cow' : art;
   const shownArtRef = React.useRef(shownArt);
@@ -212,8 +203,19 @@ export function SplashScreen({
       </View>
 
       <View style={S.copy}>
+        {eyebrow ? <Text style={S.eyebrow}>{eyebrow}</Text> : null}
         <Text style={S.headline}>{headline}</Text>
         <Text style={S.body}>{body}</Text>
+        {chips && chips.length > 0 ? (
+          <View style={S.chips}>
+            {chips.map((chip) => (
+              <View key={chip} style={S.chip}>
+                <Ionicons name="checkmark-circle" size={14} color={EYEBROW_AMBER} />
+                <Text style={S.chipText}>{chip}</Text>
+              </View>
+            ))}
+          </View>
+        ) : null}
         {dotTotal !== undefined && dotIndex !== undefined ? (
           <View style={S.dots}>
             {Array.from({ length: dotTotal }, (_, i) => (
@@ -223,6 +225,10 @@ export function SplashScreen({
         ) : null}
       </View>
 
+      {/* One flex spacer absorbs leftover height as a single breathing
+       *  band above the CTA — the copy no longer floats in a void. */}
+      <View style={S.breather} />
+
       <View style={S.cta}>
         <Pressable
           onPress={onButton}
@@ -231,15 +237,6 @@ export function SplashScreen({
         >
           <Text style={S.buttonText}>{buttonLabel}</Text>
         </Pressable>
-        {secondButtonLabel && onSecondButton ? (
-          <Pressable
-            onPress={onSecondButton}
-            accessibilityRole="button"
-            style={({ pressed }) => [S.secondButton, pressed && S.pressed]}
-          >
-            <Text style={S.secondButtonText}>{secondButtonLabel}</Text>
-          </Pressable>
-        ) : null}
       </View>
     </View>
   );
@@ -250,11 +247,11 @@ const makeStyles = (
   width: number,
   height: number,
 ) => {
-  // Full-bleed art: as wide as the screen (edge-to-edge on phones),
-  // capped at 640px on wide screens and by the available height on very
-  // short screens so the headline + CTA still fit. 360x640 -> 360 (full
-  // bleed); 1920x1080 -> 640; 360x600 -> 320.
-  const artSide = Math.round(Math.min(width, Math.max(240, height - 280), 640));
+  // Art: as wide as the screen (edge-to-edge on phones), capped at
+  // 640px on wide screens; on very short screens it shrinks so the
+  // headline + CTA still fit without scrolling. 360x800 -> 360 (full
+  // bleed); 1920x1080 -> 640; 360x640 -> 300.
+  const artSide = Math.round(Math.min(width, Math.max(260, height - 340), 640));
   const narrow = width < 380;
   const short = height < 700;
   return StyleSheet.create({
@@ -263,6 +260,8 @@ const makeStyles = (
     // everything on the right gets clipped.
     root: { flex: 1, backgroundColor: c.splashGreen, overflow: 'hidden' },
     // Big amber circle, top-right, mostly off-canvas — same as the video.
+    // (Hidden behind the full-bleed art on phones; visible on wide
+    // screens where the art is capped.)
     amberCircle: {
       position: 'absolute',
       top: -150,
@@ -308,28 +307,69 @@ const makeStyles = (
     art: { width: artSide, height: artSide, zIndex: 2 },
     // Invisible but still laid out, so nothing jumps when the image pops in.
     artHidden: { opacity: 0 },
-    copy: { flex: 1, flexShrink: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 32, paddingTop: 8 },
+    // Copy group: top-aligned directly under the art with a fixed rhythm
+    // (no flex centring, so no dead void can open above the headline).
+    copy: {
+      alignItems: 'center',
+      paddingHorizontal: 32,
+      paddingTop: short ? 20 : 28,
+    },
+    eyebrow: {
+      fontSize: 12,
+      fontFamily: 'BricolageGrotesque_700Bold',
+      color: EYEBROW_AMBER,
+      // No letterSpacing: it breaks joining in the Urdu rendering of
+      // the same label (Arabic script must join).
+      textTransform: 'uppercase',
+      marginBottom: 10,
+    },
     headline: {
-      fontSize: narrow ? 25 : 28,
+      fontSize: narrow ? 27 : 30,
       fontFamily: 'BricolageGrotesque_700Bold',
       color: SPLASH_WHITE,
       textAlign: 'center',
-      lineHeight: narrow ? 32 : 36,
+      lineHeight: narrow ? 34 : 38,
+      letterSpacing: -0.3,
     },
     body: {
       fontSize: 16,
       fontFamily: 'BricolageGrotesque_400Regular',
       color: SPLASH_WHITE,
-      opacity: 0.85,
+      opacity: 0.88,
       textAlign: 'center',
       marginTop: 12,
-      lineHeight: 24,
+      lineHeight: 25,
     },
-    dots: { flexDirection: 'row', alignItems: 'center', marginTop: short ? 16 : 28 },
+    chips: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      justifyContent: 'center',
+      gap: 8,
+      marginTop: 20,
+    },
+    chip: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+      paddingVertical: 7,
+      paddingHorizontal: 12,
+      borderRadius: 999,
+      backgroundColor: 'rgba(255,255,255,0.12)',
+      borderWidth: 1,
+      borderColor: 'rgba(255,255,255,0.25)',
+    },
+    chipText: {
+      fontSize: 13,
+      fontFamily: 'BricolageGrotesque_700Bold',
+      color: SPLASH_WHITE,
+    },
+    dots: { flexDirection: 'row', alignItems: 'center', marginTop: short ? 18 : 26 },
     dot: { height: 10, borderRadius: 5, marginHorizontal: 5 },
     dotActive: { width: 32, backgroundColor: c.crimson },
     dotIdle: { width: 10, backgroundColor: SPLASH_WHITE, opacity: 0.4 },
-    cta: { paddingHorizontal: 24, paddingBottom: short ? 24 : 44, gap: 12 },
+    // Single breathing band between the copy group and the CTA.
+    breather: { flex: 1, minHeight: 12 },
+    cta: { paddingHorizontal: 24, paddingBottom: short ? 28 : 40 },
     button: {
       height: 56,
       borderRadius: 999,
@@ -337,18 +377,13 @@ const makeStyles = (
       alignItems: 'center',
       justifyContent: 'center',
       paddingHorizontal: 24,
+      // Soft lift so the CTA reads as the primary action, not a flat bar.
+      shadowColor: '#000000',
+      shadowOpacity: 0.25,
+      shadowRadius: 12,
+      shadowOffset: { width: 0, height: 6 },
+      elevation: 6,
     },
     buttonText: { fontSize: 17, fontFamily: 'BricolageGrotesque_700Bold', color: c.primaryDeep },
-    secondButton: {
-      height: 56,
-      borderRadius: 999,
-      backgroundColor: 'transparent',
-      borderWidth: 2,
-      borderColor: SPLASH_WHITE,
-      alignItems: 'center',
-      justifyContent: 'center',
-      paddingHorizontal: 24,
-    },
-    secondButtonText: { fontSize: 17, fontFamily: 'BricolageGrotesque_700Bold', color: SPLASH_WHITE },
   });
 };
