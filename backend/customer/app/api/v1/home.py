@@ -1,6 +1,4 @@
 """/home — verified home feed + explore (unverified) feed + search."""
-from typing import Optional
-
 from fastapi import APIRouter, Depends
 
 from app.core.deps import get_current_customer

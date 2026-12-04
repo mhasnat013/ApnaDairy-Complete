@@ -2,7 +2,8 @@
 -- ApnaDairy B2C — 05_b2c_tables.sql
 -- Second-pass customer tables for the mobile backend.
 --
--- RUN AFTER 01_tables.sql, 02_rls.sql, 03_storage.sql, 04_triggers.sql.
+-- RUN FIRST. (The 01–04 design-doc placeholders were removed
+-- 2026-12-04; this is the first real migration.)
 -- The following tables already exist in the "ApnaDairy Mobile App"
 -- project and MUST NOT be recreated here:
 --   customer_addresses, customer_orders, customer_deliveries,

@@ -4,17 +4,9 @@ customer_payments (mobile project): id UUID, order_id UUID, customer_id UUID,
 amount NUMERIC, method TEXT, status TEXT, receipt_path TEXT,
 verified_by TEXT, created_at.
 """
-from typing import List, Literal, Optional
+from typing import List, Optional
 
 from pydantic import BaseModel
-
-PaymentMethod = Literal["cod", "bank_transfer", "test_card"]
-
-
-class PaymentIn(BaseModel):
-    order_id: str
-    method: PaymentMethod
-
 
 class PaymentOut(BaseModel):
     id: str

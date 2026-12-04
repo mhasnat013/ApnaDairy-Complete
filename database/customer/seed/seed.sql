@@ -10,4 +10,4 @@
 --  * 1 demo customer (verified) with an address
 --  * 1 rider assigned to a manager
 --
--- (Write the INSERT statements below once 01_tables.sql is final.)
+-- (Write the INSERT statements below.)

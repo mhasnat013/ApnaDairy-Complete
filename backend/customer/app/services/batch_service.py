@@ -1,16 +1,12 @@
 """Batch freshness categories (A/B/C) and near-expiry dynamic pricing.
 
-Two grading paths:
-1. Catalog products (used by marketplace_service.serialize_product): product
+Grading path — catalog products (used by marketplace_service.serialize_product): product
    rows carry no sensor readings, so the category comes from expiry math
    (freshness_days + shelf-life fraction) and ai_price is a near-expiry
    discount on the final price. The label is a freshness category, never
    an AI grade claim. The shelf-life fraction uses the realistic
    per-category shelf life in SHELF_LIFE_DAYS when the product category
    is known, else the product row's own made_on/expires_on span.
-2. Sensor-linked batches (future): grade_from_reading() applies the
-   firmware-derived rule set (pH 6.55-6.68, EC25 4.0-5.5 mS/cm,
-   storage <= 4C, Water% = (5.0-EC25)/5.0*100, SNF% = 0.67*EC25+5.8).
 
 Why not the joblib models here: ai/model1 + ai/model2 are binary files
 and cannot be served from this backend, and the iot-reading edge
@@ -21,13 +17,6 @@ needs his laptop (binary files) as a follow-up.
 
 from datetime import date
 from typing import Any, Dict, Optional
-
-# Pure Pakistani mixed (cow+buffalo) raw milk reference ranges at ~25C.
-PH_LOW, PH_HIGH = 6.55, 6.68
-PH_SOUR = 6.4
-EC25_LOW, EC25_HIGH = 4.0, 5.5
-EC25_WATERED, EC25_MASTITIS = 3.5, 6.0
-MAX_STORAGE_C = 4.0
 
 # Realistic shelf life in days per product category. Keys are the DB
 # product_category enum values. Lassi has no ordered value, so it falls
@@ -143,43 +132,3 @@ def categorize_product(
         except (TypeError, ValueError):
             ai_price = None
     return {"freshness_category": category, "ai_price": ai_price}
-
-
-def grade_from_reading(
-    ph: Optional[float], ec25: Optional[float], temp_c: Optional[float] = None
-) -> Dict[str, Any]:
-    """Firmware-derived grade for one sensor reading (future batch link).
-
-    Water% = (5.0 - EC25) / 5.0 * 100, SNF% = 0.67 * EC25 + 5.8.
-    Downgrades: pH outside 6.55-6.68 -> B, below 6.4 (souring) -> C;
-    EC25 below 3.5 (watered) or above 6.0 (mastitis) -> C, outside
-    4.0-5.5 -> B; storage above 4C -> one step down.
-    """
-    water_pct: Optional[float] = None
-    snf_pct: Optional[float] = None
-    if ec25 is not None:
-        water_pct = round(max(0.0, (5.0 - ec25) / 5.0 * 100), 1)
-        snf_pct = round(0.67 * ec25 + 5.8, 2)
-    if ph is None or ec25 is None:
-        return {
-            "grade": None,
-            "water_pct": water_pct,
-            "snf_pct": snf_pct,
-            "mastitis_risk": None,
-        }
-    grade = "A"
-    if ph < PH_SOUR or ec25 < EC25_WATERED or ec25 > EC25_MASTITIS:
-        grade = "C"
-    elif ph < PH_LOW or ph > PH_HIGH or ec25 < EC25_LOW or ec25 > EC25_HIGH:
-        grade = "B"
-    if temp_c is not None and temp_c > MAX_STORAGE_C and grade != "C":
-        grade = "B" if grade == "A" else "C"
-    mastitis_risk = (
-        "HIGH" if ec25 > EC25_MASTITIS else "MED" if ec25 > EC25_HIGH else "LOW"
-    )
-    return {
-        "grade": grade,
-        "water_pct": water_pct,
-        "snf_pct": snf_pct,
-        "mastitis_risk": mastitis_risk,
-    }

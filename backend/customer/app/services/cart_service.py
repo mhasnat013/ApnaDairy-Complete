@@ -145,22 +145,6 @@ def _resolve_cart_id(customer_id: str, area_manager_id: str | None = None) -> st
     return str(ins.data[0]["id"])
 
 
-def _own_item(customer_id: str, item_id: str) -> dict:
-    mobile = get_mobile_client()
-    cart_id = _resolve_cart_id(customer_id)
-    res = (
-        mobile.table(_CART_TABLE)
-        .select("*")
-        .eq("id", item_id)
-        .eq("cart_id", cart_id)
-        .limit(1)
-        .execute()
-    )
-    if not res.data:
-        raise HTTPException(status_code=404, detail="Cart item not found.")
-    return res.data[0]
-
-
 def _item_out(
     item: dict,
     product_name: str,

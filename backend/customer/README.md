@@ -25,17 +25,18 @@ API docs: http://localhost:8000/docs
 backend/
   app/
     main.py            # app factory, CORS, router mount, /health
-    core/              # config, security (JWT/OTP), dependencies
-    db/                # Supabase client singleton + request session
+    core/              # security (JWT), dependencies
+    db/                # Supabase client singleton
     models/            # table reference per feature (DDL lives in db_schema/)
     schemas/           # Pydantic request/response models per feature
     api/v1/            # REST routers per feature (auth, verification, home …)
     services/          # business logic per feature (calls Supabase)
-    utils/             # otp, validators (PK phone, CNIC)
   db_schema/           # SQL run in Supabase SQL Editor, in order:
-                       # 01_tables → 02_rls → 03_storage → 04_triggers
-  seed/
-    seed.sql           # demo data for the supervisor demo
+                       # 05_b2c_tables → 06_b2c_rls → 07_b2c_storage →
+                       # 08_rls_old_tables → 09 → 11_rider_tables →
+                       # 12_order_payment_screenshot → 13_delivery_fulfilment
+                       # (lives in database/customer/; 01–04 empty design-doc
+                       # placeholders removed 2026-12-04)
 ```
 
 ## Scope

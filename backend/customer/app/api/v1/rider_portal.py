@@ -31,6 +31,7 @@ from app.schemas.rider_portal import (
     RiderPerformanceOut,
     RiderProfileOut,
     RiderProfileUpdate,
+    RideStatusIn,
 )
 from app.services import rider_portal_service
 from app.services import rider_service
