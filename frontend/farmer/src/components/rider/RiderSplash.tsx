@@ -105,5 +105,7 @@ const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.crea
     height: 56, borderRadius: 999, backgroundColor: c.crimson,
     alignItems: 'center', justifyContent: 'center', paddingHorizontal: 24,
   },
-  buttonText: { fontSize: 17, fontFamily: 'BricolageGrotesque_700Bold', color: SPLASH_WHITE },
+  // THEME 2026-12-04: button fill is the crimson token, now amber — dark
+  // label (white on amber is 2.1:1).
+  buttonText: { fontSize: 17, fontFamily: 'BricolageGrotesque_700Bold', color: c.primaryDeep },
 });

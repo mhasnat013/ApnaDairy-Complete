@@ -27,7 +27,7 @@ const STR = {
 };
 
 export default function RiderVerificationScreen(): React.JSX.Element {
-  const { colors: c } = useTheme();
+  const { colors: c, dark } = useTheme();
   const { t } = useLanguage();
   const [me, setMe] = useState<RiderMe | null>(null);
   const [loading, setLoading] = useState(true);
@@ -65,14 +65,19 @@ export default function RiderVerificationScreen(): React.JSX.Element {
     : status === 'rejected' ? t(STR.rejectedBody)
     : t(STR.pendingBody);
   const chipBg = status === 'approved' ? c.primary : status === 'rejected' ? c.danger : c.accent;
+  // Chip label: white on the green fill, dark green on the amber fill,
+  // dark label on the light danger fill (white on it is 1.7:1 in dark mode).
+  const chipTextColor = status === 'approved' ? c.white
+    : status === 'rejected' ? (dark ? c.primaryDeep : c.white)
+    : c.primaryDeep;
 
   return (
     <ScrollView style={{ flex: 1, backgroundColor: c.background }} contentContainerStyle={{ padding: 20, paddingBottom: 32 }}>
       <ErrorPopup message={error} visible={!!error} onClose={() => setError(null)} />
       <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 24, color: c.text }}>{t(STR.title)}</Text>
-      <View style={{ backgroundColor: c.surface, borderColor: c.border, borderWidth: 1, borderRadius: 20, padding: 16, marginTop: 16 }}>
+      <View style={{ backgroundColor: c.surface, borderColor: c.border, borderWidth: 1, borderLeftWidth: 4, borderLeftColor: c.accent, borderRadius: 20, padding: 16, marginTop: 16 }}>
         <View style={{ alignSelf: 'flex-start', backgroundColor: chipBg, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 5 }}>
-          <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 13, color: c.surface }}>{title}</Text>
+          <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 13, color: chipTextColor }}>{title}</Text>
         </View>
         <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 15, color: c.text, marginTop: 12 }}>{body}</Text>
         {status === 'rejected' && me?.rider_profile?.rejection_reason ? (

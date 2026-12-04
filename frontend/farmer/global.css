@@ -2,3 +2,16 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+/* UI FEEDBACK 2026-12-04 (Worker A) — press highlight: on mobile web the
+ * browser paints its default tap highlight over a pressed button (on some
+ * Android WebViews it is yellow/orange), which flashed on the content
+ * around Skip. Kill it globally — pressed buttons give their own neutral
+ * feedback (opacity 0.7 in the Pressable style functions) instead.
+ * Keyboard focus is NOT removed: :focus-visible keeps its outline. */
+* {
+  -webkit-tap-highlight-color: transparent;
+}
+:focus:not(:focus-visible) {
+  outline: none;
+}

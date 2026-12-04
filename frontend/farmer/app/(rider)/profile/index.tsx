@@ -97,7 +97,7 @@ export default function RiderProfileScreen(): React.JSX.Element {
   }, []);
 
   const inputStyle = {
-    backgroundColor: c.surface,
+    backgroundColor: c.surfaceAlt,
     borderColor: c.border,
     borderWidth: 1,
     borderRadius: 20,
@@ -133,25 +133,32 @@ export default function RiderProfileScreen(): React.JSX.Element {
   return (
     <ScrollView style={{ flex: 1, backgroundColor: c.background }} contentContainerStyle={{ padding: 16, paddingBottom: 32 }}>
       <ErrorPopup message={error} visible={!!error} onClose={() => setError(null)} />
-      <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 24, color: c.text }}>{t(STR.title)}</Text>
-      {profile?.full_name ? (
-        <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 15, color: c.textMuted, marginTop: 4 }}>
-          {profile.full_name}
-        </Text>
-      ) : null}
+      {/* Deep-green identity band: white title + pale-green name on primaryDeep. */}
+      <View style={{ backgroundColor: c.primaryDeep, borderRadius: 20, padding: 16 }}>
+        <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 24, color: c.white }}>{t(STR.title)}</Text>
+        {profile?.full_name ? (
+          <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 15, color: c.chatTint, marginTop: 4 }}>
+            {profile.full_name}
+          </Text>
+        ) : null}
+      </View>
       {notice ? (
         <View style={{ backgroundColor: c.accentTint, borderRadius: 12, padding: 12, marginTop: 12 }}>
           <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 14, color: c.accentText }}>{notice}</Text>
         </View>
       ) : null}
 
-      <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 18, color: c.text, marginTop: 20 }}>{t(STR.contact)}</Text>
+      <View style={{ alignSelf: 'flex-start', backgroundColor: c.amberTint, borderWidth: 1, borderColor: c.accent, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6, marginTop: 20 }}>
+        <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 15, color: c.accentText }}>{t(STR.contact)}</Text>
+      </View>
       <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 14, color: c.text, marginTop: 12, marginBottom: 8 }}>{t(STR.whatsapp)}</Text>
       <TextInput value={whatsapp} onChangeText={setWhatsapp} placeholder="03XXXXXXXXX" placeholderTextColor={c.textMuted} keyboardType="phone-pad" style={inputStyle} />
       <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 14, color: c.text, marginTop: 12, marginBottom: 8 }}>{t(STR.phone)}</Text>
       <TextInput value={phone} onChangeText={setPhone} placeholder="03XXXXXXXXX" placeholderTextColor={c.textMuted} keyboardType="phone-pad" style={inputStyle} />
 
-      <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 18, color: c.text, marginTop: 20 }}>{t(STR.bike)}</Text>
+      <View style={{ alignSelf: 'flex-start', backgroundColor: c.amberTint, borderWidth: 1, borderColor: c.accent, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6, marginTop: 20 }}>
+        <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 15, color: c.accentText }}>{t(STR.bike)}</Text>
+      </View>
       <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 14, color: c.text, marginTop: 12, marginBottom: 8 }}>{t(STR.bikeModel)}</Text>
       <TextInput value={bikeModel} onChangeText={setBikeModel} placeholder={t(STR.bikeModel)} placeholderTextColor={c.textMuted} style={inputStyle} />
       <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 14, color: c.text, marginTop: 12, marginBottom: 8 }}>{t(STR.bikePlate)}</Text>

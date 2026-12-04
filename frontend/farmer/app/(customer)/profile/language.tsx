@@ -32,21 +32,26 @@ export default function LanguageScreen() {
     <Screen title={t(STR.title)} subtitle={t(STR.subtitle)} backgroundColor={c.background}>
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scroll}>
         <Card style={[styles.card, { backgroundColor: c.surface }]}>
-          {OPTIONS.map((o, i) => (
-            <Pressable
-              key={o.lang}
-              style={[styles.row, i < OPTIONS.length - 1 && styles.divider]}
-              onPress={() => setLang(o.lang)}
-            >
-              <View>
-                <Text style={styles.label}>{o.label}</Text>
-                <Text style={styles.hint}>{t(o.hint)}</Text>
-              </View>
-              {lang === o.lang && <Text style={styles.check}>✓</Text>}
-            </Pressable>
-          ))}
+          {OPTIONS.map((o, i) => {
+            const selected = lang === o.lang;
+            return (
+              <Pressable
+                key={o.lang}
+                style={[styles.row, i < OPTIONS.length - 1 && !selected && styles.divider, selected && styles.rowSelected]}
+                onPress={() => setLang(o.lang)}
+              >
+                <View>
+                  <Text style={[styles.label, selected && styles.labelSelected]}>{o.label}</Text>
+                  <Text style={[styles.hint, selected && styles.hintSelected]}>{t(o.hint)}</Text>
+                </View>
+                {selected && <Text style={styles.check}>✓</Text>}
+              </Pressable>
+            );
+          })}
         </Card>
-        <Text style={styles.note}>{t(STR.note)}</Text>
+        <View style={styles.noteBox}>
+          <Text style={styles.note}>{t(STR.note)}</Text>
+        </View>
       </ScrollView>
     </Screen>
   );
@@ -63,12 +68,17 @@ function makeStyles(c: ReturnType<typeof useTheme>['colors']) {
     },
     row: {
       flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-      paddingVertical: 16, minHeight: 56,
+      paddingVertical: 16, paddingHorizontal: 12, minHeight: 56,
     },
+    // Selected language: amber fill, dark-green text (6.0:1 both modes).
+    rowSelected: { backgroundColor: c.accent, borderRadius: 16 },
     divider: { borderBottomWidth: 1, borderBottomColor: c.border },
     label: { fontSize: 16, color: c.text, fontFamily: 'BricolageGrotesque_700Bold' },
+    labelSelected: { color: c.primaryDeep },
     hint: { fontSize: 13, color: c.textMuted, marginTop: 2 },
-    check: { fontSize: 22, color: c.success, fontWeight: '700' },
-    note: { fontSize: 14, color: c.textMuted, lineHeight: 20, marginTop: 12, marginLeft: 4 },
+    hintSelected: { color: c.primaryDeep },
+    check: { fontSize: 22, color: c.primaryDeep, fontWeight: '700' },
+    noteBox: { backgroundColor: c.accentTint, borderWidth: 1, borderColor: c.border, borderRadius: 16, padding: 14, marginTop: 12 },
+    note: { fontSize: 14, color: c.accentText, lineHeight: 20 },
   });
 }

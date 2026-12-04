@@ -108,7 +108,7 @@ export default function ComplaintDetailScreen() {
               const mine = messageSender(raw) === 'customer';
               return (
                 <View key={i} style={[styles.bubble, mine ? styles.mine : styles.theirs]}>
-                  <Text style={styles.bubbleSender}>{mine ? t(STR.you) : t(STR.support)}</Text>
+                  <Text style={[styles.bubbleSender, mine ? styles.mineSender : styles.theirsSender]}>{mine ? t(STR.you) : t(STR.support)}</Text>
                   <Text style={[styles.bubbleText, mine ? styles.mineText : styles.theirsText]}>{raw.text}</Text>
                 </View>
               );
@@ -147,9 +147,13 @@ function makeStyles(c: ReturnType<typeof useTheme>['colors']) {
     bubble: { borderRadius: 20, padding: 12, marginBottom: 8, maxWidth: '85%' },
     mine: { backgroundColor: c.primary, alignSelf: 'flex-end' },
     theirs: { backgroundColor: c.surface, alignSelf: 'flex-start', borderWidth: 1, borderColor: c.border },
-    bubbleSender: { fontSize: 12, fontWeight: '700', color: c.accent, marginBottom: 4 },
+    bubbleSender: { fontSize: 12, fontWeight: '700', marginBottom: 4 },
+    // Sender label: white on the green own-bubble, dark amber on the
+    // surface reply bubble (raw amber reads 2.1:1 on light cards).
+    mineSender: { color: c.white },
+    theirsSender: { color: c.accentText },
     bubbleText: { fontSize: 15 },
-    mineText: { color: c.surface },
+    mineText: { color: c.white },
     theirsText: { color: c.text },
     empty: { textAlign: 'center', color: c.textMuted, marginVertical: 16, fontSize: 15 },
     composer: { paddingVertical: 12 },

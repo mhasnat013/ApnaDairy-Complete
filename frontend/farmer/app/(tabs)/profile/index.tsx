@@ -22,11 +22,9 @@ import { signOutReal } from '../../../src/services/authService';
 import { getProfile } from '../../../src/services/farmerService';
 import type { Farmer } from '../../../src/types/farmerModels';
 
-// LOCAL TOKEN — hoisted: shared c.white token now lives in src/theme/colors.ts;
-// as a shared `white` token: pure white text on coloured fills in BOTH
-// modes. c.surface is white in light mode but deep green (#0f4d36) in dark
-// mode, so it cannot be used as text on the deep-green header card.
-const WHITE = '#ffffff'; // == c.white (theme token) — module-level StyleSheet cannot call useTheme
+// Worker D: the shared c.white token (src/theme/colors.ts) is used via
+// makeStyles(c) instead of a local hex constant — c.surface is deep green
+// in dark mode and cannot be used as text on the deep-green header card.
 
 // User-visible strings (English + Urdu) for this screen.
 const STR = {
@@ -270,7 +268,7 @@ const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.crea
   },
   avatarText: { color: c.text, fontSize: 22, fontFamily: 'BricolageGrotesque_700Bold' },
   headerInfo: { flex: 1, gap: 4 },
-  name: { fontSize: 22, color: WHITE, fontFamily: 'BricolageGrotesque_600SemiBold' },
+  name: { fontSize: 22, color: c.white, fontFamily: 'BricolageGrotesque_600SemiBold' },
   phone: { fontSize: 14, color: c.chatTint, fontFamily: 'BricolageGrotesque_400Regular' },
   badgeRow: { marginTop: 12, alignSelf: 'flex-start' },
   cardTitle: { fontSize: 16, color: c.text, fontFamily: 'BricolageGrotesque_700Bold' },
@@ -292,6 +290,7 @@ const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.crea
   menuCard: {
     paddingVertical: 0, paddingHorizontal: 16,
     borderWidth: 1, borderColor: c.border,
+    borderTopWidth: 3, borderTopColor: c.accent,
     shadowColor: '#000', shadowOpacity: 0.05, shadowRadius: 6,
     shadowOffset: { width: 0, height: 2 }, elevation: 1,
   },

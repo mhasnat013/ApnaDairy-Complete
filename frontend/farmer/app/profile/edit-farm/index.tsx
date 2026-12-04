@@ -12,11 +12,9 @@ import { useLanguage } from '../../../src/i18n/LanguageContext';
 import { ErrorPopup } from '../../../src/components/common/ErrorPopup';
 import { getProfile, updateFarm } from '../../../src/services/farmerService';
 
-// LOCAL TOKEN — hoisted: shared c.white token now lives in src/theme/colors.ts;
-// as a shared `white` token: pure white text on coloured fills in BOTH
-// modes. c.surface is white in light mode but deep green (#0f4d36) in dark
-// mode, so it cannot be used as text on the primary stepper button.
-const WHITE = '#ffffff'; // == c.white (theme token) — module-level StyleSheet cannot call useTheme
+// Worker D: the shared c.white token (src/theme/colors.ts) is used via
+// makeStyles(c) instead of a local hex constant — c.surface is deep green
+// in dark mode and cannot be used as text on the primary stepper button.
 
 // User-visible strings (English + Urdu) for this screen.
 const STR = {
@@ -191,7 +189,7 @@ const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.crea
     alignItems: 'center',
     justifyContent: 'center',
   },
-  stepText: { color: WHITE, fontSize: 30, fontFamily: 'BricolageGrotesque_700Bold', lineHeight: 34 },
+  stepText: { color: c.white, fontSize: 30, fontFamily: 'BricolageGrotesque_700Bold', lineHeight: 34 },
   stepValue: { fontSize: 30, color: c.text, fontFamily: 'BricolageGrotesque_700Bold', minWidth: 64, textAlign: 'center' },
   error: { color: c.danger, fontSize: 14, textAlign: 'center', fontFamily: 'BricolageGrotesque_400Regular' },
   success: { color: c.success, fontSize: 14, textAlign: 'center', fontFamily: 'BricolageGrotesque_600SemiBold' },

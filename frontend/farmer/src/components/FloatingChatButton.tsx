@@ -1,0 +1,85 @@
+// FloatingChatButton — round AI-chatbot button, visible on every
+// post-login app screen (all roles, tab screens and stack pages).
+// Renders once in the root layout, next to the Stack, so it floats above
+// every screen. Positioned bottom-right; sits ABOVE the tab bar on tab
+// screens (tab-bar height 64 + 16) and 24 above the bottom edge on
+// full-screen stack pages. Hidden on pre-app screens (boot/index,
+// welcome, auth, onboarding, verification) and on the chatbot screen
+// itself (/chat). Opens the top-level /chat route — no role's tab bar.
+import React from 'react';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { useRouter, useSegments } from 'expo-router';
+import { useTheme } from '../theme/ThemeContext';
+
+// Tab-bar height used by the (tabs)/(customer)/(rider) layouts.
+const TAB_BAR_HEIGHT = 64;
+const ABOVE_TAB_BAR = TAB_BAR_HEIGHT + 16;
+const ABOVE_BOTTOM_EDGE = 24;
+
+// First segments of routes where the button must NOT appear.
+const HIDDEN_FIRST_SEGMENTS = new Set([
+  'welcome',
+  '(auth)',
+  'auth',
+  'onboarding',
+  'verification',
+  'chat',
+]);
+
+// Groups whose screens sit inside a bottom tab navigator.
+const TAB_GROUPS = new Set(['(tabs)', '(customer)', '(rider)']);
+
+export function FloatingChatButton() {
+  const { colors: c } = useTheme();
+  const router = useRouter();
+  const segments = useSegments();
+
+  // Boot/index screen has no segments yet — nothing to float over.
+  if (!segments[0]) return null;
+  // Pre-app screens, and the chatbot screen itself.
+  if (HIDDEN_FIRST_SEGMENTS.has(segments[0])) return null;
+  if (segments.includes('onboarding')) return null;
+
+  const inTabs = TAB_GROUPS.has(segments[0]);
+  const bottom = inTabs ? ABOVE_TAB_BAR : ABOVE_BOTTOM_EDGE;
+
+  return (
+    <View
+      pointerEvents="box-none"
+      style={[styles.host, { bottom }]}
+    >
+      <Pressable
+        testID="floating-chat-button"
+        accessibilityLabel="Open AI assistant"
+        accessibilityRole="button"
+        onPress={() => router.push('/chat')}
+        style={[styles.button, { backgroundColor: c.primary, borderColor: c.accent }]}
+      >
+        <Ionicons name="chatbubbles" size={26} color={c.white} />
+      </Pressable>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  host: {
+    position: 'absolute',
+    right: 16,
+    zIndex: 50,
+    elevation: 8,
+  },
+  button: {
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    borderWidth: 2,
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: '#000',
+    shadowOpacity: 0.25,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 4 },
+    elevation: 8,
+  },
+});

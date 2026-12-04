@@ -18,11 +18,14 @@ const makeStyles = (c: Palette) =>
     hit: { padding: 6 },
     dim: { opacity: 0.5 },
     heart: { fontWeight: '700' },
-    filled: { color: c.crimson },
+    // Filled amber — dark amber, not the pale accent: #6b4a00 on white is
+    // 8.1:1 (light) and #f5c95c on deep green is 6.3:1 (dark); the raw
+    // amber accent on white would be 2.1:1 and wash out.
+    filled: { color: c.accentText },
     outline: { color: c.border },
   });
 
-/** Heart button: filled red when wishlisted, outline otherwise. */
+/** Heart button: filled amber when wishlisted, outline otherwise. */
 export function WishlistHeart({ productId, initialWishlisted, onToggle, size = 22 }: Props) {
   const { colors: c } = useTheme();
   const s = makeStyles(c);
@@ -55,7 +58,8 @@ export function WishlistHeart({ productId, initialWishlisted, onToggle, size = 2
       disabled={busy}
       accessibilityRole="button"
       accessibilityLabel={wishlisted ? 'Remove from wishlist' : 'Add to wishlist'}
-      style={[s.hit, busy && s.dim]}
+      // Neutral press only: subtle opacity, never a coloured flash.
+      style={({ pressed }) => [s.hit, busy && s.dim, pressed && { opacity: 0.7 }]}
     >
       <Text style={[s.heart, { fontSize: size }, wishlisted ? s.filled : s.outline]}>
         {'\u2665'}

@@ -92,7 +92,7 @@ function isUnauthorized(e: unknown): boolean {
 
 export default function CustomerProfileScreen() {
   const router = useRouter();
-  const { colors: c } = useTheme();
+  const { colors: c, dark } = useTheme();
   const { lang, t } = useLanguage();
   const [profile, setProfile] = useState<ProfileWithPhoto | null>(null);
   const [photoUri, setPhotoUri] = useState<string | null>(null);
@@ -167,9 +167,14 @@ export default function CustomerProfileScreen() {
     { label: STR.reportBug, hint: STR.reportBugHint, route: '/(customer)/profile/complaints' },
   ];
 
+  // v4 profile restyle (Worker D): amber chip group labels + amber dot
+  // before each row, over the bordered surface card — green/cream/amber,
+  // never bare white-on-white.
   const renderGroup = (title: LangEntry, items: MenuItem[]) => (
     <View key={title.en} style={styles.group}>
-      <Text style={styles.groupTitle}>{t(title)}</Text>
+      <View style={styles.groupChip}>
+        <Text style={styles.groupTitle}>{t(title)}</Text>
+      </View>
       <Card style={[styles.groupCard, { backgroundColor: c.surface }]}>
         {items.map((item, i) => (
           <Pressable
@@ -177,6 +182,7 @@ export default function CustomerProfileScreen() {
             style={[styles.menuRow, i < items.length - 1 && styles.menuDivider]}
             onPress={() => router.push(item.route as never)}
           >
+            <View style={styles.accentDot} />
             <View style={styles.menuText}>
               <Text style={styles.menuLabel}>{t(item.label)}</Text>
               <Text style={styles.menuHint}>{t(item.hint)}</Text>
@@ -194,7 +200,9 @@ export default function CustomerProfileScreen() {
         <View style={styles.center}><ActivityIndicator size="large" color={c.primary} /></View>
       ) : (
         <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scroll}>
-          <Card style={[styles.headerCard, { backgroundColor: c.surface }]}>
+          {/* Deep-green identity card: white name + pale-green contact lines
+              on the primaryDeep fill, amber-tinted status banner inside. */}
+          <Card style={[styles.headerCard, { backgroundColor: c.primaryDeep }]}>
             <View style={styles.identityRow}>
               <ProfilePhotoPicker photoUri={photoUri} onPicked={(uri) => { void onPhotoPicked(uri); }} size={72} />
               <View style={styles.identityText}>
@@ -209,8 +217,11 @@ export default function CustomerProfileScreen() {
                 <Text style={styles.verifiedPillText}>{t(STR.verified)}</Text>
               </View>
             )}
-            <View style={[styles.banner, { borderColor: verified ? c.success : c.accent }]}>
-              <Text style={[styles.bannerText, { color: verified ? c.success : c.amberDark }]}>
+            <View style={[styles.banner, { backgroundColor: c.accentTint, borderColor: verified ? c.success : c.accent }]}>
+              {/* Verified text: dark primary in light mode (7.9:1 on the
+                  amber tint) — light success is only 4.1:1 there; in dark
+                  mode the bright success reads 7.9:1 on the dark tint. */}
+              <Text style={[styles.bannerText, { color: verified ? (dark ? c.success : c.primary) : c.accentText }]}>
                 {t(statusEntry(status))}
               </Text>
               {!verified && (
@@ -225,7 +236,7 @@ export default function CustomerProfileScreen() {
           {renderGroup(STR.settings, SETTINGS)}
           {renderGroup(STR.support, SUPPORT)}
 
-          <Pressable style={[styles.logoutRow, { backgroundColor: c.surface }]} onPress={handleLogout}>
+          <Pressable style={[styles.logoutRow, { backgroundColor: c.dangerTint, borderColor: c.danger }]} onPress={handleLogout}>
             <Text style={styles.logoutLabel}>{t(STR_COMMON.logout)}</Text>
           </Pressable>
         </ScrollView>
@@ -245,33 +256,39 @@ function makeStyles(c: ReturnType<typeof useTheme>['colors']) {
     },
     identityRow: { flexDirection: 'row', alignItems: 'center' },
     identityText: { flex: 1, marginLeft: 16 },
-    name: { fontSize: 20, color: c.text, fontFamily: 'BricolageGrotesque_700Bold' },
-    sub: { fontSize: 14, color: c.textMuted, marginTop: 2 },
-    uploading: { fontSize: 13, color: c.textMuted, marginTop: 8 },
+    name: { fontSize: 20, color: c.white, fontFamily: 'BricolageGrotesque_700Bold' },
+    sub: { fontSize: 14, color: c.chatTint, marginTop: 2 },
+    uploading: { fontSize: 13, color: c.chatTint, marginTop: 8 },
     verifiedPill: {
       alignSelf: 'flex-start', marginTop: 12, backgroundColor: c.verifiedBlue,
       borderRadius: 999, paddingHorizontal: 12, paddingVertical: 5,
     },
-    // Text on the filled verified-blue pill: surface (AppButton convention
-    // for text on a filled brand colour).
-    verifiedPillText: { color: c.surface, fontSize: 13, fontWeight: '700' },
+    // Text on the filled verified-blue pill: c.white (theme token) — white
+    // in BOTH modes; c.surface is deep green in dark mode and unreadable here.
+    verifiedPillText: { color: c.white, fontSize: 13, fontWeight: '700' },
     banner: {
       marginTop: 12, borderWidth: 1.5, borderRadius: 16, padding: 12,
       flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
     },
     bannerText: { fontSize: 15, fontFamily: 'BricolageGrotesque_700Bold' },
-    bannerLink: { fontSize: 14, fontWeight: '600', color: c.primary, textDecorationLine: 'underline' },
+    bannerLink: { fontSize: 14, fontWeight: '600', color: c.accentText, textDecorationLine: 'underline' },
     group: { marginTop: 24 },
+    groupChip: {
+      backgroundColor: c.amberTint, borderWidth: 1, borderColor: c.accent,
+      borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6,
+      alignSelf: 'flex-start', marginBottom: 8, marginLeft: 4,
+    },
     groupTitle: {
-      fontSize: 15, color: c.textMuted, fontFamily: 'BricolageGrotesque_700Bold',
-      marginBottom: 8, marginLeft: 4,
+      fontSize: 15, color: c.accentText, fontFamily: 'BricolageGrotesque_700Bold',
     },
     groupCard: {
       paddingVertical: 0, paddingHorizontal: 16,
       borderWidth: 1, borderColor: c.border,
+      borderTopWidth: 3, borderTopColor: c.accent,
       shadowColor: '#000', shadowOpacity: 0.05, shadowRadius: 6,
       shadowOffset: { width: 0, height: 2 }, elevation: 1,
     },
+    accentDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: c.accent, marginRight: 12 },
     menuRow: {
       flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
       paddingVertical: 16, minHeight: 56,
@@ -280,10 +297,10 @@ function makeStyles(c: ReturnType<typeof useTheme>['colors']) {
     menuText: { flex: 1, marginRight: 12 },
     menuLabel: { fontSize: 16, color: c.text, fontFamily: 'BricolageGrotesque_700Bold' },
     menuHint: { fontSize: 13, color: c.textMuted, marginTop: 2 },
-    chevron: { fontSize: 24, color: c.textMuted },
+    chevron: { fontSize: 24, color: c.primary },
     logoutRow: {
       borderRadius: 20, padding: 16, marginTop: 24, alignItems: 'center',
-      borderWidth: 1, borderColor: c.border,
+      borderWidth: 1, borderColor: c.danger, backgroundColor: c.dangerTint,
     },
     logoutLabel: { fontSize: 16, color: c.danger, fontFamily: 'BricolageGrotesque_700Bold' },
   });

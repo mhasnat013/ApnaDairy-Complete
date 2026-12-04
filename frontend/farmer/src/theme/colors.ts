@@ -17,10 +17,15 @@ export interface Palette {
   primaryDeep: string;
   accent: string;
   accentText: string;
-  // v3 — video red/green (sampled from ~/workspace/splash-frames/).
-  // crimson = CTA/discount accent (Get started, discount banner, Add more).
-  // crimsonDeep = darker crimson (gradient end / pressed state, fill only).
-  // crimsonTint = pale/dark red tint for discount badges (see pairing note
+  // v4 — the red accent is GONE (2026-12-04 UI feedback: red -> yellow).
+  // crimson = amber CTA/discount accent (Get started, discount banner,
+  // Add more). The token NAME is stable so every existing c.crimson
+  // usage flips to amber in one change — but the VALUE is now amber,
+  // so white text on a crimson fill FAILS (2.1:1): any label on a
+  // crimson fill must be DARK (c.primaryDeep #173a28, 6.0:1 on amber;
+  // c.accentText #6b4a00 is only 3.8:1 on amber — NOT enough for text).
+  // crimsonDeep = darker amber (gradient end / pressed state, fill only).
+  // crimsonTint = pale amber tint for discount badges (see pairing note
   // on each palette). splashGreen = deep green splash background.
   crimson: string;
   crimsonDeep: string;
@@ -47,7 +52,7 @@ export interface Palette {
   band: string;
   /** Pure white, SAME in both palettes — the ONLY safe white for text on
    *  coloured fills (gradient heroes, forest chat bubbles, amber chips,
-   *  crimson fills). TRAP: c.surface is white in light mode but deep
+   *  amber crimson-token fills). TRAP: c.surface is white in light mode but deep
    *  green #0f4d36 in dark mode, so text written with c.surface /
    *  c.background / c.primary on a coloured fill fails at ~2:1 in dark
    *  mode — always use c.white there. Module-level StyleSheet.create
@@ -68,11 +73,16 @@ export const lightPalette: Palette = {
   primaryDeep: '#173a28', // dark brand green: logo mark, overlays
   accent: '#e2a93b', // amber accent, badges, warnings — v4 SECONDARY in both palettes (as text use accentText; raw amber on cream is 2.1:1)
   accentText: '#6b4a00', // dark amber, readable on light (7.9:1)
-  // v3 — sampled from the Dribbble reference frames (splash circle, red
-  // button, discount banner: dominant red #c62a36; splash bg #055634).
-  crimson: '#c62a36', // red CTA/discount accent; white text on fill 5.6:1, text on cream 5.5:1
-  crimsonDeep: '#8f1d27', // darker crimson, gradient end / pressed fill; white text on fill 8.9:1
-  crimsonTint: '#fbe3e1', // pale red tint for discount badges; crimson text on it 4.5:1
+  // v4 (2026-12-04 UI feedback) — red is GONE, the accent is amber.
+  // crimson/crimsonDeep/crimsonTint keep their STABLE token names but
+  // now hold amber values, so every c.crimson usage flips in one change.
+  // White text on a crimson (amber) fill is 2.1:1 — NEVER use it; labels
+  // on amber fills are c.primaryDeep #173a28 (6.0:1). Text ON a white
+  // pill over amber uses c.primaryDeep too (12.6:1); c.accentText is
+  // 3.8:1 on amber and must not label an amber fill.
+  crimson: '#e2a93b', // amber CTA/discount accent; DARK text on fill only (primaryDeep 6.0:1, white 2.1:1)
+  crimsonDeep: '#9a6511', // darker amber, gradient end / pressed fill; white text on fill 5.0:1
+  crimsonTint: '#f8e7bf', // pale amber tint for discount badges; primaryDeep text on it 10.3:1
   splashGreen: '#055634', // deep green splash background; white text on it 8.8:1
   success: '#2e7d4f',
   danger: '#a8402b',
@@ -103,13 +113,15 @@ export const lightPalette: Palette = {
  *  surface 6.3:1, on surfaceAlt 5.1:1; success #7ddba8 on background 7.3:1,
  *  on surface 5.9:1, on surfaceAlt 4.8:1, on successTint 8.1:1; danger
  *  #ffb4a2 on background 7.2:1, on surface 5.8:1, on surfaceAlt 4.7:1, on
- *  dangerTint 9.1:1; white text on a primary fill 5.1:1, on a crimson
- *  fill 4.6:1; dark (#173a28) text on an amber fill 6.0:1.
- *  RULE: crimson TEXT does NOT read on deep green (crimson #d93842 on
- *  background is 2.7:1, on surface 2.2:1) — in dark mode NEVER use crimson
- *  as text on a green surface; use white text on a crimson fill (4.6:1)
- *  or white text on crimsonTint (15.9:1). Do NOT put crimson text on
- *  crimsonTint (3.5:1). Success/danger were brightened one step from v3
+ *  dangerTint 9.1:1; white text on a primary fill 5.1:1; dark (#173a28)
+ *  text on an amber (crimson-token) fill 6.0:1 — white on amber is
+ *  2.1:1 and must never be used.
+ *  RULE: crimson TEXT does NOT read on deep green — in dark mode the
+ *  crimson token is AMBER (v4 red->yellow), and amber text on deep green
+ *  reads fine (accent #e2a93b on background is 5.8:1), but WHITE text on
+ *  a crimson (amber) fill is 2.1:1 and must never be used — labels on
+ *  amber fills are DARK (#173a28, 6.0:1) in both palettes.
+ *  Success/danger were brightened one step from v3
  *  (#4caf7d -> #7ddba8, #e57373 -> #ffb4a2): the v3 values were 4.5:1 /
  *  3.6:1 (success) and 4.1:1 / 3.3:1 (danger) on background / surface and
  *  failed on cards; the v4 values pass on background, surface and
@@ -127,13 +139,13 @@ export const darkPalette: Palette = {
   primaryDeep: '#173a28', // UNCHANGED; dark label text on amber fills (6.0:1)
   accent: '#e2a93b', // amber secondary — UNCHANGED; as text 5.8:1 on bg / 4.7:1 on surface
   accentText: '#f5c95c', // light amber text (7.8:1 on background)
-  // v3 — dark crimson is brightened one step from the sampled #c62a36
-  // (3.8:1 on black) to #d93842. v4 RULE (see header): crimson is FILL-ONLY
-  // in dark mode — white text on a crimson fill is 4.6:1; crimson TEXT on
-  // deep green is 2.7:1 and must never be used.
-  crimson: '#d93842', // UNCHANGED from v3
-  crimsonDeep: '#8f1d27', // fill/gradient end only, same as light; white text on fill 8.9:1
-  crimsonTint: '#3d1518', // dark red tint for discount badges; pair with WHITE text only
+  // v4 (2026-12-04 UI feedback) — red is GONE, the accent is amber in
+  // dark mode too. crimson keeps its STABLE token name with an amber
+  // value; white text on a crimson (amber) fill is 2.1:1 — labels on
+  // amber fills are DARK (#173a28, 6.0:1) in both palettes.
+  crimson: '#e2a93b', // amber CTA/discount accent (was #d93842 red); DARK text on fill only
+  crimsonDeep: '#9a6511', // darker amber, fill/gradient end only; white text on fill 5.0:1
+  crimsonTint: '#3a2f10', // dark amber tint for discount badges; pair with accentText (8.4:1) or WHITE text (13.2:1)
   splashGreen: '#055634', // splash screens stay deep green in dark mode (brand moment, not page bg); white text 8.8:1
   success: '#7ddba8', // v4 brightened (see header); 7.3:1 on background
   danger: '#ffb4a2', // v4 brightened (see header); 7.2:1 on background
@@ -162,9 +174,9 @@ export const colors = {
   forest: '#1f4d36', // brand primary, buttons
   forestDeep: '#173a28', // dark brand green: logo mark, overlays
   amber: '#e2a93b', // accent, badges, warnings
-  crimson: '#c62a36', // v3 red CTA/discount accent (light value)
-  crimsonDeep: '#8f1d27', // v3 darker crimson, fill / gradient end
-  crimsonTint: '#fbe3e1', // v3 pale red tint for discount badges
+  crimson: '#e2a93b', // amber CTA/discount accent (light value; v4 red->yellow)
+  crimsonDeep: '#9a6511', // darker amber, fill / gradient end (light value)
+  crimsonTint: '#f8e7bf', // pale amber tint for discount badges (light value)
   splashGreen: '#055634', // v3 deep green splash background
   ink: '#14231a', // primary text
   sage: '#4d5a50', // secondary text

@@ -10,8 +10,10 @@
 //
 // v4: each card carries an amber top accent (amber is the secondary
 // accent), a deeper shadow, and the Order button has depth — a
-// crimsonDeep bottom edge + shadow — while staying crimson (red is
-// kept for the CTA). Stock, expiry and freshness logic untouched.
+// crimsonDeep bottom edge + shadow — while staying amber (v4 red->yellow,
+// 2026-12-04 UI feedback). The Order label and discount badge are DARK
+// on amber (c.primaryDeep, 6.0:1) — white on amber is 2.1:1. Stock,
+// expiry and freshness logic untouched.
 import React, { useEffect, useRef, useState } from 'react';
 import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useTheme } from '../../theme/ThemeContext';
@@ -109,7 +111,7 @@ const makeStyles = (c: Palette) =>
       paddingHorizontal: 8,
       paddingVertical: 3,
     },
-    offText: { fontSize: 11, color: c.surface, fontFamily: 'BricolageGrotesque_700Bold' },
+    offText: { fontSize: 11, color: c.primaryDeep, fontFamily: 'BricolageGrotesque_700Bold' }, // dark on amber (6.0:1); white on amber is 2.1:1
     name: {
       fontSize: 14,
       color: c.text,
@@ -160,7 +162,7 @@ const makeStyles = (c: Palette) =>
       elevation: 3,
     },
     addButtonDisabled: { backgroundColor: c.surfaceAlt, borderBottomWidth: 0, shadowOpacity: 0, elevation: 0 },
-    addText: { fontSize: 14, color: c.surface, fontFamily: 'BricolageGrotesque_700Bold' },
+    addText: { fontSize: 14, color: c.primaryDeep, fontFamily: 'BricolageGrotesque_700Bold' }, // dark on amber (6.0:1); white on amber is 2.1:1
     addTextDisabled: { color: c.textMuted },
   });
 
@@ -228,7 +230,11 @@ export function HomeProductCarousel({ products, onPress, onOrder }: Props) {
           p.category === 'milk' ? '/litre' : p.unit ? `/${p.unit}` : null;
         return (
           <View key={id} style={s.card}>
-            <Pressable onPress={() => onPress(p)}>
+            {/* Neutral press only: subtle opacity, never a coloured flash. */}
+            <Pressable
+              onPress={() => onPress(p)}
+              style={({ pressed }) => [pressed && { opacity: 0.7 }]}
+            >
               <View style={s.thumb}>
                 <Image source={picture} style={s.thumbImage} resizeMode="cover" />
                 {hasDiscount ? (
@@ -283,7 +289,7 @@ export function HomeProductCarousel({ products, onPress, onOrder }: Props) {
             <Pressable
               onPress={() => void handleOrder(p)}
               disabled={addDisabled}
-              style={[s.addButton, addDisabled && s.addButtonDisabled]}
+              style={({ pressed }) => [s.addButton, addDisabled && s.addButtonDisabled, pressed && !addDisabled && { opacity: 0.7 }]}
             >
               <Text style={[s.addText, addDisabled && s.addTextDisabled]}>
                 {expired ? t(STR.expired) : outOfStock ? t(STR.outOfStock) : busy ? t(STR.ordering) : added ? t(STR.ordered) : t(STR.order)}

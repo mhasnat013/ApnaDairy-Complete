@@ -3,20 +3,22 @@
 // headline, red button. The v3 role picker / top sliding bar is GONE from
 // this flow: role selection happens AT SIGNUP (three cards there).
 //
-// FLOW (fixed 2026-12-04 — only 1 splash screen was showing, the 8 story
-// screens never appeared):
-//   FIRST INSTALL (welcome-seen flag unset, no role param): the 8 story
-//   screens ALWAYS show, all 8 in order — customer 1-4, then farmer 1-4 —
-//   before signup/login. Quitting mid-flow shows them again next cold
-//   start (the flag is set only on finish or Skip).
+// FLOW — CATEGORY-FIRST (2026-12-04, Worker B; replaces the 8-screens-in-
+// order first-install sequence):
+//   FIRST INSTALL (welcome-seen flag unset, no role param): after the 1s
+//   boot splash, the FRONT screen is a CATEGORY SELECTOR — three role
+//   cards, Customer first, then Farmer, then Rider. Tapping a role shows
+//   THAT role's 4 story screens, then signup with that role preselected.
+//   Quitting mid-flow shows the category screen again next cold start
+//   (the flag is set only on finish or Skip).
 //   RETURNING (flag set, no role): the single generic welcome screen
 //   (cow). "Get started" goes to signup (role picked there); Skip to login.
 //   ROLE (?role=customer|farmer, from the signup role cards): the story
 //   screens are skipped when the flag is already set (they were seen on
 //   first install) — straight to the signup form with the role
 //   pre-selected. If the flag is unset, the role's 4 screens show first.
-//   RIDER (?role=rider): always its 2 screens — they are not part of the
-//   8-screen first install.
+//   RIDER (?role=rider): always its 4 screens — they are not part of the
+//   first-install category flow.
 // Returning users never see the story flow again (the flag); login/signup
 // behaviour is unchanged.
 import React, { useEffect, useState } from 'react';
@@ -24,6 +26,7 @@ import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useLanguage } from '../../src/i18n/LanguageContext';
 import { SplashScreen, prefetchSplashArt, type SplashArtKey } from '../../src/components/SplashScreen';
+import { CategorySelector, type CategoryCard, type CategoryRole } from './CategorySelector';
 import { isWelcomeSeen, markWelcomeSeen } from '../../src/utils/welcomeSeen';
 import { useTheme } from '../../src/theme/ThemeContext';
 
@@ -36,6 +39,35 @@ const STR = {
   welcomeB: {
     en: 'Buy fresh AI-tested milk, sell your milk daily to your area manager, or deliver orders as a rider.',
     ur: 'تازہ اے آئی سے جانچا گیا دودھ خریدیں، اپنا دودھ روزانہ اپنے ایریا مینیجر کو بیچیں، یا رائیڈر بن کر آرڈر پہنچائیں۔',
+  },
+  categoryH: {
+    en: 'How will you use ApnaDairy?',
+    ur: 'آپ اپنا ڈیری کیسے استعمال کریں گے؟',
+  },
+  categoryB: {
+    en: 'Pick your role to see how ApnaDairy works for you.',
+    ur: 'اپنا کردار منتخب کریں تاکہ دیکھ سکیں کہ اپنا ڈیری آپ کے لیے کیسے کام کرتا ہے۔',
+  },
+  roleCustomer: {
+    name: { en: 'Customer', ur: 'گاہک' },
+    desc: {
+      en: 'Buy fresh AI-tested milk for your home.',
+      ur: 'اپنے گھر کے لیے تازہ اے آئی سے جانچا گیا دودھ خریدیں۔',
+    },
+  },
+  roleFarmer: {
+    name: { en: 'Farmer', ur: 'کسان' },
+    desc: {
+      en: 'Sell your milk daily to your area manager.',
+      ur: 'اپنا دودھ روزانہ اپنے ایریا مینیجر کو بیچیں۔',
+    },
+  },
+  roleRider: {
+    name: { en: 'Rider', ur: 'رائیڈر' },
+    desc: {
+      en: 'Deliver orders and earn on every ride.',
+      ur: 'آرڈر پہنچائیں اور ہر رائیڈ پر کمائیں۔',
+    },
   },
   customer1H: {
     en: 'Pure milk, tested by AI every day',
@@ -99,6 +131,16 @@ const STR = {
     en: 'Upload your bike papers, CNIC and a selfie once — verification keeps every delivery safe.',
     ur: 'اپنی بائیک کے کاغذات، شناختی کارڈ اور سیلفی ایک بار اپ لوڈ کریں — تصدیق ہر ڈیلیوری کو محفوظ رکھتی ہے۔',
   },
+  rider3H: { en: 'One ride at a time, earn per ride', ur: 'ایک وقت میں ایک رائیڈ، ہر رائیڈ پر کمائی' },
+  rider3B: {
+    en: 'Take one delivery at a time and watch your earnings grow with every ride you complete.',
+    ur: 'ایک وقت میں ایک ڈیلیوری لیں اور ہر مکمل رائیڈ کے ساتھ اپنی کمائی بڑھتے دیکھیں۔',
+  },
+  rider4H: { en: 'Chat with your customer', ur: 'اپنے گاہک سے چیٹ کریں' },
+  rider4B: {
+    en: 'Message your customer right from the app — confirm the address, the time, anything.',
+    ur: 'ایپ سے ہی اپنے گاہک کو پیغام بھیجیں — پتہ، وقت، کچھ بھی تصدیق کریں۔',
+  },
 };
 
 type Role = 'customer' | 'farmer' | 'rider';
@@ -126,14 +168,14 @@ const SCREENS: Record<Role, SplashCopy[]> = {
   rider: [
     { art: 'rider-welcome', headline: STR.rider1H, body: STR.rider1B },
     { art: 'rider-verify', headline: STR.rider2H, body: STR.rider2B },
+    { art: 'rider-earn', headline: STR.rider3H, body: STR.rider3B },
+    { art: 'rider-chat', headline: STR.rider4H, body: STR.rider4B },
   ],
 };
 
-/** First-install story: all 8 screens, customer 1-4 then farmer 1-4. */
-const STORY_ALL: SplashCopy[] = [...SCREENS.customer, ...SCREENS.farmer];
-
-/** Welcome — generic entry screen, first-install story, or a role's splash
- *  sequence. No role picker and no slider here: the role is picked at signup. */
+/** Welcome — category selector, generic entry screen, or a role's splash
+ *  sequence. No role picker and no slider here beyond the category cards:
+ *  the role is picked on the category screen or at signup. */
 export default function Welcome() {
   const { t } = useLanguage();
   const { colors: c } = useTheme();
@@ -144,7 +186,11 @@ export default function Welcome() {
       ? params.role
       : null;
   const [step, setStep] = useState(0);
-  // First-install flag: null until loaded. The 8-screen story shows only
+  // Role picked on the first-install category screen (no role param).
+  const [pickedRole, setPickedRole] = useState<Role | null>(null);
+  // The role whose story is showing: URL param wins over the category pick.
+  const effectiveRole: Role | null = role ?? pickedRole;
+  // First-install flag: null until loaded. The category screen shows only
   // while it is unset; the role bypass needs it too.
   const [seen, setSeen] = useState<boolean | null>(null);
   useEffect(() => {
@@ -159,7 +205,8 @@ export default function Welcome() {
 
   // Role flow already finished on first install: skip the story screens
   // and go straight to the signup form with the role pre-selected. Rider
-  // keeps its 2 screens (they are not part of the 8-screen first install).
+  // keeps its 4 screens (they are not part of the first-install category
+  // flow).
   const bypassRole = role !== null && role !== 'rider' && seen === true;
   useEffect(() => {
     if (bypassRole && role) {
@@ -171,14 +218,16 @@ export default function Welcome() {
   // one shows, so no screen ever sits on blank green waiting for its PNG.
   // (Placed before the early returns below so the hook order is stable.)
   useEffect(() => {
-    const list = !role ? (seen === false ? STORY_ALL : null) : SCREENS[role];
-    if (!list) {
-      if (!role) prefetchSplashArt('cow');
+    if (effectiveRole) {
+      const list = SCREENS[effectiveRole];
+      const next = list[Math.min(step + 1, list.length - 1)];
+      if (next?.art) prefetchSplashArt(next.art);
       return;
     }
-    const next = list[Math.min(step + 1, list.length - 1)];
-    if (next?.art) prefetchSplashArt(next.art);
-  }, [role, step, seen]);
+    // No role yet: the category screen preloads the first customer screen
+    // (first card); the returning welcome screen preloads the cow.
+    prefetchSplashArt(seen === false ? 'customer-1' : 'cow');
+  }, [effectiveRole, step, seen]);
 
   async function finish(pickedRole: Role | null) {
     await markWelcomeSeen();
@@ -199,11 +248,11 @@ export default function Welcome() {
     }
   }
 
-  /** Last screen of the 8-screen first-install story: mark seen, to signup
-   *  (no role yet — the role is picked at signup). */
-  async function finishStoryAll() {
+  /** Last screen of a category-picked role's story: mark seen, to signup
+   *  with that role pre-selected. */
+  async function finishCategoryRole(pickedRole: Role) {
     await markWelcomeSeen();
-    router.replace('/(auth)/signup');
+    router.replace({ pathname: '/(auth)/signup', params: { role: pickedRole } });
   }
 
   // Flag still loading, or the role bypass redirect is running: blank
@@ -216,23 +265,25 @@ export default function Welcome() {
     );
   }
 
-  // No role yet: first install shows the 8-screen story; returning users
-  // get the single generic welcome screen.
-  if (!role) {
+  // No role yet: first install shows the category selector; returning
+  // users get the single generic welcome screen.
+  if (!effectiveRole) {
     if (seen === false) {
-      const last = step >= STORY_ALL.length - 1;
-      const copy = STORY_ALL[Math.min(step, STORY_ALL.length - 1)];
+      const cards: CategoryCard[] = [
+        { role: 'customer', icon: 'basket', name: t(STR.roleCustomer.name), desc: t(STR.roleCustomer.desc) },
+        { role: 'farmer', icon: 'leaf', name: t(STR.roleFarmer.name), desc: t(STR.roleFarmer.desc) },
+        { role: 'rider', icon: 'bicycle', name: t(STR.roleRider.name), desc: t(STR.roleRider.desc) },
+      ];
       return (
-        <SplashScreen
-          art={copy.art}
-          artLabel={copy.headline.en}
-          headline={t(copy.headline)}
-          body={t(copy.body)}
-          buttonLabel={t(last ? STR.getStarted : STR.next)}
-          onButton={() => (last ? finishStoryAll() : setStep(step + 1))}
-          dotIndex={step}
-          dotTotal={STORY_ALL.length}
+        <CategorySelector
+          headline={t(STR.categoryH)}
+          body={t(STR.categoryB)}
+          cards={cards}
           skipLabel={t(STR.skip)}
+          onPick={(r: CategoryRole) => {
+            setPickedRole(r);
+            setStep(0);
+          }}
           onSkip={() => finish(null)}
         />
       );
@@ -252,9 +303,10 @@ export default function Welcome() {
   }
 
   // The role's splash story, one screen at a time.
-  const screens = SCREENS[role];
+  const screens = SCREENS[effectiveRole];
   const last = step >= screens.length - 1;
   const copy = screens[Math.min(step, screens.length - 1)];
+  const fromCategory = pickedRole !== null;
 
   return (
     <SplashScreen
@@ -263,7 +315,13 @@ export default function Welcome() {
       headline={t(copy.headline)}
       body={t(copy.body)}
       buttonLabel={t(last ? STR.getStarted : STR.next)}
-      onButton={() => (last ? finish(role) : setStep(step + 1))}
+      onButton={() =>
+        last
+          ? fromCategory
+            ? finishCategoryRole(effectiveRole)
+            : finish(effectiveRole)
+          : setStep(step + 1)
+      }
       dotIndex={step}
       dotTotal={screens.length}
       skipLabel={t(STR.skip)}

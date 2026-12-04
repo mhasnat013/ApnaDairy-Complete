@@ -1,7 +1,8 @@
 // Pill button: forest primary, amber (selected role), outline, danger, red.
-// v3: variant="red" is the crimson CTA/discount button — Get started,
-// discount actions, "Add more". White label on crimson is 5.6:1 (light)
-// / 4.6:1 (dark). Primary stays forest; do not use red for main actions.
+// v3: variant="red" was the crimson CTA/discount button. THEME 2026-12-04:
+// the crimson token is now AMBER, so variant="red" renders the amber
+// gradient with a DARK label (white on amber is 2.1:1). Primary stays
+// forest; do not use red for main actions.
 //
 // v4 — COLOURFUL WITH DEPTH (user: buttons were too plain/simple). One
 // consistent depth mechanism on both platforms: web gets a vertical
@@ -13,9 +14,10 @@
 //   yellow  — amber gradient (#f5c95c -> #e2a93b -> #d29e2f, both modes),
 //             dark-green label (#173a28) 8.0:1 / 6.0:1 / 5.2:1 across the
 //             gradient. SECONDARY CTA — never a white label on amber.
-//   red     — crimson gradient (#c62a36/#d93842 -> crimsonDeep), white
-//             label 5.6:1 / 4.6:1. CTA/discount ONLY (Get started, splash
-//             CTA, discount actions) — never a main action.
+//   red     — amber gradient (was crimson; token flipped 2026-12-04),
+//             dark-green label (#173a28) 6.0:1. CTA/discount ONLY
+//             (Get started, splash CTA, discount actions) — never a main
+//             action, never a white label on amber.
 //   danger  — flat danger fill (no gradient: danger must read as danger,
 //             not as a CTA). Light: white label on #a8402b, 6.1:1. Dark:
 //             DARK label (#3d1a15) on the light danger fill #ffb4a2, 9.1:1
@@ -68,7 +70,8 @@ export function AppButton({ label, onPress, variant = 'primary', loading, disabl
   const text = typeof label === 'string' ? label : '';
   const isDisabled = disabled || loading;
   const spinnerColor =
-    variant === 'primary' || variant === 'red' ? colors.surface
+    variant === 'primary' ? colors.surface
+    : variant === 'red' ? colors.primaryDeep
     : variant === 'yellow' ? colors.primaryDeep
     : variant === 'danger' ? (dark ? colors.dangerTint : colors.surface)
     : colors.primary;
@@ -85,7 +88,7 @@ export function AppButton({ label, onPress, variant = 'primary', loading, disabl
   const textStyle =
     variant === 'primary' ? { color: colors.surface }
     : variant === 'yellow' ? { color: colors.primaryDeep }
-    : variant === 'red' ? { color: colors.surface }
+    : variant === 'red' ? { color: colors.primaryDeep }
     : variant === 'outline' ? { color: dark ? colors.success : colors.primary }
     : { color: dark ? colors.dangerTint : colors.surface };
   const isFilled = variant === 'primary' || variant === 'yellow' || variant === 'red' || variant === 'danger';

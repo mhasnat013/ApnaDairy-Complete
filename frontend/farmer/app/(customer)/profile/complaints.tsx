@@ -57,7 +57,9 @@ function categoryEntry(c: string): LangEntry {
 function statusColor(s: string, c: ReturnType<typeof useTheme>['colors']): string {
   if (s === 'resolved') return c.success;
   if (s === 'rejected') return c.danger;
-  return c.accent;
+  // Open statuses: dark amber text (accentText), never raw amber — raw
+  // accent as text is 2.1:1 on a light card.
+  return c.accentText;
 }
 
 // 401 after the client's silent token-refresh retry means the session is
@@ -214,16 +216,17 @@ function makeStyles(c: ReturnType<typeof useTheme>['colors']) {
     label: { fontSize: 14, fontWeight: '600', color: c.text, marginBottom: 8 },
     chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 16 },
     chip: { borderWidth: 1.5, borderColor: c.border, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8 },
-    chipActive: { backgroundColor: c.primary, borderColor: c.primary },
+    // Selected category: amber fill, dark-green label (6.0:1 both modes).
+    chipActive: { backgroundColor: c.accent, borderColor: c.accent },
     chipText: { fontSize: 14, color: c.textMuted, textTransform: 'capitalize' },
-    chipTextActive: { color: c.surface, fontWeight: '600' },
+    chipTextActive: { color: c.primaryDeep, fontWeight: '700' },
     input: {
       backgroundColor: c.surfaceAlt, borderRadius: 16, padding: 14, marginBottom: 10,
       fontSize: 16, color: c.text, borderWidth: 1, borderColor: c.border,
     },
     multiline: { minHeight: 100 },
-    photoBtn: { borderWidth: 1.5, borderStyle: 'dashed', borderColor: c.border, borderRadius: 16, padding: 14, marginBottom: 12, alignItems: 'center' },
-    photoText: { fontSize: 14, color: c.primary, fontWeight: '600' },
+    photoBtn: { borderWidth: 1.5, borderStyle: 'dashed', borderColor: c.accent, borderRadius: 16, padding: 14, marginBottom: 12, alignItems: 'center', backgroundColor: c.accentTint },
+    photoText: { fontSize: 14, color: c.accentText, fontWeight: '700' },
     cancel: { alignItems: 'center', marginTop: 12 },
     cancelText: { fontSize: 15, color: c.textMuted, fontWeight: '600' },
   });

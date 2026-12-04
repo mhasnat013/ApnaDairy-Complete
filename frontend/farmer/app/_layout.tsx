@@ -9,6 +9,7 @@
 import '../src/web-shims';
 import '../global.css';
 import React, { useEffect } from 'react';
+import { View } from 'react-native';
 import { Stack, useRouter, SplashScreen } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import {
@@ -25,6 +26,7 @@ import { setOnUnauthorized, clearSession, getSupabaseClient } from '../src/api/c
 import * as Linking from 'expo-linking';
 import { ThemeProvider, useTheme } from '../src/theme/ThemeContext';
 import { LanguageProvider } from '../src/i18n/LanguageContext';
+import { FloatingChatButton } from '../src/components/FloatingChatButton';
 
 // Keep the splash screen up until fonts are ready (or have failed).
 SplashScreen.preventAutoHideAsync().catch(() => {});
@@ -129,18 +131,24 @@ export default function RootLayout() {
         <RecoveryLinkHandler />
         {/* Flat farmer-only routes. Headers stay hidden; screens render their own UI.
             The five tabbed sections (home, milk, managers, assistant, profile)
-            live inside the "(tabs)" group. */}
-        <Stack screenOptions={{ headerShown: false }}>
-          <Stack.Screen name="index" />
-          <Stack.Screen name="(auth)" />
-          <Stack.Screen name="(tabs)" />
-          <Stack.Screen name="onboarding" />
-          <Stack.Screen name="verification" />
-          <Stack.Screen name="documents" />
-          <Stack.Screen name="notifications" />
-          <Stack.Screen name="payments" />
-          <Stack.Screen name="complaints" />
-        </Stack>
+            live inside the "(tabs)" group. The floating AI-chat button renders
+            once here, next to the Stack, so it floats above every app screen
+            (it hides itself on pre-app screens and on /chat). */}
+        <View style={{ flex: 1 }}>
+          <Stack screenOptions={{ headerShown: false }}>
+            <Stack.Screen name="index" />
+            <Stack.Screen name="(auth)" />
+            <Stack.Screen name="(tabs)" />
+            <Stack.Screen name="chat" />
+            <Stack.Screen name="onboarding" />
+            <Stack.Screen name="verification" />
+            <Stack.Screen name="documents" />
+            <Stack.Screen name="notifications" />
+            <Stack.Screen name="payments" />
+            <Stack.Screen name="complaints" />
+          </Stack>
+          <FloatingChatButton />
+        </View>
       </LanguageProvider>
     </ThemeProvider>
   );

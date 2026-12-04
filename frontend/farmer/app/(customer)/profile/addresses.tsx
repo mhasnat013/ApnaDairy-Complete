@@ -142,10 +142,17 @@ export default function AddressesScreen() {
       ) : (
         <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scroll}>
           {addresses.map((a) => (
-            <Card key={a.id} style={[styles.card, { backgroundColor: c.surface }]}>
+            <Card key={a.id} style={[styles.card, { backgroundColor: c.surface }, a.is_default && styles.defaultCard]}>
               <View style={styles.row}>
                 <View style={styles.info}>
-                  <Text style={styles.label}>{a.label}{a.is_default ? `  •  ${t(STR.default)}` : ''}</Text>
+                  <View style={styles.labelRow}>
+                    <Text style={styles.label}>{a.label}</Text>
+                    {a.is_default && (
+                      <View style={styles.defaultPill}>
+                        <Text style={styles.defaultPillText}>{t(STR.default)}</Text>
+                      </View>
+                    )}
+                  </View>
                   <Text style={styles.detail}>{a.recipient_name} — {a.phone}</Text>
                   <Text style={styles.detail}>{a.address_line}, {a.city}</Text>
                 </View>
@@ -169,6 +176,7 @@ export default function AddressesScreen() {
       <Modal visible={modalVisible} animationType="slide" transparent>
         <View style={styles.overlay}>
           <View style={[styles.sheet, { backgroundColor: c.surface }]}>
+            <View style={styles.accentBar} />
             <Text style={styles.sheetTitle}>{editing ? t(STR.editAddress) : t(STR.newAddress)}</Text>
             {FIELD_KEYS.map((k) => (
               <TextInput
@@ -205,9 +213,14 @@ function makeStyles(c: ReturnType<typeof useTheme>['colors']) {
     center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
     scroll: { paddingBottom: 32 },
     card: { marginBottom: 16, borderWidth: 1, borderColor: c.border },
+    // Default address: amber left edge + amber Default pill.
+    defaultCard: { borderLeftWidth: 4, borderLeftColor: c.accent },
     row: { flexDirection: 'row' },
     info: { flex: 1 },
+    labelRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
     label: { fontSize: 16, color: c.text, fontFamily: 'BricolageGrotesque_700Bold' },
+    defaultPill: { backgroundColor: c.accent, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 3 },
+    defaultPillText: { fontSize: 12, fontWeight: '700', color: c.primaryDeep },
     detail: { fontSize: 14, color: c.textMuted, marginTop: 4 },
     actions: { flexDirection: 'row', marginTop: 12, gap: 20 },
     action: { fontSize: 14, fontWeight: '600', color: c.primary },
@@ -215,6 +228,7 @@ function makeStyles(c: ReturnType<typeof useTheme>['colors']) {
     empty: { textAlign: 'center', color: c.textMuted, marginVertical: 24, fontSize: 15 },
     overlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.4)', justifyContent: 'flex-end' },
     sheet: { borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 20, paddingBottom: 32, borderWidth: 1, borderBottomWidth: 0, borderColor: c.border },
+    accentBar: { backgroundColor: c.accent, borderRadius: 4, height: 8, width: 64, marginBottom: 12 },
     sheetTitle: { fontSize: 20, color: c.text, fontFamily: 'BricolageGrotesque_700Bold', marginBottom: 16 },
     input: {
       backgroundColor: c.surfaceAlt, borderRadius: 16, padding: 14, marginBottom: 10,

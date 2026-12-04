@@ -163,11 +163,15 @@ export default function VerificationScreen() {
         <View style={styles.center}><ActivityIndicator size="large" color={c.primary} /></View>
       ) : (
         <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scroll}>
-          <Card style={[styles.card, { backgroundColor: c.surface }]}>
+          {/* Deep-green status hero: white title + pale-green detail on the
+              primaryDeep fill; rejection reason sits in a danger-tint box. */}
+          <Card style={[styles.card, { backgroundColor: c.primaryDeep }]}>
             <Text style={styles.statusTitle}>{t(STR.status)}: {status?.status || 'pending'}</Text>
             <Text style={styles.statusText}>{t(statusEntry(status?.status || 'pending'))}</Text>
             {status?.status === 'rejected' && status.rejection_reason && (
-              <Text style={styles.rejection}>{t(STR.reason)}: {status.rejection_reason}</Text>
+              <View style={styles.rejectionBox}>
+                <Text style={styles.rejection}>{t(STR.reason)}: {status.rejection_reason}</Text>
+              </View>
             )}
           </Card>
 
@@ -184,9 +188,9 @@ export default function VerificationScreen() {
                       disabled={uploading !== null}
                     >
                       {uploading === d.type ? (
-                        <ActivityIndicator size="small" color={c.accentText} />
+                        <ActivityIndicator size="small" color={c.white} />
                       ) : (
-                        <Text style={styles.uploadText}>{paths[d.type] ? t(STR.uploaded) : t(STR.upload)}</Text>
+                        <Text style={paths[d.type] ? styles.uploadedText : styles.uploadText}>{paths[d.type] ? t(STR.uploaded) : t(STR.upload)}</Text>
                       )}
                     </Pressable>
                   </View>
@@ -215,15 +219,19 @@ function makeStyles(c: ReturnType<typeof useTheme>['colors']) {
     center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
     scroll: { paddingBottom: 32 },
     card: { marginBottom: 16, borderWidth: 1, borderColor: c.border },
-    statusTitle: { fontSize: 16, color: c.text, fontFamily: 'BricolageGrotesque_700Bold', textTransform: 'capitalize' },
-    statusText: { fontSize: 14, color: c.textMuted, marginTop: 6, lineHeight: 20 },
-    rejection: { fontSize: 14, color: c.danger, marginTop: 8 },
+    statusTitle: { fontSize: 16, color: c.white, fontFamily: 'BricolageGrotesque_700Bold', textTransform: 'capitalize' },
+    statusText: { fontSize: 14, color: c.chatTint, marginTop: 6, lineHeight: 20 },
+    rejectionBox: { backgroundColor: c.dangerTint, borderRadius: 12, padding: 10, marginTop: 10 },
+    rejection: { fontSize: 14, color: c.danger },
     section: { fontSize: 18, color: c.text, fontFamily: 'BricolageGrotesque_700Bold', marginTop: 16, marginBottom: 12 },
     docRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
     docLabel: { fontSize: 16, fontWeight: '600', color: c.text },
     uploadBtn: { backgroundColor: c.primary, borderRadius: 999, paddingHorizontal: 20, paddingVertical: 10 },
-    uploadedBtn: { backgroundColor: c.success },
-    uploadText: { color: c.surface, fontSize: 14, fontWeight: '700' },
+    // Uploaded state: amber tint + dark-amber label (readable in both modes);
+    // white text on the light-green success fill fails dark-mode contrast.
+    uploadedBtn: { backgroundColor: c.accentTint, borderWidth: 1.5, borderColor: c.accent },
+    uploadText: { color: c.white, fontSize: 14, fontWeight: '700' },
+    uploadedText: { color: c.accentText, fontSize: 14, fontWeight: '700' },
     input: {
       backgroundColor: c.surfaceAlt, borderRadius: 16, padding: 14, marginBottom: 12,
       fontSize: 16, color: c.text, borderWidth: 1, borderColor: c.border,

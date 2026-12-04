@@ -158,7 +158,8 @@ export default function RiderScreen(): React.JSX.Element {
               paddingHorizontal: 12, paddingVertical: 5, marginTop: 12,
             }}
           >
-            <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 12, color: c.surface }}>
+            {/* THEME 2026-12-04: pill fill is the crimson token, now amber — dark label. */}
+            <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 12, color: c.primaryDeep }}>
               {statusLabel(order.status)}
             </Text>
           </View>

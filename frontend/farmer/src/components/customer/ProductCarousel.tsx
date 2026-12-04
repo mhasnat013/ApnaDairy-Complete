@@ -40,7 +40,7 @@ const makeStyles = (c: Palette) =>
       position: 'absolute', top: 8, right: 8, backgroundColor: c.crimson,
       borderRadius: 999, paddingHorizontal: 8, paddingVertical: 3,
     },
-    offText: { fontSize: 11, color: c.surface, fontFamily: 'BricolageGrotesque_700Bold' },
+    offText: { fontSize: 11, color: c.primaryDeep, fontFamily: 'BricolageGrotesque_700Bold' }, // dark on amber (6.0:1); white on amber is 2.1:1
   });
 
 // FIX: a null products list crashed on .map (feed featured/value_picks
@@ -60,7 +60,12 @@ export function ProductCarousel({ products, onPress }: Props) {
   return (
     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.row}>
       {list.map((p, i) => (
-        <Pressable key={String(p.id ?? i)} onPress={() => onPress(p)} style={s.card}>
+        <Pressable
+          key={String(p.id ?? i)}
+          onPress={() => onPress(p)}
+          // Neutral press only: subtle opacity, never a coloured flash.
+          style={({ pressed }) => [s.card, pressed && { opacity: 0.7 }]}
+        >
           <View style={s.thumb}>
             <Image source={productImageFor(p)} style={s.thumbImage} resizeMode="cover" />
           </View>

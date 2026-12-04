@@ -75,6 +75,7 @@ function makeStyles(c: ReturnType<typeof useTheme>['colors'], size: number) {
       backgroundColor: c.crimson, alignItems: 'center', justifyContent: 'center',
       borderWidth: 2, borderColor: c.surface,
     },
-    badgeText: { color: c.surface, fontSize: 12, fontWeight: '700' },
+    // THEME 2026-12-04: badge fill is the crimson token, now amber — dark label.
+    badgeText: { color: c.primaryDeep, fontSize: 12, fontWeight: '700' },
   });
 }

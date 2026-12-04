@@ -57,7 +57,8 @@ export function RideCard({
           </View>
         ) : (
           <View style={{ backgroundColor: c.crimson, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4 }}>
-            <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 12, color: '#ffffff' }}>
+            {/* THEME 2026-12-04: chip fill is the crimson token, now amber — dark label. */}
+            <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 12, color: c.primaryDeep }}>
               {item.payment_method === 'cod' || !item.payment_method ? t(STR.cod) : item.payment_method}
             </Text>
           </View>
@@ -85,7 +86,7 @@ export function RideCard({
           justifyContent: 'center',
         }}
       >
-        <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 16, color: c.surface }}>
+        <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 16, color: actionLabel === 'accept' ? c.primaryDeep : c.surface }}>
           {t(actionLabel === 'accept' ? STR.accept : STR.open)}
         </Text>
       </Pressable>

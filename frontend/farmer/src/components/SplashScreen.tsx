@@ -1,6 +1,6 @@
 // REDESIGN v4 (2026-12-04): shared splash screen, one layout for every
-// role. Deep-green background, big crimson circle top-right, a DIFFERENT
-// picture per screen, white headline, red pill CTA, dots, Skip. The art is
+// role. Deep-green background, big amber circle top-right, a DIFFERENT
+// picture per screen, white headline, amber pill CTA, dots, Skip. The art is
 // picked by key so the rider flow can reuse this component too
 // (rider-welcome / rider-verify).
 // Layout is fully flex-based with dimensions from useWindowDimensions: no
@@ -8,12 +8,13 @@
 // The splash is a fixed brand surface: it looks the same in light and dark
 // mode, so the background comes from the theme (splashGreen + crimson,
 // identical in both palettes) and the white text is a literal brand value,
-// not a theme token.
+// not a theme token. The CTA label is DARK (c.primaryDeep, 6.0:1 on the
+// amber fill) — white on amber is 2.1:1 and must never be used.
 //
 // RESPONSIVE FIX 2026-12-04 (phone screenshot: text clipped, Skip cut to
-// "Ski", red corner clipped, picture in a small box whose green did not
+// "Ski", amber corner clipped, picture in a small box whose green did not
 // match the screen):
-//  * Root has overflow: 'hidden' — the red circle (right: -150) used to
+//  * Root has overflow: 'hidden' — the amber circle (right: -150) used to
 //    stick 150px past the right edge, which expanded the mobile layout
 //    viewport from 360px to 510px and clipped everything on the right.
 //  * Art is FULL-BLEED at the top: width 100% (capped at 640px on wide
@@ -22,7 +23,7 @@
 //    The new full-color scene pictures are square, so cover == contain.
 //  * Skip is an absolute overlay at the top with its own dark pill
 //    background + zIndex, inside safe padding — never under or clipped by
-//    the red corner decoration.
+//    the amber corner decoration.
 //  * Art side is capped by the available height on very short screens so
 //    the headline + CTA still fit without clipping.
 //
@@ -62,7 +63,9 @@ export type SplashArtKey =
   | 'farmer-3'
   | 'farmer-4'
   | 'rider-welcome'
-  | 'rider-verify';
+  | 'rider-verify'
+  | 'rider-earn'
+  | 'rider-chat';
 
 // Static requires (Metro needs literal paths — no dynamic require).
 const ART: Record<string, number> = {
@@ -77,6 +80,8 @@ const ART: Record<string, number> = {
   'farmer-4': require('../../assets/splash-farmer-4.png'),
   'rider-welcome': require('../../assets/splash-rider-welcome.png'),
   'rider-verify': require('../../assets/splash-rider-verify.png'),
+  'rider-earn': require('../../assets/splash-rider-earn.png'),
+  'rider-chat': require('../../assets/splash-rider-chat.png'),
 };
 
 /** Preload a splash image so the next screen never shows blank green.
@@ -112,7 +117,7 @@ export interface SplashScreenProps {
   onSkip?: () => void;
 }
 
-/** One v4 splash screen: green + red circle + per-screen art + white copy + red CTA. */
+/** One v4 splash screen: green + amber circle + per-screen art + white copy + amber CTA. */
 export function SplashScreen({
   headline,
   body,
@@ -131,15 +136,41 @@ export function SplashScreen({
   const { width, height } = useWindowDimensions();
   const S = makeStyles(c, width, height);
   // Loading state: show a spinner in the art area until the image
-  // arrives, so the screen is never blank green. Reset per art key.
-  const [artLoaded, setArtLoaded] = useState(false);
+  // arrives, so the screen is never blank green.
+  //
+  // RACE FIX 2026-12-04 (UI feedback: story pictures spun forever):
+  // the old code kept `artLoaded` as a boolean and reset it in a
+  // useEffect on [art]. A prefetched/cached image can fire onLoad
+  // BEFORE that effect runs (passive effects flush after the commit,
+  // a cached <img> load is a queued task that can win the race), so
+  // the reset wiped the flag after the load — spinner forever with the
+  // image stuck at opacity 0. The cow worked because it is first and
+  // uncached, so its load always landed after the reset.
+  // The fix removes the reset entirely: `loadedArt` records WHICH art
+  // has reported loaded, and `artLoaded` is derived (loadedArt ===
+  // shownArt). When `art` changes, the derived flag is false by
+  // construction — there is no reset to race. The Image is also keyed
+  // by art so it remounts per screen, and onLoad is guarded by a ref
+  // of the current art. A 3s safety timeout shows the image anyway so
+  // it can NEVER spin forever; onError falls back to the cow.
+  const [artFailed, setArtFailed] = useState(false);
+  const shownArt: SplashArtKey = artFailed ? 'cow' : art;
+  const shownArtRef = React.useRef(shownArt);
+  shownArtRef.current = shownArt;
+  const [loadedArt, setLoadedArt] = useState<SplashArtKey | null>(null);
+  const artLoaded = loadedArt === shownArt;
   useEffect(() => {
-    setArtLoaded(false);
+    setArtFailed(false);
   }, [art]);
+  useEffect(() => {
+    if (artLoaded) return undefined;
+    const t = setTimeout(() => setLoadedArt(shownArtRef.current), 3000);
+    return () => clearTimeout(t);
+  }, [shownArt, artLoaded]);
 
   return (
     <View style={S.root}>
-      <View style={S.redCircle} />
+      <View style={S.amberCircle} />
       {onSkip && skipLabel ? (
         <View style={S.topRow}>
           <View style={S.spacer} />
@@ -148,7 +179,10 @@ export function SplashScreen({
             accessibilityRole="button"
             accessibilityLabel="Skip welcome"
             hitSlop={16}
-            style={S.skipButton}
+            // Neutral press only: subtle opacity, never a coloured flash
+            // (see S.pressed). The browser tap highlight is killed
+            // globally in global.css.
+            style={({ pressed }) => [S.skipButton, pressed && S.pressed]}
           >
             <Text style={S.skipText}>{skipLabel}</Text>
           </Pressable>
@@ -160,12 +194,20 @@ export function SplashScreen({
           <ActivityIndicator size="large" color={SPLASH_WHITE} style={S.artSpinner} />
         ) : null}
         <Image
-          source={ART[art] ?? ART.cow}
+          key={shownArt}
+          source={ART[shownArt] ?? ART.cow}
           style={[S.art, !artLoaded && S.artHidden]}
           resizeMode="cover"
           accessibilityLabel={artLabel ?? 'Illustration'}
-          onLoad={() => setArtLoaded(true)}
-          onError={() => setArtLoaded(true)}
+          onLoad={() => {
+            if (shownArtRef.current === shownArt) setLoadedArt(shownArt);
+          }}
+          onError={() => {
+            // Never spin on a broken image: fall back to the cow, and if
+            // even the cow fails, show it anyway (the timeout covers it).
+            if (shownArt !== 'cow') setArtFailed(true);
+            else setLoadedArt('cow');
+          }}
         />
       </View>
 
@@ -185,7 +227,7 @@ export function SplashScreen({
         <Pressable
           onPress={onButton}
           accessibilityRole="button"
-          style={S.button}
+          style={({ pressed }) => [S.button, pressed && S.pressed]}
         >
           <Text style={S.buttonText}>{buttonLabel}</Text>
         </Pressable>
@@ -193,7 +235,7 @@ export function SplashScreen({
           <Pressable
             onPress={onSecondButton}
             accessibilityRole="button"
-            style={S.secondButton}
+            style={({ pressed }) => [S.secondButton, pressed && S.pressed]}
           >
             <Text style={S.secondButtonText}>{secondButtonLabel}</Text>
           </Pressable>
@@ -216,12 +258,12 @@ const makeStyles = (
   const narrow = width < 380;
   const short = height < 700;
   return StyleSheet.create({
-    // overflow: 'hidden' contains the red circle (right: -150) — without
+    // overflow: 'hidden' contains the amber circle (right: -150) — without
     // it the circle expands the mobile layout viewport to 510px and
     // everything on the right gets clipped.
     root: { flex: 1, backgroundColor: c.splashGreen, overflow: 'hidden' },
-    // Big crimson circle, top-right, mostly off-canvas — same as the video.
-    redCircle: {
+    // Big amber circle, top-right, mostly off-canvas — same as the video.
+    amberCircle: {
       position: 'absolute',
       top: -150,
       right: -150,
@@ -231,7 +273,7 @@ const makeStyles = (
       backgroundColor: c.crimson,
     },
     // Absolute overlay over the full-bleed art: Skip floats on the art
-    // with its own dark pill background, inside safe padding — the red
+    // with its own dark pill background, inside safe padding — the amber
     // corner can never clip it.
     topRow: {
       position: 'absolute',
@@ -245,7 +287,7 @@ const makeStyles = (
       zIndex: 10,
     },
     spacer: { flex: 1 },
-    // Pill with its own dark background so the red corner can never clip
+    // Pill with its own dark background so the amber corner can never clip
     // or wash it out — fully visible on every width.
     skipButton: {
       paddingVertical: 10,
@@ -254,6 +296,10 @@ const makeStyles = (
       backgroundColor: 'rgba(0,0,0,0.28)',
       zIndex: 10,
     },
+    // NEUTRAL press state, used by every Pressable on this screen:
+    // subtle opacity only — never yellow, never red, no coloured flash
+    // on the button or the content around it.
+    pressed: { opacity: 0.7 },
     skipText: { fontSize: 17, fontFamily: 'BricolageGrotesque_700Bold', color: SPLASH_WHITE },
     // Full-bleed band at the top: no side margins, no rounded box, no
     // separate green box behind the picture.
@@ -292,7 +338,7 @@ const makeStyles = (
       justifyContent: 'center',
       paddingHorizontal: 24,
     },
-    buttonText: { fontSize: 17, fontFamily: 'BricolageGrotesque_700Bold', color: SPLASH_WHITE },
+    buttonText: { fontSize: 17, fontFamily: 'BricolageGrotesque_700Bold', color: c.primaryDeep },
     secondButton: {
       height: 56,
       borderRadius: 999,

@@ -88,6 +88,11 @@ export default function RiderTabsLayout() {
       <Tabs.Screen name="chat" options={{ href: null }} />
       <Tabs.Screen name="notifications" options={{ href: null }} />
       <Tabs.Screen name="onboarding" options={{ href: null }} />
+      <Tabs.Screen name="onboarding/splash" options={{ href: null }} />
+      <Tabs.Screen name="onboarding/profile" options={{ href: null }} />
+      <Tabs.Screen name="onboarding/documents" options={{ href: null }} />
+      <Tabs.Screen name="profile/documents" options={{ href: null }} />
+      <Tabs.Screen name="profile/verification" options={{ href: null }} />
     </Tabs>
   );
 }

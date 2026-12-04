@@ -159,7 +159,8 @@ export default function RiderChatScreen() {
             accessibilityRole="button"
             style={[styles.sendButton, { backgroundColor: c.crimson, opacity: sending || !draft.trim() ? 0.5 : 1 }]}
           >
-            <Text style={[styles.sendText, { color: c.surface }]}>{t(STR.send)}</Text>
+            {/* THEME 2026-12-04: send fill is the crimson token, now amber — dark label. */}
+            <Text style={[styles.sendText, { color: c.primaryDeep }]}>{t(STR.send)}</Text>
           </Pressable>
         </View>
       </KeyboardAvoidingView>

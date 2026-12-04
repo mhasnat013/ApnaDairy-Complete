@@ -1,8 +1,10 @@
-// BOOT SPLASH (2026-12-04): 1-second cold-start splash. The app's own milk
-// bottle (assets/boot-bottle.png — transparent PNG rendered from the bottle
-// in logo.svg; no raster bottle existed in assets) flies in from below and
-// fades in, with a loading spinner under it. React Native Animated works on
-// native and web (react-native-web), so one implementation serves both.
+// BOOT SPLASH (2026-12-04): 1-second cold-start splash. The app's logo
+// lockup (assets/boot-bottle.png — the bottle WITH "Apna Dairy" written
+// on it, rendered from the bottle in logo.svg on a transparent
+// background) flies in from below and fades in, with a loading spinner
+// under it. The lockup already carries the name, so no separate wordmark
+// is rendered below it. React Native Animated works on native and web
+// (react-native-web), so one implementation serves both.
 // useNativeDriver: false — the JS driver works everywhere; the animation
 // is 700ms and the parent hides this screen after ~1s.
 import React, { useEffect, useRef } from 'react';
@@ -12,7 +14,6 @@ import {
   Easing,
   Image,
   StyleSheet,
-  Text,
   View,
   useWindowDimensions,
 } from 'react-native';
@@ -53,10 +54,9 @@ export function BootSplash(): React.JSX.Element {
           source={BOTTLE}
           style={{ width: size, height: size }}
           resizeMode="contain"
-          accessibilityLabel="ApnaDairy milk bottle"
+          accessibilityLabel="Apna Dairy milk bottle"
         />
       </Animated.View>
-      <Text style={S.word}>ApnaDairy</Text>
       <ActivityIndicator size="large" color="#ffffff" style={S.spinner} />
     </View>
   );
@@ -65,6 +65,5 @@ export function BootSplash(): React.JSX.Element {
 const S = StyleSheet.create({
   root: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   bottleWrap: { alignItems: 'center', justifyContent: 'center' },
-  word: { fontSize: 30, fontFamily: 'BricolageGrotesque_700Bold', color: '#ffffff', marginTop: 8 },
   spinner: { marginTop: 28 },
 });

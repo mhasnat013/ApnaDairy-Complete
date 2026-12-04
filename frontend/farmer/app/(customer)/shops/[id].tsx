@@ -144,6 +144,8 @@ export default function ShopScreen(): React.JSX.Element {
                 style={{
                   backgroundColor: c.card, borderRadius: 20, padding: 16,
                   flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderColor: c.border,
+                  // Amber top accent (v4 red->yellow shop colour): matches the product cards.
+                  borderTopWidth: 3, borderTopColor: c.accent,
                   shadowColor: '#000', shadowOpacity: 0.06, shadowRadius: 8,
                   shadowOffset: { width: 0, height: 2 }, elevation: 2,
                 }}

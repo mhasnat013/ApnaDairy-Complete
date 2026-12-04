@@ -89,7 +89,7 @@ export default function NotificationsScreen() {
           )}
           {items.map((n) => (
             <Pressable key={n.id} onPress={() => markRead(n)}>
-              <Card style={[styles.card, { backgroundColor: c.surface }, !n.is_read && styles.unreadCard]}>
+              <Card style={[styles.card, { backgroundColor: n.is_read ? c.surface : c.accentTint }, !n.is_read && styles.unreadCard]}>
                 <View style={styles.row}>
                   {!n.is_read && <View style={styles.dot} />}
                   <View style={styles.info}>
@@ -116,12 +116,14 @@ function makeStyles(c: ReturnType<typeof useTheme>['colors']) {
   return StyleSheet.create({
     center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
     scroll: { paddingBottom: 32 },
-    markAll: { alignSelf: 'flex-end', marginBottom: 16 },
-    markAllText: { fontSize: 14, fontWeight: '600', color: c.primary },
+    // Mark-all-read: amber pill, dark-green label (6.0:1 both modes) —
+    // a real coloured button, not a bare text link.
+    markAll: { alignSelf: 'flex-end', marginBottom: 16, backgroundColor: c.accent, borderRadius: 999, paddingHorizontal: 16, paddingVertical: 10 },
+    markAllText: { fontSize: 14, fontWeight: '700', color: c.primaryDeep },
     card: { marginBottom: 16, borderWidth: 1, borderColor: c.border },
-    unreadCard: { borderWidth: 1.5, borderColor: c.crimson },
+    unreadCard: { borderWidth: 1.5, borderColor: c.accent },
     row: { flexDirection: 'row', alignItems: 'flex-start' },
-    dot: { width: 10, height: 10, borderRadius: 5, backgroundColor: c.crimson, marginTop: 6, marginRight: 10 },
+    dot: { width: 10, height: 10, borderRadius: 5, backgroundColor: c.accent, marginTop: 6, marginRight: 10 },
     info: { flex: 1 },
     titleText: { fontSize: 16, color: c.text, fontFamily: 'BricolageGrotesque_600SemiBold' },
     titleUnread: { fontWeight: '700' },

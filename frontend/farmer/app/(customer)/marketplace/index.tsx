@@ -257,7 +257,11 @@ function ProductRow({ item, onPress, onShopPress }: { item: Product; onPress: ()
         </Text>
         {shopName ? (
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 2 }}>
-            <Pressable onPress={onShopPress} hitSlop={6} style={{ flexShrink: 1 }}>
+            <Pressable
+              onPress={onShopPress}
+              hitSlop={6}
+              style={({ pressed }) => [{ flexShrink: 1 }, pressed && { opacity: 0.7 }]}
+            >
               <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 12, color: c.textMuted }} numberOfLines={1}>
                 {shopName}
                 {item.manager?.city ? ` • ${item.manager.city}` : ''}
@@ -277,7 +281,8 @@ function ProductRow({ item, onPress, onShopPress }: { item: Product; onPress: ()
           ) : null}
           {hasDiscount ? (
             <View style={{ backgroundColor: c.crimson, borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2, marginLeft: 8 }}>
-              <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 11, color: c.surface }}>
+              {/* Dark label on the amber badge (6.0:1); white on amber is 2.1:1. */}
+              <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 11, color: c.primaryDeep }}>
                 -{item.discount_pct}%
               </Text>
             </View>

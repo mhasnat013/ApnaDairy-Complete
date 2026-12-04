@@ -1,15 +1,17 @@
-// HomeHeroCard — RED discount banner for the customer home, in the
-// video's style (crimson red + cream, like the 45% banner): one strong
+// HomeHeroCard — AMBER discount banner for the customer home, in the
+// video's style (amber + cream, like the 45% banner): one strong
 // visual with a freshness badge and a single call to action. The badge
 // text comes from real feed data (milk batches with an AI test today);
 // when none was tested today it falls back to generic copy, never a
 // made-up count.
 //
-// v4: the badge is amber (the v4 secondary accent) with dark forest
-// text, an amber rule sits under the headline, and the CTA pill has
-// depth (crimsonDeep bottom edge + shadow). The banner itself stays
-// crimson — red is kept for the discount hero — and the cream text,
-// white disc echo and white CTA pill are unchanged.
+// v4: the badge is forest-dark with white text (an amber badge would
+// vanish on the amber banner), an amber rule sits under the headline,
+// and the CTA pill has depth (crimsonDeep bottom edge + shadow). The
+// banner itself is AMBER (v4 red->yellow, 2026-12-04 UI feedback) and
+// ALL text on it is dark forest (c.primaryDeep, 6.0:1 on amber) — white
+// on amber is 2.1:1 and must never be used. The white CTA pill keeps
+// dark text for the same reason.
 import React from 'react';
 import { View, Text, Pressable, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -44,7 +46,7 @@ const makeStyles = (c: Palette) =>
       backgroundColor: c.crimson,
       overflow: 'hidden',
     },
-    // Echo of the video's big red circle: a soft translucent disc
+    // Echo of the video's big amber circle: a soft translucent disc
     // tucked into the banner's top-right corner.
     disc: {
       position: 'absolute',
@@ -69,27 +71,27 @@ const makeStyles = (c: Palette) =>
     },
     badge: {
       alignSelf: 'flex-start',
-      backgroundColor: c.accent, // v4 amber badge — dark forest text reads on amber in both modes
+      backgroundColor: c.primaryDeep, // forest-dark badge — an amber badge would vanish on the amber banner; white text on it is 12.6:1
       borderRadius: 999,
       paddingHorizontal: 10,
       paddingVertical: 4,
     },
     badgeText: {
       fontSize: 12,
-      color: c.primaryDeep,
+      color: c.white,
       fontFamily: 'BricolageGrotesque_700Bold',
     },
     title: {
       fontSize: 22,
-      color: c.surface,
+      color: c.primaryDeep, // dark on the amber banner (6.0:1); white on amber is 2.1:1
       fontFamily: 'BricolageGrotesque_700Bold',
       marginTop: 12,
     },
-    // v4: short amber rule under the headline.
-    rule: { width: 48, height: 4, borderRadius: 2, backgroundColor: c.accent, marginTop: 10 },
+    // v4: short forest rule under the headline (amber would vanish on amber).
+    rule: { width: 48, height: 4, borderRadius: 2, backgroundColor: c.primaryDeep, marginTop: 10 },
     sub: {
       fontSize: 14,
-      color: c.surface,
+      color: c.primaryDeep, // dark on the amber banner (6.0:1)
       fontFamily: 'BricolageGrotesque_400Regular',
       marginTop: 6,
       lineHeight: 20,
@@ -99,7 +101,7 @@ const makeStyles = (c: Palette) =>
       flexDirection: 'row',
       alignItems: 'center',
       alignSelf: 'flex-start',
-      backgroundColor: '#ffffff', // brand pill — stays white in dark mode so crimson text keeps contrast
+      backgroundColor: '#ffffff', // brand pill — stays white in dark mode so dark text keeps contrast
       borderRadius: 999,
       paddingHorizontal: 16,
       paddingVertical: 10,
@@ -116,7 +118,7 @@ const makeStyles = (c: Palette) =>
     },
     ctaText: {
       fontSize: 14,
-      color: c.crimson,
+      color: c.primaryDeep, // dark on the white pill (12.6:1); amber on white is 2.1:1
       fontFamily: 'BricolageGrotesque_700Bold',
     },
   });
@@ -146,9 +148,13 @@ export function HomeHeroCard({ testedToday, onShopPress }: Props) {
       <Text style={s.title}>{title}</Text>
       <View style={s.rule} />
       <Text style={s.sub}>{t(STR.sub)}</Text>
-      <Pressable style={s.cta} onPress={onShopPress}>
+      {/* Neutral press only: subtle opacity, never a coloured flash. */}
+      <Pressable
+        style={({ pressed }) => [s.cta, pressed && { opacity: 0.7 }]}
+        onPress={onShopPress}
+      >
         <Text style={s.ctaText}>{t(STR.cta)}</Text>
-        <Ionicons name="arrow-forward" size={16} color={c.crimson} />
+        <Ionicons name="arrow-forward" size={16} color={c.primaryDeep} />
       </Pressable>
     </View>
   );

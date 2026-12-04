@@ -4,12 +4,14 @@
 // do not add it).
 //
 // Use the hooks, never a static export: useGradient() returns the shape
-// for the ACTIVE theme, useCrimsonGradient() the red equivalent for
+// for the ACTIVE theme, useCrimsonGradient() the amber equivalent for
 // discount banners, useAmberGradient() the amber equivalent for secondary
 // CTAs (AppButton variant="yellow"). Dark label text on the amber gradient
 // is 6.0:1 (on #e2a93b) to 8.0:1 (on #f5c95c); never put white text on
-// amber (~2.5:1 on the deep end). White text on the crimson gradient is
-// 5.6:1 (light) / 4.6:1 (dark).
+// amber (~2.1:1 on #e2a93b). NOTE (2026-12-04 UI feedback, red->yellow):
+// useCrimsonGradient keeps its STABLE name but now renders AMBER — the
+// red gradient is gone; it is kept as an alias so existing discount-banner
+// callers flip with the token change instead of being renamed.
 import { Platform, ViewStyle } from 'react-native';
 import { useTheme } from './ThemeContext';
 
@@ -24,9 +26,11 @@ export function useGradient(): ViewStyle {
   return { backgroundColor: c.primary };
 }
 
-/** v3 — theme-aware red gradient: same shape as useGradient(), colors
- *  from the active palette (native: solid crimson). White text on it is
- *  5.6:1 (light) / 4.6:1 (dark). */
+/** v4 — theme-aware AMBER gradient (was red; 2026-12-04 UI feedback
+ *  red->yellow, name kept stable so discount-banner callers flip with
+ *  the token change). Same shape as useGradient(), colors from the
+ *  active palette (native: solid amber). DARK label text on it is
+ *  6.0:1 (on #e2a93b); WHITE text on it is 2.1:1 — never use white. */
 export function useCrimsonGradient(): ViewStyle {
   const { colors: c } = useTheme();
   if (Platform.OS === 'web') {

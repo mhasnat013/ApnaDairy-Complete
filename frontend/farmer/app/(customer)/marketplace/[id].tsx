@@ -120,7 +120,8 @@ function Stepper({ qty, onChange, disabled, c }: { qty: number; onChange: (q: nu
           alignItems: 'center', justifyContent: 'center',
         }}
       >
-        <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 22, color: c.surface }}>+</Text>
+        <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 22, color: c.primaryDeep }}>+</Text>
+        {/* ^ dark label on the amber (+) button (6.0:1); white on amber is 2.1:1. */}
       </TouchableOpacity>
     </View>
   );
@@ -340,7 +341,8 @@ export default function ProductDetailScreen(): React.JSX.Element {
                 {formatRs(product.price)}
               </Text>
               <View style={{ backgroundColor: c.crimson, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 3, marginLeft: 8 }}>
-                <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 12, color: c.surface }}>
+                {/* Dark label on the amber badge (6.0:1); white on amber is 2.1:1. */}
+                <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 12, color: c.primaryDeep }}>
                   -{product.discount_pct}%
                 </Text>
               </View>

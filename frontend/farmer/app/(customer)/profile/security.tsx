@@ -90,6 +90,8 @@ export default function SecurityScreen() {
       ) : (
         <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scroll}>
           <Card style={[styles.card, { backgroundColor: c.surface }]}>
+            {/* Amber accent bar — the card opens on the secondary colour. */}
+            <View style={styles.accentBar} />
             <Pressable style={styles.row} onPress={() => router.push(changePasswordRoute as never)}>
               <View style={styles.info}>
                 <Text style={styles.label}>{t(STR.changePassword)}</Text>
@@ -117,7 +119,9 @@ export default function SecurityScreen() {
             </View>
           </Card>
 
-          <Text style={styles.note}>{t(STR.note)}</Text>
+          <View style={styles.noteBox}>
+            <Text style={styles.note}>{t(STR.note)}</Text>
+          </View>
         </ScrollView>
       )}
     </Screen>
@@ -134,6 +138,7 @@ function makeStyles(c: ReturnType<typeof useTheme>['colors']) {
       shadowColor: '#000', shadowOpacity: 0.05, shadowRadius: 6,
       shadowOffset: { width: 0, height: 2 }, elevation: 1,
     },
+    accentBar: { backgroundColor: c.accent, borderRadius: 4, height: 8, width: 64, marginBottom: 4 },
     row: {
       flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
       paddingVertical: 16, minHeight: 56,
@@ -143,7 +148,8 @@ function makeStyles(c: ReturnType<typeof useTheme>['colors']) {
     label: { fontSize: 16, color: c.text, fontFamily: 'BricolageGrotesque_700Bold' },
     hint: { fontSize: 13, color: c.textMuted, marginTop: 2 },
     value: { fontSize: 14, color: c.textMuted, textTransform: 'capitalize', textAlign: 'right', flexShrink: 1 },
-    chevron: { fontSize: 24, color: c.textMuted },
-    note: { fontSize: 14, color: c.textMuted, lineHeight: 20, marginTop: 12, marginLeft: 4 },
+    chevron: { fontSize: 24, color: c.primary },
+    noteBox: { backgroundColor: c.accentTint, borderWidth: 1, borderColor: c.border, borderRadius: 16, padding: 14, marginTop: 12 },
+    note: { fontSize: 14, color: c.accentText, lineHeight: 20 },
   });
 }

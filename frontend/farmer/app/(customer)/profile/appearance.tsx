@@ -25,9 +25,11 @@ export default function AppearanceScreen() {
   const { t } = useLanguage();
 
   return (
-    <Screen title={t(STR.title)} subtitle={t(STR.subtitle)}>
+    <Screen title={t(STR.title)} subtitle={t(STR.subtitle)} backgroundColor={colors.background}>
         <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scroll}>
           <Card style={[styles.card, { borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface }]}>
+            {/* Amber accent bar — the settings card opens on the secondary colour. */}
+            <View style={{ backgroundColor: colors.accent, borderRadius: 4, height: 8, width: 64, marginBottom: 12 }} />
             <View style={styles.row}>
               <View style={styles.info}>
                 <Text style={[styles.label, { color: colors.text }]}>{t(STR_COMMON.darkMode)}</Text>
@@ -39,13 +41,15 @@ export default function AppearanceScreen() {
                 value={dark}
                 onValueChange={setDark}
                 trackColor={{ false: colors.border, true: colors.primary }}
-                thumbColor={colors.surface}
+                thumbColor={colors.white}
               />
             </View>
           </Card>
-          <Text style={[styles.note, { color: colors.textMuted }]}>
-            {t(STR.note)}
-          </Text>
+          <View style={[styles.noteBox, { backgroundColor: colors.accentTint, borderColor: colors.border }]}>
+            <Text style={[styles.note, { color: colors.accentText }]}>
+              {t(STR.note)}
+            </Text>
+          </View>
         </ScrollView>
     </Screen>
   );
@@ -63,5 +67,6 @@ const styles = StyleSheet.create({
   info: { flex: 1, marginRight: 12 },
   label: { fontSize: 16, fontFamily: 'BricolageGrotesque_700Bold' },
   hint: { fontSize: 13, marginTop: 2 },
-  note: { fontSize: 14, lineHeight: 20, marginTop: 12, marginLeft: 4 },
+  noteBox: { borderWidth: 1, borderRadius: 16, padding: 14, marginTop: 12 },
+  note: { fontSize: 14, lineHeight: 20 },
 });
