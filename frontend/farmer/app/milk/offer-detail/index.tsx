@@ -1,5 +1,5 @@
-// REDESIGN v2 (2026-12-04): premium restyle — theme tokens via useTheme(),
-// EN/UR strings via useLanguage(). Logic, routes, service calls unchanged.
+// REDESIGN v4 (2026-12-04): contrast rebuild — bordered cards, amber
+// price hero, tinted receipt. Logic, routes, service calls unchanged.
 // Offer detail — the farmer's price decision screen (v2, manager-driven sale
 // flow). Shows the AI freshness score + AI price, and two big buttons:
 // Accept or Decline, wired to salesService (POST /sales/{id}/accept|refuse).
@@ -248,7 +248,7 @@ export default function OfferDetailScreen() {
         <ErrorPopup visible={!!error} message={error} onClose={() => setError(null)} onRetry={load} />
 
         {/* (a) Header card: manager, litres, status */}
-        <Card>
+        <Card style={S.cardBorder}>
           <View style={S.rowBetween}>
             <View>
               <Text style={S.manager}>{offer.managerName ?? 'Your manager'}</Text>
@@ -259,7 +259,7 @@ export default function OfferDetailScreen() {
         </Card>
 
         {/* (b) AI freshness score */}
-        <Card>
+        <Card style={S.cardBorder}>
           <Text style={S.cardTitle}>{t(STR.aiReport)}</Text>
           <View style={S.aiRow}>
             <View style={S.ring}>
@@ -283,8 +283,8 @@ export default function OfferDetailScreen() {
           </View>
         </Card>
 
-        {/* (c) AI price */}
-        <Card>
+        {/* (c) AI price — amber hero: the number the farmer decides on */}
+        <Card style={S.priceCard}>
           <Text style={S.cardTitle}>{t(STR.aiPrice)}</Text>
           {offer.pricePerL != null ? (
             <Text style={S.rate}>
@@ -324,7 +324,7 @@ export default function OfferDetailScreen() {
           </View>
         ) : (
           decidedMessage(offer.status, t) ? (
-            <Card>
+            <Card style={S.decidedCard}>
               <Text style={S.decidedTitle}>{decidedMessage(offer.status, t)}</Text>
             </Card>
           ) : null
@@ -382,7 +382,7 @@ export default function OfferDetailScreen() {
 const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.create({
   scroll: { paddingBottom: 8 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  back: { fontSize: 16, color: c.primary, fontWeight: '700', marginBottom: 12 },
+  back: { fontSize: 16, color: c.success, fontWeight: '700', marginBottom: 12 },
   errorText: { fontSize: 15, color: c.danger, textAlign: 'center' },
   inlineError: { fontSize: 14, color: c.danger, marginBottom: 8 },
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
@@ -392,18 +392,25 @@ const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.crea
   aiRow: { flexDirection: 'row', alignItems: 'center' },
   ring: {
     width: 110, height: 110, borderRadius: 55, borderWidth: 10, borderColor: c.primary,
-    alignItems: 'center', justifyContent: 'center', backgroundColor: c.background,
+    alignItems: 'center', justifyContent: 'center', backgroundColor: c.surfaceAlt,
   },
-  ringScore: { fontSize: 34, color: c.primary, fontFamily: 'BricolageGrotesque_700Bold' },
+  ringScore: { fontSize: 34, color: c.success, fontFamily: 'BricolageGrotesque_700Bold' },
   ringSub: { fontSize: 12, color: c.textMuted },
   aiInfo: { marginLeft: 20, flex: 1 },
   aiLabel: { fontSize: 13, color: c.textMuted },
   aiHint: { fontSize: 14, color: c.text, fontWeight: '600', marginTop: 6 },
-  rate: { fontSize: 32, color: c.primary, fontFamily: 'BricolageGrotesque_700Bold' },
+  // c.success reads on the amber price card in both modes (5.0:1 light /
+  // 7.3:1 dark); c.primary as text on the dark amber tint is ~2.5:1.
+  rate: { fontSize: 32, color: c.success, fontFamily: 'BricolageGrotesque_700Bold' },
   perLitre: { fontSize: 15, fontWeight: '400', color: c.textMuted },
   total: { fontSize: 24, color: c.text, fontFamily: 'BricolageGrotesque_700Bold', marginTop: 6 },
-  discount: { fontSize: 13, color: c.crimson, marginTop: 8, fontWeight: '700' },
-  receiptCard: { backgroundColor: c.successTint },
+  // Amber text, not crimson: crimson text on the amber price card fails
+  // in dark mode (see colors.ts), and this line reports a saving.
+  discount: { fontSize: 13, color: c.accentText, marginTop: 8, fontWeight: '700' },
+  receiptCard: { backgroundColor: c.successTint, borderWidth: 1, borderColor: c.success },
+  cardBorder: { borderWidth: 1, borderColor: c.border },
+  priceCard: { backgroundColor: c.amberTint, borderWidth: 1, borderColor: c.accent },
+  decidedCard: { backgroundColor: c.surfaceAlt, borderWidth: 1, borderColor: c.border },
   receiptNo: { fontSize: 17, color: c.text, fontFamily: 'BricolageGrotesque_700Bold' },
   actions: { marginTop: 4 },
   declineBtn: {
@@ -413,7 +420,7 @@ const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.crea
   declineText: { fontSize: 17, color: c.danger, fontFamily: 'BricolageGrotesque_700Bold' },
   decidedTitle: { fontSize: 15, color: c.text, fontWeight: '600', textAlign: 'center', lineHeight: 22 },
   overlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.45)', alignItems: 'center', justifyContent: 'center', padding: 24 },
-  dialog: { backgroundColor: c.surface, borderRadius: 20, padding: 20, width: '100%' },
+  dialog: { backgroundColor: c.surface, borderRadius: 20, padding: 20, width: '100%', borderWidth: 1, borderColor: c.border },
   dialogTitle: { fontSize: 19, color: c.text, fontFamily: 'BricolageGrotesque_700Bold', marginBottom: 8 },
   dialogText: { fontSize: 15, color: c.text, lineHeight: 22, marginBottom: 16 },
   cancelBtn: { height: 48, alignItems: 'center', justifyContent: 'center' },
@@ -422,5 +429,5 @@ const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.crea
   chip: { borderWidth: 1.5, borderColor: c.line, borderRadius: 999, paddingHorizontal: 16, paddingVertical: 10, marginRight: 8, marginBottom: 8 },
   chipActive: { borderColor: c.primary, backgroundColor: c.successTint },
   chipText: { fontSize: 14, color: c.textMuted, fontWeight: '600' },
-  chipTextActive: { color: c.primary },
+  chipTextActive: { color: c.success },
 });

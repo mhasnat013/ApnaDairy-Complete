@@ -3,7 +3,7 @@
 // Token names are stable — do not rename. Never hardcode hex in screens.
 //
 // Two palettes share one key set (`Palette`): `lightPalette` is the boosted
-// -contrast light theme, `darkPalette` is true-black dark mode. `colors`
+// -contrast light theme, `darkPalette` is deep-green dark mode (v4). `colors`
 // keeps the legacy token names and always equals the light theme, so
 // existing importers keep working unchanged.
 export interface Palette {
@@ -40,19 +40,33 @@ export interface Palette {
   gradientEnd: string;
   card: string;
   input: string;
+  /** Tinted section band — alternating sand (light) / lighter deep-green
+   *  (dark) strip behind headers, totals and section bands. Text #14231a
+   *  on light band is 12.8:1; white text on dark band is 8.6:1; accentText
+   *  on light band is 6.3:1 (all computed WCAG ratios). */
+  band: string;
+  /** Pure white, SAME in both palettes — the ONLY safe white for text on
+   *  coloured fills (gradient heroes, forest chat bubbles, amber chips,
+   *  crimson fills). TRAP: c.surface is white in light mode but deep
+   *  green #0f4d36 in dark mode, so text written with c.surface /
+   *  c.background / c.primary on a coloured fill fails at ~2:1 in dark
+   *  mode — always use c.white there. Module-level StyleSheet.create
+   *  blocks cannot call the theme hook; they keep a local
+   *  const WHITE = '#ffffff' which equals this token by definition. */
+  white: string;
 }
 
 /** Light theme — boosted contrast (the old look was dull/washed-out). */
 export const lightPalette: Palette = {
-  background: '#fffdf6', // warm near-white page background
+  background: '#fdf6e3', // warm sand-tinted page background (v4: visibly tinted, not near-white)
   surface: '#ffffff', // pure-white cards / surfaces
   surfaceAlt: '#f7f1e3', // cream alt surface (old page background)
-  text: '#14231a', // near-black primary text (16.1:1 on background)
-  textMuted: '#4d5a50', // secondary text (7.1:1 on background)
+  text: '#14231a', // near-black primary text (15.1:1 on background)
+  textMuted: '#4d5a50', // secondary text (6.7:1 on background)
   border: '#d8cdb2', // visible borders / dividers
   primary: '#1f4d36', // brand forest, buttons
   primaryDeep: '#173a28', // dark brand green: logo mark, overlays
-  accent: '#e2a93b', // amber accent, badges, warnings
+  accent: '#e2a93b', // amber accent, badges, warnings — v4 SECONDARY in both palettes (as text use accentText; raw amber on cream is 2.1:1)
   accentText: '#6b4a00', // dark amber, readable on light (7.9:1)
   // v3 — sampled from the Dribbble reference frames (splash circle, red
   // button, discount banner: dominant red #c62a36; splash bg #055634).
@@ -74,53 +88,76 @@ export const lightPalette: Palette = {
   gradientEnd: '#173a28', // gradient end: green gradient cards
   card: '#ffffff',
   input: '#ffffff',
+  band: '#f1e3b8', // amber-sand section band (light)
+  white: '#ffffff', // text on coloured fills (see Palette.white)
 };
 
-/** Dark theme — TRUE BLACK whole-app. Body text is pure white / #c9c9c9
- *  on #000000 (21:1 / 12.7:1), well above the 4.5:1 minimum. */
+/** Dark theme — DEEP GREEN whole-app (v4). The v2/v3 true-black dark mode
+ *  is wrong per the user: dark mode must be deep green from the video-green
+ *  family (#055634 splash green), NEVER pure black. Body text is pure white
+ *  / #c9d8cf on #0a3d2b (12.2:1 / 8.3:1), well above the 4.5:1 minimum.
+ *  Contrast (all computed, WCAG): white text on background 12.2:1, on
+ *  surface 9.8:1, on surfaceAlt 8.0:1; textMuted on background 8.3:1, on
+ *  surface 6.7:1, on surfaceAlt 5.4:1; amber accent as TEXT on background
+ *  5.8:1, on surface 4.7:1; amber accentText on background 7.8:1, on
+ *  surface 6.3:1, on surfaceAlt 5.1:1; success #7ddba8 on background 7.3:1,
+ *  on surface 5.9:1, on surfaceAlt 4.8:1, on successTint 8.1:1; danger
+ *  #ffb4a2 on background 7.2:1, on surface 5.8:1, on surfaceAlt 4.7:1, on
+ *  dangerTint 9.1:1; white text on a primary fill 5.1:1, on a crimson
+ *  fill 4.6:1; dark (#173a28) text on an amber fill 6.0:1.
+ *  RULE: crimson TEXT does NOT read on deep green (crimson #d93842 on
+ *  background is 2.7:1, on surface 2.2:1) — in dark mode NEVER use crimson
+ *  as text on a green surface; use white text on a crimson fill (4.6:1)
+ *  or white text on crimsonTint (15.9:1). Do NOT put crimson text on
+ *  crimsonTint (3.5:1). Success/danger were brightened one step from v3
+ *  (#4caf7d -> #7ddba8, #e57373 -> #ffb4a2): the v3 values were 4.5:1 /
+ *  3.6:1 (success) and 4.1:1 / 3.3:1 (danger) on background / surface and
+ *  failed on cards; the v4 values pass on background, surface and
+ *  surfaceAlt. AppButton danger in dark mode pairs the light danger fill
+ *  with DARK label text (#3d1a15 on #ffb4a2, 9.1:1) — white on that fill
+ *  would be 1.7:1 (see AppButton.tsx). */
 export const darkPalette: Palette = {
-  background: '#000000',
-  surface: '#121212',
-  surfaceAlt: '#1e1e1e',
-  text: '#ffffff',
-  textMuted: '#c9c9c9',
-  border: '#2e2e2e',
-  primary: '#2e7d4f',
-  primaryDeep: '#173a28',
-  accent: '#e2a93b',
-  accentText: '#f5c95c',
+  background: '#0a3d2b', // deep green page background (darker sibling of splashGreen #055634)
+  surface: '#0f4d36', // deep-green cards / surfaces (white text 9.8:1)
+  surfaceAlt: '#145c40', // lighter deep-green alt surface / inputs (white text 8.0:1)
+  text: '#ffffff', // 12.2:1 on background
+  textMuted: '#c9d8cf', // pale green-grey secondary text (8.3:1 on background)
+  border: '#357a5c', // muted green borders / dividers, visible on deep green
+  primary: '#2e7d4f', // UNCHANGED (forest family); white text on fill 5.1:1 — never as text on green
+  primaryDeep: '#173a28', // UNCHANGED; dark label text on amber fills (6.0:1)
+  accent: '#e2a93b', // amber secondary — UNCHANGED; as text 5.8:1 on bg / 4.7:1 on surface
+  accentText: '#f5c95c', // light amber text (7.8:1 on background)
   // v3 — dark crimson is brightened one step from the sampled #c62a36
-  // (3.8:1 on black) to #d93842 so it reads on true black: crimson text
-  // on #000000 is 4.6:1, white text on a crimson fill is 4.6:1.
-  // RULE: in dark mode put crimson TEXT only on the true-black page
-  // background (on surface #121212 it is 4.1:1); on cards use white text
-  // on a crimson fill, or white text on crimsonTint (15.9:1). Do NOT put
-  // crimson text on crimsonTint (3.5:1).
-  crimson: '#d93842',
+  // (3.8:1 on black) to #d93842. v4 RULE (see header): crimson is FILL-ONLY
+  // in dark mode — white text on a crimson fill is 4.6:1; crimson TEXT on
+  // deep green is 2.7:1 and must never be used.
+  crimson: '#d93842', // UNCHANGED from v3
   crimsonDeep: '#8f1d27', // fill/gradient end only, same as light; white text on fill 8.9:1
   crimsonTint: '#3d1518', // dark red tint for discount badges; pair with WHITE text only
   splashGreen: '#055634', // splash screens stay deep green in dark mode (brand moment, not page bg); white text 8.8:1
-  success: '#4caf7d',
-  danger: '#e57373',
-  dangerTint: '#3d1a15',
+  success: '#7ddba8', // v4 brightened (see header); 7.3:1 on background
+  danger: '#ffb4a2', // v4 brightened (see header); 7.2:1 on background
+  dangerTint: '#3d1a15', // also the dark label colour on light danger fills (AppButton danger)
   successTint: '#123524',
-  accentTint: '#3a2f10',
+  accentTint: '#3a2f10', // amber chips; accentText on it 8.4:1, white text 13.2:1
   amberTint: '#3a2f10',
   amberDark: '#f5c95c',
-  chatTint: '#cfe3d4',
-  line: '#2e2e2e',
+  chatTint: '#eef7f0', // v4 brightened from #cfe3d4 (was 3.8:1 on dark forest bubbles); 4.6:1 on #2e7d4f
+  line: '#357a5c', // same as border
   verifiedBlue: '#1D9BF0',
   gradientStart: '#2e7d4f',
   gradientEnd: '#173a28',
-  card: '#121212',
-  input: '#1e1e1e',
+  card: '#0f4d36',
+  input: '#145c40',
+  band: '#11573d', // lighter deep-green section band (dark)
+  white: '#ffffff', // text on coloured fills — same value as light (see Palette.white)
 };
 
 /** Legacy token names — always the LIGHT palette. Values boosted for
  *  contrast where the light palette differs from the old tokens
  *  (cream, ivory, ink, sage, line); everything else unchanged. */
 export const colors = {
-  cream: '#fffdf6', // page background (boosted from #f7f1e3)
+  cream: '#fdf6e3', // page background (sand-tinted, v4)
   ivory: '#ffffff', // cards / surfaces
   forest: '#1f4d36', // brand primary, buttons
   forestDeep: '#173a28', // dark brand green: logo mark, overlays
@@ -142,4 +179,6 @@ export const colors = {
   verifiedBlue: '#1D9BF0',
   gradientStart: '#2e7d4f',
   gradientEnd: '#173a28',
+  band: '#f1e3b8', // amber-sand section band (light value)
+  white: '#ffffff', // text on coloured fills (light value; same in dark)
 };

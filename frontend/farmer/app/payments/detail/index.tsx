@@ -1,5 +1,5 @@
-// REDESIGN v2 (2026-12-04): premium restyle — theme tokens via useTheme(),
-// EN/UR strings via useLanguage(). Logic, routes, service calls unchanged.
+// REDESIGN v4 (2026-12-04): contrast rebuild — bordered cards, tinted
+// back button, bordered pending note. Logic, routes, service calls unchanged.
 // Payment detail screen — one payment's full receipt: purchase ref,
 // manager, date, litres, rate per litre, total amount, method, and a
 // 3-step status timeline (Purchase > Payment in progress > Received).
@@ -15,6 +15,13 @@ import { ErrorRetry } from '../../../src/components/common/ErrorRetry';
 import { useTheme } from '../../../src/theme/ThemeContext';
 import { useLanguage } from '../../../src/i18n/LanguageContext';
 import { PaymentRecord, getPayment } from '../../../src/services/paymentService';
+
+// LOCAL TOKEN — hoisted: shared c.white token now lives in src/theme/colors.ts;
+// as a shared `white` token: pure white text on coloured fills in BOTH
+// modes. c.surface is white in light mode but deep green (#0f4d36) in dark
+// mode, and c.background is near-white in light but deep green in dark,
+// so neither can be used as text on a green fill.
+const WHITE = '#ffffff'; // == c.white (theme token) — module-level StyleSheet cannot call useTheme
 
 // User-visible strings (English + Urdu) for this screen.
 const STR = {
@@ -200,7 +207,7 @@ const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.crea
     width: 44,
     height: 44,
     borderRadius: 22,
-    backgroundColor: c.surface,
+    backgroundColor: c.surfaceAlt,
     borderWidth: 1,
     borderColor: c.line,
     alignItems: 'center',
@@ -214,7 +221,8 @@ const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.crea
     marginLeft: 4,
   },
   card: {
-    marginBottom: 12, shadowColor: '#000', shadowOpacity: 0.05, shadowRadius: 6,
+    marginBottom: 12, borderWidth: 1, borderColor: c.border,
+    shadowColor: '#000', shadowOpacity: 0.05, shadowRadius: 6,
     shadowOffset: { width: 0, height: 2 }, elevation: 1,
   },
   refRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 },
@@ -229,7 +237,7 @@ const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.crea
   value: { fontSize: 15, color: c.text, fontFamily: 'BricolageGrotesque_600SemiBold' },
   divider: { height: 1, backgroundColor: c.line, marginVertical: 8 },
   totalLabel: { fontSize: 13, color: c.textMuted, fontFamily: 'BricolageGrotesque_400Regular' },
-  total: { fontSize: 40, color: c.primary, fontFamily: 'BricolageGrotesque_800ExtraBold' },
+  total: { fontSize: 40, color: c.success, fontFamily: 'BricolageGrotesque_800ExtraBold' },
   cardTitle: {
     fontSize: 17,
     color: c.text,
@@ -239,7 +247,7 @@ const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.crea
   step: { flexDirection: 'row' },
   stepDotWrap: { alignItems: 'center', marginRight: 12 },
   stepDot: { width: 26, height: 26, borderRadius: 13, alignItems: 'center', justifyContent: 'center' },
-  stepCheck: { fontSize: 14, color: c.background, fontFamily: 'BricolageGrotesque_700Bold' },
+  stepCheck: { fontSize: 14, color: WHITE, fontFamily: 'BricolageGrotesque_700Bold' },
   stepLine: { width: 3, flex: 1, backgroundColor: c.line, marginVertical: 4, borderRadius: 2 },
   stepLabel: {
     fontSize: 15,
@@ -254,6 +262,8 @@ const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.crea
     borderRadius: 18,
     paddingHorizontal: 16,
     paddingVertical: 14,
+    borderWidth: 1,
+    borderColor: c.border,
     borderLeftWidth: 4,
     borderLeftColor: c.accent,
   },

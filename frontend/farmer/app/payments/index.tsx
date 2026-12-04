@@ -1,5 +1,6 @@
-// REDESIGN v2 (2026-12-04): premium restyle — theme tokens via useTheme(),
-// EN/UR strings via useLanguage(). Logic, routes, service calls unchanged.
+// REDESIGN v4 (2026-12-04): contrast rebuild — tinted summary band,
+// tinted chips, bordered payment cards, designed empty-state panel.
+// Logic, routes, service calls unchanged.
 // Payments tab — total received + pending summary, filter chips
 // (All / Received / Pending), and the payment history list.
 // Tapping a payment opens its receipt detail screen.
@@ -76,7 +77,7 @@ function PaymentCard({ payment }: { payment: PaymentRecord }): React.JSX.Element
 
   return (
     <Pressable onPress={openDetail} style={S.cardPress}>
-      <Card>
+      <Card style={S.card}>
         <View style={S.rowBetween}>
           <Text style={S.ref}>{payment.purchaseRef}</Text>
           <StatusBadge status={payment.status} label={statusLabel(payment.status, t)} />
@@ -173,18 +174,20 @@ export default function FarmerPaymentsScreen(): React.JSX.Element {
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={c.primary} />
         }
       >
-        {/* Summary cards: total received + pending */}
-        <View style={S.summaryRow}>
-          <StatCard
-            label={t(STR.totalReceived)}
-            value={`Rs ${formatRs(summary.totalReceived)}`}
-            caption="so far"
-          />
-          <StatCard
-            label={t(STR.pending)}
-            value={`Rs ${formatRs(summary.pending)}`}
-            caption="still to be received"
-          />
+        {/* Summary cards on a sand band: total received + pending */}
+        <View style={S.summaryBand}>
+          <View style={S.summaryRow}>
+            <StatCard
+              label={t(STR.totalReceived)}
+              value={`Rs ${formatRs(summary.totalReceived)}`}
+              caption="so far"
+            />
+            <StatCard
+              label={t(STR.pending)}
+              value={`Rs ${formatRs(summary.pending)}`}
+              caption="still to be received"
+            />
+          </View>
         </View>
 
         {/* Filter chips */}
@@ -204,9 +207,13 @@ export default function FarmerPaymentsScreen(): React.JSX.Element {
         </View>
 
         {/* History section */}
-        <Text style={S.sectionTitle}>{t(STR.history)}</Text>
+        <View style={S.sectionBand}>
+          <Text style={S.sectionTitle}>{t(STR.history)}</Text>
+        </View>
         {filtered.length === 0 ? (
-          <EmptyState title={t(STR.noPayments)} message={t(STR.noPaymentsMsg)} />
+          <View style={S.emptyPanel}>
+            <EmptyState title={t(STR.noPayments)} message={t(STR.noPaymentsMsg)} />
+          </View>
         ) : (
           filtered.map((p) => <PaymentCard key={p.id} payment={p} />)
         )}
@@ -218,6 +225,14 @@ export default function FarmerPaymentsScreen(): React.JSX.Element {
 const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.create({
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: 48 },
   list: { paddingBottom: 24 },
+  summaryBand: {
+    backgroundColor: c.surfaceAlt,
+    borderWidth: 1,
+    borderColor: c.border,
+    borderRadius: 20,
+    padding: 6,
+    marginBottom: 4,
+  },
   summaryRow: { flexDirection: 'row', gap: 12, marginBottom: 4 },
   chips: { flexDirection: 'row', gap: 8, marginVertical: 12 },
   chip: {
@@ -226,25 +241,42 @@ const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.crea
     minHeight: 44,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: c.surface,
+    backgroundColor: c.surfaceAlt,
     borderWidth: 1,
     borderColor: c.line,
   },
   chipActive: { backgroundColor: c.primary, borderColor: c.primary },
   chipText: { fontSize: 14, color: c.text, fontFamily: 'BricolageGrotesque_600SemiBold' },
-  chipTextActive: { color: c.background },
+  chipTextActive: { color: c.surface }, // v4 fix: c.background on primary
+  // is 1.9:1 in dark mode; white on primary is 5.1:1 in both modes.
+  sectionBand: {
+    backgroundColor: c.surfaceAlt,
+    borderLeftWidth: 4,
+    borderLeftColor: c.accent,
+    borderRadius: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    marginTop: 4,
+    marginBottom: 12,
+  },
   sectionTitle: {
     fontSize: 16,
     color: c.text,
     fontFamily: 'BricolageGrotesque_700Bold',
-    marginTop: 4,
-    marginBottom: 12,
   },
+  emptyPanel: {
+    backgroundColor: c.surfaceAlt,
+    borderWidth: 1,
+    borderColor: c.border,
+    borderRadius: 20,
+    paddingVertical: 8,
+  },
+  card: { borderWidth: 1, borderColor: c.border },
   cardPress: { marginBottom: 12 },
   rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   rowDivider: { height: 1, backgroundColor: c.line, marginTop: 10, marginBottom: 10 },
   ref: { fontSize: 15, color: c.text, fontFamily: 'BricolageGrotesque_700Bold' },
   sub: { fontSize: 12, color: c.textMuted, fontFamily: 'BricolageGrotesque_400Regular', marginTop: 2 },
   meta: { fontSize: 13, color: c.textMuted, fontFamily: 'BricolageGrotesque_400Regular' },
-  amount: { fontSize: 20, color: c.primary, fontFamily: 'BricolageGrotesque_800ExtraBold' },
+  amount: { fontSize: 20, color: c.success, fontFamily: 'BricolageGrotesque_800ExtraBold' },
 });

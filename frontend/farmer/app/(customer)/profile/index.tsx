@@ -239,7 +239,8 @@ function makeStyles(c: ReturnType<typeof useTheme>['colors']) {
     center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
     scroll: { paddingBottom: 32 },
     headerCard: {
-      marginBottom: 4, shadowColor: '#000', shadowOpacity: 0.06, shadowRadius: 8,
+      marginBottom: 16, borderWidth: 1, borderColor: c.border,
+      shadowColor: '#000', shadowOpacity: 0.06, shadowRadius: 8,
       shadowOffset: { width: 0, height: 2 }, elevation: 2,
     },
     identityRow: { flexDirection: 'row', alignItems: 'center' },
@@ -260,19 +261,20 @@ function makeStyles(c: ReturnType<typeof useTheme>['colors']) {
     },
     bannerText: { fontSize: 15, fontFamily: 'BricolageGrotesque_700Bold' },
     bannerLink: { fontSize: 14, fontWeight: '600', color: c.primary, textDecorationLine: 'underline' },
-    group: { marginTop: 20 },
+    group: { marginTop: 24 },
     groupTitle: {
       fontSize: 15, color: c.textMuted, fontFamily: 'BricolageGrotesque_700Bold',
       marginBottom: 8, marginLeft: 4,
     },
     groupCard: {
       paddingVertical: 0, paddingHorizontal: 16,
+      borderWidth: 1, borderColor: c.border,
       shadowColor: '#000', shadowOpacity: 0.05, shadowRadius: 6,
       shadowOffset: { width: 0, height: 2 }, elevation: 1,
     },
     menuRow: {
       flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-      paddingVertical: 14, minHeight: 56,
+      paddingVertical: 16, minHeight: 56,
     },
     menuDivider: { borderBottomWidth: 1, borderBottomColor: c.border },
     menuText: { flex: 1, marginRight: 12 },
@@ -280,7 +282,7 @@ function makeStyles(c: ReturnType<typeof useTheme>['colors']) {
     menuHint: { fontSize: 13, color: c.textMuted, marginTop: 2 },
     chevron: { fontSize: 24, color: c.textMuted },
     logoutRow: {
-      borderRadius: 20, padding: 16, marginTop: 20, alignItems: 'center',
+      borderRadius: 20, padding: 16, marginTop: 24, alignItems: 'center',
       borderWidth: 1, borderColor: c.border,
     },
     logoutLabel: { fontSize: 16, color: c.danger, fontFamily: 'BricolageGrotesque_700Bold' },

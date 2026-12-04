@@ -1,5 +1,7 @@
-// REDESIGN v2 (2026-12-04): premium restyle — theme tokens via useTheme(),
+// REDESIGN v4 (2026-12-04): premium restyle — theme tokens via useTheme(),
 // EN/UR strings via useLanguage(). Logic, routes, service calls unchanged.
+// v4 deepening: amber group-label chips + amber edge on the verification
+// card, over the profile worker's borders/spacing fixes (kept as-is).
 // Farmer Profile tab: identity header, verification card, grouped hub menu, logout.
 import React, { useCallback, useState } from 'react';
 import {
@@ -19,6 +21,12 @@ import { useLanguage } from '../../../src/i18n/LanguageContext';
 import { signOutReal } from '../../../src/services/authService';
 import { getProfile } from '../../../src/services/farmerService';
 import type { Farmer } from '../../../src/types/farmerModels';
+
+// LOCAL TOKEN — hoisted: shared c.white token now lives in src/theme/colors.ts;
+// as a shared `white` token: pure white text on coloured fills in BOTH
+// modes. c.surface is white in light mode but deep green (#0f4d36) in dark
+// mode, so it cannot be used as text on the deep-green header card.
+const WHITE = '#ffffff'; // == c.white (theme token) — module-level StyleSheet cannot call useTheme
 
 // User-visible strings (English + Urdu) for this screen.
 const STR = {
@@ -174,7 +182,10 @@ export default function ProfileScreen() {
 
   const renderGroup = (title: string, items: Array<{ key: string; route: string }>) => (
     <View key={title}>
-      <Text style={[S.groupTitle, dark && { color: c.text }]}>{title}</Text>
+      {/* Group label on an amber chip — tinted band, not bare text on cream. */}
+      <View style={S.groupChip}>
+        <Text style={S.groupTitle}>{title}</Text>
+      </View>
       <Card style={[S.menuCard, dark && { backgroundColor: c.surface }]}>
         {items.map((item, i) => (
           <Pressable
@@ -228,7 +239,7 @@ export default function ProfileScreen() {
           {photoError ? <Text style={S.photoError}>{photoError}</Text> : null}
 
           {/* Verification status card */}
-          <Card style={dark && { backgroundColor: c.surface }}>
+          <Card style={[S.verifyCard, { backgroundColor: c.surface }]}>
             <Text style={[S.cardTitle, dark && { color: c.text }]}>{t(STR.verificationStatus)}</Text>
             <Text style={[S.cardMessage, dark && { color: c.textMuted }]}>{verificationMessage(farmer.verificationStatus, t)}</Text>
             <AppButton label={t(STR.viewVerification)} variant="outline" onPress={() => router.push('/verification' as never)} />
@@ -257,19 +268,36 @@ const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.crea
     width: 64, height: 64, borderRadius: 32, backgroundColor: c.surface,
     alignItems: 'center', justifyContent: 'center',
   },
-  avatarText: { color: c.primary, fontSize: 22, fontFamily: 'BricolageGrotesque_700Bold' },
+  avatarText: { color: c.text, fontSize: 22, fontFamily: 'BricolageGrotesque_700Bold' },
   headerInfo: { flex: 1, gap: 4 },
-  name: { fontSize: 22, color: c.surface, fontFamily: 'BricolageGrotesque_600SemiBold' },
+  name: { fontSize: 22, color: WHITE, fontFamily: 'BricolageGrotesque_600SemiBold' },
   phone: { fontSize: 14, color: c.chatTint, fontFamily: 'BricolageGrotesque_400Regular' },
   badgeRow: { marginTop: 12, alignSelf: 'flex-start' },
   cardTitle: { fontSize: 16, color: c.text, fontFamily: 'BricolageGrotesque_700Bold' },
   cardMessage: { fontSize: 14, color: c.textMuted, marginTop: 6, marginBottom: 14, fontFamily: 'BricolageGrotesque_400Regular' },
   groupTitle: {
-    fontSize: 15, color: c.textMuted, fontFamily: 'BricolageGrotesque_700Bold',
-    marginBottom: 8, marginLeft: 4,
+    fontSize: 15, color: c.accentText, fontFamily: 'BricolageGrotesque_700Bold',
+  },
+  groupChip: {
+    backgroundColor: c.amberTint,
+    borderWidth: 1,
+    borderColor: c.accent,
+    borderRadius: 999,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    alignSelf: 'flex-start',
+    marginBottom: 8,
+    marginLeft: 4,
   },
   menuCard: {
     paddingVertical: 0, paddingHorizontal: 16,
+    borderWidth: 1, borderColor: c.border,
+    shadowColor: '#000', shadowOpacity: 0.05, shadowRadius: 6,
+    shadowOffset: { width: 0, height: 2 }, elevation: 1,
+  },
+  verifyCard: {
+    borderWidth: 1, borderColor: c.border,
+    borderLeftWidth: 4, borderLeftColor: c.accent,
     shadowColor: '#000', shadowOpacity: 0.05, shadowRadius: 6,
     shadowOffset: { width: 0, height: 2 }, elevation: 1,
   },

@@ -1,4 +1,4 @@
-// REDESIGN v2 (2026-12-04): premium restyle — theme tokens via useTheme(),
+// REDESIGN v4 (2026-12-04): premium restyle — theme tokens via useTheme(),
 // EN/UR strings via useLanguage(). Logic, routes, service calls unchanged.
 // Edit personal details: name and phone.
 import React, { useEffect, useRef, useState } from 'react';
@@ -78,6 +78,8 @@ export default function EditPersonalScreen() {
     <Screen title={t(STR.personalDetails)} subtitle={t(STR.subtitle)}>
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={S.list}>
         <Card style={S.card}>
+          {/* Amber accent bar — the form card opens on the secondary colour. */}
+          <View style={S.accentBar} />
           <View>
             <Text style={S.label}>{t(STR.fullName)}</Text>
             <TextInput
@@ -113,12 +115,13 @@ export default function EditPersonalScreen() {
 }
 
 const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.create({
-  list: { paddingBottom: 32, gap: 12 },
+  list: { paddingBottom: 32, gap: 16 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  card: { gap: 12 },
+  card: { gap: 16, borderWidth: 1, borderColor: c.border },
+  accentBar: { backgroundColor: c.accent, borderRadius: 4, height: 8, width: 64 },
   label: { fontSize: 15, color: c.text, marginBottom: 8, fontFamily: 'BricolageGrotesque_600SemiBold' },
   input: {
-    backgroundColor: c.surface,
+    backgroundColor: c.surfaceAlt,
     borderRadius: 20,
     paddingHorizontal: 16,
     height: 60,

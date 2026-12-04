@@ -1,5 +1,6 @@
-// REDESIGN v2 (2026-12-04): premium restyle — theme tokens via useTheme(),
-// EN/UR strings via useLanguage(). Logic, routes, service calls unchanged.
+// REDESIGN v4 (2026-12-04): contrast rebuild — unread rows on amber,
+// bordered rows, tinted "Mark all" pill, designed empty-state panel.
+// Logic, routes, service calls unchanged.
 // Notifications tab — offers, payments, and verification updates.
 // Tapping a notification marks it read and opens the matching screen.
 // Real data via engagementService (GET /api/v1/farmer/notifications/).
@@ -67,7 +68,8 @@ function NotificationRow({ item, onPress }: { item: AppNotification; onPress: ()
   const S = makeStyles(c);
   return (
     <Pressable onPress={onPress} style={S.rowPress}>
-      <Card style={S.rowCard}>
+      {/* Unread rows sit on amber so new items jump out; read rows stay surface. */}
+      <Card style={[S.rowCard, !item.read && S.rowCardUnread]}>
         <View style={S.row}>
           {!item.read && <View style={S.dot} />}
           <View style={S.rowText}>
@@ -173,7 +175,9 @@ export default function NotificationsScreen() {
         keyExtractor={(n) => n.id}
         renderItem={({ item }) => <NotificationRow item={item} onPress={() => handlePress(item)} />}
         ListEmptyComponent={
-          <EmptyState title={t(STR.noNotifications)} message={t(STR.caughtUp)} />
+          <View style={S.emptyPanel}>
+            <EmptyState title={t(STR.noNotifications)} message={t(STR.caughtUp)} />
+          </View>
         }
         contentContainerStyle={items.length === 0 ? S.emptyWrap : S.list}
       />
@@ -187,13 +191,25 @@ const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.crea
     alignSelf: 'flex-end',
     marginBottom: 12,
     paddingVertical: 8,
-    paddingHorizontal: 4,
+    paddingHorizontal: 14,
+    backgroundColor: c.amberTint,
+    borderWidth: 1,
+    borderColor: c.accent,
+    borderRadius: 999,
   },
-  markAllText: { color: c.primary, fontSize: 14, fontFamily: 'BricolageGrotesque_700Bold' },
+  markAllText: { color: c.accentText, fontSize: 14, fontFamily: 'BricolageGrotesque_700Bold' },
   list: { paddingBottom: 24 },
   emptyWrap: { flexGrow: 1, justifyContent: 'center' },
+  emptyPanel: {
+    backgroundColor: c.surfaceAlt,
+    borderWidth: 1,
+    borderColor: c.border,
+    borderRadius: 20,
+    paddingVertical: 8,
+  },
   rowPress: { marginBottom: 12 },
-  rowCard: { padding: 16 },
+  rowCard: { padding: 16, borderWidth: 1, borderColor: c.border },
+  rowCardUnread: { backgroundColor: c.amberTint, borderColor: c.accent },
   row: { flexDirection: 'row', alignItems: 'flex-start' },
   dot: {
     width: 10,

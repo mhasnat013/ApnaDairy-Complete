@@ -28,6 +28,7 @@ import type { Product } from '../../../src/types/customerModels';
 import { isExpiredProduct } from '../../../src/types/customerModels';
 import { productImageFor, productImages } from '../../../src/components/customer/productImages';
 import { ErrorPopup } from '../../../src/components/common/ErrorPopup';
+import { EmptyState } from '../../../src/components/common/EmptyState';
 import { font } from '../../../src/theme/theme';
 import { Ionicons } from '@expo/vector-icons';
 import { CategoryIcon } from '../../../src/components/marketplace/CategoryIcon';
@@ -472,7 +473,7 @@ export default function MarketplaceScreen(): React.JSX.Element {
             placeholderTextColor={c.textMuted}
             returnKeyType="search"
             style={{
-              flex: 1, backgroundColor: c.input, borderRadius: 999,
+              flex: 1, backgroundColor: c.input, borderRadius: 999, borderWidth: 1, borderColor: c.border,
               paddingHorizontal: 18, minHeight: 48, fontFamily: 'BricolageGrotesque_400Regular', fontSize: 15, color: c.text }}
           />
           <TouchableOpacity
@@ -591,9 +592,7 @@ export default function MarketplaceScreen(): React.JSX.Element {
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={c.primary} />}
           renderItem={({ item }) => <ProductRow item={item} onPress={() => openProduct(item.id ?? null)} onShopPress={() => openShop(item.manager?.id)} />}
           ListEmptyComponent={
-            <View style={{ alignItems: 'center', marginTop: 48 }}>
-              <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 15, color: c.textMuted }}>{t(STR.noProducts)}</Text>
-            </View>
+            <EmptyState title={t(STR.noProducts)} message={t(STR.subtitle)} />
           }
         />
       )}

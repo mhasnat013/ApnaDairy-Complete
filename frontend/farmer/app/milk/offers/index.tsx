@@ -1,5 +1,6 @@
-// REDESIGN v2 (2026-12-04): premium restyle — theme tokens via useTheme(),
-// EN/UR strings via useLanguage(). Logic, routes, service calls unchanged.
+// REDESIGN v4 (2026-12-04): contrast rebuild — bordered cards, amber
+// border on awaiting offers, designed empty-state panel.
+// Logic, routes, service calls unchanged.
 // Offers list — the manager-driven sales where the manager sent the farmer an
 // offer (or the sale history). Newest first. Tapping a card opens the offer
 // detail screen (/milk/offer-detail) where the farmer accepts or refuses.
@@ -116,15 +117,15 @@ export default function OffersScreen() {
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={c.primary} />}
       >
         {sales.length === 0 ? (
-          <Card>
+          <View style={S.emptyPanel}>
             <Text style={S.empty}>{t(STR.noOffers)}</Text>
-          </Card>
+          </View>
         ) : (
           sales.map((s) => {
             const badge = saleBadge(s, t);
             return (
               <Pressable key={s.id} onPress={() => router.push(`/milk/offer-detail?id=${s.id}`)}>
-                <Card style={S.card}>
+                <Card style={s.status === 'offered' ? S.offerCard : S.card}>
                   <View style={S.rowBetween}>
                     <View style={S.left}>
                       <Text style={S.manager}>{s.manager_name ?? 'Your manager'}</Text>
@@ -159,15 +160,31 @@ export default function OffersScreen() {
 const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.create({
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   errorText: { fontSize: 15, color: c.danger, textAlign: 'center' },
+  emptyPanel: {
+    backgroundColor: c.surfaceAlt,
+    borderWidth: 1,
+    borderColor: c.border,
+    borderRadius: 20,
+    paddingVertical: 28,
+    paddingHorizontal: 20,
+  },
   empty: { fontSize: 15, color: c.textMuted, textAlign: 'center' },
   card: {
-    marginBottom: 12, shadowColor: '#000', shadowOpacity: 0.06, shadowRadius: 8,
+    marginBottom: 12, borderWidth: 1, borderColor: c.border,
+    shadowColor: '#000', shadowOpacity: 0.06, shadowRadius: 8,
+    shadowOffset: { width: 0, height: 2 }, elevation: 2,
+  },
+  offerCard: {
+    marginBottom: 12, borderWidth: 2, borderColor: c.accent,
+    shadowColor: '#000', shadowOpacity: 0.06, shadowRadius: 8,
     shadowOffset: { width: 0, height: 2 }, elevation: 2,
   },
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' },
   left: { flex: 1, marginRight: 12 },
   manager: { fontSize: 17, color: c.text, fontFamily: 'BricolageGrotesque_700Bold' },
   sub: { fontSize: 13, color: c.textMuted, marginTop: 4 },
-  total: { fontSize: 20, color: c.primary, fontFamily: 'BricolageGrotesque_700Bold', marginTop: 6 },
-  tap: { fontSize: 13, color: c.primary, fontWeight: '700', marginTop: 10 },
+  // c.success reads on a surface card in both modes (5.1:1 light /
+  // 5.9:1 dark); c.primary as text on the dark card is ~2:1.
+  total: { fontSize: 20, color: c.success, fontFamily: 'BricolageGrotesque_700Bold', marginTop: 6 },
+  tap: { fontSize: 13, color: c.success, fontWeight: '700', marginTop: 10 },
 });

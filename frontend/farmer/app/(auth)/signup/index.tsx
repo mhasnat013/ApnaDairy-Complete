@@ -26,6 +26,7 @@ import { useLanguage } from '../../../src/i18n/LanguageContext';
 import { ErrorPopup } from '../../../src/components/common/ErrorPopup';
 import { signupWithSupabase, Role } from '../../../src/services/authService';
 import { signupCustomer } from '../../../src/services/customerAuthService';
+import { signupRider } from '../../../src/services/riderService';
 import { signInWithGoogle as signInWithGoogleFarmer } from '../../../src/api/googleAuth';
 import { signInWithGoogle as signInWithGoogleCustomer } from '../../../src/services/customer/authService';
 import { getSession, isEmailNotConfirmedText } from '../../../src/api/client';
@@ -46,35 +47,47 @@ const STR = {
   haveAccount: { en: 'Already have an account? Log in', ur: 'پہلے سے اکاؤنٹ ہے؟ لاگ ان کریں' },
   farmer: { en: 'Farmer', ur: 'کسان' },
   customer: { en: 'Customer', ur: 'گاہک' },
+  rider: { en: 'Rider', ur: 'رائیڈر' },
   farmerHint: { en: 'Farmer: sell your milk to area managers at fair prices.', ur: 'کسان: اپنا دودھ ایریا مینیجرز کو منصفانہ قیمت پر بیچیں۔' },
   customerHint: { en: 'Customer: buy pure milk from verified area managers.', ur: 'گاہک: تصدیق شدہ ایریا مینیجرز سے خالص دودھ خریدیں۔' },
+  riderHint: { en: 'Rider: deliver orders for area managers and earn on every ride. Bike papers, CNIC and a selfie are needed for verification.', ur: 'رائیڈر: ایریا مینیجرز کے آرڈر پہنچائیں اور ہر رائیڈ پر کمائیں۔ تصدیق کے لیے بائیک کے کاغذات، شناختی کارڈ اور سیلفی درکار ہیں۔' },
+  farmerDesc: { en: 'Sell your milk to area managers', ur: 'اپنا دودھ ایریا مینیجرز کو بیچیں' },
+  customerDesc: { en: 'Buy pure milk', ur: 'خالص دودھ خریدیں' },
+  riderDesc: { en: 'Deliver orders and earn per ride', ur: 'آرڈر پہنچائیں اور فی رائیڈ کمائیں' },
   brandTag: { en: 'Pure milk, sold fairly', ur: 'خالص دودھ، منصفانہ قیمت' },
+  riderGoogle: { en: 'Rider accounts use email signup. Please create your account with email and password.', ur: 'رائیڈر اکاؤنٹ ای میل سے بنتا ہے۔ براہ کرم ای میل اور پاس ورڈ سے اکاؤنٹ بنائیں۔' },
 };
 
 
-/** Two-option segmented control: Farmer | Customer. Nothing pre-selected.
- *  The selected option uses the landing-page yellow (amber token). */
-function RoleSelector({ role, onSelect }: { role: Role | null; onSelect: (r: Role) => void }) {
+/** Three simple role cards: Farmer / Customer / Rider. No slider, no
+ *  segmented control (REDESIGN v4). Tapping a card plays that role's
+ *  splash screens (via /welcome), then returns here with the role
+ *  pre-selected. Tapping the already-selected card does nothing — the
+ *  splash does not replay. */
+function RoleCard({
+  title, desc, selected, onPress,
+}: {
+  title: string; desc: string; selected: boolean; onPress: () => void;
+}) {
   const { colors: c } = useTheme();
-  const { t } = useLanguage();
   const S = makeStyles(c);
-  const options: Role[] = ['farmer', 'customer'];
   return (
-    <View style={S.segment}>
-      {options.map((o) => (
-        <Pressable
-          key={o}
-          onPress={() => onSelect(o)}
-          style={[S.segmentBtn, role === o && S.segmentActive]}
-        >
-          <Text style={[S.segmentText, role === o && S.segmentTextActive]}>
-            {o === 'farmer' ? t(STR.farmer) : t(STR.customer)}
-          </Text>
-        </Pressable>
-      ))}
-    </View>
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      style={[S.card, selected && S.cardSelected]}
+    >
+      <Text style={S.cardTitle}>{title}</Text>
+      <Text style={S.cardDesc}>{desc}</Text>
+    </Pressable>
   );
 }
+
+/** Role as picked on the cards, including Rider. The form's `role` state
+ *  stays farmer/customer only (authService Role) — rider account creation
+ *  goes through signupRider (B2C /auth/signup role='rider'), then the
+ *  email-verify screen (role='rider'), then rider onboarding. */
+type PickedRole = 'farmer' | 'customer' | 'rider';
 
 /** Keep only digits for Pakistani mobile validation. */
 function digitsOnly(v: string): string {
@@ -92,6 +105,9 @@ export default function SignupScreen() {
     params.role === 'farmer' || params.role === 'customer' ? params.role : null;
 
   const [role, setRole] = useState<Role | null>(initialRole);
+  const [pickedRole, setPickedRole] = useState<PickedRole | null>(
+    params.role === 'rider' ? 'rider' : initialRole,
+  );
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
@@ -102,9 +118,20 @@ export default function SignupScreen() {
   const [googleLoading, setGoogleLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  /** Pick a role card: play that role's splash screens, then come back
+   *  here with the role pre-selected. The splash route returns with
+   *  ?role= so this screen re-mounts with pickedRole set. */
+  const handleRolePick = (r: PickedRole) => {
+    if (r === pickedRole) return; // already selected — do not replay the splash
+    setPickedRole(r);
+    setError(null);
+    if (r !== 'rider') setRole(r);
+    router.replace({ pathname: '/welcome', params: { role: r, next: 'signup' } });
+  };
+
   /** Validate all fields, create the account for the chosen role. */
   const handleSignup = async () => {
-    if (!role) {
+    if (!role && pickedRole !== 'rider') {
       setError('Please select Farmer or Customer first.');
       return;
     }
@@ -136,6 +163,17 @@ export default function SignupScreen() {
     setError(null);
     setLoading(true);
     try {
+      if (pickedRole === 'rider') {
+        // Rider signup via the B2C backend (role='rider'); the account is
+        // UNCONFIRMED until the email is verified, so route to the
+        // verify-email screen (role='rider') instead of signing in.
+        await signupRider(name.trim(), email.trim(), password);
+        router.push({
+          pathname: '/(auth)/verify-customer-email',
+          params: { email: email.trim(), role: 'rider' },
+        });
+        return;
+      }
       if (role === 'customer') {
         // Real customer signup via the B2C backend. The backend sends a
         // 6-digit email OTP; verify it on the next screen.
@@ -155,6 +193,13 @@ export default function SignupScreen() {
       }
       // Real farmer signup: the backend creates the Supabase Auth user AND
       // the farmer profile row, then signs in directly. Next: onboarding.
+      // (Unreachable in practice — a null role is rejected above — but TS
+      // cannot correlate the role/pickedRole guards, so guard explicitly.)
+      if (!role) {
+        setError('Please select Farmer or Customer first.');
+        setLoading(false);
+        return;
+      }
       await signupWithSupabase(name.trim(), email.trim(), digits, password, role);
       router.push('/onboarding/personal');
     } catch (e) {
@@ -179,6 +224,10 @@ export default function SignupScreen() {
    *  session is saved, route home; new Google user -> no app session saved,
    *  route to Continue-as to create the profile row. */
   const handleGoogle = async () => {
+    if (pickedRole === 'rider') {
+      setError(t(STR.riderGoogle));
+      return;
+    }
     if (!role) {
       setError('Please select Farmer or Customer first.');
       return;
@@ -215,12 +264,35 @@ export default function SignupScreen() {
           </View>
 
           <Text style={S.label}>{t(STR.whoAreYou)}</Text>
-          <RoleSelector role={role} onSelect={(r) => { setRole(r); setError(null); }} />
+          <View style={S.list}>
+            <RoleCard
+              title={t(STR.farmer)}
+              desc={t(STR.farmerDesc)}
+              selected={pickedRole === 'farmer'}
+              onPress={() => handleRolePick('farmer')}
+            />
+            <RoleCard
+              title={t(STR.customer)}
+              desc={t(STR.customerDesc)}
+              selected={pickedRole === 'customer'}
+              onPress={() => handleRolePick('customer')}
+            />
+            <RoleCard
+              title={t(STR.rider)}
+              desc={t(STR.riderDesc)}
+              selected={pickedRole === 'rider'}
+              onPress={() => handleRolePick('rider')}
+            />
+          </View>
 
-          {role ? (
+          {pickedRole ? (
             <Card style={S.hint}>
               <Text style={S.hintText}>
-                {role === 'farmer' ? t(STR.farmerHint) : t(STR.customerHint)}
+                {pickedRole === 'farmer'
+                  ? t(STR.farmerHint)
+                  : pickedRole === 'customer'
+                    ? t(STR.customerHint)
+                    : t(STR.riderHint)}
               </Text>
             </Card>
           ) : null}
@@ -280,11 +352,15 @@ export default function SignupScreen() {
 const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.create({
   flex: { flex: 1 },
   label: { fontSize: 15, fontWeight: '700', color: c.text, marginTop: 16, marginBottom: 8 },
-  segment: { flexDirection: 'row', backgroundColor: c.surface, borderRadius: 999, padding: 4, borderWidth: 1, borderColor: c.line },
-  segmentBtn: { flex: 1, height: 48, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
-  segmentActive: { backgroundColor: c.crimson },
-  segmentText: { fontSize: 16, fontWeight: '700', color: c.textMuted },
-  segmentTextActive: { color: c.surface },
+  list: { marginTop: 8 },
+  card: {
+    minHeight: 84, backgroundColor: c.surface, borderRadius: 20, padding: 16,
+    marginTop: 12, borderWidth: 2, borderColor: c.line,
+    justifyContent: 'center',
+  },
+  cardSelected: { borderColor: c.crimson, backgroundColor: c.crimsonTint },
+  cardTitle: { fontSize: 20, fontWeight: '700', color: c.text },
+  cardDesc: { fontSize: 15, color: c.textMuted, marginTop: 4 },
   hint: { marginTop: 12, borderLeftWidth: 4, borderLeftColor: c.accent },
   hintText: { fontSize: 14, color: c.text, lineHeight: 20 },
   input: {

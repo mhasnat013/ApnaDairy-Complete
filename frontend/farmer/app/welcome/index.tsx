@@ -1,56 +1,96 @@
-// REDESIGN v3 (2026-12-04): splash flow in the Dribbble-video style — deep
-// green, big red circle, engraved cow art, white headline, red button.
-// Flow: role picker first (Customer / Farmer), then that role's TWO splash
-// screens (A then B, same style, different headline/copy), then "Get started"
-// goes to login with the chosen role pre-selected (login already accepts a
-// `role` param; signup does too). Skip on any screen goes to login with no
-// role, exactly as the old welcome did. Login/signup behavior is unchanged;
-// the welcome-seen flag works as before, so returning users never see this.
-// Farmer A/B copy reuses the v2 welcome steps 1-2 verbatim; customer A
-// mirrors the video's own headline.
+// REDESIGN v4 (2026-12-04): splash flow in the Dribbble-video style — deep
+// green, big red circle, a DIFFERENT line-art picture per screen, white
+// headline, red button. The v3 role picker / top sliding bar is GONE from
+// this flow: role selection happens AT SIGNUP (three cards there). This
+// screen now does two jobs:
+//   1. No `role` param: a single generic welcome screen. "Get started"
+//      goes to signup (where the role is picked); Skip goes to login.
+//   2. With `?role=customer|farmer|rider`: that role's splash sequence
+//      (4 customer, 4 farmer, 2 rider screens, same layout, different
+//      picture + message each). "Get started" on the last screen marks the
+//      flow seen and routes on — to signup when `next=signup` (the role
+//      comes back pre-selected there), otherwise to login with the `role`
+//      param (pre-selects there; signup accepts it too). Skip on any screen
+//      goes to login with no role, exactly as the old welcome did.
+// Returning users never see this flow (app/index.tsx checks the seen flag);
+// login/signup behaviour is unchanged.
 import React, { useState } from 'react';
 import { Platform } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useLanguage } from '../../src/i18n/LanguageContext';
-import { SplashScreen } from '../../src/components/SplashScreen';
+import { SplashScreen, type SplashArtKey } from '../../src/components/SplashScreen';
 
 // User-visible strings (English + Urdu) for this screen.
 const STR = {
   skip: { en: 'Skip', ur: 'چھوڑیں' },
   next: { en: 'Next', ur: 'اگلا' },
   getStarted: { en: 'Get started', ur: 'شروع کریں' },
-  roleH: { en: 'Welcome to ApnaDairy', ur: 'اپنا ڈیری میں خوش آمدید' },
-  roleB: {
-    en: 'Buy fresh AI-tested milk, or sell your milk daily to your area manager.',
-    ur: 'تازہ اے آئی سے جانچا گیا دودھ خریدیں، یا اپنا دودھ روزانہ اپنے ایریا مینیجر کو بیچیں۔',
+  welcomeH: { en: 'Welcome to ApnaDairy', ur: 'اپنا ڈیری میں خوش آمدید' },
+  welcomeB: {
+    en: 'Buy fresh AI-tested milk, sell your milk daily to your area manager, or deliver orders as a rider.',
+    ur: 'تازہ اے آئی سے جانچا گیا دودھ خریدیں، اپنا دودھ روزانہ اپنے ایریا مینیجر کو بیچیں، یا رائیڈر بن کر آرڈر پہنچائیں۔',
   },
-  iAmCustomer: { en: 'I am a Customer', ur: 'میں گاہک ہوں' },
-  iAmFarmer: { en: 'I am a Farmer', ur: 'میں کسان ہوں' },
-  customerAH: {
-    en: 'Get fresh milk from local farms, fast and easily',
-    ur: 'مقامی فارموں سے تازہ دودھ جلدی اور آسانی سے حاصل کریں',
-  },
-  customerAB: {
-    en: 'Buy fresh AI-tested milk from verified area managers near you.',
-    ur: 'اپنے قریب کے تصدیق شدہ ایریا مینیجرز سے تازہ اے آئی سے جانچا گیا دودھ خریدیں۔',
-  },
-  customerBH: {
+  customer1H: {
     en: 'Pure milk, tested by AI every day',
     ur: 'خالص دودھ، روزانہ اے آئی سے جانچا گیا',
   },
-  customerBB: {
+  customer1B: {
     en: 'Every batch is checked for freshness and purity before it reaches your home.',
     ur: 'ہر کھیپ آپ کے گھر پہنچنے سے پہلے تازگی اور خالص پن کے لیے جانچی جاتی ہے۔',
   },
-  farmerAH: { en: 'Sell your milk daily to your manager', ur: 'اپنا دودھ روزانہ اپنے مینیجر کو بیچیں' },
-  farmerAB: {
+  customer2H: {
+    en: 'Fresh today from local farms',
+    ur: 'مقامی فارموں سے آج کا تازہ دودھ',
+  },
+  customer2B: {
+    en: 'Buy fresh AI-tested milk from verified area managers near you.',
+    ur: 'اپنے قریب کے تصدیق شدہ ایریا مینیجرز سے تازہ اے آئی سے جانچا گیا دودھ خریدیں۔',
+  },
+  customer3H: {
+    en: 'Easy order, fast delivery',
+    ur: 'آسان آرڈر، تیز ڈیلیوری',
+  },
+  customer3B: {
+    en: 'Pick your manager’s shop, order in a few taps, and follow your milk until it reaches your door.',
+    ur: 'اپنے مینیجر کی دکان منتخب کریں، چند تھپتھپاہٹ میں آرڈر کریں، اور اپنے دودھ کو دروازے تک پہنچنے تک دیکھیں۔',
+  },
+  customer4H: {
+    en: 'Fair grade price',
+    ur: 'درجے کے مطابق منصفانہ قیمت',
+  },
+  customer4B: {
+    en: 'The AI grade sets the price — pure milk earns more, and you always know what you are paying for.',
+    ur: 'اے آئی درجہ قیمت طے کرتا ہے — خالص دودھ کی قیمت زیادہ، اور آپ ہمیشہ جانتے ہیں کہ کس چیز کی ادائیگی کر رہے ہیں۔',
+  },
+  farmer1H: { en: 'Sell your milk daily to your manager', ur: 'اپنا دودھ روزانہ اپنے مینیجر کو بیچیں' },
+  farmer1B: {
     en: 'Choose your area manager once, then sell your milk to them every day with one tap.',
     ur: 'ایک بار اپنا ایریا مینیجر منتخب کریں، پھر روزانہ ایک تھپتھپاہٹ سے اسے اپنا دودھ بیچیں۔',
   },
-  farmerBH: { en: 'AI-tested quality, fair price', ur: 'اے آئی سے جانچا گیا معیار، منصفانہ قیمت' },
-  farmerBB: {
+  farmer2H: { en: 'AI-tested quality, fair price', ur: 'اے آئی سے جانچا گیا معیار، منصفانہ قیمت' },
+  farmer2B: {
     en: 'Your manager tests your milk with the IoT device. The AI freshness score and the AI price are shown to both of you.',
     ur: 'آپ کا مینیجر آپ کے دودھ کی جانچ آئی او ٹی ڈیوائس سے کرتا ہے۔ اے آئی تازگی اسکور اور اے آئی قیمت آپ دونوں کو دکھائی جاتی ہے۔',
+  },
+  farmer3H: { en: 'Track your milk sales', ur: 'اپنی دودھ کی فروخت پر نظر رکھیں' },
+  farmer3B: {
+    en: 'See every litre you sold, to whom, and for how much — your daily sales in one place.',
+    ur: 'دیکھیں آپ نے کتنا دودھ، کس کو، اور کتنے میں بیچا — آپ کی روزانہ فروخت ایک جگہ۔',
+  },
+  farmer4H: { en: 'Daily payment ledger', ur: 'روزانہ ادائیگی کا کھاتا' },
+  farmer4B: {
+    en: 'Every payment from your manager is recorded day by day, so you always know what you are owed.',
+    ur: 'آپ کے مینیجر کی ہر ادائیگی روزانہ درج ہوتی ہے، تاکہ آپ ہمیشہ جان سکیں کہ آپ کو کتنا ملنا ہے۔',
+  },
+  rider1H: { en: 'Deliver milk, earn on every ride', ur: 'دودھ پہنچائیں، ہر رائیڈ پر کمائیں' },
+  rider1B: {
+    en: 'Pick up orders from area managers and deliver them to customers near you, one ride at a time.',
+    ur: 'ایریا مینیجرز سے آرڈر لیں اور قریبی گاہکوں تک پہنچائیں، ایک وقت میں ایک رائیڈ۔',
+  },
+  rider2H: { en: 'Verified riders deliver with trust', ur: 'تصدیق شدہ رائیڈرز اعتماد سے ڈیلیوری کرتے ہیں' },
+  rider2B: {
+    en: 'Upload your bike papers, CNIC and a selfie once — verification keeps every delivery safe.',
+    ur: 'اپنی بائیک کے کاغذات، شناختی کارڈ اور سیلفی ایک بار اپ لوڈ کریں — تصدیق ہر ڈیلیوری کو محفوظ رکھتی ہے۔',
   },
 };
 
@@ -60,7 +100,33 @@ declare const require: { (id: string): any } | undefined;
 
 const SEEN_KEY = 'ad_welcome_seen';
 
-type Role = 'customer' | 'farmer';
+type Role = 'customer' | 'farmer' | 'rider';
+
+interface SplashCopy {
+  art: SplashArtKey;
+  headline: { en: string; ur: string };
+  body: { en: string; ur: string };
+}
+
+/** Each role's splash story, in order — one picture per message. */
+const SCREENS: Record<Role, SplashCopy[]> = {
+  customer: [
+    { art: 'customer-1', headline: STR.customer1H, body: STR.customer1B },
+    { art: 'customer-2', headline: STR.customer2H, body: STR.customer2B },
+    { art: 'customer-3', headline: STR.customer3H, body: STR.customer3B },
+    { art: 'customer-4', headline: STR.customer4H, body: STR.customer4B },
+  ],
+  farmer: [
+    { art: 'farmer-1', headline: STR.farmer1H, body: STR.farmer1B },
+    { art: 'farmer-2', headline: STR.farmer2H, body: STR.farmer2B },
+    { art: 'farmer-3', headline: STR.farmer3H, body: STR.farmer3B },
+    { art: 'farmer-4', headline: STR.farmer4H, body: STR.farmer4B },
+  ],
+  rider: [
+    { art: 'rider-welcome', headline: STR.rider1H, body: STR.rider1B },
+    { art: 'rider-verify', headline: STR.rider2H, body: STR.rider2B },
+  ],
+};
 
 async function markWelcomeSeen(): Promise<void> {
   try {
@@ -77,15 +143,30 @@ async function markWelcomeSeen(): Promise<void> {
   }
 }
 
-/** Welcome — role picker, then that role's A/B splash pair, then login. */
+/** Welcome — generic entry screen, or a role's splash sequence. No role
+ *  picker and no slider here: the role is picked at signup. */
 export default function Welcome() {
   const { t } = useLanguage();
   const router = useRouter();
-  const [role, setRole] = useState<Role | null>(null);
-  const [step, setStep] = useState(0); // 0 = A screen, 1 = B screen
+  const params = useLocalSearchParams<{ role?: string; next?: string }>();
+  const role: Role | null =
+    params.role === 'customer' || params.role === 'farmer' || params.role === 'rider'
+      ? params.role
+      : null;
+  const [step, setStep] = useState(0);
 
   async function finish(pickedRole: Role | null) {
     await markWelcomeSeen();
+    if (params.next === 'signup') {
+      // Came from the signup role cards: back to the signup form with the
+      // role pre-selected there.
+      if (pickedRole) {
+        router.replace({ pathname: '/(auth)/signup', params: { role: pickedRole } });
+      } else {
+        router.replace('/(auth)/signup');
+      }
+      return;
+    }
     if (pickedRole) {
       router.replace({ pathname: '/(auth)/login', params: { role: pickedRole } });
     } else {
@@ -93,41 +174,38 @@ export default function Welcome() {
     }
   }
 
-  // Step 1: pick a role — the splash screens that follow depend on it.
+  // No role yet: one generic welcome screen. "Get started" goes to signup,
+  // where the role is picked; Skip goes to login, as before.
   if (!role) {
     return (
       <SplashScreen
-        headline={t(STR.roleH)}
-        body={t(STR.roleB)}
-        buttonLabel={t(STR.iAmCustomer)}
-        onButton={() => setRole('customer')}
-        secondButtonLabel={t(STR.iAmFarmer)}
-        onSecondButton={() => setRole('farmer')}
+        art="cow"
+        artLabel="Cow"
+        headline={t(STR.welcomeH)}
+        body={t(STR.welcomeB)}
+        buttonLabel={t(STR.getStarted)}
+        onButton={() => router.push('/(auth)/signup')}
         skipLabel={t(STR.skip)}
         onSkip={() => finish(null)}
       />
     );
   }
 
-  // Steps 2-3: the role's A screen, then its B screen.
-  const last = step === 1;
-  const copy =
-    role === 'customer'
-      ? step === 0
-        ? { headline: STR.customerAH, body: STR.customerAB }
-        : { headline: STR.customerBH, body: STR.customerBB }
-      : step === 0
-        ? { headline: STR.farmerAH, body: STR.farmerAB }
-        : { headline: STR.farmerBH, body: STR.farmerBB };
+  // The role's splash story, one screen at a time.
+  const screens = SCREENS[role];
+  const last = step >= screens.length - 1;
+  const copy = screens[Math.min(step, screens.length - 1)];
 
   return (
     <SplashScreen
+      art={copy.art}
+      artLabel={copy.headline.en}
       headline={t(copy.headline)}
       body={t(copy.body)}
       buttonLabel={t(last ? STR.getStarted : STR.next)}
-      onButton={() => (last ? finish(role) : setStep(1))}
+      onButton={() => (last ? finish(role) : setStep(step + 1))}
       dotIndex={step}
-      dotTotal={2}
+      dotTotal={screens.length}
       skipLabel={t(STR.skip)}
       onSkip={() => finish(null)}
     />

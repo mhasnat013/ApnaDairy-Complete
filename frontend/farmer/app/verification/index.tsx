@@ -1,5 +1,5 @@
-// REDESIGN v2 (2026-12-04): premium restyle — theme tokens via useTheme(),
-// EN/UR strings via useLanguage(). Logic, routes, service calls unchanged.
+// REDESIGN v4 (2026-12-04): contrast rebuild — tracker sits on a sand
+// band; status cards already tinted. Logic, routes, service calls unchanged.
 // app/verification/index.tsx
 // SuperAdmin verification status tracker.
 // Reads the REAL status from verificationService.getVerificationStatus():
@@ -23,6 +23,12 @@ import {
   getVerificationStatus,
   type VerificationResult,
 } from '../../src/services/verificationService';
+
+// LOCAL TOKEN — hoisted: shared c.white token now lives in src/theme/colors.ts;
+// as a shared `white` token: pure white text on coloured fills in BOTH
+// modes. c.surface is white in light mode but deep green (#0f4d36) in dark
+// mode, so it cannot be used as text on a green dot.
+const WHITE = '#ffffff'; // == c.white (theme token) — module-level StyleSheet cannot call useTheme
 
 // User-visible strings (English + Urdu) for this screen.
 const STR = {
@@ -163,7 +169,9 @@ export default function VerificationStatusScreen(): React.JSX.Element {
 
   return (
     <Screen title={t(STR.verificationStatus)}>
-      <StageTracker active={stageIndexFor(result.status)} />
+      <View style={S.trackerBand}>
+        <StageTracker active={stageIndexFor(result.status)} />
+      </View>
       <View style={{ height: 20 }} />
 
       {result.status === 'pending' ? (
@@ -224,6 +232,15 @@ export default function VerificationStatusScreen(): React.JSX.Element {
 
 const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.create({
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  trackerBand: {
+    backgroundColor: c.surfaceAlt,
+    borderWidth: 1,
+    borderColor: c.border,
+    borderRadius: 20,
+    paddingHorizontal: 12,
+    paddingVertical: 14,
+    marginTop: 8,
+  },
   errorBox: { width: '100%', alignItems: 'center' },
   tracker: { flexDirection: 'row', marginTop: 8, marginBottom: 8 },
   stage: { flex: 1, alignItems: 'center' },
@@ -247,7 +264,7 @@ const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.crea
   },
   dotDone: { backgroundColor: c.primary },
   dotCurrent: { backgroundColor: c.accent, borderWidth: 4, borderColor: c.amberTint },
-  dotCheck: { color: c.surface, fontSize: 18, fontFamily: 'BricolageGrotesque_700Bold' },
+  dotCheck: { color: WHITE, fontSize: 18, fontFamily: 'BricolageGrotesque_700Bold' },
   dotInner: { width: 10, height: 10, borderRadius: 5, backgroundColor: c.primaryDeep },
   stageLabel: {
     fontSize: 13,

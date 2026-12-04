@@ -56,18 +56,19 @@ function makeStyles(c: ReturnType<typeof useTheme>['colors']) {
   return StyleSheet.create({
     scroll: { paddingBottom: 32, paddingTop: 4 },
     card: {
-      marginBottom: 12, paddingVertical: 0, paddingHorizontal: 16,
+      marginBottom: 16, paddingVertical: 0, paddingHorizontal: 16,
+      borderWidth: 1, borderColor: c.border,
       shadowColor: '#000', shadowOpacity: 0.06, shadowRadius: 8,
       shadowOffset: { width: 0, height: 2 }, elevation: 2,
     },
     row: {
       flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-      paddingVertical: 14, minHeight: 56,
+      paddingVertical: 16, minHeight: 56,
     },
     divider: { borderBottomWidth: 1, borderBottomColor: c.border },
     label: { fontSize: 16, color: c.text, fontFamily: 'BricolageGrotesque_700Bold' },
     hint: { fontSize: 13, color: c.textMuted, marginTop: 2 },
     check: { fontSize: 22, color: c.success, fontWeight: '700' },
-    note: { fontSize: 14, color: c.textMuted, lineHeight: 20, marginTop: 4, marginLeft: 4 },
+    note: { fontSize: 14, color: c.textMuted, lineHeight: 20, marginTop: 12, marginLeft: 4 },
   });
 }

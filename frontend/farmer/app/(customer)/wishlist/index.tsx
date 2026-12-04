@@ -21,6 +21,7 @@ import { Card } from '../../../src/components/common/Card';
 import { AppButton } from '../../../src/components/common/AppButton';
 import { WishlistHeart } from '../../../src/components/customer/WishlistHeart';
 import { ErrorPopup } from '../../../src/components/common/ErrorPopup';
+import { EmptyState } from '../../../src/components/common/EmptyState';
 import {
   listWishlist,
   removeFromWishlist,
@@ -227,17 +228,12 @@ export default function WishlistScreen() {
             <RefreshControl refreshing={refreshing} onRefresh={() => { shouldRefetch('wishlist', true); load(true); }} colors={[c.primary]} />
           }
           ListEmptyComponent={
-            <View style={styles.center}>
-              <Text style={styles.emptyTitle}>{t(STR.noSaved)}</Text>
-              <Text style={styles.emptyBody}>
-                {t(STR.tapHeart)}
-              </Text>
-              <AppButton
-                label={t(STR.browseMarketplace)}
-                onPress={() => go('/(customer)/marketplace')}
-                variant="outline"
-              />
-            </View>
+            <EmptyState
+              title={t(STR.noSaved)}
+              message={t(STR.tapHeart)}
+              actionLabel={t(STR.browseMarketplace)}
+              onAction={() => go('/(customer)/marketplace')}
+            />
           }
           />
         </>

@@ -1,5 +1,17 @@
-// REDESIGN v2 (2026-12-04): premium restyle — theme tokens via useTheme(),
-// EN/UR strings via useLanguage(). Logic, routes, service calls unchanged.
+// REDESIGN v4 (2026-12-04): contrast rebuild + cities load fix.
+// - Contrast: gradient hero band, tinted empty/error panels, bordered
+//   cards, city buttons show the real manager count per city.
+// - CITIES FIX: the old load() awaited Promise.all([getManagerRequest(),
+//   getCities()]) — if EITHER call failed, cities stayed [] and the screen
+//   showed the misleading "No cities available" empty state for what was
+//   really a load error. The two calls now load independently; a failed
+//   cities fetch shows a retryable error panel, and "No cities available"
+//   only appears when the fetch SUCCEEDED with an empty list. Backend
+//   note: GET /api/v1/farmer/cities returns a STATIC 41-city list
+//   (linking_service.list_cities) and can never legitimately return [].
+// - Also removed a hook misuse: toCityNames() called useTheme() inside a
+//   plain function for a variable it never used.
+// Logic, routes, service calls unchanged (same endpoints, same payloads).
 // Managers — the farmer links with exactly ONE area manager (v2 flow).
 // Pick a city -> browse that city's area managers -> send a registration
 // request to ONE manager -> the manager accepts -> the farmer then sells
@@ -21,6 +33,7 @@ import { AppButton } from '../../../src/components/common/AppButton';
 import { StatusBadge } from '../../../src/components/common/StatusBadge';
 import { EmptyState } from '../../../src/components/common/EmptyState';
 import { useTheme } from '../../../src/theme/ThemeContext';
+import { useGradient } from '../../../src/theme/gradient';
 import { useLanguage } from '../../../src/i18n/LanguageContext';
 import { ErrorPopup } from '../../../src/components/common/ErrorPopup';
 import {
@@ -33,6 +46,12 @@ import {
   type CityInfo,
   type ManagerRequest,
 } from '../../../src/services/linkingService';
+
+// LOCAL TOKEN — hoisted: shared c.white token now lives in src/theme/colors.ts;
+// as a shared `white` token: pure white text on coloured fills in BOTH
+// modes. c.surface is white in light mode but deep green (#0f4d36) in dark
+// mode, so it cannot be used as text on a green fill.
+const WHITE = '#ffffff'; // == c.white (theme token) — module-level StyleSheet cannot call useTheme
 
 // User-visible strings (English + Urdu) for this screen.
 const STR = {
@@ -51,6 +70,9 @@ const STR = {
   backToManager: { en: 'Back to your manager', ur: 'اپنے مینیجر پر واپس جائیں' },
   noCities: { en: 'No cities available', ur: 'کوئی شہر دستیاب نہیں' },
   checkLater: { en: 'Please check back later.', ur: 'براہ کرم بعد میں دوبارہ دیکھیں۔' },
+  citiesFailed: { en: 'Cities could not be loaded', ur: 'شہر لوڈ نہیں ہو سکے' },
+  citiesFailedMsg: { en: 'The cities list did not load — check your connection and try again.', ur: 'شہروں کی فہرست لوڈ نہیں ہوئی — اپنا کنکشن چیک کریں اور دوبارہ کوشش کریں۔' },
+  retry: { en: 'Try again', ur: 'دوبارہ کوشش کریں' },
   registered: { en: 'Registered', ur: 'رجسٹرڈ' },
   pending: { en: 'Pending', ur: 'زیر التوا' },
   sellOnly: { en: 'You sell your milk only to this manager. To change managers, please contact the SuperAdmin.', ur: 'آپ اپنا دودھ صرف اسی مینیجر کو بیچتے ہیں۔ مینیجر بدلنے کے لیے سپر ایڈمن سے رابطہ کریں۔' },
@@ -70,12 +92,10 @@ function initials(name: string | null | undefined): string {
   return (first + last).toUpperCase();
 }
 
-/** City rows from getCities() carry names in .city; the pick list uses plain names. */
-function toCityNames(list: CityInfo[]): string[] {
-  const { colors: c } = useTheme();
-  return list
-    .map((ci) => ci.city)
-    .filter((c): c is string => typeof c === 'string' && c.length > 0);
+/** City button label: the real manager count rides with the name, so the
+ *  farmer picks a city that actually has managers. */
+function cityLabel(ci: CityInfo): string {
+  return ci.manager_count > 0 ? `${ci.city} (${ci.manager_count})` : ci.city;
 }
 
 /** Managers tab screen. */
@@ -83,12 +103,14 @@ export default function ManagersScreen() {
   const { colors: c } = useTheme();
   const { t } = useLanguage();
   const S = makeStyles(c);
+  const gradient = useGradient();
   const [phase, setPhase] = useState<Phase>('loading');
   const [request, setRequest] = useState<ManagerRequest | null>(null);
-  const [cities, setCities] = useState<string[]>([]);
+  const [cities, setCities] = useState<CityInfo[]>([]);
   const [city, setCity] = useState<string | null>(null);
   const [managers, setManagers] = useState<AreaManager[]>([]);
   const [loadingCities, setLoadingCities] = useState(false);
+  const [citiesError, setCitiesError] = useState(false);
   const [loadingManagers, setLoadingManagers] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [sendingId, setSendingId] = useState<string | null>(null);
@@ -100,25 +122,56 @@ export default function ManagersScreen() {
   // overlay on top of the linked view. Does not change the actual phase.
   const [browsing, setBrowsing] = useState(false);
 
-  // Load the farmer's registration request and decide which phase to show.
-  // getManagerRequest() and getCities() are independent, so they load in
-  // parallel instead of one after another. getFarmerStats() stays a
-  // conditional fallback (only fetched when no request row exists).
-  const load = useCallback(async (isRefresh = false) => {
+  // Load the city list on its own: a failure sets citiesError (the pick
+  // view shows a retry panel) instead of silently leaving cities empty.
+  const loadCities = useCallback(async () => {
+    setLoadingCities(true);
+    setCitiesError(false);
     try {
-      if (isRefresh) setRefreshing(true);
-      setError(null);
-      setNotice(null);
-      setBrowsing(false);
-      setLoadingCities(true);
-      const [req, cityList] = await Promise.all([getManagerRequest(), getCities()]);
+      setCities(await getCities());
+    } catch {
+      setCitiesError(true);
+      setCities([]);
+    } finally {
+      setLoadingCities(false);
+    }
+  }, []);
+
+  // Load the farmer's registration request and decide which phase to show.
+  // The request and the cities load INDEPENDENTLY: a failure in one must
+  // never discard the other (see the header note — that was the
+  // "No cities available" bug). getFarmerStats() stays a conditional
+  // fallback (only fetched when no request row exists).
+  const load = useCallback(async (isRefresh = false) => {
+    if (isRefresh) setRefreshing(true);
+    setError(null);
+    setNotice(null);
+    setBrowsing(false);
+    const citiesPromise = loadCities();
+    let req: ManagerRequest | null = null;
+    let reqFailed = false;
+    try {
+      req = await getManagerRequest();
+    } catch {
+      reqFailed = true;
+    }
+    await citiesPromise;
+    try {
       setRequest(req);
-      setCities(toCityNames(cityList));
       if (req && req.status === 'accepted') {
         setPhase('linked');
-      } else if (req && req.status === 'pending') {
+        return;
+      }
+      if (req && req.status === 'pending') {
         setPhase('pending');
-      } else if (!req || req.status !== 'declined') {
+        return;
+      }
+      if (reqFailed) {
+        setError('Could not load your manager details. Pull down to try again.');
+        setPhase('pick');
+        return;
+      }
+      if (!req || req.status !== 'declined') {
         // No request row at all: the farmer may still be registered with a
         // manager through the profile (area_manager_id fallback used by the
         // home dashboard). Show the "Your manager" card in that case.
@@ -138,19 +191,18 @@ export default function ManagersScreen() {
           return;
         }
         setPhase('pick');
-      } else {
-        // The last request was declined: pick a city.
-        setNotice('Your last request was declined. You can send a request to another manager.');
-        setPhase('pick');
+        return;
       }
+      // The last request was declined: pick a city.
+      setNotice('Your last request was declined. You can send a request to another manager.');
+      setPhase('pick');
     } catch {
       setError('Could not load your manager details. Pull down to try again.');
     } finally {
-      setLoadingCities(false);
       setRefreshing(false);
       setPhase((p) => (p === 'loading' ? 'pick' : p));
     }
-  }, []);
+  }, [loadCities]);
 
   useEffect(() => {
     load();
@@ -163,15 +215,8 @@ export default function ManagersScreen() {
     setCity(null);
     setManagers([]);
     setError(null);
-    setLoadingCities(true);
-    try {
-      setCities(toCityNames(await getCities()));
-    } catch {
-      setError('Could not load the cities. Please try again.');
-    } finally {
-      setLoadingCities(false);
-    }
-  }, []);
+    await loadCities();
+  }, [loadCities]);
 
   // Load the area managers for the chosen city.
   const pickCity = useCallback(async (c: string) => {
@@ -214,13 +259,11 @@ export default function ManagersScreen() {
       setCity(null);
       setManagers([]);
       setPhase('pick');
-      setLoadingCities(true);
-      setCities(toCityNames(await getCities()));
+      await loadCities();
     } catch (e) {
       setError(e instanceof Error ? e.message : 'The request could not be cancelled. Please try again.');
     } finally {
       setBusy(false);
-      setLoadingCities(false);
     }
   };
 
@@ -230,12 +273,12 @@ export default function ManagersScreen() {
       showsVerticalScrollIndicator={false}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => load(true)} colors={[c.primary]} />}
     >
-      <Card>
+      <Card style={S.linkedCard}>
         <View style={S.rowBetween}>
           <Text style={S.cardTitle}>{t(STR.yourManager)}</Text>
           <StatusBadge status="ACCEPTED" label={t(STR.registered)} />
         </View>
-        <Text style={S.bigName}>{req.manager?.center_name ?? 'Area manager'}</Text>
+        <Text style={S.bigName} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>{req.manager?.center_name ?? 'Area manager'}</Text>
         {req.manager?.city ? <Text style={S.sub}>{req.manager.city}</Text> : null}
         <View style={S.gap} />
         <Pressable onPress={startBrowsing} hitSlop={8}>
@@ -261,7 +304,7 @@ export default function ManagersScreen() {
       showsVerticalScrollIndicator={false}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => load(true)} colors={[c.primary]} />}
     >
-      <Card>
+      <Card style={S.linkedCard}>
         <View style={S.rowBetween}>
           <Text style={S.cardTitle}>{t(STR.requestPending)}</Text>
           <StatusBadge status="PENDING" label={t(STR.pending)} />
@@ -295,10 +338,10 @@ export default function ManagersScreen() {
           </Card>
         ) : null}
         {!nested ? (
-          <>
+          <View style={[S.heroBand, gradient]}>
             <Text style={S.heroTitle}>{t(STR.chooseManager)}</Text>
             <Text style={S.heroSub}>{t(STR.chooseSub)}</Text>
-          </>
+          </View>
         ) : (
           <Pressable onPress={() => { setBrowsing(false); setCity(null); setManagers([]); }} hitSlop={8}>
             <Text style={S.linkText}>{t(STR.backToManager)}</Text>
@@ -307,16 +350,25 @@ export default function ManagersScreen() {
         <Text style={S.sectionTitle}>{t(STR.step1)}</Text>
         {loadingCities ? (
           <ActivityIndicator size="large" color={c.primary} />
+        ) : citiesError ? (
+          <Card style={S.errorCard}>
+            <Text style={S.errorTitle}>{t(STR.citiesFailed)}</Text>
+            <Text style={S.errorMsg}>{t(STR.citiesFailedMsg)}</Text>
+            <View style={S.gap} />
+            <AppButton label={t(STR.retry)} variant="outline" onPress={() => void loadCities()} />
+          </Card>
         ) : cities.length === 0 ? (
-          <EmptyState title={t(STR.noCities)} message={t(STR.checkLater)} />
+          <View style={S.emptyPanel}>
+            <EmptyState title={t(STR.noCities)} message={t(STR.checkLater)} />
+          </View>
         ) : (
           <View style={S.cityList}>
-            {cities.map((c) => (
+            {cities.map((ci) => (
               <AppButton
-                key={c}
-                label={c}
-                variant={city === c ? 'primary' : 'outline'}
-                onPress={() => pickCity(c)}
+                key={ci.city}
+                label={cityLabel(ci)}
+                variant={city === ci.city ? 'primary' : 'outline'}
+                onPress={() => pickCity(ci.city)}
               />
             ))}
           </View>
@@ -328,10 +380,12 @@ export default function ManagersScreen() {
             {loadingManagers ? (
               <ActivityIndicator size="large" color={c.primary} />
             ) : managers.length === 0 ? (
-              <EmptyState
-                title={`No managers in ${city}`}
-                message="Try another city."
-              />
+              <View style={S.emptyPanel}>
+                <EmptyState
+                  title={`No managers in ${city}`}
+                  message="Try another city."
+                />
+              </View>
             ) : (
               managers.map((m) => (
                 <Card key={m.id} style={S.managerCard}>
@@ -400,12 +454,22 @@ const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.crea
   sub: { fontSize: 14, color: c.textMuted, fontFamily: 'BricolageGrotesque_400Regular', marginTop: 4 },
   sectionTitle: { fontSize: 18, color: c.text, fontFamily: 'BricolageGrotesque_700Bold', marginTop: 16, marginBottom: 12 },
   cityList: { gap: 12 },
-  heroTitle: { fontSize: 28, color: c.text, fontFamily: 'BricolageGrotesque_800ExtraBold', marginTop: 8 },
-  heroSub: { fontSize: 16, color: c.textMuted, fontFamily: 'BricolageGrotesque_400Regular', marginTop: 6 },
-  linkText: { fontSize: 16, color: c.primary, fontFamily: 'BricolageGrotesque_700Bold', textDecorationLine: 'underline' },
+  heroBand: {
+    borderRadius: 24, paddingHorizontal: 20, paddingVertical: 18, marginTop: 8,
+    elevation: 3, shadowColor: '#000', shadowOpacity: 0.12, shadowRadius: 8,
+    shadowOffset: { width: 0, height: 2 },
+  },
+  heroTitle: { fontSize: 28, color: WHITE, fontFamily: 'BricolageGrotesque_800ExtraBold' },
+  heroSub: { fontSize: 16, color: c.chatTint, fontFamily: 'BricolageGrotesque_400Regular', marginTop: 6 },
+  // c.success reads on the page background in both modes (4.9:1 light /
+  // 7.3:1 dark); c.primary as text on the deep-green background is 2.4:1
+  // in dark mode and must never be used.
+  linkText: { fontSize: 16, color: c.success, fontFamily: 'BricolageGrotesque_700Bold', textDecorationLine: 'underline' },
   pickInner: { gap: 0 },
+  linkedCard: { borderWidth: 1, borderColor: c.border },
   managerCard: {
-    marginBottom: 12, shadowColor: '#000', shadowOpacity: 0.06, shadowRadius: 8,
+    marginBottom: 12, borderWidth: 1, borderColor: c.border,
+    shadowColor: '#000', shadowOpacity: 0.06, shadowRadius: 8,
     shadowOffset: { width: 0, height: 2 }, elevation: 2,
   },
   managerTop: { flexDirection: 'row', alignItems: 'center', gap: 14 },
@@ -413,12 +477,22 @@ const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.crea
     width: 64, height: 64, borderRadius: 32,
     backgroundColor: c.primary, alignItems: 'center', justifyContent: 'center',
   },
-  avatarText: { color: c.surface, fontSize: 22, fontFamily: 'BricolageGrotesque_800ExtraBold' },
+  avatarText: { color: WHITE, fontSize: 22, fontFamily: 'BricolageGrotesque_800ExtraBold' },
   managerInfo: { flex: 1 },
   managerName: { fontSize: 19, color: c.text, fontFamily: 'BricolageGrotesque_700Bold' },
   gap: { height: 12 },
   errorText: { fontSize: 14, color: c.danger, textAlign: 'center', marginBottom: 8, fontFamily: 'BricolageGrotesque_400Regular' },
-  noteCard: { backgroundColor: c.amberTint, marginTop: 12 },
+  errorCard: { backgroundColor: c.dangerTint, borderWidth: 1, borderColor: c.danger },
+  errorTitle: { fontSize: 16, color: c.text, fontFamily: 'BricolageGrotesque_700Bold' },
+  errorMsg: { fontSize: 14, color: c.text, fontFamily: 'BricolageGrotesque_400Regular', marginTop: 6, lineHeight: 20 },
+  emptyPanel: {
+    backgroundColor: c.surfaceAlt,
+    borderWidth: 1,
+    borderColor: c.border,
+    borderRadius: 20,
+    paddingVertical: 8,
+  },
+  noteCard: { backgroundColor: c.amberTint, borderWidth: 1, borderColor: c.accent, marginTop: 12 },
   noteText: { fontSize: 14, color: c.text, lineHeight: 22, fontFamily: 'BricolageGrotesque_400Regular' },
   spacer: { height: 24 },
 });

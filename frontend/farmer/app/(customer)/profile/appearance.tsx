@@ -27,7 +27,7 @@ export default function AppearanceScreen() {
   return (
     <Screen title={t(STR.title)} subtitle={t(STR.subtitle)}>
         <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scroll}>
-          <Card style={styles.card}>
+          <Card style={[styles.card, { borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface }]}>
             <View style={styles.row}>
               <View style={styles.info}>
                 <Text style={[styles.label, { color: colors.text }]}>{t(STR_COMMON.darkMode)}</Text>
@@ -55,12 +55,13 @@ const styles = StyleSheet.create({
   bodyWrap: { flex: 1, marginHorizontal: -20, paddingHorizontal: 20 },
   scroll: { paddingBottom: 32, paddingTop: 4 },
   card: {
-    marginBottom: 12, shadowColor: '#000', shadowOpacity: 0.06, shadowRadius: 8,
+    marginBottom: 16, paddingVertical: 16,
+    shadowColor: '#000', shadowOpacity: 0.06, shadowRadius: 8,
     shadowOffset: { width: 0, height: 2 }, elevation: 2,
   },
-  row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 56 },
   info: { flex: 1, marginRight: 12 },
   label: { fontSize: 16, fontFamily: 'BricolageGrotesque_700Bold' },
   hint: { fontSize: 13, marginTop: 2 },
-  note: { fontSize: 14, lineHeight: 20, marginTop: 4, marginLeft: 4 },
+  note: { fontSize: 14, lineHeight: 20, marginTop: 12, marginLeft: 4 },
 });

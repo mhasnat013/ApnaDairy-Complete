@@ -1,5 +1,5 @@
-// REDESIGN v2 (2026-12-04): premium restyle — theme tokens via useTheme(),
-// EN/UR strings via useLanguage(). Logic, routes, service calls unchanged.
+// REDESIGN v4 (2026-12-04): contrast rebuild — bordered cards, amber
+// current-step dot already tinted. Logic, routes, service calls unchanged.
 // Milk request detail — shows where the request stands in the process:
 // a vertical timeline (sent -> viewed -> testing -> offer) plus request info.
 // When the manager has sent an offer, a button jumps to the offer detail.
@@ -122,7 +122,7 @@ export default function RequestDetailScreen() {
         </Pressable>
 
         {/* Request info card */}
-        <Card>
+        <Card style={S.cardBorder}>
           <View style={S.rowBetween}>
             <View>
               <Text style={S.litres}>{request.litres} litre</Text>
@@ -132,8 +132,8 @@ export default function RequestDetailScreen() {
           </View>
         </Card>
 
-        {/* Vertical timeline */}
-        <Card>
+        {/* Vertical timeline — sand band so the steps sit on colour */}
+        <Card style={S.timelineCard}>
           <Text style={S.cardTitle}>{t(STR.progress)}</Text>
           {steps.map((step, i) => (
             <View key={step.label} style={S.stepRow}>
@@ -173,7 +173,9 @@ export default function RequestDetailScreen() {
 
 const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.create({
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  back: { fontSize: 16, color: c.primary, fontWeight: '700', marginBottom: 12 },
+  cardBorder: { borderWidth: 1, borderColor: c.border },
+  timelineCard: { backgroundColor: c.surfaceAlt, borderWidth: 1, borderColor: c.border },
+  back: { fontSize: 16, color: c.success, fontWeight: '700', marginBottom: 12 },
   errorText: { fontSize: 15, color: c.danger, textAlign: 'center' },
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   litres: { fontSize: 24, color: c.text, fontFamily: 'BricolageGrotesque_700Bold' },
@@ -188,5 +190,5 @@ const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.crea
   lineDone: { backgroundColor: c.primary },
   stepLabel: { fontSize: 15, color: c.text, fontWeight: '600', marginLeft: 12, paddingTop: 1 },
   stepPending: { color: c.textMuted, fontWeight: '400' },
-  stepCurrent: { color: c.primary, fontWeight: '700' },
+  stepCurrent: { color: c.success, fontWeight: '700' },
 });

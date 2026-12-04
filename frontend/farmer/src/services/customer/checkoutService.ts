@@ -8,6 +8,13 @@ export interface CheckoutInput {
   address_id: string;
   payment_method: PaymentMethod;
   note?: string;
+  // v4: pickup vs delivery. The backend stores these as typed columns on
+  // the order (SQL 13) and returns them on OrderOut; the note still
+  // carries a human-readable copy. Null distance/fee = could not be
+  // calculated (shop coordinates missing) — never guessed.
+  fulfilment_type?: 'pickup' | 'delivery';
+  distance_km?: number | null;
+  delivery_fee?: number | null;
   // Direct (Order Now) mode: order these items instead of the cart.
   // Absent means cart mode. Prices stay server-side.
   items?: Array<{ product_id: string; quantity: number }>;

@@ -14,6 +14,12 @@
 // carousel shows it (listed_l / available_qty): an out-of-stock or
 // expired product is listed with its badge and a disabled Order
 // button, never as available.
+//
+// v4 (visual only): amber accent on the back button and on each
+// card's left edge, Order button with depth (crimsonDeep bottom
+// edge + shadow), deeper card shadows, and an item-count line under
+// the title. Fetch, section definitions, stock rule, expiry gate,
+// navigation and ErrorPopup behaviour are unchanged from v3.
 import React, { useCallback, useEffect, useState } from 'react';
 import {
   View,
@@ -60,6 +66,8 @@ const STR = {
   outOfStock: { en: 'Out of stock', ur: 'اسٹاک ختم' },
   expired: { en: 'Expired', ur: 'میعاد ختم' },
   order: { en: 'Order', ur: 'آرڈر کریں' },
+  productsWord: { en: 'products', ur: 'مصنوعات' },
+  shopsWord: { en: 'shops', ur: 'دکانیں' },
 };
 
 const CATEGORY_ORDER = ['milk', 'ghee', 'cheese', 'butter', 'yogurt', 'cream', 'lassi'];
@@ -171,11 +179,14 @@ const makeStyles = (c: Palette) =>
       borderRadius: 20,
       backgroundColor: c.card,
       borderWidth: 1,
-      borderColor: c.border,
+      // v4: amber accent border on the back button.
+      borderColor: c.accent,
       alignItems: 'center',
       justifyContent: 'center',
     },
     title: { flex: 1, fontSize: 20, color: c.text, fontFamily: 'BricolageGrotesque_700Bold' },
+    // v4: item-count line under the title ("22 products").
+    countText: { paddingHorizontal: 20, marginTop: 2, fontSize: 12, color: c.textMuted, fontFamily: 'BricolageGrotesque_400Regular' },
     list: { paddingHorizontal: 20, paddingTop: 12, gap: 12 },
     card: {
       backgroundColor: c.card,
@@ -183,6 +194,14 @@ const makeStyles = (c: Palette) =>
       padding: 12,
       borderWidth: 1,
       borderColor: c.border,
+      // v4: amber left accent + deeper shadow for depth.
+      borderLeftWidth: 3,
+      borderLeftColor: c.accent,
+      shadowColor: '#000',
+      shadowOpacity: 0.08,
+      shadowRadius: 8,
+      shadowOffset: { width: 0, height: 3 },
+      elevation: 3,
     },
     row: { flexDirection: 'row', gap: 12 },
     thumb: {
@@ -225,8 +244,16 @@ const makeStyles = (c: Palette) =>
       alignItems: 'center',
       justifyContent: 'center',
       marginTop: 10,
+      // v4 depth: crimsonDeep bottom edge + shadow (disabled stays flat).
+      borderBottomWidth: 3,
+      borderBottomColor: c.crimsonDeep,
+      shadowColor: '#000',
+      shadowOpacity: 0.2,
+      shadowRadius: 5,
+      shadowOffset: { width: 0, height: 3 },
+      elevation: 3,
     },
-    orderButtonDisabled: { backgroundColor: c.surfaceAlt },
+    orderButtonDisabled: { backgroundColor: c.surfaceAlt, borderBottomWidth: 0, shadowOpacity: 0, elevation: 0 },
     orderText: { fontSize: 14, color: c.surface, fontFamily: 'BricolageGrotesque_700Bold' },
     orderTextDisabled: { color: c.textMuted },
     shopRow: {
@@ -336,6 +363,10 @@ export default function CustomerHomeSectionScreen() {
         ? { bg: c.amberTint, text: c.amberDark }
         : { bg: c.dangerTint, text: c.danger };
 
+  // v4: item-count line under the title (shops for nearby-shops, else products).
+  const listCount = section === 'nearby-shops' ? managers.length : items.length;
+  const countWord = section === 'nearby-shops' ? 'shopsWord' : 'productsWord';
+
   return (
     <SafeAreaView style={s.safe}>
       <ScrollView
@@ -357,6 +388,11 @@ export default function CustomerHomeSectionScreen() {
               {title}
             </Text>
           </View>
+          {loaded ? (
+            <Text style={s.countText}>
+              {listCount} {t(STR[countWord])}
+            </Text>
+          ) : null}
 
           {!loaded ? (
             <View style={s.center}>

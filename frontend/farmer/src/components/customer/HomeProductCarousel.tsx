@@ -7,6 +7,11 @@
 // Fair, never a "Category A/B/C" label and never an "AI price:" line.
 // The Order button opens direct checkout for the product; the card
 // itself opens the product.
+//
+// v4: each card carries an amber top accent (amber is the secondary
+// accent), a deeper shadow, and the Order button has depth — a
+// crimsonDeep bottom edge + shadow — while staying crimson (red is
+// kept for the CTA). Stock, expiry and freshness logic untouched.
 import React, { useEffect, useRef, useState } from 'react';
 import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useTheme } from '../../theme/ThemeContext';
@@ -76,10 +81,14 @@ const makeStyles = (c: Palette) =>
       borderRadius: 20,
       padding: 12,
       borderWidth: 1, borderColor: c.border,
+      // v4: amber top accent + deeper shadow for depth.
+      borderTopWidth: 3,
+      borderTopColor: c.accent,
       shadowColor: '#000',
-      shadowOpacity: 0.05,
-      shadowRadius: 8,
-      elevation: 2,
+      shadowOpacity: 0.1,
+      shadowRadius: 10,
+      shadowOffset: { width: 0, height: 4 },
+      elevation: 4,
     },
     thumb: {
       height: 110,
@@ -140,8 +149,17 @@ const makeStyles = (c: Palette) =>
       alignItems: 'center',
       justifyContent: 'center',
       marginTop: 10,
+      // v4 depth: crimsonDeep bottom edge + shadow (disabled state keeps
+      // the flat surfaceAlt look — no depth on a button that cannot act).
+      borderBottomWidth: 3,
+      borderBottomColor: c.crimsonDeep,
+      shadowColor: '#000',
+      shadowOpacity: 0.2,
+      shadowRadius: 5,
+      shadowOffset: { width: 0, height: 3 },
+      elevation: 3,
     },
-    addButtonDisabled: { backgroundColor: c.surfaceAlt },
+    addButtonDisabled: { backgroundColor: c.surfaceAlt, borderBottomWidth: 0, shadowOpacity: 0, elevation: 0 },
     addText: { fontSize: 14, color: c.surface, fontFamily: 'BricolageGrotesque_700Bold' },
     addTextDisabled: { color: c.textMuted },
   });

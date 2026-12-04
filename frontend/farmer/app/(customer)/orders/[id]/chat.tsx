@@ -172,7 +172,7 @@ export default function RiderChatScreen() {
         />
 
         {rider ? (
-          <View style={[styles.headerCard, { backgroundColor: c.surface, borderColor: c.border }]}>
+          <View style={[styles.headerCard, { backgroundColor: c.surfaceAlt, borderColor: c.border }]}>
             <View style={[styles.headerAvatar, { backgroundColor: c.primary }]}>
               <Text style={[styles.headerAvatarText, { color: c.card }]}>{rider.charAt(0).toUpperCase()}</Text>
             </View>
@@ -194,7 +194,7 @@ export default function RiderChatScreen() {
           contentContainerStyle={styles.list}
           onContentSizeChange={() => listRef.current?.scrollToEnd({ animated: false })}
           ListEmptyComponent={
-            <View style={styles.center}>
+            <View style={[styles.center, { backgroundColor: c.surfaceAlt, borderWidth: 1, borderColor: c.border, borderRadius: 20, margin: 16 }]}>
               <Text style={[styles.emptyText, { color: c.textMuted }]}>
                 {t(STR.empty)}
               </Text>

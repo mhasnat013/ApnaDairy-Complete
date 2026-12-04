@@ -24,6 +24,21 @@ export async function paymentDues(): Promise<Dues> {
   };
 }
 
+/** Signed, viewable URL for an order's bank-transfer receipt screenshot.
+ *  The order record only carries the private storage PATH
+ *  (payment_receipt_path); the bucket stays private, so the image is
+ *  fetched through GET /api/v1/payments/by-order/{order_id}, which
+ *  returns a 1-hour signed receipt_url. Null when the order has no
+ *  bank-transfer payment (COD) or no receipt attached. */
+export async function getPaymentReceiptUrl(orderId: string): Promise<string | null> {
+  const out = await b2cGet<{ receipt_url?: string | null }>(
+    `/api/v1/payments/by-order/${encodeURIComponent(orderId)}`,
+  );
+  return typeof out?.receipt_url === 'string' && out.receipt_url.trim()
+    ? out.receipt_url.trim()
+    : null;
+}
+
 /** Detail of one payment. */
 export async function getPayment(paymentId: string): Promise<Payment> {
   return b2cGet<Payment>(`/api/v1/payments/${encodeURIComponent(paymentId)}`);

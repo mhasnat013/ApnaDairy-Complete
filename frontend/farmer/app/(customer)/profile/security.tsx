@@ -129,13 +129,14 @@ function makeStyles(c: ReturnType<typeof useTheme>['colors']) {
     center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
     scroll: { paddingBottom: 32, paddingTop: 4 },
     card: {
-      marginBottom: 12, paddingVertical: 0, paddingHorizontal: 16,
+      marginBottom: 16, paddingVertical: 0, paddingHorizontal: 16,
+      borderWidth: 1, borderColor: c.border,
       shadowColor: '#000', shadowOpacity: 0.05, shadowRadius: 6,
       shadowOffset: { width: 0, height: 2 }, elevation: 1,
     },
     row: {
       flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-      paddingVertical: 14, minHeight: 56,
+      paddingVertical: 16, minHeight: 56,
     },
     divider: { borderBottomWidth: 1, borderBottomColor: c.border },
     info: { flex: 1, marginRight: 12 },
@@ -143,6 +144,6 @@ function makeStyles(c: ReturnType<typeof useTheme>['colors']) {
     hint: { fontSize: 13, color: c.textMuted, marginTop: 2 },
     value: { fontSize: 14, color: c.textMuted, textTransform: 'capitalize', textAlign: 'right', flexShrink: 1 },
     chevron: { fontSize: 24, color: c.textMuted },
-    note: { fontSize: 14, color: c.textMuted, lineHeight: 20, marginTop: 4, marginLeft: 4 },
+    note: { fontSize: 14, color: c.textMuted, lineHeight: 20, marginTop: 12, marginLeft: 4 },
   });
 }

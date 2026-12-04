@@ -1,5 +1,6 @@
-// REDESIGN v2 (2026-12-04): premium restyle — theme tokens via useTheme(),
-// EN/UR strings via useLanguage(). Logic, routes, service calls unchanged.
+// REDESIGN v4 (2026-12-04): contrast rebuild — tinted section bands,
+// bordered cards, amber offer cards, designed empty-state panels.
+// Logic, routes, service calls unchanged.
 // Milk tab home: "My milk sales" list (sales/collections from the
 // manager-driven daily flow) + "My offers" list (offers awaiting the farmer's
 // decision). Tap a sale -> /milk/request-detail, tap an offer -> /milk/offer-detail.
@@ -122,16 +123,21 @@ export default function MilkTab() {
           <ErrorRetry message={error} onRetry={load} />
         ) : (
           <>
-            <Text style={S.sectionTitle}>{t(STR.mySales)}</Text>
+            {/* Section band: sand tint + amber edge, never bare text on cream. */}
+            <View style={S.sectionBand}>
+              <Text style={S.sectionTitle}>{t(STR.mySales)}</Text>
+            </View>
             {requests.length === 0 ? (
-              <EmptyState
-                title={t(STR.noSales)}
-                message={t(STR.noSalesMsg)}
-              />
+              <View style={S.emptyPanel}>
+                <EmptyState
+                  title={t(STR.noSales)}
+                  message={t(STR.noSalesMsg)}
+                />
+              </View>
             ) : (
               requests.map((r) => (
                 <Pressable key={r.id} onPress={() => router.push(`/milk/request-detail?id=${r.id}`)}>
-                  <Card>
+                  <Card style={S.card}>
                     <View style={S.rowTop}>
                       <Text style={S.litres}>{r.litres} L</Text>
                       <StatusBadge status={r.status} label={requestStatusLabel(r.status, t)} />
@@ -143,16 +149,23 @@ export default function MilkTab() {
               ))
             )}
 
-            <Text style={S.sectionTitle}>{t(STR.myOffers)}</Text>
+            <View style={S.sectionBand}>
+              <Text style={S.sectionTitle}>{t(STR.myOffers)}</Text>
+            </View>
             {offers.length === 0 ? (
-              <EmptyState
-                title={t(STR.noOffers)}
-                message={t(STR.noOffersMsg)}
-              />
+              <View style={S.emptyPanel}>
+                <EmptyState
+                  title={t(STR.noOffers)}
+                  message={t(STR.noOffersMsg)}
+                />
+              </View>
             ) : (
               offers.map((o) => (
                 <Pressable key={o.id} onPress={() => router.push(`/milk/offer-detail?id=${o.id}`)}>
-                  <Card>
+                  {/* Awaiting offers carry a 2px amber border — the action
+                      the farmer owes. (Amber fill would hide the amber
+                      OFFERED badge, so the card stays surface.) */}
+                  <Card style={S.offerCard}>
                     <View style={S.rowTop}>
                       <Text style={S.litres}>
                         {o.quantity_l} L · {o.price_per_l != null ? `${formatRs(o.price_per_l)}/L` : 'Price pending'}
@@ -172,7 +185,7 @@ export default function MilkTab() {
               ))
             )}
             <View style={S.allOffers}>
-              <AppButton label={t(STR.viewAll)} variant="outline" onPress={() => router.push('/milk/offers')} />
+              <AppButton label={t(STR.viewAll)} variant="yellow" onPress={() => router.push('/milk/offers')} />
             </View>
           </>
         )}
@@ -184,11 +197,31 @@ export default function MilkTab() {
 const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.create({
   list: { paddingBottom: 32, gap: 12 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  sectionTitle: { fontSize: 20, color: c.text, fontFamily: 'BricolageGrotesque_700Bold', marginTop: 16 },
+  sectionBand: {
+    backgroundColor: c.surfaceAlt,
+    borderLeftWidth: 4,
+    borderLeftColor: c.accent,
+    borderRadius: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    marginTop: 16,
+  },
+  sectionTitle: { fontSize: 20, color: c.text, fontFamily: 'BricolageGrotesque_700Bold' },
+  emptyPanel: {
+    backgroundColor: c.surfaceAlt,
+    borderWidth: 1,
+    borderColor: c.border,
+    borderRadius: 20,
+    paddingVertical: 8,
+  },
+  card: { borderWidth: 1, borderColor: c.border },
+  offerCard: { borderWidth: 2, borderColor: c.accent },
   rowTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
   litres: { fontSize: 26, color: c.text, fontFamily: 'BricolageGrotesque_800ExtraBold', flexShrink: 1 },
   sub: { fontSize: 14, color: c.textMuted, fontFamily: 'BricolageGrotesque_400Regular', marginTop: 6 },
-  total: { fontSize: 18, color: c.primary, fontFamily: 'BricolageGrotesque_800ExtraBold', marginTop: 8 },
+  // c.success reads on a surface card in both modes (5.1:1 light /
+  // 5.9:1 dark); c.primary as text on the dark card is ~2:1.
+  total: { fontSize: 18, color: c.success, fontFamily: 'BricolageGrotesque_800ExtraBold', marginTop: 8 },
   hint: { fontSize: 12, color: c.textMuted, fontFamily: 'BricolageGrotesque_600SemiBold', marginTop: 10 },
   allOffers: { marginTop: 8 },
 });

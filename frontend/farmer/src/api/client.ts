@@ -101,8 +101,10 @@ function memGet(key: string): string | null {
   return null;
 }
 
-/** Save auth session (token + immutable role + optional Supabase refresh token). */
-export async function saveSession(token: string, role: 'farmer' | 'customer', refreshToken?: string | null) {
+/** Save auth session (token + immutable role + optional Supabase refresh token).
+ *  REDESIGN v4: role union widened with 'rider' (third role). PendingAuthRole
+ *  stays farmer/customer — riders use email+password only, no OAuth/link flow. */
+export async function saveSession(token: string, role: 'farmer' | 'customer' | 'rider', refreshToken?: string | null) {
   const s = await store();
   if (s) {
     await s.setItemAsync('ad_token', token);

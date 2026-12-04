@@ -149,7 +149,7 @@ export default function ChatScreen() {
         keyboardVerticalOffset={90}
       >
         {messages.length === 0 ? (
-          <View style={styles.empty}>
+          <View style={[styles.empty, { backgroundColor: c.surfaceAlt, borderWidth: 1, borderColor: c.border, borderRadius: 20, margin: 16, padding: 24 }]}>
             <Text style={[styles.emptyTitle, { color: c.primary }]}>{t(STR.emptyTitle)}</Text>
             <Text style={[styles.emptyBody, { color: c.textMuted }]}>
               {t(STR.emptyBody)}

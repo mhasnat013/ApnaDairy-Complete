@@ -1,5 +1,6 @@
-// REDESIGN v2 (2026-12-04): premium restyle — theme tokens via useTheme(),
-// EN/UR strings via useLanguage(). Logic, routes, service calls unchanged.
+// REDESIGN v4 (2026-12-04): contrast rebuild — bordered rows, tinted
+// "Mark all" pill, designed empty-state panel.
+// Logic, routes, service calls unchanged.
 // Farmer complaints list: category, snippet, date, status -> detail screen.
 import React, { useCallback, useState } from 'react';
 import { View, Text, FlatList, Pressable, StyleSheet, ActivityIndicator } from 'react-native';
@@ -132,10 +133,12 @@ export default function ComplaintsScreen() {
           />
         )}
         ListEmptyComponent={
-          <EmptyState
-            title={t(STR.noComplaints)}
-            message={t(STR.noComplaintsMsg)}
-          />
+          <View style={S.emptyPanel}>
+            <EmptyState
+              title={t(STR.noComplaints)}
+              message={t(STR.noComplaintsMsg)}
+            />
+          </View>
         }
         contentContainerStyle={items.length === 0 ? S.emptyWrap : S.list}
       />
@@ -158,8 +161,15 @@ const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.crea
   successText: { color: c.success, fontSize: 14, fontFamily: 'BricolageGrotesque_700Bold', textAlign: 'center' },
   list: { paddingBottom: 24 },
   emptyWrap: { flexGrow: 1, justifyContent: 'center' },
+  emptyPanel: {
+    backgroundColor: c.surfaceAlt,
+    borderWidth: 1,
+    borderColor: c.border,
+    borderRadius: 20,
+    paddingVertical: 8,
+  },
   rowPress: { marginBottom: 12 },
-  rowCard: { padding: 14 },
+  rowCard: { padding: 14, borderWidth: 1, borderColor: c.border },
   rowTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 },
   category: { fontSize: 13, color: c.textMuted, fontFamily: 'BricolageGrotesque_700Bold' },
   snippet: { fontSize: 15, color: c.text, fontFamily: 'BricolageGrotesque_400Regular', lineHeight: 21 },

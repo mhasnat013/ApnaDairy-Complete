@@ -21,7 +21,7 @@ export function Screen({ title, subtitle, backgroundColor, children }: Props) {
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: backgroundColor ?? colors.background }]}>
       {titleText ? (
-        <View style={styles.header}>
+        <View style={[styles.header, { backgroundColor: colors.surfaceAlt, borderBottomColor: colors.border }]}>
           <Text style={[styles.title, { color: colors.text }]}>{titleText}</Text>
           {subtitleText ? <Text style={[styles.subtitle, { color: colors.textMuted }]}>{subtitleText}</Text> : null}
         </View>
@@ -33,7 +33,9 @@ export function Screen({ title, subtitle, backgroundColor, children }: Props) {
 
 const styles = StyleSheet.create({
   safe: { flex: 1 },
-  header: { paddingHorizontal: 20, paddingTop: 12, paddingBottom: 8 },
+  // v4: tinted header band (cream alt surface + bottom border) so the
+  // page title never floats on bare page background.
+  header: { paddingHorizontal: 20, paddingTop: 12, paddingBottom: 12, borderBottomWidth: 1 },
   title: { fontSize: 24, fontFamily: 'BricolageGrotesque_700Bold' },
   subtitle: { fontSize: 14, marginTop: 4 },
   body: { flex: 1, paddingHorizontal: 20 },

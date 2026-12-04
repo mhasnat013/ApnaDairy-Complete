@@ -116,9 +116,9 @@ function makeStyles(c: ReturnType<typeof useTheme>['colors']) {
   return StyleSheet.create({
     center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
     scroll: { paddingBottom: 32 },
-    markAll: { alignSelf: 'flex-end', marginBottom: 12 },
+    markAll: { alignSelf: 'flex-end', marginBottom: 16 },
     markAllText: { fontSize: 14, fontWeight: '600', color: c.primary },
-    card: { marginBottom: 10 },
+    card: { marginBottom: 16, borderWidth: 1, borderColor: c.border },
     unreadCard: { borderWidth: 1.5, borderColor: c.crimson },
     row: { flexDirection: 'row', alignItems: 'flex-start' },
     dot: { width: 10, height: 10, borderRadius: 5, backgroundColor: c.crimson, marginTop: 6, marginRight: 10 },

@@ -8,7 +8,7 @@ import { AppButton } from '../../../src/components/common/AppButton';
 import { useTheme } from '../../../src/theme/ThemeContext';
 import { useLanguage } from '../../../src/i18n/LanguageContext';
 import { ErrorPopup } from '../../../src/components/common/ErrorPopup';
-import { OrderStatusChip, statusCardStyle } from '../../../src/components/customer/OrderStatusChip';
+import { OrderStatusChip, DeliveryTimeline, statusCardStyle } from '../../../src/components/customer/OrderStatusChip';
 import { RiderLiveLine } from '../../../src/components/customer/RiderLiveLine';
 import { RateDelivery } from '../../../src/components/customer/RateDelivery';
 import {
@@ -33,26 +33,13 @@ const STR = {
   noRider: { en: 'Rider not assigned yet. The area manager will assign one soon.', ur: 'ابھی رائیڈر مقرر نہیں ہوا۔ ایریا مینیجر جلد مقرر کرے گا۔' },
   riderFallback: { en: 'Rider', ur: 'رائیڈر' },
   rating: { en: 'Rating', ur: 'درجہ بندی' },
-  currentStage: { en: 'Current stage', ur: 'موجودہ مرحلہ' },
-  journeyEnded: { en: 'Order', ur: 'آرڈر' },
-  journeyEndedSuffix: { en: '— journey ended.', ur: '— سفر ختم ہو گیا۔' },
-  placed: { en: 'Order placed', ur: 'آرڈر دے دیا گیا' },
-  accepted: { en: 'Accepted', ur: 'قبول کر لیا گیا' },
-  preparing: { en: 'Preparing', ur: 'تیار ہو رہا ہے' },
-  dispatched: { en: 'Dispatched', ur: 'روانہ کر دیا گیا' },
-  delivered: { en: 'Delivered', ur: 'پہنچ گیا' },
   noOrder: { en: 'No order was selected. Please open an order from My Orders.', ur: 'کوئی آرڈر منتخب نہیں ہوا۔ براہ کرم میرے آرڈرز سے آرڈر کھولیں۔' },
   failedLoad: { en: 'Failed to load delivery.', ur: 'ڈیلیوری لوڈ نہیں ہو سکی۔' },
 };
 
 /** Fixed 5-stage journey. Order status vocabulary matches the DB CHECK constraint. */
-const JOURNEY_KEYS = ['placed', 'accepted', 'preparing', 'dispatched', 'delivered'] as const;
-
-/** Map the current order status to a journey index (cancelled/rejected = -1). */
-function journeyIndex(status: string): number {
-  const order = ['pending', 'accepted', 'preparing', 'dispatched', 'delivered'];
-  return order.indexOf(status); // -1 for cancelled / rejected / unknown
-}
+// (v4: the journey rail is replaced by the shared Foodpanda-style
+// DeliveryTimeline below; status rank lives in OrderStatusChip.tsx.)
 
 
 // 401 after the client's silent token-refresh retry means the session is
@@ -93,10 +80,11 @@ export default function TrackOrderScreen() {
   const [delivery, setDelivery] = useState<Delivery | null>(null);
   const [orderStatus, setOrderStatus] = useState<string>('');
   const [orderNumber, setOrderNumber] = useState<number | null>(null);
+  // v4: the order's own timeline events, so the Foodpanda steps can show
+  // real times for the preparing/picked-up steps too.
+  const [orderTimeline, setOrderTimeline] = useState<TimelineEvent[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-
-  const journeyLabels = [STR.placed, STR.accepted, STR.preparing, STR.dispatched, STR.delivered];
 
   const load = useCallback(async () => {
     // Missing orderId used to return before setLoading(false), leaving the
@@ -116,6 +104,7 @@ export default function TrackOrderScreen() {
       setDelivery(del);
       setOrderStatus(ord.status);
       setOrderNumber(ord.order_number ?? null);
+      setOrderTimeline(ord.timeline ?? []);
     } catch (e) {
       if (isUnauthorized(e)) { void clearSession(); router.replace('/(auth)/login'); return; }
       setError(e instanceof Error ? e.message : t(STR.failedLoad));
@@ -147,7 +136,6 @@ export default function TrackOrderScreen() {
   }, [oid, delivery, router]);
 
   const riderInitial = (delivery?.rider?.name ?? 'R').trim().charAt(0).toUpperCase() || 'R';
-  const stage = journeyIndex(orderStatus);
 
   if (loading) {
     return (
@@ -237,31 +225,17 @@ export default function TrackOrderScreen() {
           </Card>
         )}
 
+        {/* v4: Foodpanda-style timeline — 5 steps derived from the order
+            status + the timeline events the API already returns. Steps
+            with no data yet show "Not yet", never a fake time. The rider
+            card above only renders when real rider data exists. */}
         <Text style={[styles.sectionTitle, { color: c.text }]}>{t(STR.journey)}</Text>
         <Card>
-          {JOURNEY_KEYS.map((key, i) => {
-            const done = stage >= 0 && i <= stage;
-            const current = stage >= 0 && i === stage;
-            return (
-              <View key={key} style={styles.journeyRow}>
-                <View style={styles.journeyRail}>
-                  <View style={[styles.journeyDot, { backgroundColor: c.line, borderColor: c.line }, done && { backgroundColor: c.primary, borderColor: c.primary }, current && { backgroundColor: c.accent, borderColor: c.accent }]} />
-                  {i < JOURNEY_KEYS.length - 1 ? (
-                    <View style={[styles.journeyLine, { backgroundColor: c.line }, i < stage && { backgroundColor: c.primary }]} />
-                  ) : null}
-                </View>
-                <View style={styles.flex}>
-                  <Text style={[styles.journeyLabel, { color: c.textMuted }, done && { color: c.text }]}>
-                    {t(journeyLabels[i])}
-                  </Text>
-                  {current ? <Text style={[styles.journeyNow, { color: c.accent }]}>{t(STR.currentStage)}</Text> : null}
-                </View>
-              </View>
-            );
-          })}
-          {stage < 0 ? (
-            <Text style={[styles.muted, { color: c.textMuted }]}>{t(STR.journeyEnded)} {orderStatus}{t(STR.journeyEndedSuffix)}</Text>
-          ) : null}
+          <DeliveryTimeline
+            status={orderStatus}
+            events={[...orderTimeline, ...(delivery?.events ?? [])]}
+            liveUpdatedAt={delivery?.live_updated_at}
+          />
         </Card>
 
         {delivery && (delivery.events ?? []).length > 0 ? (
@@ -297,7 +271,7 @@ export default function TrackOrderScreen() {
 
         <Pressable onPress={load} style={styles.refresh}>
           {/* v3: refresh is the screen's primary action — red accent. */}
-          <Text style={[styles.refreshText, { color: c.crimson }]}>{t(STR.refresh)}</Text>
+          <Text style={[styles.refreshText, { color: c.accentText }]}>{t(STR.refresh)}</Text>
         </Pressable>
       </ScrollView>
     </Screen>
@@ -325,12 +299,6 @@ const styles = StyleSheet.create({
   avatarText: { fontSize: 22, fontFamily: 'BricolageGrotesque_700Bold' },
   ctaRow: { flexDirection: 'row', marginTop: 16, marginHorizontal: -6 },
   ctaHalf: { flex: 1, marginHorizontal: 6 },
-  journeyRow: { flexDirection: 'row', marginBottom: 4 },
-  journeyRail: { alignItems: 'center', marginRight: 14, width: 16 },
-  journeyDot: { width: 14, height: 14, borderRadius: 7, borderWidth: 2 },
-  journeyLine: { width: 2, flex: 1, minHeight: 22, marginVertical: 2 },
-  journeyLabel: { fontSize: 15, fontFamily: 'BricolageGrotesque_600SemiBold' },
-  journeyNow: { fontSize: 12, fontWeight: '700', marginTop: 2 },
   riderMeta: { fontSize: 14, marginTop: 4 },
   muted: { fontSize: 14, lineHeight: 20 },
   timelineRow: { flexDirection: 'row', marginBottom: 12 },

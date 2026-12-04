@@ -27,7 +27,9 @@ type EntryTarget =
   | '/(auth)/login'
   | '/onboarding/personal'
   | '/verification'
-  | '/(tabs)/home';
+  | '/(tabs)/home'
+  | '/(customer)/home'
+  | '/(rider)/home';
 
 /** Reads the welcome-seen flag: expo-secure-store on native,
  *  localStorage on web, null anywhere else. */
@@ -67,20 +69,33 @@ export default function Index() {
       } else {
         const sess = await getSession();
         if (sess) {
-          next = '/(tabs)/home';
-          try {
-            const me = await getMe();
-            if (!me.farmer_profile) {
-              next = '/onboarding/personal';
-            } else if (me.verification?.status !== 'verified') {
-              next = '/verification';
-            } else {
+          // REDESIGN v4: route by the saved session role. The farmer
+          // getMe() below validates against the WEB project, so a
+          // customer/rider token (mobile project) can never pass it —
+          // without this branch they landed on the farmer tabs on every
+          // cold start. Rider sessions go straight to rider home (the
+          // rider's own verification state lives in rider-portal, not
+          // in the farmer onboarding flow).
+          if (sess.role === 'rider') {
+            next = '/(rider)/home';
+          } else if (sess.role === 'customer') {
+            next = '/(customer)/home';
+          } else {
+            next = '/(tabs)/home';
+            try {
+              const me = await getMe();
+              if (!me.farmer_profile) {
+                next = '/onboarding/personal';
+              } else if (me.verification?.status !== 'verified') {
+                next = '/verification';
+              } else {
+                next = '/(tabs)/home';
+              }
+            } catch {
+              // Network/backend hiccup with a valid session: stay logged in,
+              // let the home tab surface the error itself.
               next = '/(tabs)/home';
             }
-          } catch {
-            // Network/backend hiccup with a valid session: stay logged in,
-            // let the home tab surface the error itself.
-            next = '/(tabs)/home';
           }
         }
       }
@@ -94,7 +109,9 @@ export default function Index() {
   if (!target) {
     return (
       <View style={S.loading}>
-        <ActivityIndicator size="large" color={c.primary} />
+        <View style={{ backgroundColor: c.surfaceAlt, borderWidth: 1, borderColor: c.border, borderRadius: 20, padding: 28, alignItems: 'center', justifyContent: 'center' }}>
+          <ActivityIndicator size="large" color={c.primary} />
+        </View>
       </View>
     );
   }

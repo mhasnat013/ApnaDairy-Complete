@@ -43,7 +43,8 @@ export function RiderLiveLine({ latitude, longitude, updatedAt }: {
         onPress={openMaps}
         style={{ marginTop: 6, minHeight: 44, justifyContent: 'center' }}
       >
-        <Text style={{ fontSize: 15, color: c.crimson, fontFamily: 'BricolageGrotesque_700Bold' }}>
+        {/* v4: secondary action link — amber, not red (red is CTA/discount/danger only). */}
+        <Text style={{ fontSize: 15, color: c.amberDark, fontFamily: 'BricolageGrotesque_700Bold' }}>
           {t(STR.openMaps)}
         </Text>
       </TouchableOpacity>

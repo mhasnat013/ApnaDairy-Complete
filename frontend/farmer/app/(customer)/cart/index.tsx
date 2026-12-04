@@ -178,7 +178,7 @@ export default function CartScreen(): React.JSX.Element {
 
   return (
     <View style={{ flex: 1, backgroundColor: c.background }}>
-      <View style={{ padding: 16, paddingBottom: 8, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+      <View style={{ padding: 16, margin: 16, marginBottom: 8, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: c.surfaceAlt, borderWidth: 1, borderColor: c.border, borderRadius: 16 }}>
         <View>
           <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 24, color: c.text }}>{t(STR.title)}</Text>
           <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 13, color: c.textMuted, marginTop: 2 }}>
@@ -194,7 +194,8 @@ export default function CartScreen(): React.JSX.Element {
 
 
       {empty ? (
-        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 32 }}>
+        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 32, margin: 16, backgroundColor: c.surfaceAlt, borderWidth: 1, borderColor: c.border, borderRadius: 20 }}>
+          <View style={{ width: 56, height: 56, borderRadius: 28, backgroundColor: c.accent, alignItems: 'center', justifyContent: 'center', marginBottom: 12 }}><Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 28, color: c.primaryDeep }}>!</Text></View>
           <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 18, color: c.text }}>{t(STR.emptyTitle)}</Text>
           <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 14, color: c.textMuted, marginTop: 8, textAlign: 'center' }}>
             {t(STR.emptyBody)}
@@ -254,7 +255,7 @@ export default function CartScreen(): React.JSX.Element {
           <View
             style={{
               backgroundColor: c.surface, borderTopLeftRadius: 24, borderTopRightRadius: 24,
-              padding: 20, paddingBottom: 28, borderTopWidth: 1, borderTopColor: c.border,
+              padding: 20, paddingBottom: 28, borderWidth: 1, borderBottomWidth: 0, borderColor: c.border,
             }}
           >
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 6 }}>

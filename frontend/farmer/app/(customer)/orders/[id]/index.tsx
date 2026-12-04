@@ -1,6 +1,6 @@
 // Order detail: items, totals, payment status, timeline, cancel / reorder / track.
 import React, { useCallback, useEffect, useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, ActivityIndicator, Alert } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, ActivityIndicator, Alert, Image } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Screen } from '../../../../src/components/common/Screen';
 import { Card } from '../../../../src/components/common/Card';
@@ -9,7 +9,7 @@ import { useTheme } from '../../../../src/theme/ThemeContext';
 import { useLanguage } from '../../../../src/i18n/LanguageContext';
 import { STR_COMMON } from '../../../../src/i18n/common';
 import { ErrorPopup, friendlyErrorMessage } from '../../../../src/components/common/ErrorPopup';
-import { OrderStatusChip, statusCardStyle } from '../../../../src/components/customer/OrderStatusChip';
+import { OrderStatusChip, DeliveryTimeline, paymentMethodLabel, paymentScreenshotUrl, statusCardStyle } from '../../../../src/components/customer/OrderStatusChip';
 import { ShopBadge } from '../../../../src/components/common/ShopBadge';
 import { RateDelivery } from '../../../../src/components/customer/RateDelivery';
 import {
@@ -19,15 +19,19 @@ import {
   reorder,
   statusLabel,
   trackOrder,
+  type Delivery,
   type TimelineEvent,
 } from '../../../../src/services/customer/orderService';
 import { clearSession } from '../../../../src/api/client';
+import { getPaymentReceiptUrl } from '../../../../src/services/customer/paymentService';
 import type { Order } from '../../../../src/types/customerModels';
 
 const STR = {
   title: { en: 'Order', ur: 'آرڈر' },
   items: { en: 'Items', ur: 'اشیاء' },
   timeline: { en: 'Delivery timeline', ur: 'ڈیلیوری کی صورتحال' },
+  updates: { en: 'Updates', ur: 'تازہ ترین' },
+  paymentReceipt: { en: 'Payment receipt', ur: 'ادائیگی کی رسید' },
   rateDelivery: { en: 'Rate delivery', ur: 'ڈیلیوری کی درجہ بندی کریں' },
   track: { en: 'Track Delivery', ur: 'ڈیلیوری دیکھیں' },
   reorder: { en: 'Reorder', ur: 'دوبارہ آرڈر کریں' },
@@ -41,6 +45,17 @@ const STR = {
   goToCart: { en: 'Go to cart', ur: 'کارٹ دیکھیں' },
   stay: { en: 'Stay', ur: 'یہیں رہیں' },
   placed: { en: 'Placed', ur: 'آرڈر دیا گیا' },
+  // v4: fulfilment display — type, distance, fee, read from the order
+  // record (the manager side reads the same record). Fields land on the
+  // Order type via the coordinator patch; until then they are read
+  // defensively below and show "not recorded" when absent.
+  fulfilment: { en: 'Pickup or delivery', ur: 'پک اپ یا ڈیلیوری' },
+  pickup: { en: 'Pickup', ur: 'پک اپ' },
+  delivery: { en: 'Delivery', ur: 'ڈیلیوری' },
+  distance: { en: 'Distance', ur: 'فاصلہ' },
+  deliveryFee: { en: 'Delivery fee', ur: 'ڈیلیوری فیس' },
+  notRecorded: { en: 'Not recorded yet', ur: 'ابھی درج نہیں ہوا' },
+  notSet: { en: 'Not set yet', ur: 'ابھی مقرر نہیں ہوا' },
   payment: { en: 'Payment', ur: 'ادائیگی' },
   shop: { en: 'Shop', ur: 'دکان' },
   ref: { en: 'Ref', ur: 'حوالہ' },
@@ -93,6 +108,14 @@ export default function OrderDetailScreen() {
   // Loaded best-effort like the Rider tab: a missing delivery never
   // blocks the order detail.
   const [deliveryId, setDeliveryId] = useState<string | null>(null);
+  // v4: full delivery object (best-effort, same call) so the Foodpanda
+  // timeline can use its events + live-location stamp. Null = no data.
+  const [delivery, setDelivery] = useState<Delivery | null>(null);
+  // v4: signed URL for the bank-transfer receipt image. The order record
+  // only carries the private storage PATH, so the viewable URL is fetched
+  // from GET /payments/by-order/{id} (1-hour signed URL). Null = no
+  // receipt (COD orders never have one) — the section stays hidden.
+  const [receiptUrl, setReceiptUrl] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [acting, setActing] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -111,8 +134,10 @@ export default function OrderDetailScreen() {
       setOrder(await getOrder(orderId));
       try {
         const del = await trackOrder(orderId);
+        setDelivery(del);
         setDeliveryId(del.delivery_id ?? null);
       } catch {
+        setDelivery(null);
         setDeliveryId(null);
       }
     } catch (e) {
@@ -192,6 +217,60 @@ export default function OrderDetailScreen() {
 
   const cancellable = CANCELLABLE.has(order.status);
 
+  // v4: bank-transfer receipt image attached to the order, when the
+  // checkout attach flow stored one. A direct URL field on the order
+  // wins when present; otherwise fetch the signed URL from
+  // GET /payments/by-order/{id} (the record only stores the private
+  // storage path). COD orders have none — the section below only
+  // renders when a URL is present. A failed fetch hides the section,
+  // it never blocks the order detail.
+  useEffect(() => {
+    const direct = paymentScreenshotUrl(order);
+    if (direct) {
+      setReceiptUrl(direct);
+      return;
+    }
+    if (order.payment_method !== 'bank_transfer') {
+      setReceiptUrl(null);
+      return;
+    }
+    let alive = true;
+    void getPaymentReceiptUrl(order.id)
+      .then((url) => {
+        if (alive) setReceiptUrl(url);
+      })
+      .catch(() => {
+        if (alive) setReceiptUrl(null);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [order]);
+
+  // v4: fulfilment fields (fulfilment_type / distance_km / delivery_fee)
+  // are on the Order type (coordinator patch). They are still read
+  // defensively: anything absent renders as "not recorded", never a
+  // guessed value. Pickup is always Rs 0 by rule, so a pickup order
+  // with no stored fee shows Rs 0.
+  const fulfilmentFields = order as unknown as {
+    fulfilment_type?: string | null;
+    distance_km?: number | null;
+    delivery_fee?: number | null;
+  };
+  const fulfilmentType =
+    fulfilmentFields.fulfilment_type === 'pickup' ||
+    fulfilmentFields.fulfilment_type === 'delivery'
+      ? fulfilmentFields.fulfilment_type
+      : null;
+  const distanceKm =
+    typeof fulfilmentFields.distance_km === 'number'
+      ? fulfilmentFields.distance_km
+      : null;
+  const deliveryFee =
+    typeof fulfilmentFields.delivery_fee === 'number'
+      ? fulfilmentFields.delivery_fee
+      : null;
+
   return (
     <Screen
       title={order.order_number != null ? `Order #${order.order_number}` : `Order #${String(order.id ?? '').slice(0, 8)}`}
@@ -207,7 +286,7 @@ export default function OrderDetailScreen() {
             {t(STR.placed)} {order.created_at ? new Date(order.created_at).toLocaleString() : '—'}
           </Text>
           <Text style={[styles.meta, { color: c.textMuted }]}>
-            {t(STR.payment)}: {order.payment_method ? order.payment_method.replace('_', ' ').toUpperCase() : '—'}
+            {t(STR.payment)}: {paymentMethodLabel(order.payment_method)}
           </Text>
           {order.manager_name ? (
             <View style={styles.shopRow}>
@@ -216,6 +295,54 @@ export default function OrderDetailScreen() {
             </View>
           ) : null}
           <Text style={[styles.meta, { color: c.textMuted }]}>{t(STR.ref)}: {String(order.id ?? '').slice(0, 8)}</Text>
+        </Card>
+
+        {receiptUrl ? (
+          <>
+            <Text style={[styles.sectionTitle, { color: c.text }]}>{t(STR.paymentReceipt)}</Text>
+            <Card>
+              <Image
+                source={{ uri: receiptUrl }}
+                style={styles.receiptImage}
+                resizeMode="contain"
+                accessibilityLabel={t(STR.paymentReceipt)}
+              />
+            </Card>
+          </>
+        ) : null}
+
+        {/* v4: fulfilment — type, distance, fee, from the order record. */}
+        <Text style={[styles.sectionTitle, { color: c.text }]}>{t(STR.fulfilment)}</Text>
+        <Card>
+          <View style={styles.lineRow}>
+            <Text style={[styles.itemName, { color: c.text }]}>
+              {fulfilmentType === 'pickup'
+                ? t(STR.pickup)
+                : fulfilmentType === 'delivery'
+                  ? t(STR.delivery)
+                  : t(STR.notRecorded)}
+            </Text>
+          </View>
+          <View style={styles.lineRow}>
+            <Text style={[styles.muted, { color: c.textMuted }]}>{t(STR.distance)}</Text>
+            <Text style={[styles.lineAmount, { color: c.text }]}>
+              {distanceKm != null
+                ? `${distanceKm.toFixed(1)} km`
+                : fulfilmentType === 'pickup'
+                  ? '—'
+                  : t(STR.notSet)}
+            </Text>
+          </View>
+          <View style={styles.lineRow}>
+            <Text style={[styles.muted, { color: c.textMuted }]}>{t(STR.deliveryFee)}</Text>
+            <Text style={[styles.lineAmount, { color: c.text }]}>
+              {deliveryFee != null
+                ? `Rs ${deliveryFee.toFixed(2)}`
+                : fulfilmentType === 'pickup'
+                  ? 'Rs 0'
+                  : t(STR.notSet)}
+            </Text>
+          </View>
         </Card>
 
         <Text style={[styles.sectionTitle, { color: c.text }]}>{t(STR.items)}</Text>
@@ -236,15 +363,41 @@ export default function OrderDetailScreen() {
           </View>
         </Card>
 
-        {(order.timeline ?? []).length > 0 ? (
+        {/* v4: Foodpanda-style timeline — 5 steps derived from the order
+            status + the timeline events the API already returns. Steps
+            with no data yet show "Not yet", never a fake time. The raw
+            events stay below as Updates, with their real timestamps. */}
+        <Text style={[styles.sectionTitle, { color: c.text }]}>{t(STR.timeline)}</Text>
+        <Card>
+          <DeliveryTimeline
+            status={order.status}
+            events={[...(order.timeline ?? []), ...(delivery?.events ?? [])]}
+            liveUpdatedAt={delivery?.live_updated_at}
+          />
+        </Card>
+
+        {(order.timeline ?? []).length > 0 || (delivery?.events ?? []).length > 0 ? (
           <>
-            <Text style={[styles.sectionTitle, { color: c.text }]}>{t(STR.timeline)}</Text>
+            <Text style={[styles.sectionTitle, { color: c.text }]}>{t(STR.updates)}</Text>
             <Card>
               {(order.timeline ?? []).map((ev, i) => {
                 const label = timelineLabel(ev) || statusLabel(order.status);
                 const dateLabel = timelineDateLabel(ev);
                 return (
-                  <View key={i} style={styles.timelineRow}>
+                  <View key={`order-${i}`} style={styles.timelineRow}>
+                    <View style={[styles.dot, { backgroundColor: c.accent }]} />
+                    <View style={styles.flex}>
+                      <Text style={[styles.timelineMsg, { color: c.text }]}>{label}</Text>
+                      {dateLabel ? <Text style={[styles.muted, { color: c.textMuted }]}>{dateLabel}</Text> : null}
+                    </View>
+                  </View>
+                );
+              })}
+              {(delivery?.events ?? []).map((ev, i) => {
+                const label = timelineLabel(ev) || statusLabel(order.status);
+                const dateLabel = timelineDateLabel(ev);
+                return (
+                  <View key={`delivery-${i}`} style={styles.timelineRow}>
                     <View style={[styles.dot, { backgroundColor: c.accent }]} />
                     <View style={styles.flex}>
                       <Text style={[styles.timelineMsg, { color: c.text }]}>{label}</Text>
@@ -266,7 +419,9 @@ export default function OrderDetailScreen() {
             onPress={() => router.push({ pathname: '/(customer)/orders/track', params: { orderId: order.id } } as never)}
           />
           <View style={styles.gap} />
-          <AppButton label={t(STR.reorder)} variant="outline" onPress={onReorder} loading={acting} />
+          {/* v4: Reorder is amber (secondary) — colourful with depth.
+              Track stays the red CTA, Cancel stays danger. */}
+          <AppButton label={t(STR.reorder)} variant="yellow" onPress={onReorder} loading={acting} />
           {cancellable ? (
             <>
               <View style={styles.gap} />
@@ -308,6 +463,7 @@ const styles = StyleSheet.create({
   totalLabel: { fontSize: 16, fontFamily: 'BricolageGrotesque_700Bold' },
   totalAmount: { fontSize: 18, fontFamily: 'BricolageGrotesque_700Bold' },
   timelineRow: { flexDirection: 'row', marginBottom: 12 },
+  receiptImage: { width: '100%', height: 240, borderRadius: 12 },
   dot: { width: 10, height: 10, borderRadius: 5, marginTop: 5, marginRight: 12 },
   timelineMsg: { fontSize: 14 },
   cta: { marginTop: 24 },

@@ -91,7 +91,7 @@ const makeStyles = (c: Palette) =>
     name: { fontSize: 15, color: c.text, fontFamily: 'BricolageGrotesque_700Bold' },
     sub: { flexShrink: 1, fontSize: 12, color: c.textMuted, fontFamily: 'BricolageGrotesque_400Regular' },
     price: { fontSize: 15, color: c.primary, fontFamily: 'BricolageGrotesque_700Bold' },
-    recentWrap: { paddingHorizontal: 20, paddingTop: 8 },
+    recentWrap: { paddingHorizontal: 16, paddingTop: 12, paddingBottom: 4, marginHorizontal: 20, marginTop: 8, backgroundColor: c.surfaceAlt, borderWidth: 1, borderColor: c.border, borderRadius: 20 },
     recentHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 },
     recentTitle: { fontSize: 16, color: c.text, fontFamily: 'BricolageGrotesque_700Bold' },
     clearAll: { fontSize: 14, color: c.danger, fontFamily: 'BricolageGrotesque_400Regular' },

@@ -1,5 +1,5 @@
-// REDESIGN v2 (2026-12-04): premium restyle — theme tokens via useTheme(),
-// EN/UR strings via useLanguage(). Logic, routes, service calls unchanged.
+// REDESIGN v4 (2026-12-04): contrast rebuild — tinted chips + input on
+// sand, not bare white. Logic, routes, service calls unchanged.
 // New complaint: category chips, message input, submit to the backend.
 import React, { useState } from 'react';
 import { View, Text, TextInput, Pressable, ScrollView, StyleSheet } from 'react-native';
@@ -24,6 +24,12 @@ const STR = {
   catOther: { en: 'Other', ur: 'دیگر' },
 };
 
+
+// LOCAL TOKEN — hoisted: shared c.white token now lives in src/theme/colors.ts;
+// as a shared `white` token: pure white text on coloured fills in BOTH
+// modes. c.surface is white in light mode but deep green (#0f4d36) in dark
+// mode, so it cannot be used as text on the primary chip fill.
+const WHITE = '#ffffff'; // == c.white (theme token) — module-level StyleSheet cannot call useTheme
 
 /** Available complaint categories (STR keys). */
 const CATEGORIES = ['catPayment', 'catManager', 'catApp', 'catOther'] as const;
@@ -124,13 +130,13 @@ const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.crea
     minHeight: 48,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: c.surface,
+    backgroundColor: c.surfaceAlt,
   },
   chipActive: { borderColor: c.primary, backgroundColor: c.primary },
   chipText: { fontSize: 15, color: c.text, fontFamily: 'BricolageGrotesque_600SemiBold' },
-  chipTextActive: { color: c.surface, fontFamily: 'BricolageGrotesque_700Bold' },
+  chipTextActive: { color: WHITE, fontFamily: 'BricolageGrotesque_700Bold' },
   input: {
-    backgroundColor: c.surface,
+    backgroundColor: c.surfaceAlt,
     borderRadius: 20,
     borderWidth: 1,
     borderColor: c.line,

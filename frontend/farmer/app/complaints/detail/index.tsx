@@ -1,5 +1,5 @@
-// REDESIGN v2 (2026-12-04): premium restyle — theme tokens via useTheme(),
-// EN/UR strings via useLanguage(). Logic, routes, service calls unchanged.
+// REDESIGN v4 (2026-12-04): contrast rebuild — bordered cards, amber
+// reply accent already tinted. Logic, routes, service calls unchanged.
 // Complaint detail: full message, status timeline, admin reply card.
 import React, { useCallback, useState } from 'react';
 import { View, Text, ScrollView, StyleSheet, ActivityIndicator } from 'react-native';
@@ -12,6 +12,12 @@ import { useTheme } from '../../../src/theme/ThemeContext';
 import { useLanguage } from '../../../src/i18n/LanguageContext';
 import type { Complaint } from '../../../src/types/farmerModels';
 import { getComplaint } from '../../../src/services/engagementService';
+
+// LOCAL TOKEN — hoisted: shared c.white token now lives in src/theme/colors.ts;
+// as a shared `white` token: pure white text on coloured fills in BOTH
+// modes. c.surface is white in light mode but deep green (#0f4d36) in dark
+// mode, so it cannot be used as text on a green dot.
+const WHITE = '#ffffff'; // == c.white (theme token) — module-level StyleSheet cannot call useTheme
 
 // User-visible strings (English + Urdu) for this screen.
 const STR = {
@@ -116,7 +122,7 @@ export default function ComplaintDetailScreen() {
   return (
     <Screen title={t(STR.complaintDetails)}>
       <ScrollView contentContainerStyle={S.body}>
-        <Card>
+        <Card style={S.cardBorder}>
           <View style={S.rowTop}>
             <Text style={S.category}>{complaint.category}</Text>
             <StatusBadge status={complaint.status} label={statusLabel(complaint.status, t)} />
@@ -126,7 +132,7 @@ export default function ComplaintDetailScreen() {
         </Card>
 
         <Text style={S.section}>{t(STR.progress)}</Text>
-        <Card>
+        <Card style={S.cardBorder}>
           <Timeline status={complaint.status} />
         </Card>
 
@@ -146,6 +152,7 @@ export default function ComplaintDetailScreen() {
 const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.create({
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: 48 },
   body: { paddingBottom: 24 },
+  cardBorder: { borderWidth: 1, borderColor: c.border },
   rowTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 },
   category: { fontSize: 13, color: c.textMuted, fontFamily: 'BricolageGrotesque_700Bold' },
   message: { fontSize: 16, color: c.text, lineHeight: 24, fontFamily: 'BricolageGrotesque_400Regular' },
@@ -163,11 +170,11 @@ const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.crea
   },
   dotDone: { backgroundColor: c.primary },
   dotActive: { backgroundColor: c.accent, borderWidth: 4, borderColor: c.amberTint },
-  dotCheck: { color: c.surface, fontSize: 15, fontFamily: 'BricolageGrotesque_700Bold' },
+  dotCheck: { color: WHITE, fontSize: 15, fontFamily: 'BricolageGrotesque_700Bold' },
   stepLabel: { fontSize: 12, color: c.textMuted, marginTop: 8, fontFamily: 'BricolageGrotesque_600SemiBold' },
   stepLabelActive: { color: c.text, fontFamily: 'BricolageGrotesque_700Bold' },
   connector: { flex: 1, height: 3, borderRadius: 2, backgroundColor: c.line, marginTop: 13 },
   connectorDone: { backgroundColor: c.primary },
-  replyCard: { borderLeftWidth: 4, borderLeftColor: c.accent },
+  replyCard: { borderWidth: 1, borderColor: c.border, borderLeftWidth: 4, borderLeftColor: c.accent },
   reply: { fontSize: 15, color: c.text, lineHeight: 23 },
 });

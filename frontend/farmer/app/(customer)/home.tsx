@@ -12,16 +12,21 @@
 // only a failed feed with nothing to show renders the error card
 // with Retry.
 //
-// v3: the Home is fed by the FULL catalogue, not just the feed's
-// ~6-item pool — getHomeFeed plus listProducts (page_size 50, the
-// same call marketplace/index.tsx makes). Fresh today is every
-// product with made_on == today. A section's "See all" arrow opens
-// that section's own list inside the Home tab
-// (app/(customer)/section.tsx), never the Categories tab. One
-// product id appears in at most one Home section: the Fresh today
-// rail is a preview of the first few same-day products (the full
-// same-day list lives behind its "See all"), then Value picks,
-// Discount offers, then one section per remaining category.
+// v4: Home redefined once more in the v4 language — deep-green dark
+// mode (from the theme worker's palette), amber secondary accent,
+// colourful buttons with depth, red discount hero kept. Visual only:
+// the v3 data rules are kept EXACTLY — full-catalogue feed
+// (listProducts page_size 50 + getHomeFeed in parallel, feed-only
+// fallback), Fresh today = ALL same-day products with the rail
+// previewing the first 8, "See all" opens section.tsx ON Home (never
+// Categories), no product repeats across sections, and stock is never
+// faked (available_qty / listed_l for milk, stock_qty otherwise,
+// is_available === false = out of stock). Section order unchanged:
+// Fresh today → Value picks → Discount offers → category sections →
+// Nearby shops. New in v4: each section header carries an amber
+// accent bar + item-count subtitle, "See all" is an amber pill, the
+// category sections sit together in one tinted band under a
+// "Shop by category" heading, and the search bar carries the amber accent.
 import React, { useCallback, useState } from 'react';
 import {
   View,
@@ -61,6 +66,9 @@ const STR = {
   discountOffers: { en: 'Discount offers', ur: 'رعایتی پیشکشیں' },
   nearbyShops: { en: 'Nearby shops', ur: 'قریبی دکانیں' },
   seeAll: { en: 'See all', ur: 'سب دیکھیں' },
+  shopByCategory: { en: 'Shop by category', ur: 'زمرے کے مطابق خریدیں' },
+  productsWord: { en: 'products', ur: 'مصنوعات' },
+  shopsWord: { en: 'shops', ur: 'دکانیں' },
   catMilk: { en: 'Milk', ur: 'دودھ' },
   catGhee: { en: 'Desi Ghee', ur: 'دیسی گھی' },
   catCheese: { en: 'Cheese', ur: 'پنیر' },
@@ -215,13 +223,32 @@ const makeStyles = (c: Palette) =>
       backgroundColor: c.input,
       borderRadius: 999,
       borderWidth: 1,
-      borderColor: c.border,
+      // v4: amber accent border + amber search icon (secondary accent).
+      borderColor: c.accent,
       minHeight: 48,
       paddingHorizontal: 18,
       gap: 10,
     },
     searchText: { fontSize: 15, color: c.textMuted },
     section: { marginTop: 8 },
+    // v4: the in-depth category sections sit together in one tinted
+    // band so Home reads as Fresh → Value → Discount → categories.
+    categoryBand: {
+      backgroundColor: c.surfaceAlt,
+      borderRadius: 24,
+      marginHorizontal: 12,
+      marginTop: 12,
+      paddingBottom: 12,
+    },
+    categoryBandTitle: {
+      fontSize: 13,
+      color: c.accentText,
+      fontFamily: 'BricolageGrotesque_700Bold',
+      paddingHorizontal: 20,
+      marginTop: 16,
+      textTransform: 'uppercase',
+      letterSpacing: 1,
+    },
   });
 
 export default function CustomerHomeScreen() {
@@ -384,6 +411,10 @@ export default function CustomerHomeScreen() {
       : `Welcome back, ${firstName} — ${t(STR.welcomeBack)}`
     : t(STR.welcomeBack);
 
+  // v4: section subtitles are item counts ("8 fresh products"), built
+  // from the bundled EN/UR words above — no new data, just depth.
+  const countText = (n: number, word: keyof typeof STR) => `${n} ${t(STR[word])}`;
+
   return (
     <SafeAreaView style={s.safe}>
       <ScrollView
@@ -405,7 +436,7 @@ export default function CustomerHomeScreen() {
 
         <View style={s.searchWrap}>
           <Pressable style={s.searchBar} onPress={() => router.push('/(customer)/search')}>
-            <Ionicons name="search-outline" size={20} color={c.textMuted} />
+            <Ionicons name="search-outline" size={20} color={c.accent} />
             <Text style={s.searchText}>{t(STR.searchProducts)}</Text>
           </Pressable>
         </View>
@@ -428,6 +459,7 @@ export default function CustomerHomeScreen() {
               <View style={s.section}>
                 <SectionHeader
                   title={t(STR.freshToday)}
+                  subtitle={countText(freshAll.length, 'productsWord')}
                   actionLabel={t(STR.seeAll)}
                   onAction={() => openSection('fresh-today')}
                 />
@@ -443,6 +475,7 @@ export default function CustomerHomeScreen() {
               <View style={s.section}>
                 <SectionHeader
                   title={t(STR.valuePicks)}
+                  subtitle={countText(valuePicks.length, 'productsWord')}
                   actionLabel={t(STR.seeAll)}
                   onAction={() => openSection('value-picks')}
                 />
@@ -458,6 +491,7 @@ export default function CustomerHomeScreen() {
               <View style={s.section}>
                 <SectionHeader
                   title={t(STR.discountOffers)}
+                  subtitle={countText(discountOffers.length, 'productsWord')}
                   actionLabel={t(STR.seeAll)}
                   onAction={() => openSection('discount-offers')}
                 />
@@ -469,25 +503,32 @@ export default function CustomerHomeScreen() {
               </View>
             ) : null}
 
-            {categorySections.map((section) => (
-              <View style={s.section} key={section.key}>
-                <SectionHeader
-                  title={t(STR[CATEGORY_LABELS[section.key]])}
-                  actionLabel={t(STR.seeAll)}
-                  onAction={() => openSection(`category:${section.key}`)}
-                />
-                <HomeProductCarousel
-                  products={section.products}
-                  onPress={(p) => openProduct(p.id)}
-                  onOrder={handleOrder}
-                />
+            {categorySections.length ? (
+              <View style={s.categoryBand}>
+                <Text style={s.categoryBandTitle}>{t(STR.shopByCategory)}</Text>
+                {categorySections.map((section) => (
+                  <View style={s.section} key={section.key}>
+                    <SectionHeader
+                      title={t(STR[CATEGORY_LABELS[section.key]])}
+                      subtitle={countText(section.products.length, 'productsWord')}
+                      actionLabel={t(STR.seeAll)}
+                      onAction={() => openSection(`category:${section.key}`)}
+                    />
+                    <HomeProductCarousel
+                      products={section.products}
+                      onPress={(p) => openProduct(p.id)}
+                      onOrder={handleOrder}
+                    />
+                  </View>
+                ))}
               </View>
-            ))}
+            ) : null}
 
             {nearbyManagers.length ? (
               <View style={s.section}>
                 <SectionHeader
                   title={t(STR.nearbyShops)}
+                  subtitle={countText(nearbyManagers.length, 'shopsWord')}
                   actionLabel={t(STR.seeAll)}
                   onAction={() => openSection('nearby-shops')}
                 />

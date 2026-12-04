@@ -16,7 +16,7 @@
 // accepts alternate envelopes; and the load races a 25s deadline so the
 // spinner can never hang — a late response is ignored via runId.
 import React, { useCallback, useMemo, useRef, useState } from 'react';
-import { View, Text, StyleSheet, FlatList, Pressable, ActivityIndicator, RefreshControl } from 'react-native';
+import { View, Text, StyleSheet, FlatList, SectionList, Pressable, ActivityIndicator, RefreshControl } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { Screen } from '../../../src/components/common/Screen';
@@ -24,8 +24,8 @@ import { Card } from '../../../src/components/common/Card';
 import { useTheme } from '../../../src/theme/ThemeContext';
 import { useLanguage } from '../../../src/i18n/LanguageContext';
 import { ErrorPopup } from '../../../src/components/common/ErrorPopup';
-import { OrderStatusChip, statusCardStyle, statusColors } from '../../../src/components/customer/OrderStatusChip';
-import { listOrders } from '../../../src/services/customer/orderService';
+import { OrderStatusChip, paymentMethodLabel, paymentScreenshotUrl, statusCardStyle, statusColors } from '../../../src/components/customer/OrderStatusChip';
+import { listOrders, statusLabel } from '../../../src/services/customer/orderService';
 import { ShopBadge } from '../../../src/components/common/ShopBadge';
 import { clearSession } from '../../../src/api/client';
 import type { Order } from '../../../src/types/customerModels';
@@ -41,6 +41,8 @@ const STR = {
   noOrders: { en: 'No orders yet.', ur: 'ابھی کوئی آرڈر نہیں ہے۔' },
   activeDelivery: { en: 'Active delivery', ur: 'جاری ڈیلیوری' },
   trackDelivery: { en: 'Track delivery →', ur: 'ڈیلیوری دیکھیں ←' },
+  receipt: { en: 'Receipt', ur: 'رسید' },
+  allCategories: { en: 'All categories', ur: 'تمام اقسام' },
   failedLoad: { en: 'Failed to load orders.', ur: 'آرڈرز لوڈ نہیں ہو سکے۔' },
   timedOut: { en: 'The request timed out. Please try again.', ur: 'درخواست کا وقت ختم ہو گیا۔ براہ کرم دوبارہ کوشش کریں۔' },
 };
@@ -48,6 +50,35 @@ const STR = {
 const FILTERS = ['all', 'pending', 'accepted', 'preparing', 'dispatched', 'delivered', 'cancelled', 'rejected'] as const;
 
 const ACTIVE_STATUSES = new Set(['pending', 'accepted', 'preparing', 'dispatched']);
+
+// v4 — product categories, same vocabulary and order as Home
+// (home.tsx CATEGORY_ORDER). The order list carries no category field of
+// its own, so a category is read defensively from an order item's
+// `category` when the API sends one; an item without it simply has no
+// category, and the category chip row only ever shows categories that
+// are actually present in the fetched orders. No new fetch: the chips
+// filter the same already-fetched list as the status pills.
+const CATEGORY_ORDER = ['milk', 'ghee', 'cheese', 'butter', 'yogurt', 'cream', 'lassi'];
+
+const CATEGORY_LABELS: Record<string, { en: string; ur: string }> = {
+  milk: { en: 'Milk', ur: 'دودھ' },
+  ghee: { en: 'Desi Ghee', ur: 'دیسی گھی' },
+  cheese: { en: 'Cheese', ur: 'پنیر' },
+  butter: { en: 'Butter', ur: 'مکھن' },
+  yogurt: { en: 'Yogurt', ur: 'دہی' },
+  cream: { en: 'Cream', ur: 'کریم' },
+  lassi: { en: 'Lassi', ur: 'لسی' },
+};
+
+function orderCategories(o: Order): Set<string> {
+  const cats = new Set<string>();
+  for (const it of o.items ?? []) {
+    const raw = (it as { category?: string | null }).category;
+    const key = (raw ?? '').trim().toLowerCase();
+    if (key && CATEGORY_ORDER.includes(key)) cats.add(key);
+  }
+  return cats;
+}
 
 // One unfiltered fetch covers the dashboard and every filter for any
 // realistic order count. (If a customer ever passes 100 orders, only the
@@ -74,6 +105,8 @@ export default function OrdersScreen() {
   // and one failed request cannot zero both.
   const [allOrders, setAllOrders] = useState<Order[]>([]);
   const [filter, setFilter] = useState<(typeof FILTERS)[number]>('all');
+  // v4: category filter over the same fetched list (client-side only).
+  const [category, setCategory] = useState<string>('all');
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -133,6 +166,33 @@ export default function OrdersScreen() {
     [allOrders, filter],
   );
 
+  // v4: categories actually present in the fetched orders (Home order),
+  // for the chip row — only categories with orders are offered.
+  const presentCategories = useMemo(() => {
+    const found = new Set<string>();
+    for (const o of allOrders) {
+      for (const cat of orderCategories(o)) found.add(cat);
+    }
+    return CATEGORY_ORDER.filter((cat) => found.has(cat));
+  }, [allOrders]);
+
+  // v4: category filter is client-side over the status-filtered rows —
+  // still the same single fetch, no second request.
+  const visibleOrders = useMemo(
+    () => (category === 'all' ? orders : orders.filter((o) => orderCategories(o).has(category))),
+    [orders, category],
+  );
+
+  // v4: history grouped into status sections, Home-style, in the same
+  // status order as the filter pills. A status filter shows only its own
+  // section; empty sections are omitted.
+  const sections = useMemo(() => {
+    const wanted: string[] = filter === 'all' ? [...FILTERS.slice(1)] : [filter];
+    return wanted
+      .map((s) => ({ title: s, data: visibleOrders.filter((o) => o.status === s) }))
+      .filter((sec) => sec.data.length > 0);
+  }, [visibleOrders, filter]);
+
   const activeOrder = orders.find((o) => ACTIVE_STATUSES.has(o.status));
 
   // Per-customer number is the headline; the hash id only fills in when an
@@ -158,7 +218,8 @@ export default function OrdersScreen() {
             ) : null}
             <Text style={[styles.date, { color: c.textMuted }]}>
               {item.created_at ? new Date(item.created_at).toLocaleDateString() : ''}
-              {item.payment_method ? ` · ${item.payment_method.replace('_', ' ').toUpperCase()}` : ''}
+              {item.payment_method ? ` · ${paymentMethodLabel(item.payment_method)}` : ''}
+              {paymentScreenshotUrl(item) ? ` · ${t(STR.receipt)}` : ''}
             </Text>
           </View>
           <View style={styles.rightCol}>
@@ -231,6 +292,39 @@ export default function OrdersScreen() {
           }}
         />
       </View>
+      {presentCategories.length > 0 ? (
+        <View style={styles.categories}>
+          <FlatList
+            horizontal
+            data={['all', ...presentCategories]}
+            keyExtractor={(cat) => cat}
+            showsHorizontalScrollIndicator={false}
+            renderItem={({ item: cat }) => {
+              const selected = category === cat;
+              return (
+                <Pressable
+                  onPress={() => setCategory(cat)}
+                  style={[
+                    styles.filterPill,
+                    { backgroundColor: c.surfaceAlt, borderColor: c.accent },
+                    selected && { backgroundColor: c.accent, borderColor: c.accent },
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.filterText,
+                      { color: c.amberDark },
+                      selected && { color: c.primaryDeep },
+                    ]}
+                  >
+                    {cat === 'all' ? t(STR.allCategories) : t(CATEGORY_LABELS[cat])}
+                  </Text>
+                </Pressable>
+              );
+            }}
+          />
+        </View>
+      ) : null}
       {loading ? (
         <View style={styles.center}>
           <ActivityIndicator size="large" color={c.primary} />
@@ -253,22 +347,29 @@ export default function OrdersScreen() {
                 style={styles.trackButton}
               >
                 {/* v3: Track is the primary action — red accent (theme token). */}
-                <Text style={[styles.trackText, { color: c.crimson }]}>{t(STR.trackDelivery)}</Text>
+                <Text style={[styles.trackText, { color: c.accentText }]}>{t(STR.trackDelivery)}</Text>
               </Pressable>
             </Card>
           ) : null}
-          <FlatList
-          data={orders}
-          keyExtractor={(o) => o.id}
-          renderItem={renderItem}
-          contentContainerStyle={styles.list}
-          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={c.primary} />}
-          ListEmptyComponent={
-            <View style={styles.center}>
-              <Text style={[styles.muted, { color: c.textMuted }]}>{t(STR.noOrders)}</Text>
-            </View>
-          }
-        />
+          <SectionList
+            sections={sections}
+            keyExtractor={(o) => o.id}
+            renderItem={renderItem}
+            renderSectionHeader={({ section }) => (
+              <View style={[styles.sectionHeader, { backgroundColor: c.accentTint }]}>
+                <Text style={[styles.sectionTitle, { color: c.amberDark }]}>
+                  {statusLabel(section.title)} · {section.data.length}
+                </Text>
+              </View>
+            )}
+            contentContainerStyle={styles.list}
+            refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={c.primary} />}
+            ListEmptyComponent={
+              <View style={styles.center}>
+                <Text style={[styles.muted, { color: c.textMuted }]}>{t(STR.noOrders)}</Text>
+              </View>
+            }
+          />
         </>
       )}
       <ErrorPopup
@@ -295,6 +396,12 @@ const styles = StyleSheet.create({
   statValue: { fontSize: 22, fontFamily: 'BricolageGrotesque_700Bold' },
   statLabel: { fontSize: 12, marginTop: 2 },
   filters: { marginVertical: 8 },
+  categories: { marginBottom: 8 },
+  sectionHeader: {
+    borderRadius: 12, paddingHorizontal: 12, paddingVertical: 8,
+    marginTop: 8, marginBottom: 10,
+  },
+  sectionTitle: { fontSize: 15, fontFamily: 'BricolageGrotesque_700Bold' },
   filterPill: {
     borderRadius: 999, paddingHorizontal: 14, paddingVertical: 10,
     marginRight: 8, borderWidth: 1, minHeight: 40, justifyContent: 'center',

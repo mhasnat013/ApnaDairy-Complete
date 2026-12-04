@@ -1,5 +1,5 @@
-// REDESIGN v2 (2026-12-04): premium restyle — theme tokens via useTheme(),
-// EN/UR strings via useLanguage(). Logic, routes, service calls unchanged.
+// REDESIGN v4 (2026-12-04): contrast rebuild — bordered progress + row
+// cards, designed empty-state panel. Logic, routes, service calls unchanged.
 // Documents tab — every verification document the farmer has uploaded
 // (CNIC front/back, profile photo, farm photo), with a re-upload button
 // on each so the farmer can replace a photo when the SuperAdmin asks.
@@ -28,6 +28,12 @@ import {
   listDocuments,
   uploadDocument,
 } from '../../src/services/documentsService';
+
+// LOCAL TOKEN — hoisted: shared c.white token now lives in src/theme/colors.ts;
+// as a shared `white` token: pure white text on coloured fills in BOTH
+// modes. c.background is near-white in light mode but deep green (#0a3d2b)
+// in dark mode, so it cannot be used as text on the primary button.
+const WHITE = '#ffffff'; // == c.white (theme token) — module-level StyleSheet cannot call useTheme
 
 // User-visible strings (English + Urdu) for this screen.
 const STR = {
@@ -231,7 +237,9 @@ export default function DocumentsScreen(): React.JSX.Element {
           );
         })}
         {docs.length === 0 && (
-          <EmptyState title={t(STR.noDocs)} message={t(STR.noDocsMsg)} />
+          <View style={S.emptyPanel}>
+            <EmptyState title={t(STR.noDocs)} message={t(STR.noDocsMsg)} />
+          </View>
         )}
       </ScrollView>
     </Screen>
@@ -253,7 +261,8 @@ const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.crea
     fontFamily: 'BricolageGrotesque_600SemiBold',
   },
   progressCard: {
-    marginBottom: 16, shadowColor: '#000', shadowOpacity: 0.06, shadowRadius: 8,
+    marginBottom: 16, borderWidth: 1, borderColor: c.border,
+    shadowColor: '#000', shadowOpacity: 0.06, shadowRadius: 8,
     shadowOffset: { width: 0, height: 2 }, elevation: 2,
   },
   progressRow: {
@@ -286,6 +295,15 @@ const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.crea
     alignItems: 'center',
     marginBottom: 12,
     paddingVertical: 16,
+    borderWidth: 1,
+    borderColor: c.border,
+  },
+  emptyPanel: {
+    backgroundColor: c.surfaceAlt,
+    borderWidth: 1,
+    borderColor: c.border,
+    borderRadius: 20,
+    paddingVertical: 8,
   },
   avatar: {
     width: 52,
@@ -302,7 +320,8 @@ const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.crea
     fontFamily: 'BricolageGrotesque_700Bold',
   },
   avatarMarkDone: { color: c.success },
-  avatarMarkTodo: { color: c.amberDark },
+  // v4 fix: amberDark on amberTint is 4.1:1; accentText is 6.6:1.
+  avatarMarkTodo: { color: c.accentText },
   rowText: { flex: 1, marginRight: 10 },
   label: {
     fontSize: 17,
@@ -330,10 +349,13 @@ const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.crea
     borderColor: c.primary,
   },
   uploadBtnText: {
-    color: c.background,
+    color: WHITE,
     fontSize: 15,
     fontFamily: 'BricolageGrotesque_700Bold',
   },
-  uploadBtnTextRe: { color: c.primary },
+  // c.success reads on the surface re-upload button in both modes
+  // (5.1:1 light / 5.9:1 dark); c.primary as text on the dark surface
+  // is ~2:1.
+  uploadBtnTextRe: { color: c.success },
   uploadSlot: { width: 100 },
 });

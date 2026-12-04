@@ -188,6 +188,14 @@ export interface Order {
   // Shop badges for the order card (additive, from the customer API).
   manager_is_verified?: boolean | null;
   manager_has_iot_device?: boolean | null;
+  // v4: bank-transfer receipt path (mirror of customer_payments.receipt_path;
+  // a storage path, NOT a viewable URL — the signed URL comes from
+  // GET /payments/by-order/{id}) + fulfilment (pickup/delivery, distance,
+  // fee). Additive; null on orders placed before v4.
+  payment_receipt_path?: string | null;
+  fulfilment_type?: string | null;
+  distance_km?: number | null;
+  delivery_fee?: number | null;
 }
 
 export interface OrderList {

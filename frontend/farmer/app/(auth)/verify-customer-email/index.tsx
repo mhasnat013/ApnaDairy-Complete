@@ -56,8 +56,10 @@ export default function VerifyCustomerEmailScreen() {
   const { t } = useLanguage();
   const S = makeStyles(c);
   const router = useRouter();
-  const params = useLocalSearchParams<{ email?: string }>();
+  const params = useLocalSearchParams<{ email?: string; role?: string }>();
   const email = asString(params.email);
+  // REDESIGN v4: rider signups verify here too (role='rider').
+  const verifyRole: 'customer' | 'rider' = params.role === 'rider' ? 'rider' : 'customer';
 
   const [digits, setDigits] = useState<string[]>(Array(CODE_LENGTH).fill(''));
   const [timer, setTimer] = useState(RESEND_SECONDS);
@@ -110,9 +112,11 @@ export default function VerifyCustomerEmailScreen() {
     setError(null);
     setVerifying(true);
     try {
-      const { loginRequired } = await verifyCustomerEmail(email, code);
+      const { loginRequired } = await verifyCustomerEmail(email, code, verifyRole);
       if (loginRequired) {
-        router.replace({ pathname: '/(auth)/login', params: { role: 'customer' } });
+        router.replace({ pathname: '/(auth)/login', params: { role: verifyRole } });
+      } else if (verifyRole === 'rider') {
+        router.replace('/(rider)/onboarding/splash');
       } else {
         router.replace('/(customer)/home');
       }
@@ -214,7 +218,7 @@ export default function VerifyCustomerEmailScreen() {
         <Text style={S.notice}>{t(STR.linkSentInfo)}</Text>
       ) : null}
       <Pressable
-        onPress={() => router.replace({ pathname: '/(auth)/login', params: { role: 'customer' } })}
+        onPress={() => router.replace({ pathname: '/(auth)/login', params: { role: verifyRole } })}
         style={S.resendRow}
       >
         <Text style={S.link}>{t(STR.backLogin)}</Text>

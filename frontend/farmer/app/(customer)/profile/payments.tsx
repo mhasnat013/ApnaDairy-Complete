@@ -171,7 +171,7 @@ function makeStyles(c: ReturnType<typeof useTheme>['colors']) {
   return StyleSheet.create({
     center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
     scroll: { paddingBottom: 32 },
-    card: { marginBottom: 12 },
+    card: { marginBottom: 16, borderWidth: 1, borderColor: c.border },
     duesCard: { borderWidth: 2, borderColor: c.accent },
     duesTitle: { fontSize: 15, fontWeight: '600', color: c.text },
     duesAmount: { fontSize: 32, color: c.danger, fontFamily: 'BricolageGrotesque_700Bold', marginTop: 4 },
@@ -183,7 +183,7 @@ function makeStyles(c: ReturnType<typeof useTheme>['colors']) {
     payBtn: { backgroundColor: c.primary, borderRadius: 999, paddingHorizontal: 18, paddingVertical: 10, minHeight: 44, justifyContent: 'center' },
     payBtnDisabled: { opacity: 0.6 },
     payBtnText: { fontSize: 14, fontWeight: '700', color: c.surface },
-    section: { fontSize: 18, color: c.text, fontFamily: 'BricolageGrotesque_700Bold', marginTop: 8, marginBottom: 12 },
+    section: { fontSize: 18, color: c.text, fontFamily: 'BricolageGrotesque_700Bold', marginTop: 16, marginBottom: 12 },
     row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
     info: { flex: 1 },
     amount: { fontSize: 20, color: c.text, fontFamily: 'BricolageGrotesque_700Bold' },

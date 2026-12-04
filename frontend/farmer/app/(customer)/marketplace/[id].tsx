@@ -399,7 +399,7 @@ export default function ProductDetailScreen(): React.JSX.Element {
         </Text>
 
         {/* Quantity + total */}
-        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 20 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 20, backgroundColor: c.surfaceAlt, borderWidth: 1, borderColor: c.border, borderRadius: 16, paddingHorizontal: 14, paddingVertical: 10 }}>
           <Stepper qty={qty} onChange={setQty} disabled={buyDisabled} c={c} />
           <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 18, color: c.text }}>
             {formatRs((price ?? 0) * qty)}

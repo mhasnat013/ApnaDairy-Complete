@@ -26,6 +26,7 @@ import { useLanguage } from '../../../src/i18n/LanguageContext';
 import { ErrorPopup } from '../../../src/components/common/ErrorPopup';
 import { loginWithSupabase, Role, getWebSupabaseClient } from '../../../src/services/authService';
 import { loginCustomer, sendCustomerVerificationLink } from '../../../src/services/customerAuthService';
+import { loginRider } from '../../../src/services/riderService';
 import { signInWithGoogle as signInWithGoogleFarmer } from '../../../src/api/googleAuth';
 import { signInWithGoogle as signInWithGoogleCustomer } from '../../../src/services/customer/authService';
 import {
@@ -42,6 +43,8 @@ const STR = {
   selectRole: { en: 'Select your role', ur: 'اپنا کردار منتخب کریں' },
   farmer: { en: 'Farmer', ur: 'کسان' },
   customer: { en: 'Customer', ur: 'گاہک' },
+  rider: { en: 'Rider', ur: 'رائیڈر' },
+  riderGoogle: { en: 'Rider accounts use email login. Please log in with your email and password.', ur: 'رائیڈر اکاؤنٹ ای میل سے لاگ ان ہوتا ہے۔ براہ کرم ای میل اور پاس ورڈ سے لاگ ان کریں۔' },
   email: { en: 'Email', ur: 'ای میل' },
   password: { en: 'Password', ur: 'پاس ورڈ' },
   loginBtn: { en: 'Login', ur: 'لاگ ان کریں' },
@@ -58,13 +61,16 @@ const STR = {
   panelGuard: { en: 'This only confirms your email address. Buying still needs SuperAdmin approval.', ur: 'اس سے صرف آپ کا ای میل پتہ تصدیق ہوتا ہے۔ خریداری کے لیے ابھی بھی سپر ایڈمن کی منظوری درکار ہے۔' },
 };
 
-/** Two-option segmented control: Farmer | Customer. Nothing pre-selected.
- *  The selected option uses the landing-page yellow (amber token). */
-function RoleSelector({ role, onSelect }: { role: Role | null; onSelect: (r: Role) => void }) {
+/** Three-option segmented control: Farmer | Customer | Rider (v4).
+ *  Nothing pre-selected. The selected option uses the landing-page
+ *  yellow (amber token). LoginRole is local: the shared authService Role
+ *  type stays farmer/customer-only (farmer signup must never see 'rider'). */
+export type LoginRole = Role | 'rider';
+function RoleSelector({ role, onSelect }: { role: LoginRole | null; onSelect: (r: LoginRole) => void }) {
   const { colors: c } = useTheme();
   const { t } = useLanguage();
   const S = makeStyles(c);
-  const options: Role[] = ['farmer', 'customer'];
+  const options: LoginRole[] = ['farmer', 'customer', 'rider'];
   return (
     <View style={S.segment}>
       {options.map((o) => (
@@ -74,7 +80,7 @@ function RoleSelector({ role, onSelect }: { role: Role | null; onSelect: (r: Rol
           style={[S.segmentBtn, role === o && S.segmentActive]}
         >
           <Text style={[S.segmentText, role === o && S.segmentTextActive]}>
-            {o === 'farmer' ? t(STR.farmer) : t(STR.customer)}
+            {o === 'farmer' ? t(STR.farmer) : o === 'customer' ? t(STR.customer) : t(STR.rider)}
           </Text>
         </Pressable>
       ))}
@@ -89,10 +95,10 @@ export default function LoginScreen() {
   const S = makeStyles(c);
   const router = useRouter();
   const params = useLocalSearchParams<{ role?: string; verified?: string }>();
-  const initialRole: Role | null =
-    params.role === 'farmer' || params.role === 'customer' ? params.role : null;
+  const initialRole: LoginRole | null =
+    params.role === 'farmer' || params.role === 'customer' || params.role === 'rider' ? params.role : null;
   const verified = params.verified === '1';
-  const [role, setRole] = useState<Role | null>(initialRole);
+  const [role, setRole] = useState<LoginRole | null>(initialRole);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -114,13 +120,19 @@ export default function LoginScreen() {
   /** Validate, call the real auth service for the chosen role, route home. */
   const handleLogin = async () => {
     if (!role) {
-      setError('Select Farmer or Customer first.');
+      setError('Select Farmer, Customer or Rider first.');
       return;
     }
     setError(null);
     setShowLinkPanel(false);
     setLoading(true);
     try {
+      if (role === 'rider') {
+        // Rider login via the B2C backend API (email+password only).
+        await loginRider(email.trim(), password);
+        router.replace('/(rider)/home');
+        return;
+      }
       if (role === 'customer') {
         // Real customer login via the B2C backend API.
         await loginCustomer(email.trim(), password);
@@ -154,8 +166,12 @@ export default function LoginScreen() {
    *  session is saved, route home; new Google user -> no app session saved,
    *  route to Continue-as to create the profile row. */
   const handleGoogle = async () => {
+    if (role === 'rider') {
+      setError(t(STR.riderGoogle));
+      return;
+    }
     if (!role) {
-      setError('Select Farmer or Customer first.');
+      setError('Select Farmer, Customer or Rider first.');
       return;
     }
     setError(null);
@@ -193,7 +209,7 @@ export default function LoginScreen() {
     setError(null);
     setLinkSending(true);
     try {
-      if (role === 'customer') {
+      if (role === 'customer' || role === 'rider') {
         await sendCustomerVerificationLink(clean);
       } else {
         const { error: resendError } = await getWebSupabaseClient().auth.resend({
@@ -215,8 +231,8 @@ export default function LoginScreen() {
   /** Fall back to the 6-digit code screen for the same role and email. */
   const handleUseCodeInstead = () => {
     router.push({
-      pathname: role === 'customer' ? '/(auth)/verify-customer-email' : '/(auth)/verify-email',
-      params: { email: email.trim() },
+      pathname: role === 'farmer' ? '/(auth)/verify-email' : '/(auth)/verify-customer-email',
+      params: role === 'rider' ? { email: email.trim(), role: 'rider' } : { email: email.trim() },
     });
   };
 
@@ -296,7 +312,7 @@ export default function LoginScreen() {
           </View>
 
           <Pressable
-            onPress={() => router.push({ pathname: '/(auth)/forgot-password', params: role ? { role } : {} })}
+            onPress={() => router.push({ pathname: '/(auth)/forgot-password', params: role === 'farmer' || role === 'customer' ? { role } : {} })}
             style={S.linkRow}
           >
             <Text style={S.link}>{t(STR.forgot)}</Text>

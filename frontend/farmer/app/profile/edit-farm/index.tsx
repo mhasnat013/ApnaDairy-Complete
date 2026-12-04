@@ -1,4 +1,4 @@
-// REDESIGN v2 (2026-12-04): premium restyle — theme tokens via useTheme(),
+// REDESIGN v4 (2026-12-04): premium restyle — theme tokens via useTheme(),
 // EN/UR strings via useLanguage(). Logic, routes, service calls unchanged.
 // Edit farm details: farm name, village, city, animal count stepper.
 import React, { useEffect, useRef, useState } from 'react';
@@ -11,6 +11,12 @@ import { useTheme } from '../../../src/theme/ThemeContext';
 import { useLanguage } from '../../../src/i18n/LanguageContext';
 import { ErrorPopup } from '../../../src/components/common/ErrorPopup';
 import { getProfile, updateFarm } from '../../../src/services/farmerService';
+
+// LOCAL TOKEN — hoisted: shared c.white token now lives in src/theme/colors.ts;
+// as a shared `white` token: pure white text on coloured fills in BOTH
+// modes. c.surface is white in light mode but deep green (#0f4d36) in dark
+// mode, so it cannot be used as text on the primary stepper button.
+const WHITE = '#ffffff'; // == c.white (theme token) — module-level StyleSheet cannot call useTheme
 
 // User-visible strings (English + Urdu) for this screen.
 const STR = {
@@ -83,6 +89,8 @@ export default function EditFarmScreen() {
     <Screen title={t(STR.farmDetails)} subtitle={t(STR.subtitle)}>
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={S.list}>
         <Card style={S.card}>
+          {/* Amber accent bar — the form card opens on the secondary colour. */}
+          <View style={S.accentBar} />
           <View>
             <Text style={S.label}>{t(STR.farmName)}</Text>
             <TextInput
@@ -148,12 +156,13 @@ export default function EditFarmScreen() {
 }
 
 const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.create({
-  list: { paddingBottom: 32, gap: 12 },
+  list: { paddingBottom: 32, gap: 16 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  card: { gap: 12 },
+  card: { gap: 16, borderWidth: 1, borderColor: c.border },
+  accentBar: { backgroundColor: c.accent, borderRadius: 4, height: 8, width: 64 },
   label: { fontSize: 15, color: c.text, marginBottom: 8, fontFamily: 'BricolageGrotesque_600SemiBold' },
   input: {
-    backgroundColor: c.surface,
+    backgroundColor: c.surfaceAlt,
     borderRadius: 20,
     paddingHorizontal: 16,
     height: 60,
@@ -182,7 +191,7 @@ const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.crea
     alignItems: 'center',
     justifyContent: 'center',
   },
-  stepText: { color: c.surface, fontSize: 30, fontFamily: 'BricolageGrotesque_700Bold', lineHeight: 34 },
+  stepText: { color: WHITE, fontSize: 30, fontFamily: 'BricolageGrotesque_700Bold', lineHeight: 34 },
   stepValue: { fontSize: 30, color: c.text, fontFamily: 'BricolageGrotesque_700Bold', minWidth: 64, textAlign: 'center' },
   error: { color: c.danger, fontSize: 14, textAlign: 'center', fontFamily: 'BricolageGrotesque_400Regular' },
   success: { color: c.success, fontSize: 14, textAlign: 'center', fontFamily: 'BricolageGrotesque_600SemiBold' },

@@ -50,7 +50,7 @@ export default function CheckoutSuccessScreen() {
               : t(STR.bodyFallback)}
           </Text>
           {hasOrderNumber ? (
-            <View style={[styles.idBox, { backgroundColor: c.surfaceAlt }]}>
+            <View style={[styles.idBox, { backgroundColor: c.surfaceAlt, borderWidth: 1, borderColor: c.border }]}>
               <Text style={[styles.idLabel, { color: c.textMuted }]}>{t(STR.orderNumber)}</Text>
               <Text style={[styles.idValue, { color: c.text }]} selectable>Order #{orderNumberRaw}</Text>
             </View>

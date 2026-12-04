@@ -131,18 +131,21 @@ export interface CustomerVerifyOut {
 /**
  * Verify the 6-digit email OTP from customer signup.
  * When the backend returns session tokens, they are saved with
- * role='customer'. When login_required is true, the user must log in.
+ * role='customer' (or 'rider' when the signup was a rider signup —
+ * REDESIGN v4, third role). When login_required is true, the user
+ * must log in.
  */
 export async function verifyCustomerEmail(
   email: string,
-  code: string
+  code: string,
+  role: 'customer' | 'rider' = 'customer'
 ): Promise<{ loginRequired: boolean }> {
   const out = await b2cPost<CustomerVerifyOut>('/api/v1/auth/verify-email', {
     email: email.trim(),
     token: code.trim(),
   });
   if (out.access_token) {
-    await saveSession(out.access_token, 'customer', out.refresh_token ?? null);
+    await saveSession(out.access_token, role, out.refresh_token ?? null);
   }
   return { loginRequired: out.login_required === true };
 }

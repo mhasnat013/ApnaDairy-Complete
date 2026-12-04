@@ -1,4 +1,4 @@
-// ThemeContext — app-wide theme (light + true-black dark mode).
+// ThemeContext — app-wide theme (light + deep-green dark mode, v4).
 // Re-created by the v2 coordinator: the theme agent's staged files import
 // this module but the file itself never landed in staging, so it is written
 // here from the exact contract every agent was given. Single source of

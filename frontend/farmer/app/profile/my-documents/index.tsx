@@ -1,4 +1,4 @@
-// REDESIGN v2 (2026-12-04): premium restyle — theme tokens via useTheme(),
+// REDESIGN v4 (2026-12-04): premium restyle — theme tokens via useTheme(),
 // EN/UR strings via useLanguage(). Logic, routes, service calls unchanged.
 // My documents: the farmer's uploaded verification documents, from the backend.
 import React, { useCallback, useState } from 'react';
@@ -101,10 +101,12 @@ export default function MyDocumentsScreen() {
     <Screen title={t(STR.myDocuments)} subtitle={t(STR.subtitle)}>
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={S.list}>
         {docs.length === 0 ? (
-          <EmptyState
-            title={t(STR.noDocs)}
-            message={t(STR.noDocsMsg)}
-          />
+          <View style={S.emptyPanel}>
+            <EmptyState
+              title={t(STR.noDocs)}
+              message={t(STR.noDocsMsg)}
+            />
+          </View>
         ) : (
           docs.map((doc) => <DocRow key={doc.kind} doc={doc} />)
         )}
@@ -119,14 +121,23 @@ export default function MyDocumentsScreen() {
 }
 
 const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.create({
-  list: { paddingBottom: 32, gap: 12 },
+  list: { paddingBottom: 32, gap: 16 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: 48, gap: 12 },
   docCard: {
-    paddingVertical: 14, shadowColor: '#000', shadowOpacity: 0.05, shadowRadius: 6,
+    paddingVertical: 16, borderWidth: 1, borderColor: c.border,
+    shadowColor: '#000', shadowOpacity: 0.05, shadowRadius: 6,
     shadowOffset: { width: 0, height: 2 }, elevation: 1,
   },
   row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   label: { fontSize: 17, color: c.text, fontFamily: 'BricolageGrotesque_600SemiBold' },
-  hintCard: { backgroundColor: c.amberTint, borderWidth: 0 },
-  hint: { fontSize: 14, color: c.amberDark, textAlign: 'center', fontFamily: 'BricolageGrotesque_400Regular' },
+  hintCard: { backgroundColor: c.amberTint, borderWidth: 1, borderColor: c.border },
+  // v4 fix: amberDark on amberTint is 4.1:1; accentText is 6.6:1.
+  hint: { fontSize: 14, color: c.accentText, textAlign: 'center', fontFamily: 'BricolageGrotesque_400Regular' },
+  emptyPanel: {
+    backgroundColor: c.surfaceAlt,
+    borderWidth: 1,
+    borderColor: c.border,
+    borderRadius: 20,
+    paddingVertical: 8,
+  },
 });
