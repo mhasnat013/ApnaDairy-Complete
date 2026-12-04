@@ -1,24 +1,36 @@
 // REDESIGN v4 (2026-12-04): shared splash screen, one layout for every
 // role. Deep-green background, big crimson circle top-right, a DIFFERENT
-// black-ink vintage-engraving line-art illustration per screen (v3 put the
-// same cow on every screen — the user called that weird), white headline,
-// red pill CTA, dots, Skip. The art is picked by key so the rider flow can
-// reuse this component too (rider-welcome / rider-verify).
+// picture per screen, white headline, red pill CTA, dots, Skip. The art is
+// picked by key so the rider flow can reuse this component too
+// (rider-welcome / rider-verify).
 // Layout is fully flex-based with dimensions from useWindowDimensions: no
-// fixed heights that clip on small (360px) screens — the art shrinks, the
-// copy flexes, the CTA stays pinned at the bottom.
+// fixed heights that clip on small (360px) screens.
 // The splash is a fixed brand surface: it looks the same in light and dark
 // mode, so the background comes from the theme (splashGreen + crimson,
 // identical in both palettes) and the white text is a literal brand value,
 // not a theme token.
+//
+// RESPONSIVE FIX 2026-12-04 (phone screenshot: text clipped, Skip cut to
+// "Ski", red corner clipped, picture in a small box whose green did not
+// match the screen):
+//  * Root has overflow: 'hidden' — the red circle (right: -150) used to
+//    stick 150px past the right edge, which expanded the mobile layout
+//    viewport from 360px to 510px and clipped everything on the right.
+//  * Art is FULL-BLEED at the top: width 100% (capped at 640px on wide
+//    screens), square, no side margins, no rounded box, no separate green
+//    box behind it — so there is no visible seam or box edge around it.
+//    The new full-color scene pictures are square, so cover == contain.
+//  * Skip is an absolute overlay at the top with its own dark pill
+//    background + zIndex, inside safe padding — never under or clipped by
+//    the red corner decoration.
+//  * Art side is capped by the available height on very short screens so
+//    the headline + CTA still fit without clipping.
 //
 // LOGIN FIX 2026-12-04:
 //  * Art scales responsively — much larger on wide screens (was capped at
 //    300px, ~200px in a 1920px viewport with huge empty green bands).
 //  * The art shows a loading spinner until it arrives — never a blank
 //    green screen while a 1–3 MB PNG is still downloading.
-//  * The Skip button is a pill with its own background + zIndex, so the
-//    red corner can never clip it.
 //  * prefetchSplashArt() lets the welcome flow preload the NEXT screen's
 //    art while the current one shows.
 import React, { useEffect, useState } from 'react';
@@ -59,12 +71,10 @@ const ART: Record<string, number> = {
   'customer-2': require('../../assets/splash-customer-2.png'),
   'farmer-1': require('../../assets/splash-farmer-1.png'),
   'farmer-2': require('../../assets/splash-farmer-2.png'),
-  // (v4, coordinator): the 4 missing images are now made —
   'customer-3': require('../../assets/splash-customer-3.png'),
   'customer-4': require('../../assets/splash-customer-4.png'),
   'farmer-3': require('../../assets/splash-farmer-3.png'),
   'farmer-4': require('../../assets/splash-farmer-4.png'),
-  // (v4, coordinator): rider images now made —
   'rider-welcome': require('../../assets/splash-rider-welcome.png'),
   'rider-verify': require('../../assets/splash-rider-verify.png'),
 };
@@ -87,7 +97,7 @@ export interface SplashScreenProps {
   body: string;
   buttonLabel: string;
   onButton: () => void;
-  /** Which line-art illustration to show; defaults to the v3 cow. */
+  /** Which illustration to show; defaults to the v3 cow. */
   art?: SplashArtKey;
   /** Accessibility label for the illustration. */
   artLabel?: string;
@@ -143,9 +153,7 @@ export function SplashScreen({
             <Text style={S.skipText}>{skipLabel}</Text>
           </Pressable>
         </View>
-      ) : (
-        <View style={S.topPad} />
-      )}
+      ) : null}
 
       <View style={S.artWrap}>
         {!artLoaded ? (
@@ -154,7 +162,7 @@ export function SplashScreen({
         <Image
           source={ART[art] ?? ART.cow}
           style={[S.art, !artLoaded && S.artHidden]}
-          resizeMode="contain"
+          resizeMode="cover"
           accessibilityLabel={artLabel ?? 'Illustration'}
           onLoad={() => setArtLoaded(true)}
           onError={() => setArtLoaded(true)}
@@ -200,16 +208,18 @@ const makeStyles = (
   width: number,
   height: number,
 ) => {
-  // Art fills the space: ~78% of the width on phones, ~42% of the height
-  // on wide screens, never above 560px (the source is 1024px, so 560px
-  // on screen stays crisp) and never below 200px. Phone 360x640 -> ~268
-  // (same as before); desktop 1920x1080 -> ~453 (was 300, looked tiny).
-  // Short screens get a smaller top pad so the CTA still fits.
-  const artSize = Math.round(Math.max(200, Math.min(width * 0.78, height * 0.42, 560)));
+  // Full-bleed art: as wide as the screen (edge-to-edge on phones),
+  // capped at 640px on wide screens and by the available height on very
+  // short screens so the headline + CTA still fit. 360x640 -> 360 (full
+  // bleed); 1920x1080 -> 640; 360x600 -> 320.
+  const artSide = Math.round(Math.min(width, Math.max(240, height - 280), 640));
   const narrow = width < 380;
   const short = height < 700;
   return StyleSheet.create({
-    root: { flex: 1, backgroundColor: c.splashGreen },
+    // overflow: 'hidden' contains the red circle (right: -150) — without
+    // it the circle expands the mobile layout viewport to 510px and
+    // everything on the right gets clipped.
+    root: { flex: 1, backgroundColor: c.splashGreen, overflow: 'hidden' },
     // Big crimson circle, top-right, mostly off-canvas — same as the video.
     redCircle: {
       position: 'absolute',
@@ -220,14 +230,20 @@ const makeStyles = (
       borderRadius: 150,
       backgroundColor: c.crimson,
     },
+    // Absolute overlay over the full-bleed art: Skip floats on the art
+    // with its own dark pill background, inside safe padding — the red
+    // corner can never clip it.
     topRow: {
+      position: 'absolute',
+      top: 0,
+      left: 0,
+      right: 0,
       flexDirection: 'row',
       alignItems: 'center',
       paddingTop: short ? 40 : 52,
       paddingHorizontal: 20,
       zIndex: 10,
     },
-    topPad: { height: short ? 72 : 104 },
     spacer: { flex: 1 },
     // Pill with its own dark background so the red corner can never clip
     // or wash it out — fully visible on every width.
@@ -239,9 +255,11 @@ const makeStyles = (
       zIndex: 10,
     },
     skipText: { fontSize: 17, fontFamily: 'BricolageGrotesque_700Bold', color: SPLASH_WHITE },
-    artWrap: { alignItems: 'center', justifyContent: 'center', paddingHorizontal: 24, flexShrink: 1 },
+    // Full-bleed band at the top: no side margins, no rounded box, no
+    // separate green box behind the picture.
+    artWrap: { width: '100%', alignItems: 'center', justifyContent: 'center' },
     artSpinner: { position: 'absolute', zIndex: 1 },
-    art: { width: artSize, height: artSize, zIndex: 2 },
+    art: { width: artSide, height: artSide, zIndex: 2 },
     // Invisible but still laid out, so nothing jumps when the image pops in.
     artHidden: { opacity: 0 },
     copy: { flex: 1, flexShrink: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 32, paddingTop: 8 },
@@ -261,11 +279,11 @@ const makeStyles = (
       marginTop: 12,
       lineHeight: 24,
     },
-    dots: { flexDirection: 'row', alignItems: 'center', marginTop: 28 },
+    dots: { flexDirection: 'row', alignItems: 'center', marginTop: short ? 16 : 28 },
     dot: { height: 10, borderRadius: 5, marginHorizontal: 5 },
     dotActive: { width: 32, backgroundColor: c.crimson },
     dotIdle: { width: 10, backgroundColor: SPLASH_WHITE, opacity: 0.4 },
-    cta: { paddingHorizontal: 24, paddingBottom: 44, gap: 12 },
+    cta: { paddingHorizontal: 24, paddingBottom: short ? 24 : 44, gap: 12 },
     button: {
       height: 56,
       borderRadius: 999,

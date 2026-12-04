@@ -1,24 +1,31 @@
 // REDESIGN v4 (2026-12-04): splash flow in the Dribbble-video style — deep
 // green, big red circle, a DIFFERENT line-art picture per screen, white
 // headline, red button. The v3 role picker / top sliding bar is GONE from
-// this flow: role selection happens AT SIGNUP (three cards there). This
-// screen now does two jobs:
-//   1. No `role` param: a single generic welcome screen. "Get started"
-//      goes to signup (where the role is picked); Skip goes to login.
-//   2. With `?role=customer|farmer|rider`: that role's splash sequence
-//      (4 customer, 4 farmer, 2 rider screens, same layout, different
-//      picture + message each). "Get started" on the last screen marks the
-//      flow seen and routes on — to signup when `next=signup` (the role
-//      comes back pre-selected there), otherwise to login with the `role`
-//      param (pre-selects there; signup accepts it too). Skip on any screen
-//      goes to login with no role, exactly as the old welcome did.
-// Returning users never see this flow (app/index.tsx checks the seen flag);
-// login/signup behaviour is unchanged.
+// this flow: role selection happens AT SIGNUP (three cards there).
+//
+// FLOW (fixed 2026-12-04 — only 1 splash screen was showing, the 8 story
+// screens never appeared):
+//   FIRST INSTALL (welcome-seen flag unset, no role param): the 8 story
+//   screens ALWAYS show, all 8 in order — customer 1-4, then farmer 1-4 —
+//   before signup/login. Quitting mid-flow shows them again next cold
+//   start (the flag is set only on finish or Skip).
+//   RETURNING (flag set, no role): the single generic welcome screen
+//   (cow). "Get started" goes to signup (role picked there); Skip to login.
+//   ROLE (?role=customer|farmer, from the signup role cards): the story
+//   screens are skipped when the flag is already set (they were seen on
+//   first install) — straight to the signup form with the role
+//   pre-selected. If the flag is unset, the role's 4 screens show first.
+//   RIDER (?role=rider): always its 2 screens — they are not part of the
+//   8-screen first install.
+// Returning users never see the story flow again (the flag); login/signup
+// behaviour is unchanged.
 import React, { useEffect, useState } from 'react';
-import { Platform } from 'react-native';
+import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useLanguage } from '../../src/i18n/LanguageContext';
 import { SplashScreen, prefetchSplashArt, type SplashArtKey } from '../../src/components/SplashScreen';
+import { isWelcomeSeen, markWelcomeSeen } from '../../src/utils/welcomeSeen';
+import { useTheme } from '../../src/theme/ThemeContext';
 
 // User-visible strings (English + Urdu) for this screen.
 const STR = {
@@ -94,12 +101,6 @@ const STR = {
   },
 };
 
-// Lazy require follows src/api/client.ts: the SecureStore native module throws
-// on web, so it is loaded lazily and localStorage is used there instead.
-declare const require: { (id: string): any } | undefined;
-
-const SEEN_KEY = 'ad_welcome_seen';
-
 type Role = 'customer' | 'farmer' | 'rider';
 
 interface SplashCopy {
@@ -128,25 +129,14 @@ const SCREENS: Record<Role, SplashCopy[]> = {
   ],
 };
 
-async function markWelcomeSeen(): Promise<void> {
-  try {
-    if (Platform.OS === 'web' && typeof localStorage !== 'undefined') {
-      localStorage.setItem(SEEN_KEY, '1');
-      return;
-    }
-    if (typeof require !== 'undefined') {
-      const secureStore = require('expo-secure-store');
-      await secureStore.setItemAsync(SEEN_KEY, '1');
-    }
-  } catch {
-    // Storage unavailable — the user still moves on to login.
-  }
-}
+/** First-install story: all 8 screens, customer 1-4 then farmer 1-4. */
+const STORY_ALL: SplashCopy[] = [...SCREENS.customer, ...SCREENS.farmer];
 
-/** Welcome — generic entry screen, or a role's splash sequence. No role
- *  picker and no slider here: the role is picked at signup. */
+/** Welcome — generic entry screen, first-install story, or a role's splash
+ *  sequence. No role picker and no slider here: the role is picked at signup. */
 export default function Welcome() {
   const { t } = useLanguage();
+  const { colors: c } = useTheme();
   const router = useRouter();
   const params = useLocalSearchParams<{ role?: string; next?: string }>();
   const role: Role | null =
@@ -154,19 +144,41 @@ export default function Welcome() {
       ? params.role
       : null;
   const [step, setStep] = useState(0);
+  // First-install flag: null until loaded. The 8-screen story shows only
+  // while it is unset; the role bypass needs it too.
+  const [seen, setSeen] = useState<boolean | null>(null);
+  useEffect(() => {
+    let alive = true;
+    isWelcomeSeen().then((v) => {
+      if (alive) setSeen(v);
+    });
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  // Role flow already finished on first install: skip the story screens
+  // and go straight to the signup form with the role pre-selected. Rider
+  // keeps its 2 screens (they are not part of the 8-screen first install).
+  const bypassRole = role !== null && role !== 'rider' && seen === true;
+  useEffect(() => {
+    if (bypassRole && role) {
+      router.replace({ pathname: '/(auth)/signup', params: { role } });
+    }
+  }, [bypassRole, role, router]);
 
   // LOGIN FIX 2026-12-04: preload the NEXT splash art while the current
   // one shows, so no screen ever sits on blank green waiting for its PNG.
-  // (Placed before the early return below so the hook order is stable.)
+  // (Placed before the early returns below so the hook order is stable.)
   useEffect(() => {
-    if (!role) {
-      prefetchSplashArt('cow');
+    const list = !role ? (seen === false ? STORY_ALL : null) : SCREENS[role];
+    if (!list) {
+      if (!role) prefetchSplashArt('cow');
       return;
     }
-    const list = SCREENS[role];
     const next = list[Math.min(step + 1, list.length - 1)];
     if (next?.art) prefetchSplashArt(next.art);
-  }, [role, step]);
+  }, [role, step, seen]);
 
   async function finish(pickedRole: Role | null) {
     await markWelcomeSeen();
@@ -187,9 +199,44 @@ export default function Welcome() {
     }
   }
 
-  // No role yet: one generic welcome screen. "Get started" goes to signup,
-  // where the role is picked; Skip goes to login, as before.
+  /** Last screen of the 8-screen first-install story: mark seen, to signup
+   *  (no role yet — the role is picked at signup). */
+  async function finishStoryAll() {
+    await markWelcomeSeen();
+    router.replace('/(auth)/signup');
+  }
+
+  // Flag still loading, or the role bypass redirect is running: blank
+  // green + spinner, never flash the wrong flow.
+  if (seen === null || bypassRole) {
+    return (
+      <View style={[S.loading, { backgroundColor: c.splashGreen }]}>
+        <ActivityIndicator size="large" color="#ffffff" />
+      </View>
+    );
+  }
+
+  // No role yet: first install shows the 8-screen story; returning users
+  // get the single generic welcome screen.
   if (!role) {
+    if (seen === false) {
+      const last = step >= STORY_ALL.length - 1;
+      const copy = STORY_ALL[Math.min(step, STORY_ALL.length - 1)];
+      return (
+        <SplashScreen
+          art={copy.art}
+          artLabel={copy.headline.en}
+          headline={t(copy.headline)}
+          body={t(copy.body)}
+          buttonLabel={t(last ? STR.getStarted : STR.next)}
+          onButton={() => (last ? finishStoryAll() : setStep(step + 1))}
+          dotIndex={step}
+          dotTotal={STORY_ALL.length}
+          skipLabel={t(STR.skip)}
+          onSkip={() => finish(null)}
+        />
+      );
+    }
     return (
       <SplashScreen
         art="cow"
@@ -224,3 +271,7 @@ export default function Welcome() {
     />
   );
 }
+
+const S = StyleSheet.create({
+  loading: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+});

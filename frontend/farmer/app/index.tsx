@@ -15,12 +15,16 @@
 // (farmer_profile + verification.status). If that call fails while a session
 // exists, fall back to /(tabs)/home rather than kicking the user out on a
 // network error.
+//
+// BOOT SPLASH 2026-12-04: every cold start shows the 1-second boot splash
+// (milk bottle flies in + loading indicator) before anything else —
+// including the first-install story screens. The boot splash stays up for
+// at least 1s AND until the session is resolved, whichever is later.
 import React, { useEffect, useState } from 'react';
 import { Redirect } from 'expo-router';
-import { View, ActivityIndicator, StyleSheet } from 'react-native';
 import { getSession } from '../src/api/client';
 import { getMe } from '../src/services/authService';
-import { useTheme } from '../src/theme/ThemeContext';
+import { BootSplash } from '../src/components/BootSplash';
 
 type EntryTarget =
   | '/welcome'
@@ -32,9 +36,14 @@ type EntryTarget =
   | '/(rider)/home';
 
 export default function Index() {
-  const { colors: c } = useTheme();
-  const S = makeStyles(c);
   const [target, setTarget] = useState<EntryTarget | null>(null);
+  const [bootDone, setBootDone] = useState(false);
+
+  // 1-second boot splash on every cold start.
+  useEffect(() => {
+    const t = setTimeout(() => setBootDone(true), 1000);
+    return () => clearTimeout(t);
+  }, []);
 
   useEffect(() => {
     let alive = true;
@@ -79,23 +88,9 @@ export default function Index() {
     };
   }, []);
 
-  if (!target) {
-    return (
-      <View style={S.loading}>
-        <View style={{ backgroundColor: c.surfaceAlt, borderWidth: 1, borderColor: c.border, borderRadius: 20, padding: 28, alignItems: 'center', justifyContent: 'center' }}>
-          <ActivityIndicator size="large" color={c.primary} />
-        </View>
-      </View>
-    );
+  // Boot splash until the 1s is up AND the target is known.
+  if (!bootDone || !target) {
+    return <BootSplash />;
   }
   return <Redirect href={target} />;
 }
-
-const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.create({
-  loading: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: c.background,
-  },
-});
