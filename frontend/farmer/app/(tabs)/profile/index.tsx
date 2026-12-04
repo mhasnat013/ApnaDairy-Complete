@@ -1,4 +1,4 @@
-// Farmer Profile tab: identity header, verification card, hub menu, logout.
+// Farmer Profile tab: identity header, verification card, grouped hub menu, logout.
 import React, { useCallback, useState } from 'react';
 import {
   View, Text, Pressable, StyleSheet, Alert, ActivityIndicator, ScrollView,
@@ -11,19 +11,32 @@ import { StatusBadge } from '../../../src/components/common/StatusBadge';
 import { AppButton } from '../../../src/components/common/AppButton';
 import { ErrorRetry } from '../../../src/components/common/ErrorRetry';
 import { colors } from '../../../src/theme/colors';
+import { gradientBackground } from '../../../src/theme/gradient';
+import { darkColors, useDarkMode } from '../../../src/theme/darkMode';
 import { signOutReal } from '../../../src/services/authService';
 import { getProfile } from '../../../src/services/farmerService';
 import type { Farmer } from '../../../src/types/farmerModels';
 
-/** Hub menu rows and their routes. */
-const MENU: Array<{ label: string; route: string }> = [
+/** Hub menu rows and their routes, grouped. */
+const ACCOUNT: Array<{ label: string; route: string }> = [
   { label: 'Personal details', route: '/profile/edit-personal' },
   { label: 'Farm details', route: '/profile/edit-farm' },
   { label: 'My documents', route: '/profile/my-documents' },
   { label: 'Payments', route: '/payments' },
-  { label: 'Complaints', route: '/complaints' },
+];
+
+const SETTINGS: Array<{ label: string; route: string }> = [
   { label: 'Notifications', route: '/notifications' },
+  { label: 'Language', route: '/(customer)/profile/language' },
+  { label: 'Security', route: '/(customer)/profile/security?role=farmer' },
+  { label: 'Dark Mode', route: '/(customer)/profile/appearance' },
   { label: 'Change password', route: '/profile/change-password' },
+];
+
+const SUPPORT: Array<{ label: string; route: string }> = [
+  { label: 'Complaints', route: '/complaints' },
+  { label: 'Help center', route: '/complaints' },
+  { label: 'Report a bug', route: '/complaints' },
 ];
 
 /** Badge label matching the farmer's verification status. */
@@ -55,6 +68,7 @@ export default function ProfileScreen() {
   const [farmer, setFarmer] = useState<Farmer | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
+  const [dark] = useDarkMode();
 
   /** Reload profile every time the tab regains focus (edits reflect instantly). */
   const load = useCallback(() => {
@@ -95,6 +109,24 @@ export default function ProfileScreen() {
     ]);
   };
 
+  const renderGroup = (title: string, items: Array<{ label: string; route: string }>) => (
+    <View key={title}>
+      <Text style={[styles.groupTitle, dark && { color: darkColors.text }]}>{title}</Text>
+      <Card style={[styles.menuCard, dark && { backgroundColor: darkColors.surface }]}>
+        {items.map((item, i) => (
+          <Pressable
+            key={item.route + item.label}
+            onPress={() => router.push(item.route as never)}
+            style={[styles.menuRow, i < items.length - 1 && styles.menuDivider, dark && { borderBottomColor: darkColors.border }]}
+          >
+            <Text style={[styles.menuLabel, dark && { color: darkColors.text }]}>{item.label}</Text>
+            <Text style={[styles.chevron, dark && { color: darkColors.muted }]}>›</Text>
+          </Pressable>
+        ))}
+      </Card>
+    </View>
+  );
+
   /** Loading state. */
   if (loading) {
     return (
@@ -114,50 +146,40 @@ export default function ProfileScreen() {
   }
 
   return (
-    <Screen title="Profile">
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.list}>
-        {/* Identity header card */}
-        <Card>
-          <View style={styles.headerRow}>
-            <View style={styles.avatar}>
-              <Text style={styles.avatarText}>{initials(farmer.name)}</Text>
+    <Screen title="Profile" backgroundColor={dark ? darkColors.background : undefined}>
+        <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.list}>
+          {/* Identity header card */}
+          <Card style={[styles.headerCard, gradientBackground]}>
+            <View style={styles.headerRow}>
+              <View style={styles.avatar}>
+                <Text style={styles.avatarText}>{initials(farmer.name)}</Text>
+              </View>
+              <View style={styles.headerInfo}>
+                <Text style={styles.name}>{farmer.name}</Text>
+                <Text style={styles.phone}>{farmer.phone}</Text>
+              </View>
             </View>
-            <View style={styles.headerInfo}>
-              <Text style={styles.name}>{farmer.name}</Text>
-              <Text style={styles.phone}>{farmer.phone}</Text>
+            <View style={styles.badgeRow}>
+              <StatusBadge status={farmer.verificationStatus} label={verificationLabel(farmer.verificationStatus)} />
             </View>
+          </Card>
+
+          {/* Verification status card */}
+          <Card style={dark && { backgroundColor: darkColors.surface }}>
+            <Text style={[styles.cardTitle, dark && { color: darkColors.text }]}>Verification status</Text>
+            <Text style={[styles.cardMessage, dark && { color: darkColors.muted }]}>{verificationMessage(farmer.verificationStatus)}</Text>
+            <AppButton label="View verification status" variant="outline" onPress={() => router.push('/verification' as never)} />
+          </Card>
+
+          {renderGroup('Account', ACCOUNT)}
+          {renderGroup('Settings & Preferences', SETTINGS)}
+          {renderGroup('Support', SUPPORT)}
+
+          {/* Logout */}
+          <View style={styles.logoutWrap}>
+            <AppButton label="Log out" variant="danger" onPress={onLogout} />
           </View>
-          <View style={styles.badgeRow}>
-            <StatusBadge status={farmer.verificationStatus} label={verificationLabel(farmer.verificationStatus)} />
-          </View>
-        </Card>
-
-        {/* Verification status card */}
-        <Card>
-          <Text style={styles.cardTitle}>Verification status</Text>
-          <Text style={styles.cardMessage}>{verificationMessage(farmer.verificationStatus)}</Text>
-          <AppButton label="View verification status" variant="outline" onPress={() => router.push('/verification' as never)} />
-        </Card>
-
-        {/* Hub menu */}
-        <Card style={styles.menuCard}>
-          {MENU.map((item, i) => (
-            <Pressable
-              key={item.route}
-              onPress={() => router.push(item.route as never)}
-              style={[styles.menuRow, i < MENU.length - 1 && styles.menuDivider]}
-            >
-              <Text style={styles.menuLabel}>{item.label}</Text>
-              <Text style={styles.chevron}>›</Text>
-            </Pressable>
-          ))}
-        </Card>
-
-        {/* Logout */}
-        <View style={styles.logoutWrap}>
-          <AppButton label="Log out" variant="danger" onPress={onLogout} />
-        </View>
-      </ScrollView>
+        </ScrollView>
     </Screen>
   );
 }
@@ -165,18 +187,24 @@ export default function ProfileScreen() {
 const styles = StyleSheet.create({
   list: { paddingBottom: 32, gap: 16 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  bodyWrap: { flex: 1, marginHorizontal: -20, paddingHorizontal: 20 },
+  headerCard: {},
   headerRow: { flexDirection: 'row', alignItems: 'center', gap: 14 },
   avatar: {
-    width: 64, height: 64, borderRadius: 32, backgroundColor: colors.forest,
+    width: 64, height: 64, borderRadius: 32, backgroundColor: colors.ivory,
     alignItems: 'center', justifyContent: 'center',
   },
-  avatarText: { color: colors.ivory, fontSize: 22, fontFamily: 'BricolageGrotesque_700Bold' },
+  avatarText: { color: colors.forest, fontSize: 22, fontFamily: 'BricolageGrotesque_700Bold' },
   headerInfo: { flex: 1, gap: 4 },
-  name: { fontSize: 20, color: colors.ink, fontFamily: 'BricolageGrotesque_600SemiBold' },
-  phone: { fontSize: 14, color: colors.sage, fontFamily: 'BricolageGrotesque_400Regular' },
+  name: { fontSize: 20, color: colors.ivory, fontFamily: 'BricolageGrotesque_600SemiBold' },
+  phone: { fontSize: 14, color: colors.chatTint, fontFamily: 'BricolageGrotesque_400Regular' },
   badgeRow: { marginTop: 12, alignSelf: 'flex-start' },
   cardTitle: { fontSize: 16, color: colors.ink, fontFamily: 'BricolageGrotesque_700Bold' },
   cardMessage: { fontSize: 14, color: colors.sage, marginTop: 6, marginBottom: 14, fontFamily: 'BricolageGrotesque_400Regular' },
+  groupTitle: {
+    fontSize: 15, color: colors.sage, fontFamily: 'BricolageGrotesque_700Bold',
+    marginBottom: 8, marginLeft: 4,
+  },
   menuCard: { paddingVertical: 0, paddingHorizontal: 16 },
   menuRow: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',

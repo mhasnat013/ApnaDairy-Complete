@@ -1,23 +1,22 @@
 // Customer home screen — the landing tab after customer login/signup.
 // Storefront layout in the same colours (src/theme/colors.ts): compact
-// header, search, category chips, hero banner, active-order card, product
-// carousels, nearby shops, quick actions. No brand block, no profile
-// data dump and no log out here — email/phone and log out live on the
-// Profile tab (app/(customer)/profile/index.tsx).
+// header, search, category chips, hero banner, product carousels
+// (Fresh today, Value picks, Discount offers), nearby shops. No brand
+// block, no profile data dump and no log out here — email/phone and log
+// out live on the Profile tab (app/(customer)/profile/index.tsx).
 //
-// Loading is partial, not full-screen: profile, feed, cart count and
-// the active order load independently, so the feed renders while the
-// profile is still loading and the search bar and chips are usable
-// immediately. Each section shows a lightweight skeleton until its own
-// data arrives; only a failed feed with nothing to show renders the
-// error card with Retry.
+// Loading is partial, not full-screen: profile and feed load
+// independently, so the feed renders while the profile is still
+// loading and the search bar and chips are usable immediately. Each
+// section shows a lightweight skeleton until its own data arrives;
+// only a failed feed with nothing to show renders the error card
+// with Retry.
 import React, { useCallback, useState } from 'react';
 import {
   View,
   Text,
   StyleSheet,
   Pressable,
-  Alert,
   ScrollView,
   RefreshControl,
   SafeAreaView,
@@ -31,20 +30,12 @@ import { CompactHeader } from '../../src/components/customer/CompactHeader';
 import { HomeHeroCard } from '../../src/components/customer/HomeHeroCard';
 import { HomeProductCarousel } from '../../src/components/customer/HomeProductCarousel';
 import { ShopCarousel } from '../../src/components/customer/ShopCarousel';
-import { ActiveOrderCard } from '../../src/components/customer/ActiveOrderCard';
-import { QuickActionsRow } from '../../src/components/customer/QuickActionsRow';
 import { colors } from '../../src/theme/colors';
-import { ErrorPopup, friendlyErrorMessage } from '../../src/components/common/ErrorPopup';
+import { ErrorPopup } from '../../src/components/common/ErrorPopup';
 import { clearSession } from '../../src/api/client';
 import { getMyProfile } from '../../src/services/customer/authService';
 import { getHomeFeed } from '../../src/services/customer/homeService';
-import { listOrders, trackOrder } from '../../src/services/customer/orderService';
-import { getCart, addToCart } from '../../src/services/customer/cartService';
-import type { CustomerProfile, HomeFeed, Order, Product } from '../../src/types/customerModels';
-
-// Statuses that keep the active-order card visible (same vocabulary as
-// the track screen; delivered/cancelled/rejected are not active).
-const ACTIVE_STATUSES = new Set(['pending', 'accepted', 'preparing', 'dispatched']);
+import type { CustomerProfile, HomeFeed, Product } from '../../src/types/customerModels';
 
 // Chip label -> marketplace DB enum value (marketplace/index.tsx
 // CATEGORIES). The catalogue has no meat category, so there is no Meat
@@ -77,6 +68,17 @@ function countTestedToday(products: Product[]): number {
     if (!Number.isNaN(d.getTime()) && d.toDateString() === today) count += 1;
   }
   return count;
+}
+
+// Lower grade for the Discount offers section: the AI freshness score
+// (0-100) decides when the milk has one (below 80), otherwise the
+// expiry-band freshness_category B/C. Same fields as the carousel's
+// freshness-word pill (HomeProductCarousel freshnessWord).
+function isLowerGrade(product: Product): boolean {
+  const score = product.ai_reading?.freshness_score;
+  if (typeof score === 'number' && Number.isFinite(score)) return score < 80;
+  const cat = (product.freshness_category ?? '').trim().toUpperCase();
+  return cat === 'B' || cat === 'C';
 }
 
 // Fresh today order: milk first, desi ghee second, then the rest
@@ -123,9 +125,6 @@ export default function CustomerHomeScreen() {
   const [profileLoaded, setProfileLoaded] = useState(false);
   const [feedLoaded, setFeedLoaded] = useState(false);
   const [feedError, setFeedError] = useState<string | null>(null);
-  const [cartCount, setCartCount] = useState(0);
-  const [activeOrder, setActiveOrder] = useState<Order | null>(null);
-  const [riderName, setRiderName] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
 
   const load = useCallback(async () => {
@@ -156,44 +155,7 @@ export default function CustomerHomeScreen() {
       })
       .finally(() => setFeedLoaded(true));
 
-    // Cart count and active order are best-effort widgets: a failure
-    // hides the badge/card instead of breaking the home screen.
-    const cartP = getCart()
-      .then((cart) => setCartCount(cart.total_items ?? 0))
-      .catch(() => undefined);
-
-    const ordersP = (async () => {
-      try {
-        const res = await listOrders(undefined, 1, 20);
-        // Sort client-side by created_at descending: the API states no
-        // ordering, so the newest active order is picked deterministically
-        // instead of depending on page-1 order. Unparseable stamps sort
-        // last; ties break on id so the pick is stable.
-        const sorted = [...(res.orders ?? [])].sort((a, b) => {
-          const ta = Date.parse(a.created_at ?? '');
-          const tb = Date.parse(b.created_at ?? '');
-          const sa = Number.isNaN(ta) ? -Infinity : ta;
-          const sb = Number.isNaN(tb) ? -Infinity : tb;
-          if (sb !== sa) return sb - sa;
-          return String(b.id ?? '').localeCompare(String(a.id ?? ''));
-        });
-        const active = sorted.find((o) => ACTIVE_STATUSES.has(o.status));
-        setActiveOrder(active ?? null);
-        setRiderName(null);
-        if (active) {
-          try {
-            const delivery = await trackOrder(active.id);
-            setRiderName(delivery.rider?.name ?? null);
-          } catch {
-            // No rider assigned yet: the card renders without a rider line.
-          }
-        }
-      } catch {
-        // Active-order card stays hidden.
-      }
-    })();
-
-    await Promise.allSettled([profileP, feedP, cartP, ordersP]);
+    await Promise.allSettled([profileP, feedP]);
   }, [router]);
 
   useFocusEffect(
@@ -222,8 +184,9 @@ export default function CustomerHomeScreen() {
   // sections from the same six newest products (featured is the first
   // four, Value picks the discounted ones among the six), so a milk
   // product outside the first four would otherwise never reach Fresh
-  // today at all. Value picks then drops every id already in Fresh
-  // today, and each list is deduped within itself.
+  // today at all. Discount offers then takes the lower-grade products
+  // from the remaining pool, and Value picks keeps the rest — so a
+  // lower-grade product shows under Discount offers, never twice.
   const featured = orderFreshToday(
     dedupeProducts([
       ...(feed?.featured ?? []),
@@ -231,12 +194,19 @@ export default function CustomerHomeScreen() {
     ]),
   );
   const featuredIds = new Set(featured.map((p) => p.id).filter(Boolean));
+  const discountOffers = dedupeProducts([
+    ...(feed?.featured ?? []),
+    ...(feed?.value_picks ?? []),
+  ]).filter((p) => isLowerGrade(p) && (!p.id || !featuredIds.has(p.id)));
+  const discountIds = new Set(discountOffers.map((p) => p.id).filter(Boolean));
   const valuePicks = dedupeProducts(feed?.value_picks ?? []).filter(
-    (p) => !p.id || !featuredIds.has(p.id),
+    (p) => !p.id || (!featuredIds.has(p.id) && !discountIds.has(p.id)),
   );
   const nearbyManagers = feed?.nearby_managers ?? [];
   const testedToday = countTestedToday([
-    ...new Map([...featured, ...valuePicks].map((p) => [p.id, p])).values(),
+    ...new Map(
+      [...featured, ...valuePicks, ...discountOffers].map((p) => [p.id, p]),
+    ).values(),
   ]);
 
   const openProduct = (id: string | null | undefined) => {
@@ -258,33 +228,14 @@ export default function CustomerHomeScreen() {
     }
   };
 
-  const handleAdd = useCallback(
-    async (product: Product) => {
+  // Tapping Order goes straight to checkout for that product — no cart:
+  // the checkout screen reads the direct/productId/quantity params.
+  const handleOrder = useCallback(
+    (product: Product) => {
       if (!product.id) return;
-      try {
-        await addToCart(product.id, 1);
-      } catch (e) {
-        if (isUnauthorized(e)) {
-          void clearSession();
-          router.replace('/(auth)/login');
-          return;
-        }
-        Alert.alert(
-          'Could not add to cart',
-          friendlyErrorMessage(e, 'Please try again.'),
-        );
-        throw e;
-      }
-      // Cart-count refresh is best-effort and separate from the add: the
-      // item is already in the cart, so a failed refresh must not be
-      // reported as a failed add. The count updates on the next focus
-      // refetch if this refresh fails.
-      try {
-        const cart = await getCart();
-        setCartCount(cart.total_items ?? 0);
-      } catch {
-        // Leave the stale count; the add itself succeeded.
-      }
+      router.push(
+        `/(customer)/checkout?direct=1&productId=${encodeURIComponent(product.id)}&quantity=1` as never,
+      );
     },
     [router],
   );
@@ -305,6 +256,12 @@ export default function CustomerHomeScreen() {
             <View style={styles.skeletonLine} />
           </View>
         )}
+
+        <Text style={styles.greetingSub}>
+          {displayName
+            ? `Welcome back, ${displayName.split(' ')[0]} — fresh milk, AI-tested and ready for you today`
+            : 'Fresh milk, AI-tested and ready for you today'}
+        </Text>
 
         <View style={styles.searchWrap}>
           <Pressable style={styles.searchBar} onPress={() => router.push('/(customer)/search')}>
@@ -327,18 +284,6 @@ export default function CustomerHomeScreen() {
               onShopPress={() => openCategory('Milk')}
             />
 
-            {activeOrder ? (
-              <ActiveOrderCard
-                order={activeOrder}
-                riderName={riderName}
-                onTrack={() =>
-                  router.push(
-                    `/(customer)/orders/track?orderId=${encodeURIComponent(activeOrder.id)}` as never,
-                  )
-                }
-              />
-            ) : null}
-
             {featured.length ? (
               <View style={styles.section}>
                 <SectionHeader
@@ -349,7 +294,7 @@ export default function CustomerHomeScreen() {
                 <HomeProductCarousel
                   products={featured}
                   onPress={(p) => openProduct(p.id)}
-                  onAdd={handleAdd}
+                  onOrder={handleOrder}
                 />
               </View>
             ) : null}
@@ -364,7 +309,22 @@ export default function CustomerHomeScreen() {
                 <HomeProductCarousel
                   products={valuePicks}
                   onPress={(p) => openProduct(p.id)}
-                  onAdd={handleAdd}
+                  onOrder={handleOrder}
+                />
+              </View>
+            ) : null}
+
+            {discountOffers.length ? (
+              <View style={styles.section}>
+                <SectionHeader
+                  title="Discount offers"
+                  actionLabel="See all"
+                  onAction={() => router.push('/(customer)/marketplace')}
+                />
+                <HomeProductCarousel
+                  products={discountOffers}
+                  onPress={(p) => openProduct(p.id)}
+                  onOrder={handleOrder}
                 />
               </View>
             ) : null}
@@ -382,10 +342,6 @@ export default function CustomerHomeScreen() {
           </>
         )}
 
-        <QuickActionsRow
-          cartCount={cartCount}
-          onNavigate={(route) => router.push(route as never)}
-        />
         <ErrorPopup
           visible={!!feedError && !feed}
           message={feedError}
@@ -421,6 +377,7 @@ const styles = StyleSheet.create({
   heroSkeleton: { height: 148, marginTop: 16 },
   cardsSkeleton: { height: 220, marginTop: 16 },
   searchWrap: { paddingHorizontal: 20, marginTop: 12 },
+  greetingSub: { paddingHorizontal: 20, marginTop: 4, fontSize: 14, color: colors.sage },
   searchBar: {
     flexDirection: 'row',
     alignItems: 'center',

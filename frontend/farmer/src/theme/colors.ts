@@ -18,4 +18,6 @@ export const colors = {
   chatTint: '#cfe3d4', // pale green for timestamps on forest chat bubbles (no landing token; kept)
   line: '#e6dbc2', // dividers (landing --color-line)
   verifiedBlue: '#1D9BF0', // verified blue tick (ShopBadge)
+  gradientStart: '#2e7d4f', // gradient start: green gradient cards (matches success)
+  gradientEnd: '#173a28', // gradient end: green gradient cards (matches forestDeep)
 };

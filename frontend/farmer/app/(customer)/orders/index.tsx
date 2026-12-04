@@ -1,10 +1,12 @@
 // My Orders — list of the customer's orders with status chips.
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { View, Text, StyleSheet, FlatList, Pressable, ActivityIndicator, RefreshControl } from 'react-native';
 import { router } from 'expo-router';
+import { Ionicons } from '@expo/vector-icons';
 import { Screen } from '../../../src/components/common/Screen';
 import { Card } from '../../../src/components/common/Card';
 import { colors } from '../../../src/theme/colors';
+import { gradientBackground } from '../../../src/theme/gradient';
 import { ErrorPopup } from '../../../src/components/common/ErrorPopup';
 import { OrderStatusChip, statusCardStyle, statusColors } from '../../../src/components/customer/OrderStatusChip';
 import { listOrders } from '../../../src/services/customer/orderService';
@@ -26,6 +28,9 @@ function isUnauthorized(e: unknown): boolean {
 
 export default function OrdersScreen() {
   const [orders, setOrders] = useState<Order[]>([]);
+  // Unfiltered list for the dashboard counts (total / pending / paid),
+  // so a status filter never shrinks them.
+  const [allOrders, setAllOrders] = useState<Order[]>([]);
   const [filter, setFilter] = useState<(typeof FILTERS)[number]>('all');
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -34,8 +39,14 @@ export default function OrdersScreen() {
   const load = useCallback(async (status?: OrderStatus) => {
     setError(null);
     try {
-      const list = await listOrders(status);
-      setOrders(list.orders);
+      // The dashboard counts always come from the unfiltered list; the
+      // displayed rows come from the filtered one.
+      const [allList, filteredList] = await Promise.all([
+        listOrders(undefined),
+        status === undefined ? Promise.resolve(null) : listOrders(status),
+      ]);
+      setAllOrders(allList.orders);
+      setOrders((filteredList ?? allList).orders);
     } catch (e) {
       if (isUnauthorized(e)) { void clearSession(); router.replace('/(auth)/login'); return; }
       setError(e instanceof Error ? e.message : 'Failed to load orders.');
@@ -55,6 +66,15 @@ export default function OrdersScreen() {
     load(filter === 'all' ? undefined : filter);
   }, [filter, load]);
 
+  // Dashboard counts from the unfiltered list, so a status filter never
+  // shrinks them. The Order type has no payment_status field, so "Paid"
+  // counts delivered orders.
+  const stats = useMemo(() => ({
+    total: allOrders.length,
+    pending: allOrders.filter((o) => o.status === 'pending').length,
+    paid: allOrders.filter((o) => o.status === 'delivered').length,
+  }), [allOrders]);
+
   const activeOrder = orders.find((o) => ACTIVE_STATUSES.has(o.status));
 
   // Per-customer number is the headline; the hash id only fills in when an
@@ -64,8 +84,6 @@ export default function OrdersScreen() {
   }
 
   const renderItem = ({ item }: { item: Order }) => {
-    const items = item.items ?? [];
-    const shown = items.slice(0, 3);
     return (
     <Pressable onPress={() => router.push(`/(customer)/orders/${item.id}` as never)}>
       <Card style={[styles.card, statusCardStyle(item.status)]}>
@@ -74,29 +92,21 @@ export default function OrdersScreen() {
             <Text style={styles.orderId} numberOfLines={1}>
               {orderTitle(item)}
             </Text>
-            {shown.map((it) => (
-              <Text key={it.id} style={styles.meta} numberOfLines={1}>
-                {it.product_name || 'Product'} × {it.quantity ?? 0}
-              </Text>
-            ))}
-            {items.length > shown.length ? (
-              <Text style={styles.meta}>+ {items.length - shown.length} more items</Text>
-            ) : null}
             {item.manager_name ? (
               <View style={styles.shopRow}>
-                <Text style={styles.meta} numberOfLines={1}>Shop: {item.manager_name}</Text>
+                <Text style={styles.meta} numberOfLines={1}>{item.manager_name}</Text>
                 <ShopBadge isVerified={item.manager_is_verified} hasIot={item.manager_has_iot_device} />
               </View>
             ) : null}
-            <Text style={styles.meta}>
-              Rs {(item.total_amount ?? 0).toFixed(2)}
-            </Text>
             <Text style={styles.date}>
               {item.created_at ? new Date(item.created_at).toLocaleDateString() : ''}
               {item.payment_method ? ` · ${item.payment_method.replace('_', ' ').toUpperCase()}` : ''}
             </Text>
           </View>
-          <OrderStatusChip status={item.status} />
+          <View style={styles.rightCol}>
+            <Text style={styles.total}>Rs {(item.total_amount ?? 0).toFixed(2)}</Text>
+            <OrderStatusChip status={item.status} />
+          </View>
         </View>
       </Card>
     </Pressable>
@@ -104,7 +114,36 @@ export default function OrdersScreen() {
   };
 
   return (
-    <Screen title="My Orders" subtitle="Track your milk orders">
+    <Screen>
+      <View style={styles.header}>
+        <View style={styles.flex}>
+          <Text style={styles.title}>My Orders</Text>
+          <Text style={styles.subtitle}>Track your milk orders</Text>
+        </View>
+        <Pressable
+          onPress={() => router.push('/(customer)/cart' as never)}
+          style={styles.cartButton}
+          accessibilityLabel="Open cart"
+          accessibilityRole="button"
+        >
+          <Ionicons name="cart-outline" size={24} color={colors.forest} />
+          <Text style={styles.cartLabel}>Cart</Text>
+        </Pressable>
+      </View>
+      <View style={styles.dashboard}>
+        <View style={[styles.statCard, gradientBackground]}>
+          <Text style={styles.statValueLight}>{stats.total}</Text>
+          <Text style={styles.statLabelLight}>Total orders</Text>
+        </View>
+        <Card style={styles.statCard}>
+          <Text style={styles.statValue}>{stats.pending}</Text>
+          <Text style={styles.statLabel}>Pending</Text>
+        </Card>
+        <Card style={styles.statCard}>
+          <Text style={styles.statValue}>{stats.paid}</Text>
+          <Text style={styles.statLabel}>Paid</Text>
+        </Card>
+      </View>
       <View style={styles.filters}>
         <FlatList
           horizontal
@@ -182,6 +221,21 @@ export default function OrdersScreen() {
 }
 
 const styles = StyleSheet.create({
+  header: { flexDirection: 'row', alignItems: 'center', paddingTop: 12, paddingBottom: 8 },
+  title: { fontSize: 24, color: colors.ink, fontFamily: 'BricolageGrotesque_700Bold' },
+  subtitle: { fontSize: 14, color: colors.sage, marginTop: 4 },
+  cartButton: {
+    flexDirection: 'row', alignItems: 'center', gap: 4,
+    backgroundColor: colors.ivory, borderWidth: 1, borderColor: colors.line,
+    borderRadius: 999, paddingHorizontal: 12, paddingVertical: 8, minHeight: 44,
+  },
+  cartLabel: { fontSize: 14, fontWeight: '600', color: colors.forest },
+  dashboard: { flexDirection: 'row', gap: 8, marginTop: 8 },
+  statCard: { flex: 1, alignItems: 'center', paddingVertical: 12, borderRadius: 12, marginBottom: 0 },
+  statValue: { fontSize: 20, color: colors.ink, fontFamily: 'BricolageGrotesque_700Bold' },
+  statLabel: { fontSize: 12, color: colors.sage, marginTop: 2 },
+  statValueLight: { fontSize: 20, color: colors.ivory, fontFamily: 'BricolageGrotesque_700Bold' },
+  statLabelLight: { fontSize: 12, color: colors.ivory, marginTop: 2 },
   filters: { marginVertical: 8 },
   filterPill: {
     borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8,
@@ -201,6 +255,8 @@ const styles = StyleSheet.create({
   orderId: { fontSize: 16, color: colors.ink, fontFamily: 'BricolageGrotesque_700Bold' },
   meta: { fontSize: 14, color: colors.ink, marginTop: 4 },
   date: { fontSize: 12, color: colors.sage, marginTop: 2 },
+  rightCol: { alignItems: 'flex-end', gap: 8 },
+  total: { fontSize: 15, fontWeight: '700', color: colors.ink },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingTop: 60 },
   muted: { fontSize: 14, color: colors.sage },
   errorText: { color: colors.danger, marginBottom: 12, textAlign: 'center' },

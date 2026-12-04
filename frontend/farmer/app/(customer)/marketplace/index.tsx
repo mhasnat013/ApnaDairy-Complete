@@ -1,22 +1,19 @@
 // app/(customer)/marketplace/index.tsx
-// Marketplace: Daraz-style 2-column product grid with search, category
-// filter, and sort. Data: GET /marketplace/products/ via marketplaceService.
-// Each card shows the category picture (CategoryIcon fallback), name,
-// shop name + city, selling price, discount badge when present, the
-// freshness Category A/B/C badge, and the AI price alongside the
-// selling price. Milk cards also show the sale-time AI milk test line
-// (freshness score + grade, or "Not available yet" when the milk has
-// no accepted IoT test); byproducts show no AI test line. Milk cards
-// show availability from listed_l via the API's available_qty field;
-// a milk product with 0 available stays visible with an out-of-stock
+// Category tab: search, category circles, quality/date filters, and one
+// product per shop. Data: GET /marketplace/products/ via marketplaceService.
+// Each row shows the product image, name, shop name + verified blue tick +
+// IoT badge, price per litre, the AI test line, and the grade WORD
+// (Excellent / Good / Fair) — never "Category A/B/C", never "AI price:".
+// A milk product with 0 available stays visible with an out-of-stock
 // state, it is never hidden.
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
   Image,
   Pressable,
   RefreshControl,
+  ScrollView,
   Text,
   TextInput,
   TouchableOpacity,
@@ -27,13 +24,13 @@ import { listProducts } from '../../../src/services/customer/marketplaceService'
 import type { Product } from '../../../src/types/customerModels';
 import { isExpiredProduct } from '../../../src/types/customerModels';
 import { colors } from '../../../src/theme/colors';
+import { gradientBackground } from '../../../src/theme/gradient';
+import { productImageFor, productImages } from '../../../src/components/customer/productImages';
 import { ErrorPopup } from '../../../src/components/common/ErrorPopup';
 import { font } from '../../../src/theme/theme';
 import { Ionicons } from '@expo/vector-icons';
 import { CategoryIcon } from '../../../src/components/marketplace/CategoryIcon';
-import { AiMilkReading } from '../../../src/components/customer/AiMilkReading';
 import { ShopBadge } from '../../../src/components/common/ShopBadge';
-import { pictureForCategory } from '../../../src/components/marketplace/categoryPictures';
 import { FilterDrawer, type MarketplaceFilters } from '../../../src/components/marketplace/FilterDrawer';
 import { clearSession } from '../../../src/api/client';
 
@@ -53,10 +50,10 @@ function formatRs(value: number | null | undefined): string {
 const CATEGORIES: Array<{ value: string; label: string }> = [
   { value: '', label: 'All' },
   { value: 'milk', label: 'Milk' },
-  { value: 'ghee', label: 'Ghee' },
-  { value: 'yogurt', label: 'Yogurt' },
-  { value: 'butter', label: 'Butter' },
+  { value: 'ghee', label: 'Desi Ghee' },
   { value: 'cheese', label: 'Cheese' },
+  { value: 'butter', label: 'Butter' },
+  { value: 'yogurt', label: 'Yogurt' },
   { value: 'cream', label: 'Cream' },
   { value: 'lassi', label: 'Lassi' },
 ];
@@ -89,16 +86,31 @@ const SORTS: Array<{ key: 'newest' | 'price_asc' | 'price_desc'; label: string }
   { key: 'price_desc', label: 'Price: high to low' },
 ];
 
-// Category badge color: A = fresh, B = mid-life, C = near expiry.
-// The label is a freshness category, never an AI grade claim.
-function categoryBadgeBg(category: string | null | undefined): string {
-  if (category === 'A') return colors.forest;
-  if (category === 'B') return colors.amber;
-  if (category === 'C') return colors.danger;
+// Grade word, same mapping as Home: freshness score >= 90 Excellent,
+// 70-89 Good, below 70 Fair. Falls back to the freshness_category
+// letter (A/B/C) when no AI freshness score is present.
+export type GradeWord = 'Excellent' | 'Good' | 'Fair';
+
+function gradeWord(item: Product): GradeWord | null {
+  const score = item.ai_reading?.freshness_score;
+  if (typeof score === 'number') {
+    if (score >= 90) return 'Excellent';
+    if (score >= 70) return 'Good';
+    return 'Fair';
+  }
+  if (item.freshness_category === 'A') return 'Excellent';
+  if (item.freshness_category === 'B') return 'Good';
+  if (item.freshness_category === 'C') return 'Fair';
+  return null;
+}
+
+function gradeWordBg(word: GradeWord | null): string {
+  if (word === 'Excellent') return colors.forest;
+  if (word === 'Good') return colors.amber;
   return colors.sage;
 }
 
-// Availability for the card: milk availability comes from listed_l,
+// Availability for the row: milk availability comes from listed_l,
 // exposed by the API as available_qty (stock_qty is NULL for milk rows
 // by constraint). Non-milk availability is stock_qty. A product is out
 // of stock when it is unavailable or its available quantity is 0.
@@ -109,43 +121,102 @@ function isOutOfStock(item: Product): boolean {
   return Number(qty) <= 0;
 }
 
-function ProductCard({ item, onPress, onShopPress }: { item: Product; onPress: () => void; onShopPress: () => void }): React.JSX.Element {
+// Product picture: distinct per product type (productImageFor), so the
+// milk types no longer share one bottle image. Every product has a
+// local picture, so no remote/fallback branch is needed here.
+function productPicture(item: Product): ReturnType<typeof productImageFor> {
+  return productImageFor(item);
+}
+
+function todayStr(): string {
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(
+    now.getDate(),
+  ).padStart(2, '0')}`;
+}
+
+// Days since the product was made, from made_on. Null when made_on is
+// missing — such items are never hidden by the date filter.
+function daysSinceMade(item: Product): number | null {
+  if (!item.made_on) return null;
+  const made = item.made_on.slice(0, 10);
+  const today = todayStr();
+  if (made > today) return 0;
+  const ms = Date.parse(`${today}T00:00:00`) - Date.parse(`${made}T00:00:00`);
+  if (!Number.isFinite(ms)) return null;
+  return Math.floor(ms / 86400000);
+}
+
+type QualityFilter = 'all' | GradeWord;
+type DateFilter = 'all' | 'today' | '2days';
+
+const QUALITY_OPTIONS: Array<{ value: QualityFilter; label: string }> = [
+  { value: 'all', label: 'All' },
+  { value: 'Excellent', label: 'Excellent' },
+  { value: 'Good', label: 'Good' },
+  { value: 'Fair', label: 'Fair' },
+];
+
+const DATE_OPTIONS: Array<{ value: DateFilter; label: string }> = [
+  { value: 'all', label: 'All' },
+  { value: 'today', label: 'Today' },
+  { value: '2days', label: '2 days' },
+];
+
+function ProductRow({ item, onPress, onShopPress }: { item: Product; onPress: () => void; onShopPress: () => void }): React.JSX.Element {
   const price = item.final_price ?? item.price;
   const hasDiscount = (item.discount_pct ?? 0) > 0;
-  const picture = item.category ? pictureForCategory(item.category) : null;
+  const picture = productPicture(item);
   const outOfStock = isOutOfStock(item);
-  // Expired cards stay visible with an "Expired" badge; the detail
+  // Expired rows stay visible with an "Expired" badge; the detail
   // screen disables Add to cart and Order Now for them.
   const expired = isExpiredProduct(item);
   const shopName = item.manager?.center_name ?? null;
+  const word = gradeWord(item);
+  const score = item.ai_reading?.freshness_score;
+  const gradeLabel =
+    item.ai_reading?.grade === 'premium'
+      ? 'Premium'
+      : item.ai_reading?.grade === 'fresh'
+        ? 'Fresh'
+        : item.ai_reading?.grade === 'standard'
+          ? 'Standard'
+          : null;
+  // Price per litre first; the unit is per litre for milk, otherwise
+  // the product's own unit.
+  const unitLabel = item.category === 'milk' ? 'L' : item.unit;
   return (
     <TouchableOpacity
       onPress={onPress}
       style={{
-        flex: 1, backgroundColor: colors.ivory, borderRadius: 20, padding: 10,
-        marginBottom: 12, overflow: 'hidden',
+        backgroundColor: colors.ivory, borderRadius: 20, padding: 12,
+        marginBottom: 12, flexDirection: 'row', gap: 12,
       }}
     >
       <View
         style={{
-          height: 120, borderRadius: 14, backgroundColor: colors.cream,
+          width: 96, height: 96, borderRadius: 14, backgroundColor: colors.cream,
           alignItems: 'center', justifyContent: 'center', overflow: 'hidden',
         }}
       >
         {picture ? (
-          <Image source={{ uri: picture }} style={{ width: '100%', height: '100%' }} resizeMode="cover" />
+          <Image
+            source={typeof picture === 'string' ? { uri: picture } : picture}
+            style={{ width: '100%', height: '100%' }}
+            resizeMode="cover"
+          />
         ) : (
-          <CategoryIcon category={item.category} name={item.name} size={44} color={colors.forest} />
+          <CategoryIcon category={item.category} name={item.name} size={40} color={colors.forest} />
         )}
       </View>
-      <View style={{ paddingHorizontal: 4, paddingTop: 10, paddingBottom: 4 }}>
-        <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 14, color: colors.ink }} numberOfLines={2}>
+      <View style={{ flex: 1, paddingVertical: 2 }}>
+        <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 15, color: colors.ink }} numberOfLines={2}>
           {item.name ?? 'Product'}
         </Text>
         {shopName ? (
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 2 }}>
             <Pressable onPress={onShopPress} hitSlop={6} style={{ flexShrink: 1 }}>
-              <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 11, color: colors.sage }} numberOfLines={1}>
+              <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 12, color: colors.sage }} numberOfLines={1}>
                 {shopName}
                 {item.manager?.city ? ` • ${item.manager.city}` : ''}
               </Text>
@@ -153,10 +224,15 @@ function ProductCard({ item, onPress, onShopPress }: { item: Product; onPress: (
             <ShopBadge isVerified={item.manager?.is_verified} hasIot={item.manager?.has_iot_device} />
           </View>
         ) : null}
-        <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 6 }}>
-          <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 16, color: colors.forest }}>
+        <View style={{ flexDirection: 'row', alignItems: 'baseline', marginTop: 6 }}>
+          <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 17, color: colors.forest }}>
             {formatRs(price)}
           </Text>
+          {unitLabel ? (
+            <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 12, color: colors.sage }}>
+              /{unitLabel}
+            </Text>
+          ) : null}
           {hasDiscount ? (
             <View style={{ backgroundColor: colors.amber, borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2, marginLeft: 8 }}>
               <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 11, color: colors.ink }}>
@@ -165,22 +241,20 @@ function ProductCard({ item, onPress, onShopPress }: { item: Product; onPress: (
             </View>
           ) : null}
         </View>
-        {item.ai_price != null ? (
-          <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 12, color: colors.sage, marginTop: 2 }}>
-            AI price: {formatRs(item.ai_price)}
+        {typeof score === 'number' ? (
+          <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 12, color: colors.sage, marginTop: 2 }} numberOfLines={1}>
+            AI tested ✓ · Freshness {score}/100{gradeLabel ? ` · ${gradeLabel}` : ''}
+          </Text>
+        ) : word ? (
+          <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 12, color: colors.sage, marginTop: 2 }} numberOfLines={1}>
+            Freshness {word}
           </Text>
         ) : null}
-        {/* Sale-time AI milk test, milk only: byproducts are never
-            IoT-tested and show no test line. The Category A/B/C badge
-            below is a shelf-life band from expiry dates, not this test. */}
-        {item.category === 'milk' ? (
-          <AiMilkReading reading={item.ai_reading} variant="line" />
-        ) : null}
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>
-          {item.freshness_category ? (
-            <View style={{ backgroundColor: categoryBadgeBg(item.freshness_category), borderRadius: 999, paddingHorizontal: 10, paddingVertical: 3 }}>
+          {word ? (
+            <View style={{ backgroundColor: gradeWordBg(word), borderRadius: 999, paddingHorizontal: 10, paddingVertical: 3 }}>
               <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 11, color: colors.cream }}>
-                Category {item.freshness_category}
+                {word}
               </Text>
             </View>
           ) : null}
@@ -204,7 +278,6 @@ function ProductCard({ item, onPress, onShopPress }: { item: Product; onPress: (
   );
 }
 
-
 // 401 after the client's silent token-refresh retry means the session is
 // dead: clear it and send the user back to login instead of rendering
 // stale data or a retry loop.
@@ -221,6 +294,8 @@ export default function MarketplaceScreen(): React.JSX.Element {
   const [query, setQuery] = useState('');
   const [debouncedQuery, setDebouncedQuery] = useState('');
   const [category, setCategory] = useState(normalizeCategoryParam(params.category));
+  const [quality, setQuality] = useState<QualityFilter>('all');
+  const [dateFilter, setDateFilter] = useState<DateFilter>('all');
   const [sort, setSort] = useState<'newest' | 'price_asc' | 'price_desc'>('newest');
   const [city, setCity] = useState(params.city ?? '');
   const [minPrice, setMinPrice] = useState('');
@@ -228,6 +303,8 @@ export default function MarketplaceScreen(): React.JSX.Element {
   const [filterVisible, setFilterVisible] = useState(false);
   const activeFilterCount =
     (category !== '' ? 1 : 0) +
+    (quality !== 'all' ? 1 : 0) +
+    (dateFilter !== 'all' ? 1 : 0) +
     (city.trim() !== '' ? 1 : 0) +
     (minPrice.trim() !== '' ? 1 : 0) +
     (maxPrice.trim() !== '' ? 1 : 0) +
@@ -303,12 +380,41 @@ export default function MarketplaceScreen(): React.JSX.Element {
     if (id) router.push(`/(customer)/shops/${encodeURIComponent(id)}`);
   }, []);
 
+  // Client-side filtering on the fetched list: shop-name search (the
+  // server search covers product names), quality grade word, and date.
+  // Then one product per shop: first product of each area manager.
+  const visibleItems = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    const seen = new Set<string>();
+    const out: Product[] = [];
+    for (const item of items) {
+      if (q) {
+        const name = (item.name ?? '').toLowerCase();
+        const shop = (item.manager?.center_name ?? '').toLowerCase();
+        if (!name.includes(q) && !shop.includes(q)) continue;
+      }
+      if (quality !== 'all' && gradeWord(item) !== quality) continue;
+      if (dateFilter !== 'all') {
+        const age = daysSinceMade(item);
+        if (age != null) {
+          if (dateFilter === 'today' && age !== 0) continue;
+          if (dateFilter === '2days' && age > 1) continue;
+        }
+      }
+      const shopKey = item.manager?.id ?? item.manager?.center_name ?? `no-shop-${item.id ?? ''}`;
+      if (seen.has(shopKey)) continue;
+      seen.add(shopKey);
+      out.push(item);
+    }
+    return out;
+  }, [items, query, quality, dateFilter]);
+
   return (
     <View style={{ flex: 1, backgroundColor: colors.cream, alignItems: 'center' }}>
       <View style={{ flex: 1, width: '100%', maxWidth: 1024 }}>
-      <View style={{ padding: 16, paddingBottom: 8 }}>
-        <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 24, color: colors.ink }}>Marketplace</Text>
-        <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 13, color: colors.sage, marginTop: 2 }}>
+      <View style={[gradientBackground, { padding: 16, paddingBottom: 12 }]}>
+        <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 24, color: colors.cream }}>Categories</Text>
+        <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 13, color: colors.cream, marginTop: 2, opacity: 0.85 }}>
           Fresh milk and traditional dairy products
         </Text>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 12 }}>
@@ -316,7 +422,7 @@ export default function MarketplaceScreen(): React.JSX.Element {
             value={query}
             onChangeText={setQuery}
             onSubmitEditing={() => load()}
-            placeholder="Search products..."
+            placeholder="Search products or shops..."
             placeholderTextColor={colors.sage}
             returnKeyType="search"
             style={{
@@ -327,13 +433,13 @@ export default function MarketplaceScreen(): React.JSX.Element {
             onPress={() => setFilterVisible(true)}
             accessibilityLabel="Open filters"
             style={{
-              width: 48, height: 48, borderRadius: 24, backgroundColor: colors.forest,
+              width: 48, height: 48, borderRadius: 24, backgroundColor: colors.amber,
               alignItems: 'center', justifyContent: 'center',
             }}
           >
-            <Ionicons name="options" size={22} color={colors.cream} />
+            <Ionicons name="options" size={22} color={colors.ink} />
             {activeFilterCount > 0 ? (
-              <View style={{ position: 'absolute', top: -4, right: -4, minWidth: 20, height: 20, borderRadius: 10, backgroundColor: colors.amber, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 }}>
+              <View style={{ position: 'absolute', top: -4, right: -4, minWidth: 20, height: 20, borderRadius: 10, backgroundColor: colors.cream, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 }}>
                 <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 11, color: colors.ink }}>{activeFilterCount}</Text>
               </View>
             ) : null}
@@ -341,34 +447,90 @@ export default function MarketplaceScreen(): React.JSX.Element {
         </View>
       </View>
 
-      {/* Category chips: values are DB enum values sent to the API. */}
-      <View style={{ paddingHorizontal: 16, marginBottom: 4 }}>
-        <FlatList
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          data={CATEGORIES}
-          keyExtractor={(c) => c.value || 'all'}
-          renderItem={({ item: cat }) => {
+      {/* Category circles: values are DB enum values sent to the API. */}
+      <View style={{ paddingTop: 12, paddingBottom: 4 }}>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 16, gap: 12 }}>
+          {CATEGORIES.map((cat) => {
             const active = category === cat.value;
+            const picture = cat.value ? productImages[cat.value] : null;
             return (
               <TouchableOpacity
+                key={cat.value || 'all'}
                 onPress={() => setCategory(cat.value)}
-                style={{
-                  backgroundColor: active ? colors.forest : colors.ivory,
-                  borderRadius: 999, paddingHorizontal: 16, paddingVertical: 9,
-                  marginRight: 8, minHeight: 40, justifyContent: 'center',
-                }}
+                style={{ alignItems: 'center', width: 64 }}
               >
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                <CategoryIcon category={cat.value || 'all'} name={null} size={16} color={active ? colors.cream : colors.forest} />
-                <Text style={{ fontFamily: 'BricolageGrotesque_600SemiBold', fontSize: 13, color: active ? colors.cream : colors.ink }}>
+                <View
+                  style={{
+                    width: 56, height: 56, borderRadius: 28, overflow: 'hidden',
+                    backgroundColor: active ? colors.forest : colors.ivory,
+                    borderWidth: active ? 2 : 1, borderColor: active ? colors.amber : colors.line,
+                    alignItems: 'center', justifyContent: 'center',
+                  }}
+                >
+                  {picture ? (
+                    <Image source={picture} style={{ width: '100%', height: '100%' }} resizeMode="cover" />
+                  ) : (
+                    <Ionicons name="grid" size={24} color={active ? colors.cream : colors.forest} />
+                  )}
+                </View>
+                <Text
+                  style={{
+                    fontFamily: active ? 'BricolageGrotesque_700Bold' : 'BricolageGrotesque_400Regular',
+                    fontSize: 11, color: active ? colors.forest : colors.ink,
+                    marginTop: 4, textAlign: 'center',
+                  }}
+                  numberOfLines={1}
+                >
                   {cat.label}
                 </Text>
-              </View>
               </TouchableOpacity>
             );
-          }}
-        />
+          })}
+        </ScrollView>
+      </View>
+
+      {/* Quality + date filter row (client-side, on the fetched list). */}
+      <View style={{ paddingHorizontal: 16, paddingTop: 8, paddingBottom: 4, gap: 8 }}>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+          {QUALITY_OPTIONS.map((opt) => {
+            const active = quality === opt.value;
+            return (
+              <TouchableOpacity
+                key={opt.value}
+                onPress={() => setQuality(opt.value)}
+                style={{
+                  backgroundColor: active ? colors.forest : colors.ivory,
+                  borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8,
+                  borderWidth: 1, borderColor: active ? colors.forest : colors.line,
+                }}
+              >
+                <Text style={{ fontFamily: 'BricolageGrotesque_600SemiBold', fontSize: 12, color: active ? colors.cream : colors.ink }}>
+                  {opt.value === 'all' ? 'Quality: All' : opt.label}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
+        </ScrollView>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+          {DATE_OPTIONS.map((opt) => {
+            const active = dateFilter === opt.value;
+            return (
+              <TouchableOpacity
+                key={opt.value}
+                onPress={() => setDateFilter(opt.value)}
+                style={{
+                  backgroundColor: active ? colors.forest : colors.ivory,
+                  borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8,
+                  borderWidth: 1, borderColor: active ? colors.forest : colors.line,
+                }}
+              >
+                <Text style={{ fontFamily: 'BricolageGrotesque_600SemiBold', fontSize: 12, color: active ? colors.cream : colors.ink }}>
+                  {opt.value === 'all' ? 'Date: All' : opt.label}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
+        </ScrollView>
       </View>
 
       {loading ? (
@@ -377,13 +539,11 @@ export default function MarketplaceScreen(): React.JSX.Element {
         </View>
       ) : (
         <FlatList
-          numColumns={2}
-          columnWrapperStyle={{ gap: 12 }}
-          data={items}
+          data={visibleItems}
           keyExtractor={(item, i) => String(item.id ?? i)}
-          contentContainerStyle={{ padding: 16, paddingTop: 4, paddingBottom: 32 }}
+          contentContainerStyle={{ padding: 16, paddingTop: 8, paddingBottom: 32 }}
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.forest} />}
-          renderItem={({ item }) => <ProductCard item={item} onPress={() => openProduct(item.id)} onShopPress={() => openShop(item.manager?.id)} />}
+          renderItem={({ item }) => <ProductRow item={item} onPress={() => openProduct(item.id ?? null)} onShopPress={() => openShop(item.manager?.id)} />}
           ListEmptyComponent={
             <View style={{ alignItems: 'center', marginTop: 48 }}>
               <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 15, color: colors.sage }}>No products found.</Text>

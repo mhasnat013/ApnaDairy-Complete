@@ -41,6 +41,7 @@ export default function RiderChatScreen() {
   const orderId = Array.isArray(id) ? id[0] : id;
   const did = Array.isArray(deliveryId) ? deliveryId[0] : deliveryId;
   const router = useRouter();
+  const rider = Array.isArray(riderName) ? riderName[0] : riderName;
 
   const [messages, setMessages] = useState<RiderMessage[]>([]);
   const [draft, setDraft] = useState('');
@@ -103,6 +104,11 @@ export default function RiderChatScreen() {
     const mine = item.from === 'customer';
     return (
       <View style={[styles.bubbleRow, mine ? styles.mineRow : styles.theirsRow]}>
+        {!mine ? (
+          <View style={styles.avatar}>
+            <Text style={styles.avatarText}>{(rider ?? 'R').charAt(0).toUpperCase()}</Text>
+          </View>
+        ) : null}
         <View style={[styles.bubble, mine ? styles.mine : styles.theirs]}>
           <Text style={[styles.msgText, mine ? styles.mineText : styles.theirsText]}>
             {item.text}
@@ -130,7 +136,13 @@ export default function RiderChatScreen() {
   return (
     <Screen
       title="Rider chat"
-      subtitle={riderName ? `with ${Array.isArray(riderName) ? riderName[0] : riderName}` : undefined}
+      subtitle={
+        rider
+          ? `with ${rider}${orderId ? ` · Order #${orderId.slice(0, 8)}` : ''}`
+          : orderId
+            ? `Order #${orderId.slice(0, 8)}`
+            : undefined
+      }
     >
       <KeyboardAvoidingView
         style={styles.flex}
@@ -143,6 +155,21 @@ export default function RiderChatScreen() {
           onClose={() => setError(null)}
           onRetry={() => { setError(null); refresh(); }}
         />
+
+        {rider ? (
+          <View style={styles.headerCard}>
+            <View style={styles.headerAvatar}>
+              <Text style={styles.headerAvatarText}>{rider.charAt(0).toUpperCase()}</Text>
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.headerName}>{rider}</Text>
+              <Text style={styles.headerSub}>
+                {orderId ? `Order #${orderId.slice(0, 8)}` : 'Your rider'}
+              </Text>
+            </View>
+            <View style={styles.liveDot} />
+          </View>
+        ) : null}
 
         <FlatList
           ref={listRef}
@@ -197,11 +224,35 @@ const styles = StyleSheet.create({
   errorCard: { marginTop: 12, borderColor: colors.danger },
   errorText: { color: colors.danger, fontSize: 14, marginBottom: 8 },
   retryText: { color: colors.forest, fontFamily: 'BricolageGrotesque_700Bold' },
+  headerCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: colors.ivory,
+    borderWidth: 1,
+    borderColor: colors.line,
+    borderRadius: 16,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    marginTop: 12,
+  },
+  headerAvatar: {
+    width: 40, height: 40, borderRadius: 20, backgroundColor: colors.forest,
+    alignItems: 'center', justifyContent: 'center', marginRight: 12,
+  },
+  headerAvatarText: { fontFamily: 'BricolageGrotesque_700Bold', fontSize: 16, color: colors.cream },
+  headerName: { fontFamily: 'BricolageGrotesque_700Bold', fontSize: 16, color: colors.ink },
+  headerSub: { fontFamily: 'BricolageGrotesque_400Regular', fontSize: 13, color: colors.sage, marginTop: 2 },
+  liveDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: colors.success },
   list: { paddingVertical: 12, paddingHorizontal: 4, flexGrow: 1 },
-  bubbleRow: { marginBottom: 10, flexDirection: 'row' },
+  bubbleRow: { marginBottom: 10, flexDirection: 'row', alignItems: 'flex-end' },
   mineRow: { justifyContent: 'flex-end' },
   theirsRow: { justifyContent: 'flex-start' },
-  bubble: { maxWidth: '80%', borderRadius: 16, paddingHorizontal: 14, paddingVertical: 10 },
+  avatar: {
+    width: 28, height: 28, borderRadius: 14, backgroundColor: colors.forest,
+    alignItems: 'center', justifyContent: 'center', marginRight: 8,
+  },
+  avatarText: { fontFamily: 'BricolageGrotesque_700Bold', fontSize: 12, color: colors.cream },
+  bubble: { maxWidth: '78%', borderRadius: 18, paddingHorizontal: 14, paddingVertical: 10 },
   mine: { backgroundColor: colors.forest, borderBottomRightRadius: 4 },
   theirs: { backgroundColor: colors.ivory, borderBottomLeftRadius: 4, borderWidth: 1, borderColor: colors.line },
   msgText: { fontSize: 15, lineHeight: 21 },
@@ -224,7 +275,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.ivory,
     borderWidth: 1,
     borderColor: colors.line,
-    borderRadius: 20,
+    borderRadius: 24,
     paddingHorizontal: 16,
     paddingVertical: 10,
     fontSize: 15,
@@ -238,6 +289,7 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     marginLeft: 8,
     justifyContent: 'center',
+    minHeight: 44,
   },
   sendBtnDim: { opacity: 0.5 },
   sendText: { color: colors.ivory, fontFamily: 'BricolageGrotesque_700Bold' },

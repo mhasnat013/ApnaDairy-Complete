@@ -20,6 +20,7 @@ import { AppButton } from '../../../src/components/common/AppButton';
 import { RiderLiveLine } from '../../../src/components/customer/RiderLiveLine';
 import { clearSession } from '../../../src/api/client';
 import { colors } from '../../../src/theme/colors';
+import { gradientBackground } from '../../../src/theme/gradient';
 import { ErrorPopup } from '../../../src/components/common/ErrorPopup';
 import { font } from '../../../src/theme/theme';
 
@@ -33,6 +34,10 @@ const ACTIVE = new Set(['pending', 'accepted', 'preparing', 'dispatched']);
 // stale data or a retry loop.
 function isUnauthorized(e: unknown): boolean {
   return e instanceof Error && /failed: 401\b/.test(e.message);
+}
+
+function statusLabel(status: string): string {
+  return status.charAt(0).toUpperCase() + status.slice(1);
 }
 
 export default function RiderScreen(): React.JSX.Element {
@@ -91,6 +96,11 @@ export default function RiderScreen(): React.JSX.Element {
     });
   }, [order, delivery]);
 
+  const trackOrderPress = useCallback(() => {
+    if (!order) return;
+    router.push(`/(customer)/orders/track?orderId=${encodeURIComponent(order.id)}` as never);
+  }, [order]);
+
   if (loading) {
     return (
       <View style={{ flex: 1, backgroundColor: colors.cream, alignItems: 'center', justifyContent: 'center' }}>
@@ -105,14 +115,27 @@ export default function RiderScreen(): React.JSX.Element {
       contentContainerStyle={{ padding: 16, paddingBottom: 32 }}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.forest} />}
     >
-      <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 24, color: colors.ink }}>Rider</Text>
-      <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 13, color: colors.sage, marginTop: 2, marginBottom: 16 }}>
-        Delivery information
-      </Text>
-
+      <View style={[{ borderRadius: 20, padding: 20, marginBottom: 16 }, gradientBackground]}>
+        <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 24, color: colors.cream }}>Rider</Text>
+        <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 13, color: colors.chatTint, marginTop: 2 }}>
+          Delivery information
+        </Text>
+        {order ? (
+          <View
+            style={{
+              alignSelf: 'flex-start', backgroundColor: colors.amber, borderRadius: 999,
+              paddingHorizontal: 12, paddingVertical: 5, marginTop: 12,
+            }}
+          >
+            <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 12, color: colors.ink }}>
+              {statusLabel(order.status)}
+            </Text>
+          </View>
+        ) : null}
+      </View>
 
       {!order ? (
-        <View style={{ backgroundColor: colors.ivory, borderRadius: 20, padding: 24, alignItems: 'center' }}>
+        <View style={{ backgroundColor: colors.ivory, borderRadius: 20, padding: 24, alignItems: 'center', borderWidth: 1, borderColor: colors.line }}>
           <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 17, color: colors.ink }}>
             No active delivery
           </Text>
@@ -124,10 +147,22 @@ export default function RiderScreen(): React.JSX.Element {
           </View>
         </View>
       ) : (
-        <View style={{ backgroundColor: colors.ivory, borderRadius: 20, padding: 20 }}>
-          <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 13, color: colors.sage }}>Order #{order.order_number ?? order.id.slice(0, 8)}</Text>
+        <View style={{ backgroundColor: colors.ivory, borderRadius: 20, padding: 20, borderWidth: 1, borderColor: colors.line }}>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+            <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 15, color: colors.ink }}>
+              Order #{order.order_number ?? order.id.slice(0, 8)}
+            </Text>
+            <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 13, color: colors.sage }}>
+              {statusLabel(order.status)}
+            </Text>
+          </View>
+          {order.manager_name ? (
+            <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 13, color: colors.sage, marginTop: 4 }}>
+              {order.manager_name}
+            </Text>
+          ) : null}
           {delivery?.rider ? (
-            <View style={{ marginTop: 12 }}>
+            <View style={{ marginTop: 16 }}>
               <View style={{ flexDirection: 'row', alignItems: 'center' }}>
                 <View
                   style={{
@@ -146,6 +181,12 @@ export default function RiderScreen(): React.JSX.Element {
                   <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 13, color: colors.sage, marginTop: 2 }}>
                     {delivery.rider.phone ?? ''}
                   </Text>
+                  {delivery.rider.vehicle_label ? (
+                    <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 13, color: colors.sage, marginTop: 2 }}>
+                      {delivery.rider.vehicle_label}
+                      {delivery.rider.vehicle_plate ? ` · ${delivery.rider.vehicle_plate}` : ''}
+                    </Text>
+                  ) : null}
                 </View>
               </View>
               {delivery.rider.phone ? (
@@ -161,16 +202,6 @@ export default function RiderScreen(): React.JSX.Element {
                   </Text>
                 </TouchableOpacity>
               ) : null}
-              {delivery?.delivery_id ? (
-                <TouchableOpacity
-                  onPress={messageRider}
-                  style={{ marginTop: 12, alignItems: 'center', minHeight: 44, justifyContent: 'center' }}
-                >
-                  <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 15, color: colors.forest }}>
-                    Message rider →
-                  </Text>
-                </TouchableOpacity>
-              ) : null}
               {delivery ? (
                 <RiderLiveLine
                   latitude={delivery.live.latitude}
@@ -178,6 +209,16 @@ export default function RiderScreen(): React.JSX.Element {
                   updatedAt={delivery.live_updated_at}
                 />
               ) : null}
+              <View style={{ flexDirection: 'row', columnGap: 10, marginTop: 16 }}>
+                <View style={{ flex: 1 }}>
+                  <AppButton label="Track order" onPress={trackOrderPress} />
+                </View>
+                {delivery?.delivery_id ? (
+                  <View style={{ flex: 1 }}>
+                    <AppButton label="Chat with rider" onPress={messageRider} variant="outline" />
+                  </View>
+                ) : null}
+              </View>
             </View>
           ) : (
             <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 14, color: colors.sage, marginTop: 12 }}>
@@ -185,11 +226,11 @@ export default function RiderScreen(): React.JSX.Element {
             </Text>
           )}
           <TouchableOpacity
-            onPress={() => router.push(`/(customer)/orders/track?orderId=${encodeURIComponent(order.id)}` as never)}
+            onPress={() => router.push('/(customer)/orders')}
             style={{ marginTop: 14, alignItems: 'center', minHeight: 44, justifyContent: 'center' }}
           >
             <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 15, color: colors.forest }}>
-              Track order →
+              View orders →
             </Text>
           </TouchableOpacity>
         </View>

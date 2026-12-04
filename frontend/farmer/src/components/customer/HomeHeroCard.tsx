@@ -1,4 +1,4 @@
-// HomeHeroCard — forestDeep banner for the customer home: one strong
+// HomeHeroCard — green-gradient banner for the customer home: one strong
 // visual with a freshness badge and a single call to action. The badge
 // text comes from real feed data (milk batches with an AI test today);
 // when none was tested today it falls back to generic copy, never a
@@ -7,6 +7,7 @@ import React from 'react';
 import { View, Text, Pressable, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { colors } from '../../theme/colors';
+import { gradientBackground } from '../../theme/gradient';
 
 interface Props {
   testedToday: number;
@@ -24,7 +25,7 @@ export function HomeHeroCard({ testedToday, onShopPress }: Props) {
       : 'AI-tested fresh milk';
   const title = count > 0 ? 'Fresh milk, AI-tested today' : 'Fresh milk, AI-tested';
   return (
-    <View style={styles.card}>
+    <View style={[styles.card, gradientBackground]}>
       <View style={styles.badge}>
         <Text style={styles.badgeText}>{badge}</Text>
       </View>
@@ -40,7 +41,6 @@ export function HomeHeroCard({ testedToday, onShopPress }: Props) {
 
 const styles = StyleSheet.create({
   card: {
-    backgroundColor: colors.forestDeep,
     borderRadius: 20,
     padding: 18,
     marginHorizontal: 20,
