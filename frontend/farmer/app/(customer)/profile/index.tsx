@@ -15,6 +15,7 @@ import { useTheme } from '../../../src/theme/ThemeContext';
 import { useLanguage, type LangEntry } from '../../../src/i18n/LanguageContext';
 import { STR_COMMON } from '../../../src/i18n/common';
 import { ProfilePhotoPicker } from '../../../src/components/ProfilePhotoPicker';
+import { ConfirmDialog } from '../../../src/components/common/ConfirmDialog';
 import { friendlyErrorMessage } from '../../../src/components/common/ErrorPopup';
 import { getProfile, logout, type CustomerProfile } from '../../../src/services/customer/accountService';
 import { uploadCustomerPhoto } from '../../../src/services/customer/profilePhotoService';
@@ -98,6 +99,7 @@ export default function CustomerProfileScreen() {
   const [photoUri, setPhotoUri] = useState<string | null>(null);
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [confirmLogout, setConfirmLogout] = useState(false);
   const styles = makeStyles(c);
 
   const load = useCallback(async () => {
@@ -130,19 +132,19 @@ export default function CustomerProfileScreen() {
     }
   };
 
-  const handleLogout = () => {
-    Alert.alert(t(STR.logoutTitle), t(STR.logoutConfirm), [
-      { text: t(STR_COMMON.cancel), style: 'cancel' },
-      {
-        text: t(STR_COMMON.logout),
-        style: 'destructive',
-        onPress: async () => {
-          try { await logout(); } catch { /* stateless anyway */ }
-          await clearSession();
-          router.replace('/(auth)/login');
-        },
-      },
-    ]);
+  // LOGOUT 2026-12-05 (mobile-issues fix): the old Alert.alert confirm
+  // is a NO-OP on web (react-native-web implements Alert.alert as an
+  // empty function), so tapping Logout did nothing at all. The confirm
+  // is now the shared in-app ConfirmDialog (plain Modal, works on web
+  // and native); the sign-out itself is unchanged.
+  const handleLogout = () => setConfirmLogout(true);
+  const doLogout = () => {
+    setConfirmLogout(false);
+    void (async () => {
+      try { await logout(); } catch { /* stateless anyway */ }
+      await clearSession();
+      router.replace('/(auth)/login');
+    })();
   };
 
   const name = [profile?.first_name, profile?.last_name].filter(Boolean).join(' ') || t(STR.customer);
@@ -168,14 +170,19 @@ export default function CustomerProfileScreen() {
   ];
 
   // v4 profile restyle (Worker D): amber chip group labels + amber dot
-  // before each row, over the bordered surface card — green/cream/amber,
-  // never bare white-on-white.
+  // before each row, over the bordered section card — green/cream/amber,
+  // never bare white-on-white. SECTION CARDS 2026-12-05 (mobile-issues
+  // fix): the card fill was c.surface, which is pure white in light
+  // mode, so the sections still read as white cards with amber borders.
+  // The fill is now c.band — the amber-sand section band in light mode
+  // (#f1e3b8, dark text 12.8:1) and lighter deep green in dark mode
+  // (white text 8.6:1).
   const renderGroup = (title: LangEntry, items: MenuItem[]) => (
     <View key={title.en} style={styles.group}>
       <View style={styles.groupChip}>
         <Text style={styles.groupTitle}>{t(title)}</Text>
       </View>
-      <Card style={[styles.groupCard, { backgroundColor: c.surface }]}>
+      <Card style={[styles.groupCard, { backgroundColor: c.band }]}>
         {items.map((item, i) => (
           <Pressable
             key={item.route + item.label.en}
@@ -241,6 +248,16 @@ export default function CustomerProfileScreen() {
           </Pressable>
         </ScrollView>
       )}
+      <ConfirmDialog
+        visible={confirmLogout}
+        title={t(STR.logoutTitle)}
+        message={t(STR.logoutConfirm)}
+        confirmLabel={t(STR_COMMON.logout)}
+        cancelLabel={t(STR_COMMON.cancel)}
+        onConfirm={doLogout}
+        onCancel={() => setConfirmLogout(false)}
+        destructive
+      />
     </Screen>
   );
 }
@@ -248,7 +265,12 @@ export default function CustomerProfileScreen() {
 function makeStyles(c: ReturnType<typeof useTheme>['colors']) {
   return StyleSheet.create({
     center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-    scroll: { paddingBottom: 32 },
+    // FAB CLEARANCE 2026-12-05 (mobile-issues fix): the floating cow
+    // button sits 80px above the bottom edge on tab screens (64px tab
+    // bar + 16). With only 32px of bottom padding the Logout button
+    // ended up underneath it when scrolled to the bottom. 112px keeps
+    // Logout ~25px clear of the button's top edge.
+    scroll: { paddingBottom: 112 },
     headerCard: {
       marginBottom: 16, borderWidth: 1, borderColor: c.border,
       shadowColor: '#000', shadowOpacity: 0.06, shadowRadius: 8,

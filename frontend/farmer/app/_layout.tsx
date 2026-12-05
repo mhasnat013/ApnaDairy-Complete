@@ -27,6 +27,7 @@ import * as Linking from 'expo-linking';
 import { ThemeProvider, useTheme } from '../src/theme/ThemeContext';
 import { LanguageProvider } from '../src/i18n/LanguageContext';
 import { FloatingChatButton } from '../src/components/FloatingChatButton';
+import { BootSplash } from '../src/components/BootSplash';
 
 // Keep the splash screen up until fonts are ready (or have failed).
 SplashScreen.preventAutoHideAsync().catch(() => {});
@@ -121,34 +122,46 @@ export default function RootLayout() {
 
   // Hold the splash screen while fonts load — never render text in the
   // wrong typeface, and never leave a blank screen on font failure.
-  if (!fontsLoaded && !fontError) return null;
+  // BOOT SPLASH 2026-12-05 (mobile-issues fix): the old `return null`
+  // here left a blank WHITE page while fonts loaded, so on a slow first
+  // visit the 1-second boot splash was never seen — white, then
+  // /welcome. Show the boot splash itself while fonts load (it has no
+  // text, so no wrong typeface); the app's own 1-second boot in
+  // app/index.tsx follows once fonts are ready.
+  const fontsReady = fontsLoaded || fontError;
 
   return (
     <ThemeProvider>
       <LanguageProvider>
-        <ThemedStatusBar />
-        <UnauthorizedWatcher />
-        <RecoveryLinkHandler />
-        {/* Flat farmer-only routes. Headers stay hidden; screens render their own UI.
+        {!fontsReady ? (
+          <BootSplash />
+        ) : (
+          <>
+            <ThemedStatusBar />
+            <UnauthorizedWatcher />
+            <RecoveryLinkHandler />
+            {/* Flat farmer-only routes. Headers stay hidden; screens render their own UI.
             The four tabbed sections (home, milk, managers, profile)
             live inside the "(tabs)" group. The floating AI-chat button renders
             once here, next to the Stack, so it floats above every app screen
             (it hides itself on pre-app screens and on any chat screen). */}
-        <View style={{ flex: 1 }}>
-          <Stack screenOptions={{ headerShown: false }}>
-            <Stack.Screen name="index" />
-            <Stack.Screen name="(auth)" />
-            <Stack.Screen name="(tabs)" />
-            <Stack.Screen name="chat" />
-            <Stack.Screen name="onboarding" />
-            <Stack.Screen name="verification" />
-            <Stack.Screen name="documents" />
-            <Stack.Screen name="notifications" />
-            <Stack.Screen name="payments" />
-            <Stack.Screen name="complaints" />
-          </Stack>
-          <FloatingChatButton />
-        </View>
+            <View style={{ flex: 1 }}>
+              <Stack screenOptions={{ headerShown: false }}>
+                <Stack.Screen name="index" />
+                <Stack.Screen name="(auth)" />
+                <Stack.Screen name="(tabs)" />
+                <Stack.Screen name="chat" />
+                <Stack.Screen name="onboarding" />
+                <Stack.Screen name="verification" />
+                <Stack.Screen name="documents" />
+                <Stack.Screen name="notifications" />
+                <Stack.Screen name="payments" />
+                <Stack.Screen name="complaints" />
+              </Stack>
+              <FloatingChatButton />
+            </View>
+          </>
+        )}
       </LanguageProvider>
     </ThemeProvider>
   );

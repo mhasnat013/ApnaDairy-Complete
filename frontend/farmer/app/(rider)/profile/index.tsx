@@ -121,7 +121,11 @@ export default function RiderProfileScreen(): React.JSX.Element {
       onPress={onPress}
       style={{
         flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
-        backgroundColor: c.surface, borderColor: c.border, borderWidth: 1,
+        // SECTION ROWS 2026-12-05 (mobile-issues fix): c.surface is pure
+        // white in light mode, so the rows read as white cards. c.band
+        // is the amber-sand section band (#f1e3b8, dark text 12.8:1) in
+        // light mode and lighter deep green in dark mode (white 8.6:1).
+        backgroundColor: c.band, borderColor: c.border, borderWidth: 1,
         borderRadius: 20, padding: 16, marginTop: 12,
       }}
     >
@@ -130,8 +134,13 @@ export default function RiderProfileScreen(): React.JSX.Element {
     </TouchableOpacity>
   );
 
+  // FAB CLEARANCE 2026-12-05 (mobile-issues fix): the floating cow
+  // button sits 80px above the bottom edge on tab screens (64px tab
+  // bar + 16). With only 32px of bottom padding the Logout button ended
+  // up underneath it when scrolled to the bottom. 112px keeps Logout
+  // 24px clear of the button's top edge.
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: c.background }} contentContainerStyle={{ padding: 16, paddingBottom: 32 }}>
+    <ScrollView style={{ flex: 1, backgroundColor: c.background }} contentContainerStyle={{ padding: 16, paddingBottom: 112 }}>
       <ErrorPopup message={error} visible={!!error} onClose={() => setError(null)} />
       {/* Deep-green identity band: white title + pale-green name on primaryDeep. */}
       <View style={{ backgroundColor: c.primaryDeep, borderRadius: 20, padding: 16 }}>

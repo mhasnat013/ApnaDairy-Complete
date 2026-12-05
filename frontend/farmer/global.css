@@ -3,6 +3,18 @@
 @tailwind components;
 @tailwind utilities;
 
+/* BOOT SPLASH 2026-12-05 (mobile-issues fix): the static web shell is
+ * blank white until React mounts, so on a slow first visit the 1-second
+ * boot splash was never seen — white, then /welcome. Paint the page the
+ * splash green (#055634, c.splashGreen) from the first CSS paint, so a
+ * cold start is green from the start and the boot splash takes over
+ * seamlessly. Invisible once the app renders (#root covers the viewport
+ * and every Screen sets its own background). */
+html,
+body {
+  background-color: #055634;
+}
+
 /* UI FEEDBACK 2026-12-04 (Worker A) — press highlight: on mobile web the
  * browser paints its default tap highlight over a pressed button (on some
  * Android WebViews it is yellow/orange), which flashed on the content

@@ -5,7 +5,7 @@
 // Farmer Profile tab: identity header, verification card, grouped hub menu, logout.
 import React, { useCallback, useState } from 'react';
 import {
-  View, Text, Pressable, StyleSheet, Alert, ActivityIndicator, ScrollView,
+  View, Text, Pressable, StyleSheet, ActivityIndicator, ScrollView,
 } from 'react-native';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { shouldRefetch } from '../../../src/utils/focusCache';
@@ -15,6 +15,7 @@ import { ProfilePhotoPicker } from '../../../src/components/ProfilePhotoPicker';
 import { listDocuments, uploadDocument } from '../../../src/services/documentsService';
 import { StatusBadge } from '../../../src/components/common/StatusBadge';
 import { AppButton } from '../../../src/components/common/AppButton';
+import { ConfirmDialog } from '../../../src/components/common/ConfirmDialog';
 import { ErrorRetry } from '../../../src/components/common/ErrorRetry';
 import { useTheme } from '../../../src/theme/ThemeContext';
 import { useLanguage } from '../../../src/i18n/LanguageContext';
@@ -34,6 +35,8 @@ const STR = {
   verificationStatus: { en: 'Verification status', ur: 'تصدیق کی صورتحال' },
   viewVerification: { en: 'View verification status', ur: 'تصدیق کی صورتحال دیکھیں' },
   logout: { en: 'Log out', ur: 'لاگ آؤٹ' },
+  logoutConfirm: { en: 'Are you sure you want to log out?', ur: 'کیا آپ واقعی لاگ آؤٹ کرنا چاہتے ہیں؟' },
+  cancel: { en: 'Cancel', ur: 'منسوخ کریں' },
   personal: { en: 'Personal details', ur: 'ذاتی تفصیلات' },
   farm: { en: 'Farm details', ur: 'فارم کی تفصیلات' },
   myDocs: { en: 'My documents', ur: 'میری دستاویزات' },
@@ -106,6 +109,7 @@ export default function ProfileScreen() {
   const [error, setError] = useState<string | null>(null);
   const [photoUri, setPhotoUri] = useState<string | null>(null);
   const [photoError, setPhotoError] = useState<string | null>(null);
+  const [confirmLogout, setConfirmLogout] = useState(false);
 
   // Existing profile photo (if already uploaded as a document): show it.
   // listDocuments returns a storage path, not a URL, so only a http(s) path
@@ -163,19 +167,19 @@ export default function ProfileScreen() {
     }, [loadPhoto]),
   );
 
-  /** Ask for confirmation, clear the session, return to login. */
-  const onLogout = () => {
-    Alert.alert('Log out', 'Are you sure you want to log out?', [
-      { text: 'No', style: 'cancel' },
-      {
-        text: 'Yes, log out',
-        style: 'destructive',
-        onPress: async () => {
-          await signOutReal();
-          router.replace('/(auth)/login');
-        },
-      },
-    ]);
+  /** Ask for confirmation, clear the session, return to login.
+   * LOGOUT 2026-12-05 (mobile-issues fix): the old Alert.alert confirm
+   * is a NO-OP on web (react-native-web implements Alert.alert as an
+   * empty function), so tapping Log out did nothing at all. The confirm
+   * is now the shared in-app ConfirmDialog (plain Modal, works on web
+   * and native); the sign-out itself is unchanged. */
+  const onLogout = () => setConfirmLogout(true);
+  const doLogout = () => {
+    setConfirmLogout(false);
+    void (async () => {
+      await signOutReal();
+      router.replace('/(auth)/login');
+    })();
   };
 
   const renderGroup = (title: string, items: Array<{ key: string; route: string }>) => (
@@ -184,7 +188,13 @@ export default function ProfileScreen() {
       <View style={S.groupChip}>
         <Text style={S.groupTitle}>{title}</Text>
       </View>
-      <Card style={[S.menuCard, dark && { backgroundColor: c.surface }]}>
+      {/* SECTION CARDS 2026-12-05 (mobile-issues fix): the card fill was
+          the Card default (c.card — pure white in light mode), so the
+          sections still read as white cards with amber borders. The fill
+          is now c.band — the amber-sand section band in light mode
+          (#f1e3b8, dark text 12.8:1) and lighter deep green in dark mode
+          (white text 8.6:1). */}
+      <Card style={[S.menuCard, { backgroundColor: c.band }]}>
         {items.map((item, i) => (
           <Pressable
             key={item.route + item.key}
@@ -236,8 +246,8 @@ export default function ProfileScreen() {
 
           {photoError ? <Text style={S.photoError}>{photoError}</Text> : null}
 
-          {/* Verification status card */}
-          <Card style={[S.verifyCard, { backgroundColor: c.surface }]}>
+          {/* Verification status card (same band fill as the sections). */}
+          <Card style={[S.verifyCard, { backgroundColor: c.band }]}>
             <Text style={[S.cardTitle, dark && { color: c.text }]}>{t(STR.verificationStatus)}</Text>
             <Text style={[S.cardMessage, dark && { color: c.textMuted }]}>{verificationMessage(farmer.verificationStatus, t)}</Text>
             <AppButton label={t(STR.viewVerification)} variant="outline" onPress={() => router.push('/verification' as never)} />
@@ -252,12 +262,27 @@ export default function ProfileScreen() {
             <AppButton label={t(STR.logout)} variant="danger" onPress={onLogout} />
           </View>
         </ScrollView>
+        <ConfirmDialog
+          visible={confirmLogout}
+          title={t(STR.logout)}
+          message={t(STR.logoutConfirm)}
+          confirmLabel={t(STR.logout)}
+          cancelLabel={t(STR.cancel)}
+          onConfirm={doLogout}
+          onCancel={() => setConfirmLogout(false)}
+          destructive
+        />
     </Screen>
   );
 }
 
 const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.create({
-  list: { paddingBottom: 32, gap: 16 },
+  // FAB CLEARANCE 2026-12-05 (mobile-issues fix): the floating cow
+  // button sits 80px above the bottom edge on tab screens (64px tab
+  // bar + 16). With only 32px of bottom padding the Log out button
+  // ended up underneath it when scrolled to the bottom. 112px keeps
+  // Log out ~25px clear of the button's top edge.
+  list: { paddingBottom: 112, gap: 16 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   bodyWrap: { flex: 1, marginHorizontal: -20, paddingHorizontal: 20 },
   headerCard: {},
