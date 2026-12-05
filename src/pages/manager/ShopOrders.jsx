@@ -29,7 +29,10 @@ export default function ShopOrders() {
   const [newCount, setNewCount] = useState(0)
   const [checkedAt, setCheckedAt] = useState(null)
   const seenRef = useRef(null)
-  // New-order watch: the portal has no push, so poll the existing orders
+  const active = useLoad(activeOrders)
+  const first = useLoad(myFirstDay)
+  const past = useLoad(() => (tab === 'active' ? Promise.resolve(null) : pastOrders(tab, day)), [tab, day])
+// New-order watch: the portal has no push, so poll the existing orders
   // endpoint every 30s and flag pending orders that were not there before.
   // A direct activeOrders() call is used (not reload) so the board never
   // flashes skeletons; reload happens only when the manager taps "show".
@@ -53,10 +56,7 @@ export default function ShopOrders() {
     const t = setInterval(tick, 30000)
     return () => { alive = false; clearInterval(t) }
   }, [tab, active.loading, active.data])
-  const active = useLoad(activeOrders)
-  const first = useLoad(myFirstDay)
-  const past = useLoad(() => (tab === 'active' ? Promise.resolve(null) : pastOrders(tab, day)), [tab, day])
-
+  
   return (
     <>
       <PageHeader title="Shop orders" description="Customers order through the ApnaDairy app. Move each order along until the customer gives you their delivery code." />
