@@ -7,7 +7,7 @@ const tones = {
 }
 
 export const statusTone = {
-  active: 'green', open: 'green', submitted: 'blue', accepted: 'green', awarded: 'green',
+  active: 'green', approved: 'green', open: 'green', submitted: 'blue', accepted: 'green', awarded: 'green',
   confirmed: 'blue', dispatched: 'amber', delivered: 'green',
   pending: 'amber', rejected: 'red', suspended: 'grey', cancelled: 'grey',
   closed: 'grey', withdrawn: 'grey', not_selected: 'grey',

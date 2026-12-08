@@ -1,9 +1,11 @@
 // One shop order, in full: customer, items, Foodpanda-style timeline, payment
-// (method + bank-transfer receipt screenshot) and the manager's next step.
-// Payment and rider data only show when the order carries them — the web
-// shop_orders row has no payment columns yet (see supabase/46, staged, not
-// applied), and no rider is assigned to web orders yet, so neither is faked.
-import { useState } from 'react'
+// (method + bank-transfer receipt screenshot), live rider position and the
+// manager's next step. Payment and rider data only show when the order
+// carries them — the web shop_orders row has no payment columns yet (see
+// supabase/46, staged, not applied), and no rider or ride id until the
+// mirror carries one, so neither is faked: the rider section reads the live
+// endpoint only when the order has a ride_id (see src/lib/rider.js).
+import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { useLoad } from '../../lib/useLoad'
 import { useAuth } from '../../context/AuthContext'
@@ -12,7 +14,8 @@ import {
   myCenter, orderStatusLabel, orderTone, nextOrderStep, shopOrderById,
   updateShopOrder, paymentMethodLabel, timeOf,
 } from '../../lib/center'
-import { rs, date, relative } from '../../lib/format'
+import { fetchRideLive, riderApiConfigured } from '../../lib/rider'
+import { rs, date, relative, cap } from '../../lib/format'
 import PageHeader from '../../components/PageHeader'
 import Badge from '../../components/Badge'
 import Alert from '../../components/Alert'
@@ -143,10 +146,7 @@ export default function ShopOrderDetail() {
             {!method && <p className="mt-3 text-[13.5px] text-muted">This order does not carry payment details yet. They appear here once the order records how it was paid.</p>}
           </section>
 
-          <section className="panel">
-            <h2 className="text-[15px] font-semibold">Rider</h2>
-            <p className="mt-3 text-[13.5px] text-muted">No rider is assigned to web orders yet. Hand the order over when the customer shares the 4-digit code from their app.</p>
-          </section>
+          <RiderSection order={o} />
 
           {(next || (o.status !== 'out_for_delivery' && o.status !== 'delivered' && o.status !== 'cancelled')) && (
             <section className="panel">
@@ -174,5 +174,118 @@ export default function ShopOrderDetail() {
         </div>
       )}
     </>
+  )
+}
+
+// Live rider position for one order. The web mirror carries no rider, ride
+// or fulfilment columns yet, so this section only calls the customer API
+// when the order row has a ride_id — without one it says so honestly and
+// never shows a fake location. Polls every 30s, the same pattern as the
+// new-order watch on ShopOrders.
+// Rule 2 (2026-12-09): once the ride is delivered, rider info ends — no
+// live position, no rider phone. Gated on the order/ride status (not a
+// timer), and on the null rider fields the backend returns for completed
+// rides. Polling stops once the ride reports delivered.
+function RiderSection({ order: o }) {
+  const rideId = o.ride_id ?? null
+  const [live, setLive] = useState(null)
+  const [error, setError] = useState('')
+  const [checkedAt, setCheckedAt] = useState(null)
+
+  const orderDelivered = o.status === 'delivered'
+  const liveDelivered = live?.status === 'delivered'
+  const isDelivered = orderDelivered || liveDelivered
+
+  useEffect(() => {
+    if (!rideId || !riderApiConfigured || orderDelivered || liveDelivered) return undefined
+    let alive = true
+    const tick = async () => {
+      try {
+        const row = await fetchRideLive(rideId)
+        if (!alive) return
+        setLive(row); setError(''); setCheckedAt(new Date())
+      } catch (e) { if (alive) setError(e.message) }
+    }
+    tick()
+    const t = setInterval(tick, 30000)
+    return () => { alive = false; clearInterval(t) }
+  }, [rideId, orderDelivered, liveDelivered])
+
+  // fulfilment, only when the mirror carries it (it does not yet): delivery
+  // or pickup, distance and fee are shown, never invented.
+  const fulfil = o.fulfilment_type ?? o.delivery_type ?? null
+  const distance = o.distance_km ?? null
+  const fee = o.delivery_fee ?? null
+  const hasFulfil = fulfil || distance != null || fee != null
+
+  const riderName = live?.riderName ?? o.rider_name ?? null
+  const riderPhone = live?.riderPhone ?? o.rider_phone ?? null
+  const rideStatus = live?.status ?? o.ride_status ?? null
+  const rideTone = rideStatus === 'delivered' ? 'green' : rideStatus === 'cancelled' || rideStatus === 'rejected' ? 'red' : 'blue'
+
+  return (
+    <section className="panel">
+      <div className="flex items-start justify-between gap-3">
+        <h2 className="text-[15px] font-semibold">Rider</h2>
+        {isDelivered
+          ? <Badge tone="green">Delivered</Badge>
+          : rideStatus && <Badge tone={rideTone}>{cap(rideStatus)}</Badge>}
+      </div>
+
+      {isDelivered ? (
+        <p className="mt-3 text-[13.5px] text-muted">Delivered — live tracking ended with the delivery. No live position or rider contact is shown for a completed ride.</p>
+      ) : (
+        <>
+          {!rideId && (
+            <p className="mt-3 text-[13.5px] text-muted">No rider is assigned to this order yet. Hand the order over when the customer shares the 4-digit code from their app.</p>
+          )}
+
+          {rideId && !riderApiConfigured && (
+            <p className="mt-3 text-[13.5px] text-muted">This order has a ride, but live tracking is not connected yet — the customer API address or the staff key is not set on the web admin.</p>
+          )}
+
+          {rideId && riderApiConfigured && (
+            <>
+              {(riderName || riderPhone) && (
+                <dl className="mt-3 grid gap-2 text-[14px]">
+                  {riderName && <div><dt className="text-[12px] text-muted">Rider</dt><dd className="font-semibold">{riderName}</dd></div>}
+                  {riderPhone && <div><dt className="text-[12px] text-muted">Phone</dt><dd><a className="num font-semibold text-forest hover:underline" href={`tel:${riderPhone}`}>{riderPhone}</a></dd></div>}
+                </dl>
+              )}
+              {!riderName && !riderPhone && !error && (
+                <p className="mt-3 text-[13.5px] text-muted">Rider not assigned yet.</p>
+              )}
+              {error && <p className="mt-3 text-[13.5px] text-danger">{error}</p>}
+              {!error && live?.latitude != null && live?.longitude != null && (
+                <div className="mt-3">
+                  <p className="text-[12px] text-muted">Live position</p>
+                  <p className="num mt-0.5 font-semibold">{Number(live.latitude).toFixed(5)}, {Number(live.longitude).toFixed(5)}</p>
+                  <p className="mt-1 text-[12.5px] text-muted">
+                    {live.updatedAt ? <>Updated {timeOf(live.updatedAt)} ({relative(live.updatedAt)})</> : 'Updated just now'}
+                    {checkedAt && <> · checked {timeOf(checkedAt)}</>}
+                  </p>
+                  <a className="mt-2 inline-block text-[13px] font-semibold text-forest hover:underline"
+                    href={`https://www.google.com/maps?q=${live.latitude},${live.longitude}`} target="_blank" rel="noreferrer">Open in Maps →</a>
+                </div>
+              )}
+              {!error && (live?.latitude == null || live?.longitude == null) && (
+                <p className="mt-3 text-[13.5px] text-muted">No live position yet — the rider has not shared their location for this ride.</p>
+              )}
+            </>
+          )}
+        </>
+      )}
+
+      {hasFulfil && (
+        <div className="mt-4 border-t border-line pt-3">
+          <p className="text-[12px] text-muted">Delivery</p>
+          <dl className="mt-2 grid gap-2 text-[14px]">
+            {fulfil && <div><dt className="text-[12px] text-muted">Fulfilment</dt><dd className="font-semibold capitalize">{fulfil}</dd></div>}
+            {distance != null && <div><dt className="text-[12px] text-muted">Distance</dt><dd className="num font-semibold">{Number(distance)} km</dd></div>}
+            {fee != null && <div><dt className="text-[12px] text-muted">Delivery fee</dt><dd className="num font-semibold">{rs(fee)}</dd></div>}
+          </dl>
+        </div>
+      )}
+    </section>
   )
 }

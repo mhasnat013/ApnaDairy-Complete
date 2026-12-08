@@ -2,6 +2,30 @@ import { supabase } from './supabase'
 
 export const BUCKET = 'verification-docs'
 
+// rider documents (v4 signup): bike + bike copy + CNIC + selfie. They stay
+// in the private rider-documents bucket on the customer backend's project;
+// the web mirror's rider_documents rows carry the path (and a view_url when
+// the mirror supplies a fresh link, the way payment_proof_url works).
+export const RIDER_BUCKET = 'rider-documents'
+export const riderDocLabel = {
+  bike_front: 'Bike (front)',
+  bike_back: 'Bike (back)',
+  bike_copy_front: 'Bike registration copy (front)',
+  bike_copy_back: 'Bike registration copy (back)',
+  cnic_front: 'CNIC (front)',
+  cnic_back: 'CNIC (back)',
+  selfie: 'Selfie',
+}
+
+// private bucket → temporary link (60 s), same as openDoc above. A view_url
+// on the mirror row wins when the mirror carries one.
+export async function openRiderDoc(doc) {
+  if (doc.view_url) { window.open(doc.view_url, '_blank', 'noopener'); return }
+  const { data, error } = await supabase.storage.from(RIDER_BUCKET).createSignedUrl(doc.file_path, 60)
+  if (error) throw error
+  window.open(data.signedUrl, '_blank', 'noopener')
+}
+
 export const docLabel = {
   cnic_front: 'CNIC (front)',
   cnic_back: 'CNIC (back)',

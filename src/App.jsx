@@ -48,6 +48,7 @@ const Audit = lazy(() => import('./pages/admin/Audit'))
 const IotDevices = lazy(() => import('./pages/admin/IotDevices'))
 const Analytics = lazy(() => import('./pages/admin/Analytics'))
 const Admins = lazy(() => import('./pages/admin/Admins'))
+const Riders = lazy(() => import('./pages/admin/Riders'))
 const Help = lazy(() => import('./pages/Help'))
 const Account = lazy(() => import('./pages/Account'))
 const Products = lazy(() => import('./pages/seller/Products'))
@@ -86,6 +87,7 @@ export default function App() {
             <Route path="/admin" element={<DashboardLayout />}>
               <Route index element={<AdminHome />} />
               <Route path="approvals" element={<Approvals />} />
+              <Route path="riders" element={<Riders />} />
               <Route path="users" element={<Users />} />
               <Route path="bulk-market" element={<BulkMarket />} />
               <Route path="billing" element={<AdminBilling />} />
