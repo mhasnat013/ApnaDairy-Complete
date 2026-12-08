@@ -3,6 +3,8 @@ from typing import Any, Optional
 
 from pydantic import BaseModel, Field
 
+from app.schemas.rider_portal import RideStep
+
 
 class RiderInfo(BaseModel):
     """Public rider card. Every field is nullable; when the rider is not
@@ -43,5 +45,17 @@ class DeliveryOut(BaseModel):
     # adds customer_deliveries.updated_at); the app shows "updated HH:MM"
     # only when this is present.
     live_updated_at: Optional[str] = None
+    # 4-digit delivery code issued at checkout for delivery orders
+    # (SQL 15 customer_deliveries.delivery_code). The customer reads it
+    # to the rider at the door; the rider must send it back with the
+    # delivered status. None on orders placed before the code exists.
+    delivery_code: Optional[str] = None
     messages: list[dict[str, Any]] = Field(default_factory=list)
     events: list[dict[str, Any]] = Field(default_factory=list)  # timeline
+    # Full workflow steps + current step, derived from the delivery
+    # status in rider_portal_service.delivery_steps (2026-12-09 rule 1).
+    steps: list[RideStep] = Field(default_factory=list)
+    current_step: str = "placed"
+    # True once the order is delivered: the chat is closed and its
+    # messages were deleted (2026-12-09 rule 3).
+    chat_closed: bool = False

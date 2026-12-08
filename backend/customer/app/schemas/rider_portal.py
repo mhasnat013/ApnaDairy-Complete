@@ -33,6 +33,15 @@ class RiderProfileOut(BaseModel):
     city: Optional[str] = None
     verification_status: str = "pending"
     rejection_reason: Optional[str] = None
+    # inDrive dispatch: only online riders are offered deliveries
+    # (POST /rider/availability; SQL 15 rider_profiles.is_online).
+    is_online: bool = False
+
+
+class AvailabilityIn(BaseModel):
+    """POST /rider/availability body: go online/offline for dispatch."""
+
+    online: bool
 
 
 class RiderMeOut(BaseModel):
@@ -59,11 +68,25 @@ RiderDocType = Literal[
 ]
 
 
+class RideStep(BaseModel):
+    """One step of the ride workflow (2026-12-09 rule 1): the full
+    placed -> accepted -> picked_up -> on_the_way -> delivered chain,
+    plus cancelled when the ride was cancelled. The frontend marks the
+    step whose key == RideOut.current_step."""
+
+    key: str
+    label: str
+
+
 class RideOut(BaseModel):
     id: str
     order_id: Optional[str] = None
     delivery_id: Optional[str] = None
     status: str
+    # Full workflow steps + current step, derived from the ride status
+    # in rider_portal_service.ride_steps (never stored).
+    steps: list[RideStep] = Field(default_factory=list)
+    current_step: str = "placed"
     customer_name: Optional[str] = None
     customer_phone: Optional[str] = None
     pickup_address: Optional[str] = None
@@ -77,21 +100,56 @@ class RideOut(BaseModel):
     accepted_at: Optional[str] = None
     picked_up_at: Optional[str] = None
     delivered_at: Optional[str] = None
+    cancelled_at: Optional[str] = None
+    cancel_reason: Optional[str] = None
 
 
 class AvailableRideOut(BaseModel):
+    """One unassigned delivery offer (GET /rider-portal/rides/available
+    and GET /rider/incoming). distance_km / delivery_fee come from the
+    order's SQL 13 fulfilment columns; items_summary is a short
+    "Product x2, ..." line built from customer_order_items."""
+
     delivery_id: str
     order_id: Optional[str] = None
+    order_number: Optional[int] = None
     customer_name: Optional[str] = None
     pickup_address: Optional[str] = None
     delivery_address: Optional[str] = None
+    drop_address: Optional[str] = None  # alias of delivery_address
+    distance_km: Optional[float] = None
+    delivery_fee: Optional[float] = None
+    items_summary: Optional[str] = None
     total_amount: float = 0
     payment_method: Optional[str] = None
     created_at: Optional[str] = None
 
 
+class LiveRideOut(BaseModel):
+    """GET /rider/rides/{ride_id}/live: the ride plus live positions.
+
+    Rider coordinates are null until the rider's phone posts its first
+    fix; customer coordinates are null when the order's address has none
+    stored — never invented."""
+
+    ride: RideOut
+    rider_latitude: Optional[float] = None
+    rider_longitude: Optional[float] = None
+    rider_updated_at: Optional[str] = None
+    customer_latitude: Optional[float] = None
+    customer_longitude: Optional[float] = None
+
+
 class RideStatusIn(BaseModel):
-    status: Literal["picked_up", "delivered"]
+    """POST /rider/rides/{ride_id}/status (and the /rider-portal twin).
+
+    accepted -> picked_up -> on_the_way -> delivered; cancelled only
+    from accepted, with a reason. delivered requires delivery_code when
+    the delivery row carries one (4-digit code issued at checkout)."""
+
+    status: Literal["picked_up", "on_the_way", "delivered", "cancelled"]
+    delivery_code: Optional[str] = None
+    cancel_reason: Optional[str] = None
 
 
 class RideCancelIn(BaseModel):

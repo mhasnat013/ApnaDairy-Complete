@@ -11,9 +11,11 @@ an order row missing an address/total degrades to null/0, never a crash):
     customer_profiles (customer name/phone for the rider's screens).
 
 One active ride is enforced here, not just in the app: accept fails while
-the rider has an accepted/picked-up ride, and every status change checks
-the ride belongs to the rider and follows accepted -> picked_up ->
-delivered (cancel only from accepted/picked_up).
+the rider has an accepted/picked-up/on_the_way ride, and every status
+change checks the ride belongs to the rider and follows accepted ->
+picked_up -> on_the_way -> delivered (cancel only from accepted, with a
+reason). The accept claim is atomic: the delivery UPDATE only matches
+while rider_id IS NULL, so exactly one rider wins a race.
 """
 from datetime import datetime, timezone
 import logging
@@ -24,6 +26,7 @@ from fastapi import HTTPException
 
 from app.db.supabase_client import get_mobile_client
 from app.services import rider_service
+from app.services.order_service import _sync_mirror_status, customer_order_number
 
 logger = logging.getLogger(__name__)
 
@@ -34,6 +37,9 @@ _DELIVERIES = "customer_deliveries"
 _ORDERS = "customer_orders"
 _CUSTOMERS = "customer_profiles"
 _NOTIFICATIONS = "customer_notifications"
+_DECLINES = "rider_offer_declines"  # SQL 15: offers a rider declined
+_ADDRESSES = "customer_addresses"
+_ITEMS = "customer_order_items"
 
 BUCKET = "rider-documents"  # private bucket; create in Supabase Storage first
 MAX_UPLOAD_BYTES = 5 * 1024 * 1024
@@ -48,7 +54,7 @@ DOC_TYPES = {
     "selfie",
 }
 
-ACTIVE_STATUSES = ("accepted", "picked_up")
+ACTIVE_STATUSES = ("accepted", "picked_up", "on_the_way")
 OFFER_STATUSES = ("pending", "accepted", "preparing", "dispatched")
 _PHONE_RE = re.compile(r"^03\d{9}$")
 
@@ -68,8 +74,29 @@ def _as_float(value: Any) -> float:
         return 0.0
 
 
+def _as_float_or_none(value: Any) -> Optional[float]:
+    try:
+        return float(value) if value is not None else None
+    except (TypeError, ValueError):
+        return None
+
+
 def _valid_pk_phone(value: str) -> bool:
     return bool(_PHONE_RE.match(re.sub(r"\D", "", value)))
+
+
+# ------------------------------------------------------- dispatch helpers
+
+def _order_row(order_id: Optional[str]) -> dict[str, Any]:
+    """Raw customer_orders row, or {} when missing. Read defensively."""
+    if not order_id:
+        return {}
+    client = get_mobile_client()
+    resp = (
+        client.table(_ORDERS).select("*").eq("id", order_id).limit(1).execute()
+    )
+    rows = resp.data or []
+    return rows[0] if rows else {}
 
 
 # ---------------------------------------------------------------- profiles
@@ -141,6 +168,114 @@ def get_me(auth_user_id: str, email: Optional[str]) -> dict[str, Any]:
         "verification_status": (row or {}).get("verification_status", "pending"),
         "has_active_ride": active is not None,
     }
+
+
+def set_availability(rider: dict[str, Any], online: bool) -> dict[str, Any]:
+    """Go online/offline for inDrive-style dispatch (SQL 15
+    rider_profiles.is_online). Going online needs a valid phone +
+    WhatsApp — the same compulsory pair as onboarding. Verification is
+    NOT gated here: an unapproved rider can toggle online, but the
+    incoming list stays empty until approval (see list_available_rides).
+    503 while migration 15 has not been applied yet."""
+    if online:
+        for key, label in (("phone", "phone"), ("whatsapp_number", "WhatsApp")):
+            value = rider.get(key)
+            if not value or not _valid_pk_phone(str(value)):
+                raise HTTPException(
+                    status_code=422,
+                    detail=f"Add a valid {label} number (03XXXXXXXXX) before going online.",
+                )
+    client = get_mobile_client()
+    try:
+        resp = (
+            client.table(_PROFILES)
+            .update({"is_online": bool(online), "updated_at": _now_iso()})
+            .eq("id", rider["id"])
+            .execute()
+        )
+    except Exception as exc:
+        raise HTTPException(
+            status_code=503,
+            detail="Rider dispatch is not set up yet. Try again later.",
+        ) from exc
+    rows = resp.data or []
+    return rows[0] if rows else {**rider, "is_online": bool(online)}
+
+
+def items_summary(order_id: Optional[str]) -> Optional[str]:
+    """Short "Fresh Milk x2, Desi Ghee x1" line for the incoming offer.
+    None when the order has no readable lines — never guessed."""
+    if not order_id:
+        return None
+    try:
+        client = get_mobile_client()
+        resp = (
+            client.table(_ITEMS)
+            .select("product_name,quantity")
+            .eq("order_id", order_id)
+            .execute()
+        )
+    except Exception as exc:  # noqa: BLE001 - summary is nice-to-have only
+        logger.warning("items summary failed for order %s: %s", order_id, exc)
+        return None
+    parts = []
+    for r in resp.data or []:
+        name = (r.get("product_name") or "").strip()
+        if not name:
+            continue
+        parts.append(f"{name} x{r.get('quantity') or 1}")
+    return ", ".join(parts) if parts else None
+
+
+def _customer_coords(order_id: Optional[str]) -> tuple[Optional[float], Optional[float]]:
+    """Customer home coordinates for the live view: the order's address
+    row first, then the checkout address snapshot. (None, None) when
+    neither stores coordinates — never invented."""
+    row = _order_row(order_id)
+    if not row:
+        return None, None
+    address_id = row.get("address_id")
+    if address_id:
+        try:
+            client = get_mobile_client()
+            resp = (
+                client.table(_ADDRESSES)
+                .select("latitude,longitude")
+                .eq("id", address_id)
+                .limit(1)
+                .execute()
+            )
+            rows = resp.data or []
+            if rows:
+                lat = _as_float_or_none(rows[0].get("latitude"))
+                lng = _as_float_or_none(rows[0].get("longitude"))
+                if lat is not None and lng is not None:
+                    return lat, lng
+        except Exception as exc:  # noqa: BLE001 - coordinates are best-effort
+            logger.warning("customer coords lookup failed for %s: %s", order_id, exc)
+    snapshot = row.get("customer_checkout") or {}
+    addr = snapshot.get("address_snapshot") or {}
+    return (
+        _as_float_or_none(addr.get("latitude")),
+        _as_float_or_none(addr.get("longitude")),
+    )
+
+
+def _declined_delivery_ids(rider_id: str) -> set[str]:
+    """Delivery ids this rider declined (SQL 15 rider_offer_declines).
+    Fail-open: a missing table just means no filtering yet."""
+    try:
+        client = get_mobile_client()
+        resp = (
+            client.table(_DECLINES)
+            .select("delivery_id")
+            .eq("rider_id", rider_id)
+            .execute()
+        )
+        return {str(r.get("delivery_id")) for r in (resp.data or []) if r.get("delivery_id")}
+    except Exception as exc:  # noqa: BLE001 - declines are best-effort
+        logger.warning("declines lookup failed for rider %s: %s", rider_id, exc)
+        return set()
 
 
 # --------------------------------------------------------------- documents
@@ -243,6 +378,7 @@ def _order_info(order_id: Optional[str]) -> dict[str, Any]:
     first = (customer.get("first_name") or "").strip()
     last = (customer.get("last_name") or "").strip()
     return {
+        "customer_id": customer_id,
         "customer_name": (f"{first} {last}".strip()) or None,
         "customer_phone": customer.get("phone"),
         "pickup_address": (
@@ -255,6 +391,12 @@ def _order_info(order_id: Optional[str]) -> dict[str, Any]:
         ),
         "total_amount": _as_float(row.get("total_amount") or row.get("total")),
         "payment_method": row.get("payment_method"),
+        # v4 fulfilment (SQL 13) + web mirror id (used by the ride flow
+        # to mirror dispatched/delivered onto shop_orders).
+        "fulfilment_type": row.get("fulfilment_type"),
+        "distance_km": _as_float_or_none(row.get("distance_km")),
+        "delivery_fee": _as_float_or_none(row.get("delivery_fee")),
+        "web_order_id": row.get("web_order_id"),
     }
 
 
@@ -316,24 +458,33 @@ def _ride_out(row: dict[str, Any]) -> dict[str, Any]:
             live_updated_at = (
                 delivery.get("location_updated_at") or delivery.get("updated_at")
             )
+    status = row.get("status")
+    steps, current_step = ride_steps(status)
+    # Rider info ends on completion (2026-12-09 rule 2): once the ride
+    # is delivered, no live rider location is served in any payload.
+    delivered = str(status) == "delivered"
     return {
         "id": str(row.get("id")),
         "order_id": row.get("order_id"),
         "delivery_id": row.get("delivery_id"),
-        "status": row.get("status"),
+        "status": status,
+        "steps": steps,
+        "current_step": current_step,
         "customer_name": info.get("customer_name"),
         "customer_phone": info.get("customer_phone"),
         "pickup_address": info.get("pickup_address"),
         "delivery_address": info.get("delivery_address"),
         "total_amount": info.get("total_amount", 0),
         "payment_method": info.get("payment_method"),
-        "live_latitude": live_latitude,
-        "live_longitude": live_longitude,
-        "live_updated_at": live_updated_at,
+        "live_latitude": None if delivered else live_latitude,
+        "live_longitude": None if delivered else live_longitude,
+        "live_updated_at": None if delivered else live_updated_at,
         "created_at": row.get("created_at"),
         "accepted_at": row.get("accepted_at"),
         "picked_up_at": row.get("picked_up_at"),
         "delivered_at": row.get("delivered_at"),
+        "cancelled_at": row.get("cancelled_at"),
+        "cancel_reason": row.get("cancel_reason"),
     }
 
 
@@ -352,8 +503,14 @@ def get_active_ride_row(rider_id: str) -> Optional[dict[str, Any]]:
     return rows[0] if rows else None
 
 
-def list_available_rides() -> list[dict[str, Any]]:
-    """Unassigned deliveries in a dispatchable state, newest first."""
+def list_available_rides(rider_id: Optional[str] = None) -> list[dict[str, Any]]:
+    """Unassigned deliveries in a dispatchable state, newest first.
+
+    Offers the rider already declined are hidden from that rider only
+    (rider_offer_declines, SQL 15). Pickup orders never appear here —
+    only delivery fulfilment is broadcast to riders. Each offer carries
+    the per-customer order number, distance/fee (SQL 13) and a short
+    items summary so the rider can judge the job at a glance."""
     client = get_mobile_client()
     resp = (
         client.table(_DELIVERIES)
@@ -364,16 +521,38 @@ def list_available_rides() -> list[dict[str, Any]]:
         .limit(50)
         .execute()
     )
+    declined = _declined_delivery_ids(rider_id) if rider_id else set()
     out = []
     for row in resp.data or []:
+        if str(row.get("id")) in declined:
+            continue
         info = _order_info(row.get("order_id"))
+        if info.get("fulfilment_type") == "pickup":
+            continue
+        order_number = None
+        customer_id = info.get("customer_id")
+        if customer_id and row.get("order_id"):
+            try:
+                order_number = customer_order_number(
+                    str(customer_id), str(row.get("order_id"))
+                )
+            except Exception as exc:  # noqa: BLE001 - number is nice-to-have
+                logger.warning(
+                    "order number lookup failed for %s: %s", row.get("order_id"), exc
+                )
+        delivery_address = info.get("delivery_address")
         out.append(
             {
                 "delivery_id": str(row.get("id")),
                 "order_id": row.get("order_id"),
+                "order_number": order_number,
                 "customer_name": info.get("customer_name"),
                 "pickup_address": info.get("pickup_address"),
-                "delivery_address": info.get("delivery_address"),
+                "delivery_address": delivery_address,
+                "drop_address": delivery_address,
+                "distance_km": info.get("distance_km"),
+                "delivery_fee": info.get("delivery_fee"),
+                "items_summary": items_summary(row.get("order_id")),
                 "total_amount": info.get("total_amount", 0),
                 "payment_method": info.get("payment_method"),
                 "created_at": row.get("assigned_at") or row.get("created_at"),
@@ -409,14 +588,112 @@ def _get_ride(rider_id: str, ride_id: str) -> Optional[dict[str, Any]]:
     return rows[0] if rows else None
 
 
-def accept_ride(rider: dict[str, Any], delivery_id: str) -> dict[str, Any]:
-    """Accept an unassigned delivery. 409 while another ride is active;
-    409 if another rider took it first (rider_id no longer null)."""
+def _claim_delivery(
+    rider: dict[str, Any], delivery: dict[str, Any]
+) -> dict[str, Any]:
+    """Atomically claim an unassigned delivery for the rider and create
+    the rides row. The claim UPDATE only matches while rider_id IS NULL,
+    so exactly one rider wins when two accept at once — the losers see
+    an empty result and get 409. If the rides insert then fails (e.g.
+    the one-active-ride guard), the claim is freed again so another
+    rider can take the delivery."""
     if get_active_ride_row(rider["id"]) is not None:
         raise HTTPException(
             status_code=409,
             detail="You already have an active ride. Finish or cancel it first.",
         )
+    delivery_id = str(delivery.get("id"))
+    client = get_mobile_client()
+    events = _as_list(delivery.get("events"))
+    events.append({"status": "accepted", "at": _now_iso(), "note": "Rider accepted the ride."})
+    claimed = (
+        client.table(_DELIVERIES)
+        .update(
+            {
+                "rider_id": rider["id"],
+                "rider_name": rider.get("full_name"),
+                "rider_phone": rider.get("phone"),
+                "vehicle_label": rider.get("bike_model"),
+                "vehicle_plate": rider.get("bike_plate"),
+                "events": events,
+            }
+        )
+        .eq("id", delivery_id)
+        .is_("rider_id", "null")
+        .execute()
+    )
+    if not (claimed.data or []):
+        raise HTTPException(
+            status_code=409, detail="This ride was already taken by another rider."
+        )
+    try:
+        resp = (
+            client.table(_RIDES)
+            .insert(
+                {
+                    "rider_id": rider["id"],
+                    "order_id": delivery.get("order_id"),
+                    "delivery_id": delivery_id,
+                    "status": "accepted",
+                    "accepted_at": _now_iso(),
+                }
+            )
+            .execute()
+        )
+    except Exception as exc:
+        _free_delivery(delivery_id)
+        raise HTTPException(
+            status_code=500, detail="Could not accept the ride."
+        ) from exc
+    rows = resp.data or []
+    if not rows:
+        _free_delivery(delivery_id)
+        raise HTTPException(status_code=500, detail="Could not accept the ride.")
+    _notify_customer(
+        _customer_id_for_order(delivery.get("order_id")),
+        "A rider accepted your order",
+        f"{rider.get('full_name') or 'Your rider'} accepted your order and will pick it up.",
+    )
+    return _ride_out(rows[0])
+
+
+def _free_delivery(delivery_id: str) -> None:
+    """Best-effort un-claim of a delivery (failed accept rollback)."""
+    try:
+        get_mobile_client().table(_DELIVERIES).update(
+            {
+                "rider_id": None,
+                "rider_name": None,
+                "rider_phone": None,
+                "vehicle_label": None,
+                "vehicle_plate": None,
+            }
+        ).eq("id", delivery_id).execute()
+    except Exception as exc:  # noqa: BLE001 - rollback must never raise
+        logger.warning("freeing delivery %s failed: %s", delivery_id, exc)
+
+
+def _unassigned_delivery_for_order(order_id: str) -> Optional[dict[str, Any]]:
+    """Newest still-unassigned delivery row for an order, or None."""
+    client = get_mobile_client()
+    resp = (
+        client.table(_DELIVERIES)
+        .select("*")
+        .eq("order_id", order_id)
+        .is_("rider_id", "null")
+        .in_("status", list(OFFER_STATUSES))
+        .order("assigned_at", desc=True)
+        .limit(1)
+        .execute()
+    )
+    rows = resp.data or []
+    return rows[0] if rows else None
+
+
+def accept_ride(rider: dict[str, Any], delivery_id: str) -> dict[str, Any]:
+    """Accept an unassigned delivery by delivery id (existing
+    /rider-portal endpoint). 409 while another ride is active; 409 if
+    another rider took it first (atomic claim, see _claim_delivery)."""
     delivery = rider_service.get_delivery_by_id(delivery_id)
     if delivery is None:
         raise HTTPException(status_code=404, detail="Delivery not found.")
@@ -424,89 +701,284 @@ def accept_ride(rider: dict[str, Any], delivery_id: str) -> dict[str, Any]:
         raise HTTPException(
             status_code=409, detail="This ride was already taken by another rider."
         )
+    return _claim_delivery(rider, delivery)
+
+
+def accept_ride_by_order(rider: dict[str, Any], order_id: str) -> dict[str, Any]:
+    """Accept an unassigned delivery by ORDER id (inDrive incoming list:
+    POST /rider/incoming/{order_id}/accept). 404 when the order has no
+    delivery at all; 409 when another rider already took it (the atomic
+    claim in _claim_delivery is the final guard for a same-instant race)."""
     client = get_mobile_client()
-    client.table(_DELIVERIES).update(
-        {
-            "rider_id": rider["id"],
-            "rider_name": rider.get("full_name"),
-            "rider_phone": rider.get("phone"),
-            "vehicle_label": rider.get("bike_model"),
-            "vehicle_plate": rider.get("bike_plate"),
-        }
-    ).eq("id", delivery_id).execute()
-    events = _as_list(delivery.get("events"))
-    events.append({"status": "accepted", "at": _now_iso(), "note": "Rider accepted the ride."})
-    client.table(_DELIVERIES).update({"events": events}).eq("id", delivery_id).execute()
     resp = (
-        client.table(_RIDES)
-        .insert(
-            {
-                "rider_id": rider["id"],
-                "order_id": delivery.get("order_id"),
-                "delivery_id": delivery_id,
-                "status": "accepted",
-                "accepted_at": _now_iso(),
-            }
-        )
+        client.table(_DELIVERIES)
+        .select("*")
+        .eq("order_id", order_id)
+        .order("assigned_at", desc=True)
+        .limit(1)
         .execute()
     )
     rows = resp.data or []
     if not rows:
-        raise HTTPException(status_code=500, detail="Could not accept the ride.")
-    return _ride_out(rows[0])
+        raise HTTPException(
+            status_code=404, detail="No delivery for this order."
+        )
+    delivery = rows[0]
+    if delivery.get("rider_id"):
+        raise HTTPException(
+            status_code=409, detail="This ride was already taken by another rider."
+        )
+    if delivery.get("status") not in OFFER_STATUSES:
+        raise HTTPException(
+            status_code=404, detail="No unassigned delivery for this order."
+        )
+    return _claim_delivery(rider, delivery)
+
+
+def decline_offer(rider_id: str, order_id: str) -> dict[str, Any]:
+    """Record that this rider declined the offer for an order (SQL 15
+    rider_offer_declines) so it stops showing in their incoming list.
+    Other riders still see it. A repeat decline is a no-op."""
+    delivery = _unassigned_delivery_for_order(order_id)
+    if delivery is None:
+        raise HTTPException(
+            status_code=404, detail="No unassigned delivery for this order."
+        )
+    try:
+        get_mobile_client().table(_DECLINES).insert(
+            {
+                "rider_id": rider_id,
+                "delivery_id": str(delivery.get("id")),
+                "order_id": order_id,
+            }
+        ).execute()
+    except Exception as exc:  # noqa: BLE001 - decline record is best-effort
+        logger.warning(
+            "decline record failed for order %s: %s", order_id, exc
+        )
+    return {
+        "ok": True,
+        "order_id": order_id,
+        "delivery_id": str(delivery.get("id")),
+    }
+
+
+# Foodpanda-style ride flow. Cancel is only legal before pickup;
+# on_the_way is a real ride status (SQL 15 widens the rides CHECK).
+_RIDE_TRANSITIONS: dict[str, tuple[str, ...]] = {
+    "accepted": ("picked_up", "cancelled"),
+    "picked_up": ("on_the_way",),
+    "on_the_way": ("delivered",),
+    "delivered": (),
+    "cancelled": (),
+}
+
+# Full workflow steps shown on the customer order detail, the rider's
+# Current ride, and the manager order detail (2026-12-09 rules).
+# "placed" is the order-placed step that precedes the ride itself;
+# "cancelled" is listed only when the ride was cancelled. current_step
+# is always DERIVED from the ride/delivery status — never stored.
+RIDE_STEPS: tuple[tuple[str, str], ...] = (
+    ("placed", "Order placed"),
+    ("accepted", "Rider accepted"),
+    ("picked_up", "Picked up"),
+    ("on_the_way", "On the way"),
+    ("delivered", "Delivered"),
+)
+
+_CURRENT_STEP_FOR_STATUS = {
+    "accepted": "accepted",
+    "picked_up": "picked_up",
+    "on_the_way": "on_the_way",
+    "delivered": "delivered",
+    "cancelled": "cancelled",
+}
+
+# customer_deliveries.status -> ride step. "dispatched" is the delivery
+# row's status from pickup until delivery; the on_the_way step is read
+# off the delivery events (see delivery_steps).
+_DELIVERY_STEP_FOR_STATUS = {
+    "pending": "placed",
+    "accepted": "accepted",
+    "preparing": "accepted",
+    "dispatched": "picked_up",
+    "delivered": "delivered",
+    "cancelled": "cancelled",
+}
+
+# Delivery timeline event -> ride step. The claim appends "accepted"
+# without changing the delivery row's status (it stays "pending"), so
+# the events are the authority for the current step once the ride
+# starts. Staff order events (by == "staff") are not ride steps.
+_EVENT_STEP_FOR_STATUS = {
+    "accepted": "accepted",
+    "dispatched": "picked_up",
+    "on_the_way": "on_the_way",
+    "delivered": "delivered",
+    "cancelled": "cancelled",
+}
+
+
+def ride_steps(status: Optional[str]) -> tuple[list[dict[str, str]], str]:
+    """(steps, current_step) for a rides.status value. Cancelled rides
+    list the cancelled step as well; every other status lists the full
+    placed -> delivered chain with the current step marked by key."""
+    current = _CURRENT_STEP_FOR_STATUS.get(str(status or ""), "placed")
+    steps = [{"key": key, "label": label} for key, label in RIDE_STEPS]
+    if str(status) == "cancelled":
+        steps.append({"key": "cancelled", "label": "Cancelled"})
+    return steps, current
+
+
+def delivery_steps(
+    status: Optional[str], events: Optional[list[dict[str, Any]]] = None
+) -> tuple[list[dict[str, str]], str]:
+    """(steps, current_step) for a customer_deliveries row, for the
+    customer order detail (DeliveryOut). The delivery status alone is
+    not enough — the claim appends an "accepted" event without changing
+    the row status — so the latest ride event (excluding staff order
+    events) wins over the status mapping."""
+    current = _DELIVERY_STEP_FOR_STATUS.get(str(status or ""), "placed")
+    for event in _as_list(events):
+        if not isinstance(event, dict) or event.get("by") == "staff":
+            continue
+        mapped = _EVENT_STEP_FOR_STATUS.get(str(event.get("status") or ""))
+        if mapped:
+            current = mapped
+    steps = [{"key": key, "label": label} for key, label in RIDE_STEPS]
+    if current == "cancelled":
+        # The rider-flow cancel appends a cancelled event without
+        # changing the delivery row status, so the step comes from the
+        # derived current step, not the raw status.
+        steps.append({"key": "cancelled", "label": "Cancelled"})
+    return steps, current
 
 
 def update_ride_status(
-    rider_id: str, ride_id: str, status: str
+    rider_id: str,
+    ride_id: str,
+    status: str,
+    delivery_code: Optional[str] = None,
+    cancel_reason: Optional[str] = None,
 ) -> dict[str, Any]:
-    """accepted -> picked_up -> delivered only; anything else is a 422."""
+    """accepted -> picked_up -> on_the_way -> delivered; cancelled only
+    from accepted, with a reason. Anything else is a 422. Delivered
+    requires the customer's 4-digit delivery code when the delivery row
+    carries one (issued at checkout); orders placed before codes exist
+    have none stored and deliver without one. Every transition appends
+    a delivery event, notifies the customer, and — for picked_up /
+    delivered — mirrors the status onto the web shop_orders row via
+    order_service._sync_mirror_status (dispatched -> out_for_delivery)."""
     row = _get_ride(rider_id, ride_id)
     if row is None:
         raise HTTPException(status_code=404, detail="Ride not found.")
     current = row.get("status")
-    allowed = {"accepted": "picked_up", "picked_up": "delivered"}
-    if allowed.get(current) != status:
+    if status not in _RIDE_TRANSITIONS.get(str(current), ()):
         raise HTTPException(
             status_code=422,
             detail=f"Cannot move a {current} ride to {status}.",
         )
+    if status == "cancelled" and not (cancel_reason or "").strip():
+        raise HTTPException(
+            status_code=422,
+            detail="Give a reason for cancelling the ride.",
+        )
     client = get_mobile_client()
+    delivery_id = row.get("delivery_id")
+    delivery = (
+        rider_service.get_delivery_by_id(delivery_id) if delivery_id else None
+    )
+    if status == "delivered" and delivery and delivery.get("delivery_code"):
+        if not delivery_code or str(delivery_code).strip() != str(
+            delivery.get("delivery_code")
+        ):
+            raise HTTPException(
+                status_code=422,
+                detail="Wrong delivery code. Ask the customer for the 4-digit code.",
+            )
     patch: dict[str, Any] = {"status": status, "updated_at": _now_iso()}
     if status == "picked_up":
         patch["picked_up_at"] = _now_iso()
-    else:
+    elif status == "delivered":
         patch["delivered_at"] = _now_iso()
+    elif status == "cancelled":
+        patch["cancelled_at"] = _now_iso()
+        patch["cancel_reason"] = cancel_reason
     client.table(_RIDES).update(patch).eq("id", ride_id).execute()
-    delivery_id = row.get("delivery_id")
-    if delivery_id:
-        delivery = rider_service.get_delivery_by_id(delivery_id)
-        if delivery is not None:
-            events = _as_list(delivery.get("events"))
+    order_id = row.get("order_id")
+    info = _order_info(order_id)
+    if delivery is not None:
+        events = _as_list(delivery.get("events"))
+        update: dict[str, Any] = {"events": events}
+        if status == "picked_up":
+            events.append(
+                {"status": "dispatched", "at": _now_iso(), "note": "Order picked up."}
+            )
+            update["status"] = "dispatched"
+        elif status == "on_the_way":
+            events.append(
+                {"status": "on_the_way", "at": _now_iso(), "note": "Rider is on the way."}
+            )
+        elif status == "delivered":
+            events.append(
+                {"status": "delivered", "at": _now_iso(), "note": "Order delivered."}
+            )
+            update["status"] = "delivered"
+            update["delivered_at"] = _now_iso()
+            # Chat closes on delivery (2026-12-09 rule 3): the thread's
+            # messages are DELETED here so nothing is retrievable
+            # afterwards; the chat endpoints gate on delivered status
+            # and return closed/empty. No audit/retention requirement
+            # on ride chat messages exists in this codebase (audit_logs
+            # covers staff actions only).
+            update["messages"] = []
+        elif status == "cancelled":
             events.append(
                 {
-                    "status": "dispatched" if status == "picked_up" else "delivered",
+                    "status": "cancelled",
                     "at": _now_iso(),
-                    "note": "Order picked up." if status == "picked_up" else "Order delivered.",
+                    "note": cancel_reason or "Rider cancelled the ride.",
                 }
             )
-            update: dict[str, Any] = {"events": events}
-            if status == "picked_up":
-                update["status"] = "dispatched"
-            else:
-                update["status"] = "delivered"
-                update["delivered_at"] = _now_iso()
-            client.table(_DELIVERIES).update(update).eq("id", delivery_id).execute()
+            update.update(
+                {
+                    "rider_id": None,
+                    "rider_name": None,
+                    "rider_phone": None,
+                    "vehicle_label": None,
+                    "vehicle_plate": None,
+                }
+            )
+        client.table(_DELIVERIES).update(update).eq("id", delivery_id).execute()
+    # Mirror onto the web shop order where one exists (fail-open inside).
+    if status == "picked_up":
+        _sync_mirror_status(info.get("web_order_id"), "dispatched")
+    elif status == "delivered":
+        _sync_mirror_status(info.get("web_order_id"), "delivered")
+    customer_id = _customer_id_for_order(order_id)
     if status == "picked_up":
         _notify_customer(
-            _customer_id_for_order(row.get("order_id")),
+            customer_id,
             "Rider picked up your order",
             "Your rider has picked up your order and is on the way.",
         )
-    else:
+    elif status == "on_the_way":
         _notify_customer(
-            _customer_id_for_order(row.get("order_id")),
+            customer_id,
+            "Your rider is on the way",
+            "Your rider is on the way with your order.",
+        )
+    elif status == "delivered":
+        _notify_customer(
+            customer_id,
             "Your order was delivered",
             "Your order has been delivered. Thank you!",
+        )
+    else:
+        _notify_customer(
+            customer_id,
+            "Your rider cancelled the delivery",
+            "Your rider cancelled the delivery. We will assign another rider shortly.",
         )
     return _ride_out({**row, **patch})
 
@@ -514,14 +986,16 @@ def update_ride_status(
 def cancel_ride(
     rider_id: str, ride_id: str, reason: Optional[str]
 ) -> dict[str, Any]:
-    """Cancel an active ride; the delivery is freed for another rider."""
+    """Cancel an active ride BEFORE pickup; the delivery is freed for
+    another rider. Once picked up the rider must complete the delivery
+    (cancel after pickup is a 422 — same rule as the status endpoint)."""
     row = _get_ride(rider_id, ride_id)
     if row is None:
         raise HTTPException(status_code=404, detail="Ride not found.")
-    if row.get("status") not in ACTIVE_STATUSES:
+    if row.get("status") != "accepted":
         raise HTTPException(
             status_code=422,
-            detail=f"Cannot cancel a {row.get('status')} ride.",
+            detail=f"Cannot cancel a {row.get('status')} ride. Only rides not yet picked up can be cancelled.",
         )
     client = get_mobile_client()
     client.table(_RIDES).update(
@@ -556,6 +1030,84 @@ def cancel_ride(
         "Your rider cancelled the delivery. We will assign another rider shortly.",
     )
     return _ride_out({**row, "status": "cancelled"})
+
+
+def _get_ride_by_id(ride_id: str) -> Optional[dict[str, Any]]:
+    """Ride row by id without rider scoping (customer/staff live reads
+    do their own ownership check in the caller)."""
+    client = get_mobile_client()
+    resp = (
+        client.table(_RIDES)
+        .select("*")
+        .eq("id", ride_id)
+        .limit(1)
+        .execute()
+    )
+    rows = resp.data or []
+    return rows[0] if rows else None
+
+
+def _live_payload(row: dict[str, Any]) -> dict[str, Any]:
+    """Ride + live positions for the track screens. Rider coordinates
+    are null until the rider's phone posts its first fix — and null
+    again once the ride is delivered (rider info ends on completion,
+    2026-12-09 rule 2). Customer coordinates come from the order's
+    address and are null when none are stored — never invented."""
+    out = _ride_out(row)
+    delivery = None
+    if row.get("delivery_id"):
+        try:
+            delivery = rider_service.get_delivery_by_id(row.get("delivery_id"))
+        except Exception as exc:  # noqa: BLE001 - live position must never break the view
+            logger.warning(
+                "live location lookup failed for %s: %s", row.get("delivery_id"), exc
+            )
+    cust_lat, cust_lng = _customer_coords(row.get("order_id"))
+    delivered = str(row.get("status")) == "delivered"
+    return {
+        "ride": out,
+        "rider_latitude": None
+        if delivered
+        else (delivery or {}).get("current_latitude"),
+        "rider_longitude": None
+        if delivered
+        else (delivery or {}).get("current_longitude"),
+        "rider_updated_at": None
+        if delivered
+        else ((delivery or {}).get("location_updated_at")
+              or (delivery or {}).get("updated_at")),
+        "customer_latitude": cust_lat,
+        "customer_longitude": cust_lng,
+    }
+
+
+def get_live_ride(rider_id: str, ride_id: str) -> dict[str, Any]:
+    """Live ride for the rider who owns it (GET /rider/rides/{id}/live
+    as the rider)."""
+    row = _get_ride(rider_id, ride_id)
+    if row is None:
+        raise HTTPException(status_code=404, detail="Ride not found.")
+    return _live_payload(row)
+
+
+def get_live_ride_for_customer(ride_id: str, customer_id: str) -> dict[str, Any]:
+    """Live ride for the customer who owns the order (same endpoint,
+    customer JWT). 404 when the ride is missing OR belongs to another
+    customer — the caller cannot tell which."""
+    row = _get_ride_by_id(ride_id)
+    if row is None:
+        raise HTTPException(status_code=404, detail="Ride not found.")
+    if _customer_id_for_order(row.get("order_id")) != customer_id:
+        raise HTTPException(status_code=404, detail="Ride not found.")
+    return _live_payload(row)
+
+
+def get_live_ride_for_staff(ride_id: str) -> dict[str, Any]:
+    """Live ride for staff/manager (same endpoint, X-Staff-Key)."""
+    row = _get_ride_by_id(ride_id)
+    if row is None:
+        raise HTTPException(status_code=404, detail="Ride not found.")
+    return _live_payload(row)
 
 
 def post_location(

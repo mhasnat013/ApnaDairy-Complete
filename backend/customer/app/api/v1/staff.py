@@ -54,6 +54,13 @@ def staff_assign_rider(order_id: str, body: AssignRiderIn):
     )
 
 
+@router.get("/unassigned-deliveries")
+def staff_unassigned_deliveries():
+    """Delivery orders still waiting for a rider (inDrive dispatch:
+    no rider accepted yet). Staff-keyed, same as the other /staff reads."""
+    return staff_service.list_unassigned_deliveries()
+
+
 # --------------------------------------------------------------- payments ----
 
 
@@ -137,7 +144,15 @@ def staff_reject_permanent(request_id: str, body: PermanentReviewIn | None = Non
 
 @router.post("/deliveries/{delivery_id}/message")
 def staff_send_delivery_message(delivery_id: str, payload: MessageIn):
-    messages = rider_service.append_rider_message(delivery_id, payload.text)
+    try:
+        messages = rider_service.append_rider_message(delivery_id, payload.text)
+    except ValueError as exc:
+        if str(exc) == "chat_closed":
+            raise HTTPException(
+                status_code=410,
+                detail="This chat is closed. The order was delivered.",
+            )
+        raise
     if messages is None:
         raise HTTPException(status_code=404, detail="Delivery not found.")
     return {"messages": messages}

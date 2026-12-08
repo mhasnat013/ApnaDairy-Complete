@@ -9,7 +9,8 @@ from datetime import datetime, timezone
 from fastapi import HTTPException
 
 from app.db.supabase_client import get_mobile_client
-from app.services.order_service import _sync_mirror_status
+from app.services.order_service import _sync_mirror_status, customer_order_number
+from app.services.rider_portal_service import OFFER_STATUSES, items_summary
 
 STAFF_ACTOR = "staff"
 
@@ -146,9 +147,19 @@ def set_order_status(order_id: str, status: str, note: str | None) -> dict:
     delivery = _latest_delivery(order_id)
     if delivery is not None:
         events = delivery.get("events") or []
-        events.append({"status": status, "at": now, "note": note, "by": STAFF_ACTOR})
+        events.append({ "status": status, "at": now, "note": note, "by": STAFF_ACTOR})
+        delivery_update: dict = {"events": events}
+        if status == "delivered":
+            # Same chat-close rule as the rider delivered transition
+            # (2026-12-09 rule 3): the delivery row itself is marked
+            # delivered and its chat messages are deleted, so the chat
+            # endpoints return closed/empty whichever path delivered
+            # the order.
+            delivery_update.update(
+                {"status": "delivered", "delivered_at": now, "messages": []}
+            )
         get_mobile_client().table("customer_deliveries").update(
-            {"events": events}
+            delivery_update
         ).eq("id", delivery["id"]).execute()
 
     _notify(
@@ -236,6 +247,113 @@ def assign_rider(
         {"order_id": order_id, "rider_name": rider_name},
     )
     return delivery
+
+
+def _unassigned_item(
+    delivery: dict | None, order: dict | None
+) -> dict:
+    """One unassigned-delivery row for the staff board: assignment_status
+    + assigned rider (null here) so the web admin can tell unassigned
+    from assigned at a glance."""
+    order_id = str(
+        (delivery or {}).get("order_id") or (order or {}).get("id") or ""
+    )
+    customer_id = (order or {}).get("customer_id") or (delivery or {}).get(
+        "customer_id"
+    )
+    customer_name = None
+    if customer_id:
+        try:
+            cresp = (
+                get_mobile_client()
+                .table("customer_profiles")
+                .select("first_name,last_name")
+                .eq("id", customer_id)
+                .limit(1)
+                .execute()
+            )
+            crows = cresp.data or []
+            if crows:
+                first = (crows[0].get("first_name") or "").strip()
+                last = (crows[0].get("last_name") or "").strip()
+                customer_name = f"{first} {last}".strip() or None
+        except Exception:
+            pass
+    order_number = None
+    if customer_id and order_id:
+        try:
+            order_number = customer_order_number(str(customer_id), order_id)
+        except Exception:
+            pass
+    return {
+        "order_id": order_id,
+        "order_number": order_number,
+        "customer_name": customer_name,
+        "assignment_status": "unassigned",
+        "assigned_rider": None,
+        "delivery_id": str(delivery.get("id")) if delivery else None,
+        "delivery_status": (delivery or {}).get("status"),
+        "fulfilment_type": (order or {}).get("fulfilment_type"),
+        "distance_km": (order or {}).get("distance_km"),
+        "delivery_fee": (order or {}).get("delivery_fee"),
+        "items_summary": items_summary(order_id),
+        "created_at": (
+            (delivery or {}).get("assigned_at")
+            or (delivery or {}).get("created_at")
+            or (order or {}).get("created_at")
+        ),
+    }
+
+
+def list_unassigned_deliveries() -> dict:
+    """Delivery orders still waiting for a rider (manager-facing,
+    GET /staff/unassigned-deliveries). Two sources: unassigned
+    customer_deliveries rows (rider_id null, dispatchable state) and
+    delivery orders with no delivery row at all (placed before dispatch
+    rows existed at checkout). Newest first, capped at 50."""
+    client = get_mobile_client()
+    res = (
+        client.table("customer_deliveries")
+        .select("*")
+        .is_("rider_id", "null")
+        .in_("status", list(OFFER_STATUSES))
+        .order("assigned_at", desc=True)
+        .limit(50)
+        .execute()
+    )
+    rows = res.data or []
+    seen_orders = {str(r.get("order_id")) for r in rows if r.get("order_id")}
+    orders = (
+        client.table("customer_orders")
+        .select(
+            "id,customer_id,status,fulfilment_type,distance_km,delivery_fee,created_at"
+        )
+        .eq("fulfilment_type", "delivery")
+        .in_("status", ["pending", "accepted", "preparing"])
+        .order("created_at", desc=True)
+        .limit(50)
+        .execute()
+    )
+    order_rows = {str(r.get("id")): r for r in (orders.data or [])}
+    # An order with ANY delivery row (assigned or not) is covered by the
+    # row path above — the legacy branch is only for orders with no row.
+    covered: set[str] = set()
+    if order_rows:
+        cov = (
+            client.table("customer_deliveries")
+            .select("order_id")
+            .in_("order_id", list(order_rows))
+            .execute()
+        )
+        covered = {str(r.get("order_id")) for r in (cov.data or []) if r.get("order_id")}
+    items = [
+        _unassigned_item(r, order_rows.get(str(r.get("order_id")))) for r in rows
+    ]
+    for order_id, orow in order_rows.items():
+        if order_id not in seen_orders and order_id not in covered:
+            items.append(_unassigned_item(None, orow))
+    items.sort(key=lambda i: str(i.get("created_at") or ""), reverse=True)
+    return {"items": items[:50]}
 
 
 # --------------------------------------------------------------- payments ----

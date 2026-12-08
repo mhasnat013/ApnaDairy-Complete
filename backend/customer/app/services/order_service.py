@@ -23,7 +23,8 @@ shop_order_items tables (see _sync_order_row_to_web, fail-open).
 """
 
 import logging
-from datetime import date
+import random
+from datetime import date, datetime, timezone
 
 from fastapi import HTTPException
 
@@ -350,6 +351,52 @@ def _sync_mirror_status(web_order_id: str | None, mobile_status: str) -> None:
 
 # ---------- checkout ----------
 
+def _ensure_dispatch_delivery(order_row: dict) -> None:
+    """Create the unassigned customer_deliveries row that broadcasts a
+    DELIVERY order to online riders (inDrive dispatch), with the 4-digit
+    delivery code the customer reads to the rider at the door. No-op for
+    pickup orders and when a delivery row already exists (idempotent —
+    safe to call again on an idempotent checkout replay). Fail-open by
+    design: a dispatch failure is logged and never fails checkout.
+    Requires SQL 15 (customer_deliveries.delivery_code) to be applied;
+    until then the insert fails quietly and the order is simply not
+    broadcast yet."""
+    if (order_row.get("fulfilment_type") or "").lower() != "delivery":
+        return
+    order_id = str(order_row.get("id"))
+    try:
+        mobile = get_mobile_client()
+        existing = (
+            mobile.table(_DELIVERIES)
+            .select("id")
+            .eq("order_id", order_id)
+            .limit(1)
+            .execute()
+        )
+        if existing.data:
+            return
+        now = datetime.now(timezone.utc).isoformat()
+        mobile.table(_DELIVERIES).insert(
+            {
+                "order_id": order_id,
+                "customer_id": order_row.get("customer_id"),
+                "status": "pending",
+                "delivery_code": f"{random.randint(1000, 9999)}",
+                "events": [
+                    {
+                        "status": "pending",
+                        "at": now,
+                        "note": "Delivery order placed — waiting for a rider.",
+                    }
+                ],
+                "assigned_at": now,
+            }
+        ).execute()
+    except Exception as exc:  # noqa: BLE001 - dispatch must never break checkout
+        logger.warning(
+            "dispatch delivery row failed for order %s: %s", order_id, exc
+        )
+
 def _find_orders_by_idempotency(customer_id: str, key: str) -> list[dict]:
     """Return this customer's orders whose customer_checkout.idempotency_key == key."""
     mobile = get_mobile_client()
@@ -643,6 +690,8 @@ def checkout(
             for row in existing:
                 if not row.get("web_order_id"):
                     _sync_order_row_to_web(row)
+                # Heal a dispatch row missed on the first attempt too.
+                _ensure_dispatch_delivery(row)
             return [
                 _order_out(
                     r,
@@ -799,6 +848,11 @@ def checkout(
         _sync_order_row_to_web(
             order_row, lines=lines, address_snapshot=address_snapshot
         )
+
+        # inDrive dispatch: a delivery order is broadcast to online
+        # riders the moment it is placed. Pickup orders get no delivery
+        # row and no broadcast.
+        _ensure_dispatch_delivery(order_row)
 
         _notify(
             customer_id,

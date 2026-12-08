@@ -3,7 +3,7 @@ from fastapi import APIRouter, Depends, HTTPException
 
 from app.core.deps import get_current_customer, require_staff
 from app.schemas.rider import DeliveryOut, LocationIn, MessageIn, RateIn, RiderInfo
-from app.services import rider_service
+from app.services import rider_portal_service, rider_service
 
 router = APIRouter(prefix="/rider", tags=["rider"])
 
@@ -41,32 +41,54 @@ def _normalize_messages(messages):
 
 def _delivery_out(row: dict) -> DeliveryOut:
     """Build DeliveryOut defensively. Rider info is returned as null with an
-    honest message when the rider is not assigned yet — never fabricated."""
-    if row.get("rider_name") or row.get("rider_id"):
-        rider = RiderInfo(
-            name=row.get("rider_name"),
-            phone=row.get("rider_phone"),
-            rating=row.get("rider_rating"),
-            photo_path=row.get("rider_photo_path"),
-            vehicle_label=row.get("vehicle_label"),
-            vehicle_plate=row.get("vehicle_plate"),
-        )
-        message = None
-    else:
+    honest message when the rider is not assigned yet — never fabricated.
+    Once the order is delivered, the rider's info ends (2026-12-09
+    rule 2): rider, live location and chat are all returned empty, and
+    chat_closed is True (the messages were deleted at delivery)."""
+    status = row.get("status")
+    delivered = str(status) == "delivered"
+    steps, current_step = rider_portal_service.delivery_steps(
+        status, row.get("events")
+    )
+    if delivered:
         rider = None
-        message = "Rider not assigned yet."
+        message = "Delivered. Rider details are no longer shown."
+        live = {"latitude": None, "longitude": None}
+        live_updated_at = None
+        messages: list = []
+    else:
+        if row.get("rider_name") or row.get("rider_id"):
+            rider = RiderInfo(
+                name=row.get("rider_name"),
+                phone=row.get("rider_phone"),
+                rating=row.get("rider_rating"),
+                photo_path=row.get("rider_photo_path"),
+                vehicle_label=row.get("vehicle_label"),
+                vehicle_plate=row.get("vehicle_plate"),
+            )
+            message = None
+        else:
+            rider = None
+            message = "Rider not assigned yet."
+        live = {"latitude": row.get("current_latitude"), "longitude": row.get("current_longitude")}
+        live_updated_at = row.get("location_updated_at") or row.get("updated_at")
+        messages = _normalize_messages(row.get("messages"))
     return DeliveryOut(
         delivery_id=str(row.get("id")),
         order_id=str(row.get("order_id")),
-        status=row.get("status"),
+        status=status,
         rider=rider,
         message=message,
-        live={"latitude": row.get("current_latitude"), "longitude": row.get("current_longitude")},
-        live_updated_at=row.get("location_updated_at") or row.get("updated_at"),
-        messages=_normalize_messages(row.get("messages")),
+        live=live,
+        live_updated_at=live_updated_at,
+        delivery_code=row.get("delivery_code"),
+        messages=messages,
         events=[_normalize_event(e) for e in row.get("events")]
         if isinstance(row.get("events"), list)
         else [],
+        steps=[{"key": s["key"], "label": s["label"]} for s in steps],
+        current_step=current_step,
+        chat_closed=delivered,
     )
 
 
@@ -100,7 +122,15 @@ def send_message(
     payload: MessageIn,
     customer_id: str = Depends(get_current_customer),
 ):
-    messages = rider_service.append_customer_message(delivery_id, customer_id, payload.text)
+    try:
+        messages = rider_service.append_customer_message(delivery_id, customer_id, payload.text)
+    except ValueError as exc:
+        if str(exc) == "chat_closed":
+            raise HTTPException(
+                status_code=410,
+                detail="This chat is closed. The order was delivered.",
+            )
+        raise
     if messages is None:
         raise HTTPException(status_code=404, detail="Delivery not found.")
     return {"messages": _normalize_messages(messages)}
