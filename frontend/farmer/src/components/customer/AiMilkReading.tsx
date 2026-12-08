@@ -179,7 +179,7 @@ export function AiMilkReading({
         <>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 10 }}>
             {reading.freshness_score != null ? (
-              <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 14, color: c.primary }}>
+              <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 14, color: c.success }}>
                 {t(STR.freshness)} {Math.round(reading.freshness_score)}/100
               </Text>
             ) : null}

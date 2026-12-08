@@ -252,7 +252,7 @@ export default function VerifyCustomerEmailScreen() {
 const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.create({
   info: { marginTop: 8 },
   infoText: { fontSize: 14, color: c.text, lineHeight: 21, textAlign: 'center' },
-  infoEmail: { fontWeight: '700', color: c.primary },
+  infoEmail: { fontWeight: '700', color: c.success },
   boxes: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -273,11 +273,11 @@ const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.crea
   },
   boxFilled: { borderColor: c.primary, borderWidth: 2 },
   error: { color: c.danger, fontSize: 14, marginTop: 16, fontWeight: '600', textAlign: 'center' },
-  notice: { color: c.primary, fontSize: 14, marginTop: 16, fontWeight: '600', textAlign: 'center' },
+  notice: { color: c.success, fontSize: 14, marginTop: 16, fontWeight: '600', textAlign: 'center' },
   divider: { fontSize: 14, color: c.textMuted, textAlign: 'center', marginTop: 20 },
-  link: { color: c.primary, fontWeight: '700', fontSize: 15 },
+  link: { color: c.success, fontWeight: '700', fontSize: 15 },
   gap: { marginTop: 24 },
   resendRow: { flexDirection: 'row', justifyContent: 'center', marginTop: 20 },
   resendText: { fontSize: 14, color: c.textMuted },
-  resendLink: { fontSize: 14, color: c.primary, fontWeight: '700' },
+  resendLink: { fontSize: 14, color: c.success, fontWeight: '700' },
 });

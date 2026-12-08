@@ -87,7 +87,7 @@ export default function ComplaintDetailScreen() {
   return (
     <Screen title={t(STR.title)} subtitle={complaint?.subject || ''} backgroundColor={c.background}>
       {loading ? (
-        <View style={styles.center}><ActivityIndicator size="large" color={c.primary} /></View>
+        <View style={styles.center}><ActivityIndicator size="large" color={c.success} /></View>
       ) : !complaint ? (
         <View style={styles.center}><Text style={styles.empty}>{t(STR.notFound)}</Text></View>
       ) : (

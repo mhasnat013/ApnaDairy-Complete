@@ -58,7 +58,7 @@ export function RateDelivery({ deliveryId }: { deliveryId: string }): React.JSX.
             onPress={() => setRating(n)}
             accessibilityLabel={`Rate ${n} out of 5`}
             style={{
-              width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center',
+              width: 44, height: 44, borderRadius: 8, alignItems: 'center', justifyContent: 'center',
               backgroundColor: n <= rating ? c.accent : c.surfaceAlt,
               borderWidth: 1, borderColor: c.accent,
             }}

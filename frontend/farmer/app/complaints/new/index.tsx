@@ -27,9 +27,8 @@ const STR = {
 
 // LOCAL TOKEN — hoisted: shared c.white token now lives in src/theme/colors.ts;
 // as a shared `white` token: pure white text on coloured fills in BOTH
-// modes. c.surface is white in light mode but deep green (#0f4d36) in dark
-// mode, so it cannot be used as text on the primary chip fill.
-const WHITE = '#ffffff'; // == c.white (theme token) — module-level StyleSheet cannot call useTheme
+// modes. (THEME 2026-12-09: the active chip is gold now, so its label
+// is c.primaryDeep, not white — white on amber is 2.1:1.)
 
 /** Available complaint categories (STR keys). */
 const CATEGORIES = ['catPayment', 'catManager', 'catApp', 'catOther'] as const;
@@ -125,16 +124,16 @@ const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.crea
   chip: {
     borderWidth: 2,
     borderColor: c.line,
-    borderRadius: 999,
+    borderRadius: 8,
     paddingHorizontal: 20,
     minHeight: 48,
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: c.surfaceAlt,
   },
-  chipActive: { borderColor: c.primary, backgroundColor: c.primary },
+  chipActive: { borderColor: c.accent, backgroundColor: c.accent },
   chipText: { fontSize: 15, color: c.text, fontFamily: 'BricolageGrotesque_600SemiBold' },
-  chipTextActive: { color: WHITE, fontFamily: 'BricolageGrotesque_700Bold' },
+  chipTextActive: { color: c.primaryDeep, fontFamily: 'BricolageGrotesque_700Bold' },
   input: {
     backgroundColor: c.surfaceAlt,
     borderRadius: 20,

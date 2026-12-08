@@ -106,7 +106,7 @@ export default function ComplaintDetailScreen() {
   if (loading) {
     return (
       <Screen title={t(STR.complaintDetails)}>
-        <View style={S.center}><ActivityIndicator size="large" color={c.primary} /></View>
+        <View style={S.center}><ActivityIndicator size="large" color={c.success} /></View>
       </Screen>
     );
   }
@@ -168,7 +168,7 @@ const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.crea
     alignItems: 'center',
     justifyContent: 'center',
   },
-  dotDone: { backgroundColor: c.primary },
+  dotDone: { backgroundColor: c.primary, borderWidth: 2, borderColor: c.accent },
   dotActive: { backgroundColor: c.accent, borderWidth: 4, borderColor: c.amberTint },
   dotCheck: { color: WHITE, fontSize: 15, fontFamily: 'BricolageGrotesque_700Bold' },
   stepLabel: { fontSize: 12, color: c.textMuted, marginTop: 8, fontFamily: 'BricolageGrotesque_600SemiBold' },

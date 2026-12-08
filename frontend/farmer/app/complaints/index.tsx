@@ -100,7 +100,7 @@ export default function ComplaintsScreen() {
   if (loading) {
     return (
       <Screen title={t(STR.complaints)}>
-        <View style={S.center}><ActivityIndicator size="large" color={c.primary} /></View>
+        <View style={S.center}><ActivityIndicator size="large" color={c.success} /></View>
       </Screen>
     );
   }

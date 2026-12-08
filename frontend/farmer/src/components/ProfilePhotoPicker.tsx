@@ -44,7 +44,7 @@ export function ProfilePhotoPicker({ photoUri, onPicked, size = 72 }: Props) {
       )}
       {busy ? (
         <View style={styles.busy}>
-          <ActivityIndicator size="small" color={c.surface} />
+          <ActivityIndicator size="small" color={c.white} />
         </View>
       ) : (
         <View style={styles.badge}>
@@ -65,7 +65,7 @@ function makeStyles(c: ReturnType<typeof useTheme>['colors'], size: number) {
     },
     // Text on filled brand colour follows the AppButton convention:
     // surface on primary, primaryDeep on accent.
-    plus: { color: c.surface, fontSize: size * 0.45, fontWeight: '700' },
+    plus: { color: c.white, fontSize: size * 0.45, fontWeight: '700' },
     busy: {
       position: 'absolute', top: 0, left: 0, width: size, height: size, borderRadius: size / 2,
       backgroundColor: 'rgba(0,0,0,0.45)', alignItems: 'center', justifyContent: 'center',

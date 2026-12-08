@@ -59,11 +59,11 @@ function QtyStepper({ qty, onChange, small, colors }: {
         onPress={() => onChange(qty - 1)}
         accessibilityLabel="Decrease quantity"
         style={{
-          width: size, height: size, borderRadius: size / 2, backgroundColor: c.primary,
+          width: size, height: size, borderRadius: 8, backgroundColor: c.accent,
           alignItems: 'center', justifyContent: 'center',
         }}
       >
-        <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 18, color: c.surface }}>−</Text>
+        <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 18, color: c.primaryDeep }}>−</Text>
       </TouchableOpacity>
       <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 16, color: c.text, marginHorizontal: 12, minWidth: 24, textAlign: 'center' }}>
         {qty}
@@ -72,11 +72,11 @@ function QtyStepper({ qty, onChange, small, colors }: {
         onPress={() => onChange(qty + 1)}
         accessibilityLabel="Increase quantity"
         style={{
-          width: size, height: size, borderRadius: size / 2, backgroundColor: c.crimson,
+          width: size, height: size, borderRadius: 8, backgroundColor: c.crimson,
           alignItems: 'center', justifyContent: 'center',
         }}
       >
-        <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 18, color: c.surface }}>+</Text>
+        <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 18, color: c.primaryDeep }}>+</Text>
       </TouchableOpacity>
     </View>
   );
@@ -164,7 +164,7 @@ export default function CartScreen(): React.JSX.Element {
   if (loading) {
     return (
       <View style={{ flex: 1, backgroundColor: c.background, alignItems: 'center', justifyContent: 'center' }}>
-        <ActivityIndicator size="large" color={c.primary} />
+        <ActivityIndicator size="large" color={c.success} />
         <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 14, color: c.textMuted, marginTop: 12 }}>{t(STR.loading)}</Text>
       </View>
     );
@@ -230,7 +230,7 @@ export default function CartScreen(): React.JSX.Element {
                   <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 13, color: c.textMuted, marginTop: 2 }}>
                     {formatRs(item.unit_price)} {t(STR.per)}
                   </Text>
-                  <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 16, color: c.primary, marginTop: 4 }}>
+                  <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 16, color: c.success, marginTop: 4 }}>
                     {formatRs(item.line_total)}
                   </Text>
                   {expired ? (
@@ -242,7 +242,7 @@ export default function CartScreen(): React.JSX.Element {
                   ) : null}
                 </View>
                 {busyId === item.id ? (
-                  <ActivityIndicator size="small" color={c.primary} />
+                  <ActivityIndicator size="small" color={c.success} />
                 ) : (
                   <QtyStepper small qty={item.quantity} onChange={(q) => changeQty(item, q)} colors={c} />
                 )}
@@ -266,7 +266,7 @@ export default function CartScreen(): React.JSX.Element {
             </View>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 14 }}>
               <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 17, color: c.text }}>{t(STR.total)}</Text>
-              <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 20, color: c.primary }}>
+              <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 20, color: c.success }}>
                 {formatRs(cart?.total_amount ?? 0)}
               </Text>
             </View>

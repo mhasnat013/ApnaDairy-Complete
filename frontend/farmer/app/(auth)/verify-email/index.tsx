@@ -252,11 +252,11 @@ const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.crea
   },
   hint: { fontSize: 13, fontFamily: 'BricolageGrotesque_400Regular', color: c.textMuted, marginTop: 12, textAlign: 'center' },
   error: { color: c.danger, fontSize: 14, fontFamily: 'BricolageGrotesque_600SemiBold', marginTop: 12, textAlign: 'center' },
-  info: { color: c.primary, fontSize: 14, fontFamily: 'BricolageGrotesque_600SemiBold', marginTop: 12, textAlign: 'center' },
+  info: { color: c.success, fontSize: 14, fontFamily: 'BricolageGrotesque_600SemiBold', marginTop: 12, textAlign: 'center' },
   gap: { marginTop: 12 },
   resendRow: { alignItems: 'center', marginTop: 16 },
   divider: { fontSize: 14, fontFamily: 'BricolageGrotesque_400Regular', color: c.textMuted, textAlign: 'center', marginTop: 20 },
   timer: { color: c.textMuted, fontSize: 14, fontFamily: 'BricolageGrotesque_400Regular' },
-  link: { color: c.primary, fontFamily: 'BricolageGrotesque_700Bold', fontSize: 15 },
+  link: { color: c.success, fontFamily: 'BricolageGrotesque_700Bold', fontSize: 15 },
   linkDisabled: { color: c.textMuted },
 });

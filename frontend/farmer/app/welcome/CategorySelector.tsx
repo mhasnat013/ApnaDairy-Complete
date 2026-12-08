@@ -15,6 +15,7 @@ import React from 'react';
 import { Image, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../../src/theme/ThemeContext';
+import { colors } from '../../src/theme/colors';
 
 /** The app's logo lockup (bottle WITH "Apna Dairy" written on it). */
 const LOCKUP = require('../../assets/boot-bottle.png');
@@ -143,7 +144,7 @@ const makeStyles = (
     skipButton: {
       paddingVertical: 10,
       paddingHorizontal: 18,
-      borderRadius: 999,
+      borderRadius: 8,
       backgroundColor: 'rgba(0,0,0,0.28)',
       zIndex: 10,
     },
@@ -211,7 +212,10 @@ const makeStyles = (
     cardDesc: {
       fontSize: 14,
       fontFamily: 'BricolageGrotesque_400Regular',
-      color: '#475569',
+      // Sage (the light textMuted value) as a literal: the cards are
+      // white in BOTH modes, so the theme token would flip unreadable in
+      // dark mode. Never the slate #475569 — off-theme.
+      color: colors.sage,
       marginTop: 2,
       lineHeight: 20,
     },

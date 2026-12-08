@@ -152,6 +152,43 @@ export default function OrderDetailScreen() {
     load();
   }, [load]);
 
+  // v4: bank-transfer receipt image attached to the order, when the
+  // checkout attach flow stored one. A direct URL field on the order
+  // wins when present; otherwise fetch the signed URL from
+  // GET /payments/by-order/{id} (the record only stores the private
+  // storage path). COD orders have none — the section below only
+  // renders when a URL is present. A failed fetch hides the section,
+  // it never blocks the order detail.
+  // Hooks must run on every render: this effect lives above the early
+  // returns (loading / error), guarded on `order`, so the hook count
+  // never changes between renders (React #310).
+  useEffect(() => {
+    if (!order) {
+      setReceiptUrl(null);
+      return;
+    }
+    const direct = paymentScreenshotUrl(order);
+    if (direct) {
+      setReceiptUrl(direct);
+      return;
+    }
+    if (order.payment_method !== 'bank_transfer') {
+      setReceiptUrl(null);
+      return;
+    }
+    let alive = true;
+    void getPaymentReceiptUrl(order.id)
+      .then((url) => {
+        if (alive) setReceiptUrl(url);
+      })
+      .catch(() => {
+        if (alive) setReceiptUrl(null);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [order]);
+
   const onCancel = useCallback(() => {
     Alert.alert(t(STR.cancelTitle), t(STR.cancelBody), [
       { text: t(STR.keepOrder), style: 'cancel' },
@@ -195,7 +232,7 @@ export default function OrderDetailScreen() {
     return (
       <Screen title={t(STR.title)} backgroundColor={c.background}>
         <View style={styles.center}>
-          <ActivityIndicator size="large" color={c.primary} />
+          <ActivityIndicator size="large" color={c.success} />
         </View>
       </Screen>
     );
@@ -216,36 +253,6 @@ export default function OrderDetailScreen() {
   }
 
   const cancellable = CANCELLABLE.has(order.status);
-
-  // v4: bank-transfer receipt image attached to the order, when the
-  // checkout attach flow stored one. A direct URL field on the order
-  // wins when present; otherwise fetch the signed URL from
-  // GET /payments/by-order/{id} (the record only stores the private
-  // storage path). COD orders have none — the section below only
-  // renders when a URL is present. A failed fetch hides the section,
-  // it never blocks the order detail.
-  useEffect(() => {
-    const direct = paymentScreenshotUrl(order);
-    if (direct) {
-      setReceiptUrl(direct);
-      return;
-    }
-    if (order.payment_method !== 'bank_transfer') {
-      setReceiptUrl(null);
-      return;
-    }
-    let alive = true;
-    void getPaymentReceiptUrl(order.id)
-      .then((url) => {
-        if (alive) setReceiptUrl(url);
-      })
-      .catch(() => {
-        if (alive) setReceiptUrl(null);
-      });
-    return () => {
-      alive = false;
-    };
-  }, [order]);
 
   // v4: fulfilment fields (fulfilment_type / distance_km / delivery_fee)
   // are on the Order type (coordinator patch). They are still read
@@ -280,7 +287,7 @@ export default function OrderDetailScreen() {
         <Card style={[styles.headCard, statusCardStyle(order.status, c)]}>
           <View style={styles.row}>
             <OrderStatusChip status={order.status} />
-            <Text style={[styles.total, { color: c.primary }]}>Rs {(order.total_amount ?? 0).toFixed(2)}</Text>
+            <Text style={[styles.total, { color: c.success }]}>Rs {(order.total_amount ?? 0).toFixed(2)}</Text>
           </View>
           <Text style={[styles.meta, { color: c.textMuted }]}>
             {t(STR.placed)} {order.created_at ? new Date(order.created_at).toLocaleString() : '—'}
@@ -359,7 +366,7 @@ export default function OrderDetailScreen() {
           <View style={[styles.divider, { backgroundColor: c.line }]} />
           <View style={styles.lineRow}>
             <Text style={[styles.totalLabel, { color: c.text }]}>{t(STR.total)}</Text>
-            <Text style={[styles.totalAmount, { color: c.primary }]}>Rs {(order.total_amount ?? 0).toFixed(2)}</Text>
+            <Text style={[styles.totalAmount, { color: c.success }]}>Rs {(order.total_amount ?? 0).toFixed(2)}</Text>
           </View>
         </Card>
 

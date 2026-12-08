@@ -135,7 +135,7 @@ export default function RiderScreen(): React.JSX.Element {
   if (loading) {
     return (
       <View style={{ flex: 1, backgroundColor: c.background, alignItems: 'center', justifyContent: 'center' }}>
-        <ActivityIndicator size="large" color={c.primary} />
+        <ActivityIndicator size="large" color={c.success} />
       </View>
     );
   }
@@ -147,7 +147,7 @@ export default function RiderScreen(): React.JSX.Element {
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={c.primary} />}
     >
       <View style={[{ borderRadius: 20, padding: 20, marginBottom: 16, backgroundColor: c.primaryDeep }]}>
-        <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 24, color: c.card }}>{t(STR.title)}</Text>
+        <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 24, color: c.white }}>{t(STR.title)}</Text>
         <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 13, color: c.chatTint, marginTop: 2 }}>
           {t(STR.subtitle)}
         </Text>
@@ -202,7 +202,7 @@ export default function RiderScreen(): React.JSX.Element {
                     alignItems: 'center', justifyContent: 'center', marginRight: 14,
                   }}
                 >
-                  <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 20, color: c.card }}>
+                  <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 20, color: c.white }}>
                     {(delivery.rider.name ?? 'R').charAt(0).toUpperCase()}
                   </Text>
                 </View>
@@ -225,11 +225,11 @@ export default function RiderScreen(): React.JSX.Element {
                 <TouchableOpacity
                   onPress={callRider}
                   style={{
-                    backgroundColor: c.primary, borderRadius: 999, marginTop: 16,
+                    backgroundColor: c.accent, borderRadius: 8, marginTop: 16,
                     minHeight: 52, alignItems: 'center', justifyContent: 'center',
                   }}
                 >
-                  <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 16, color: c.card }}>
+                  <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 16, color: c.primaryDeep }}>
                     {t(STR.callRider)}
                   </Text>
                 </TouchableOpacity>
@@ -261,7 +261,7 @@ export default function RiderScreen(): React.JSX.Element {
             onPress={() => router.push('/(customer)/orders')}
             style={{ marginTop: 14, alignItems: 'center', minHeight: 44, justifyContent: 'center' }}
           >
-            <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 15, color: c.primary }}>
+            <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 15, color: c.success }}>
               {t(STR.viewOrders)} →
             </Text>
           </TouchableOpacity>

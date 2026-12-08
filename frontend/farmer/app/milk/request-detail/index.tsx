@@ -93,7 +93,7 @@ export default function RequestDetailScreen() {
   if (loading) {
     return (
       <Screen title={t(STR.requestDetails)}>
-        <View style={S.center}><ActivityIndicator size="large" color={c.primary} /></View>
+        <View style={S.center}><ActivityIndicator size="large" color={c.success} /></View>
       </Screen>
     );
   }
@@ -184,7 +184,7 @@ const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.crea
   stepRow: { flexDirection: 'row', alignItems: 'flex-start' },
   dotCol: { width: 24, alignItems: 'center' },
   dot: { width: 16, height: 16, borderRadius: 8, backgroundColor: c.line, borderWidth: 2, borderColor: c.textMuted },
-  dotDone: { backgroundColor: c.primary, borderColor: c.primary },
+  dotDone: { backgroundColor: c.primary, borderColor: c.accent },
   dotCurrent: { backgroundColor: c.accent, borderColor: c.accent },
   line: { width: 2, height: 28, backgroundColor: c.line, marginVertical: 2 },
   lineDone: { backgroundColor: c.primary },

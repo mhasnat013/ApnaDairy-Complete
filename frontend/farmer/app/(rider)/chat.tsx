@@ -2,6 +2,8 @@
 // Follows app/(customer)/orders/[id]/chat.tsx exactly: poll every 10s
 // (Phase 1, no realtime), own bubbles forest, customer bubbles surface.
 // Thread lives on the delivery row (same messages array the customer reads).
+// Rule 3 (2026-12-09): a completed order's chat is closed — no saved
+// messages are shown, no input; see closeChat below.
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -21,6 +23,7 @@ import { useLanguage } from '../../src/i18n/LanguageContext';
 import { ErrorPopup } from '../../src/components/common/ErrorPopup';
 import {
   getRideMessages,
+  listRides,
   sendRideMessage,
   type RiderMessage,
 } from '../../src/services/riderService';
@@ -31,9 +34,11 @@ const STR = {
   empty: { en: 'No messages yet. Say hello to your customer.', ur: 'ابھی کوئی پیغام نہیں ہے۔ اپنے گاہک کو سلام کہیں۔' },
   placeholder: { en: 'Type a message…', ur: 'پیغام لکھیں…' },
   send: { en: 'Send', ur: 'بھیجیں' },
-  noRide: { en: 'No ride was selected. Please open a ride from Navigation.', ur: 'کوئی رائیڈ منتخب نہیں ہوئی۔ براہ کرم نیویگیشن سے رائیڈ کھولیں۔' },
+  noRide: { en: 'No ride was selected. Please open a ride from Current.', ur: 'کوئی رائیڈ منتخب نہیں ہوئی۔ براہ کرم موجودہ سے رائیڈ کھولیں۔' },
   failedLoad: { en: 'Failed to load chat.', ur: 'چیٹ لوڈ نہیں ہو سکی۔' },
   notSent: { en: 'Message not sent. Try again.', ur: 'پیغام نہیں بھیجا جا سکا۔ دوبارہ کوشش کریں۔' },
+  chatClosed: { en: 'This chat is closed', ur: 'یہ چیٹ بند ہو گئی ہے' },
+  chatClosedBody: { en: 'The order is complete. Messages are not saved after delivery.', ur: 'آرڈر مکمل ہو گیا ہے۔ ڈیلیوری کے بعد پیغامات محفوظ نہیں کیے جاتے۔' },
 };
 
 function isUnauthorized(e: unknown): boolean {
@@ -52,7 +57,20 @@ export default function RiderChatScreen() {
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Rule 3 (2026-12-09): a completed order's chat is CLOSED — no saved
+  // messages, no input. closedRef mirrors the state for the poll timer.
+  const [chatClosed, setChatClosed] = useState(false);
+  const closedRef = useRef(false);
   const listRef = useRef<FlatList>(null);
+
+  const closeChat = useCallback(() => {
+    // Clear any cached thread content for this order: nothing is kept
+    // once the order completes.
+    closedRef.current = true;
+    setChatClosed(true);
+    setMessages([]);
+    setDraft('');
+  }, []);
 
   const refresh = useCallback(async () => {
     if (!id) {
@@ -61,7 +79,12 @@ export default function RiderChatScreen() {
       return;
     }
     try {
-      setMessages(await getRideMessages(id));
+      const thread = await getRideMessages(id);
+      if (thread.closed) {
+        closeChat();
+      } else {
+        setMessages(thread.messages);
+      }
       setError(null);
     } catch (e) {
       if (isUnauthorized(e)) { void clearSession(); router.replace('/(auth)/login'); return; }
@@ -69,17 +92,38 @@ export default function RiderChatScreen() {
     } finally {
       setLoading(false);
     }
-  }, [id, loading, router, t]);
+  }, [id, loading, router, t, closeChat]);
 
   useEffect(() => {
     refresh();
-    const timer = setInterval(refresh, 10000);
+    const timer = setInterval(() => {
+      if (!closedRef.current) refresh();
+    }, 10000);
     return () => clearInterval(timer);
   }, [refresh]);
 
+  // Fallback closed detection: a delivered/cancelled ride's chat is
+  // closed even if the messages endpoint carries no closed flag.
+  useEffect(() => {
+    if (!id) return;
+    let alive = true;
+    void listRides()
+      .then((rides) => {
+        if (!alive) return;
+        const ride = rides.find((r) => r.id === id);
+        if (ride && (ride.status === 'delivered' || ride.status === 'cancelled')) {
+          closeChat();
+        }
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [id, closeChat]);
+
   const send = useCallback(async () => {
     const text = draft.trim();
-    if (!text || sending || !id) return;
+    if (!text || sending || !id || closedRef.current) return;
     setSending(true);
     try {
       const updated = await sendRideMessage(id, text);
@@ -128,41 +172,54 @@ export default function RiderChatScreen() {
         style={{ flex: 1 }}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
-        {messages.length === 0 ? (
-          <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 32 }}>
-            <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 15, color: c.textMuted, textAlign: 'center' }}>
-              {t(STR.empty)}
+        {chatClosed ? (
+          <View testID="chat-closed" style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 32 }}>
+            <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 18, color: c.text, textAlign: 'center' }}>
+              {t(STR.chatClosed)}
+            </Text>
+            <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 14, color: c.textMuted, textAlign: 'center', marginTop: 8, lineHeight: 20 }}>
+              {t(STR.chatClosedBody)}
             </Text>
           </View>
         ) : (
-          <FlatList
-            ref={listRef}
-            data={messages}
-            keyExtractor={(_, i) => String(i)}
-            renderItem={renderItem}
-            contentContainerStyle={{ paddingVertical: 12 }}
-            onContentSizeChange={() => listRef.current?.scrollToEnd({ animated: false })}
-          />
+          <>
+            {messages.length === 0 ? (
+              <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 32 }}>
+                <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 15, color: c.textMuted, textAlign: 'center' }}>
+                  {t(STR.empty)}
+                </Text>
+              </View>
+            ) : (
+              <FlatList
+                ref={listRef}
+                data={messages}
+                keyExtractor={(_, i) => String(i)}
+                renderItem={renderItem}
+                contentContainerStyle={{ paddingVertical: 12 }}
+                onContentSizeChange={() => listRef.current?.scrollToEnd({ animated: false })}
+              />
+            )}
+            <View style={[styles.inputRow, { borderTopColor: c.border }]}>
+              <TextInput
+                value={draft}
+                onChangeText={setDraft}
+                placeholder={t(STR.placeholder)}
+                placeholderTextColor={c.textMuted}
+                style={[styles.input, { backgroundColor: c.surface, color: c.text, borderColor: c.border }]}
+                multiline
+              />
+              <Pressable
+                onPress={() => void send()}
+                disabled={sending || !draft.trim()}
+                accessibilityRole="button"
+                style={[styles.sendButton, { backgroundColor: c.crimson, opacity: sending || !draft.trim() ? 0.5 : 1 }]}
+              >
+                {/* THEME 2026-12-04: send fill is the crimson token, now amber — dark label. */}
+                <Text style={[styles.sendText, { color: c.primaryDeep }]}>{t(STR.send)}</Text>
+              </Pressable>
+            </View>
+          </>
         )}
-        <View style={[styles.inputRow, { borderTopColor: c.border }]}>
-          <TextInput
-            value={draft}
-            onChangeText={setDraft}
-            placeholder={t(STR.placeholder)}
-            placeholderTextColor={c.textMuted}
-            style={[styles.input, { backgroundColor: c.surface, color: c.text, borderColor: c.border }]}
-            multiline
-          />
-          <Pressable
-            onPress={() => void send()}
-            disabled={sending || !draft.trim()}
-            accessibilityRole="button"
-            style={[styles.sendButton, { backgroundColor: c.crimson, opacity: sending || !draft.trim() ? 0.5 : 1 }]}
-          >
-            {/* THEME 2026-12-04: send fill is the crimson token, now amber — dark label. */}
-            <Text style={[styles.sendText, { color: c.primaryDeep }]}>{t(STR.send)}</Text>
-          </Pressable>
-        </View>
       </KeyboardAvoidingView>
     </Screen>
   );

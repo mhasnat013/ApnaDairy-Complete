@@ -31,9 +31,8 @@ import {
 
 // LOCAL TOKEN — hoisted: shared c.white token now lives in src/theme/colors.ts;
 // as a shared `white` token: pure white text on coloured fills in BOTH
-// modes. c.background is near-white in light mode but deep green (#0a3d2b)
-// in dark mode, so it cannot be used as text on the primary button.
-const WHITE = '#ffffff'; // == c.white (theme token) — module-level StyleSheet cannot call useTheme
+// modes. (THEME 2026-12-09: the upload button is gold now, so its label
+// is c.primaryDeep, not white — white on amber is 2.1:1.)
 
 // User-visible strings (English + Urdu) for this screen.
 const STR = {
@@ -133,7 +132,7 @@ export default function DocumentsScreen(): React.JSX.Element {
     return (
       <Screen title={t(STR.documents)}>
         <View style={S.center}>
-          <ActivityIndicator size="large" color={c.primary} />
+          <ActivityIndicator size="large" color={c.success} />
         </View>
       </Screen>
     );
@@ -222,7 +221,7 @@ export default function DocumentsScreen(): React.JSX.Element {
                 </View>
               </View>
               {isUploading ? (
-                <ActivityIndicator color={c.primary} style={S.uploadSlot} />
+                <ActivityIndicator color={c.success} style={S.uploadSlot} />
               ) : (
                 <Pressable
                   style={[S.uploadBtn, uploaded && S.uploadBtnRe]}
@@ -336,8 +335,8 @@ const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.crea
   },
   badgeWrap: { marginTop: 8, alignItems: 'flex-start' },
   uploadBtn: {
-    backgroundColor: c.primary,
-    borderRadius: 999,
+    backgroundColor: c.accent,
+    borderRadius: 8,
     paddingHorizontal: 24,
     minHeight: 48,
     alignItems: 'center',
@@ -346,10 +345,10 @@ const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.crea
   uploadBtnRe: {
     backgroundColor: c.surface,
     borderWidth: 1.5,
-    borderColor: c.primary,
+    borderColor: c.accent,
   },
   uploadBtnText: {
-    color: WHITE,
+    color: c.primaryDeep,
     fontSize: 15,
     fontFamily: 'BricolageGrotesque_700Bold',
   },

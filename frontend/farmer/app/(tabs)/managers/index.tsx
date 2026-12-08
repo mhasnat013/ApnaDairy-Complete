@@ -349,7 +349,7 @@ export default function ManagersScreen() {
         )}
         <Text style={S.sectionTitle}>{t(STR.step1)}</Text>
         {loadingCities ? (
-          <ActivityIndicator size="large" color={c.primary} />
+          <ActivityIndicator size="large" color={c.success} />
         ) : citiesError ? (
           <Card style={S.errorCard}>
             <Text style={S.errorTitle}>{t(STR.citiesFailed)}</Text>
@@ -378,7 +378,7 @@ export default function ManagersScreen() {
           <>
             <Text style={S.sectionTitle}>{t(STR.step2)}</Text>
             {loadingManagers ? (
-              <ActivityIndicator size="large" color={c.primary} />
+              <ActivityIndicator size="large" color={c.success} />
             ) : managers.length === 0 ? (
               <View style={S.emptyPanel}>
                 <EmptyState
@@ -431,7 +431,7 @@ export default function ManagersScreen() {
     <Screen title={t(STR.myManager)} subtitle={t(STR.subtitle)}>
       {phase === 'loading' ? (
         <View style={S.center}>
-          <ActivityIndicator size="large" color={c.primary} />
+          <ActivityIndicator size="large" color={c.success} />
         </View>
       ) : (
         <>

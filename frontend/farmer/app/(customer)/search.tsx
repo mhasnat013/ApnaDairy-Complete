@@ -90,7 +90,7 @@ const makeStyles = (c: Palette) =>
     subRow: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 2 },
     name: { fontSize: 15, color: c.text, fontFamily: 'BricolageGrotesque_700Bold' },
     sub: { flexShrink: 1, fontSize: 12, color: c.textMuted, fontFamily: 'BricolageGrotesque_400Regular' },
-    price: { fontSize: 15, color: c.primary, fontFamily: 'BricolageGrotesque_700Bold' },
+    price: { fontSize: 15, color: c.success, fontFamily: 'BricolageGrotesque_700Bold' },
     recentWrap: { paddingHorizontal: 16, paddingTop: 12, paddingBottom: 4, marginHorizontal: 20, marginTop: 8, backgroundColor: c.surfaceAlt, borderWidth: 1, borderColor: c.border, borderRadius: 20 },
     recentHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 },
     recentTitle: { fontSize: 16, color: c.text, fontFamily: 'BricolageGrotesque_700Bold' },
@@ -185,7 +185,7 @@ export default function CustomerSearch() {
       <SearchBar value={query} onChange={onChange} onSubmit={onSubmit} autoFocus placeholder={t(STR.searchPlaceholder)} />
       {loading ? (
         <View style={styles.center}>
-          <ActivityIndicator size="large" color={c.primary} />
+          <ActivityIndicator size="large" color={c.success} />
         </View>
       ) : error ? (
         <ErrorRetry message={error} onRetry={() => runSearch(submitted || query)} />

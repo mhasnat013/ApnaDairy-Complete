@@ -31,6 +31,7 @@ const STR = {
   callRider: { en: 'Call Rider', ur: 'رائیڈر کو کال کریں' },
   messageRider: { en: 'Message Rider', ur: 'رائیڈر کو پیغام بھیجیں' },
   noRider: { en: 'Rider not assigned yet. The area manager will assign one soon.', ur: 'ابھی رائیڈر مقرر نہیں ہوا۔ ایریا مینیجر جلد مقرر کرے گا۔' },
+  deliveredNote: { en: 'Delivered — the rider’s details are no longer shown.', ur: 'ڈیلیور ہو گیا ہے — رائیڈر کی تفصیلات اب نہیں دکھائی جاتیں۔' },
   noLiveLocation: { en: 'Rider location not available yet', ur: 'رائیڈر کی لوکیشن ابھی دستیاب نہیں ہے' },
   riderFallback: { en: 'Rider', ur: 'رائیڈر' },
   rating: { en: 'Rating', ur: 'درجہ بندی' },
@@ -162,7 +163,7 @@ export default function TrackOrderScreen() {
     return (
       <Screen title={t(STR.title)} backgroundColor={c.background}>
         <View style={styles.center}>
-          <ActivityIndicator size="large" color={c.primary} />
+          <ActivityIndicator size="large" color={c.success} />
         </View>
       </Screen>
     );
@@ -183,6 +184,15 @@ export default function TrackOrderScreen() {
 
   const rider = delivery?.rider;
 
+  // Rule 2 (2026-12-09): rider info ends on completion. Once the order
+  // is delivered the whole rider block — name, phone, call/message
+  // buttons, live location — is hidden and only a plain Delivered state
+  // shows. Gate on the order/delivery status, not a timer; the backend
+  // also returns null rider fields for completed rides, so a null rider
+  // on a delivered order is the delivered state, never "not assigned".
+
+  const isDelivered = orderStatus === 'delivered' || delivery?.status === 'delivered';
+
   return (
     <Screen title={t(STR.title)} subtitle={oid ? `Order #${orderNumber ?? oid.slice(0, 8)}` : undefined} backgroundColor={c.background}>
       <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
@@ -200,11 +210,17 @@ export default function TrackOrderScreen() {
         </Card>
 
         <Text style={[styles.sectionTitle, { color: c.text }]}>{t(STR.rider)}</Text>
-        {rider ? (
+        {isDelivered ? (
+          <Card>
+            <Text style={[styles.muted, { color: c.textMuted }]}>
+              {t(STR.deliveredNote)}
+            </Text>
+          </Card>
+        ) : rider ? (
           <Card>
             <View style={styles.riderRow}>
               <View style={[styles.avatar, { backgroundColor: c.primary }]}>
-                <Text style={[styles.avatarText, { color: c.card }]}>{riderInitial}</Text>
+                <Text style={[styles.avatarText, { color: c.white }]}>{riderInitial}</Text>
               </View>
               <View style={styles.flex}>
                 <Text style={[styles.riderName, { color: c.text }]}>{rider.name ?? t(STR.riderFallback)}</Text>

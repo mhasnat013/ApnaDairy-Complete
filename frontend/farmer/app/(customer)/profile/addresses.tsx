@@ -1,6 +1,6 @@
 // Customer addresses: list, add, edit, delete, set default.
 import React, { useCallback, useState } from 'react';
-import { View, Text, StyleSheet, Pressable, ScrollView, ActivityIndicator, Alert, TextInput, Switch, Modal } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, ActivityIndicator, Alert, TextInput, Switch, Modal } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
 import { Screen } from '../../../src/components/common/Screen';
 import { Card } from '../../../src/components/common/Card';
@@ -138,7 +138,7 @@ export default function AddressesScreen() {
   return (
     <Screen title={t(STR.title)} subtitle={t(STR.subtitle)} backgroundColor={c.background}>
       {loading ? (
-        <View style={styles.center}><ActivityIndicator size="large" color={c.primary} /></View>
+        <View style={styles.center}><ActivityIndicator size="large" color={c.success} /></View>
       ) : (
         <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scroll}>
           {addresses.map((a) => (
@@ -157,12 +157,21 @@ export default function AddressesScreen() {
                   <Text style={styles.detail}>{a.address_line}, {a.city}</Text>
                 </View>
               </View>
+              {/* THEME 2026-12-09: Edit / Set default / Delete are real
+                  compact buttons (AppButton size="sm"), never plain text
+                  links — Delete keeps the red danger variant. */}
               <View style={styles.actions}>
-                <Pressable onPress={() => openEdit(a)}><Text style={styles.action}>{t(STR_COMMON.edit)}</Text></Pressable>
+                <View style={styles.actionBtn}>
+                  <AppButton label={t(STR_COMMON.edit)} size="sm" variant="outline" onPress={() => openEdit(a)} />
+                </View>
                 {!a.is_default && (
-                  <Pressable onPress={() => makeDefault(a)}><Text style={styles.action}>{t(STR.setDefault)}</Text></Pressable>
+                  <View style={styles.actionBtn}>
+                    <AppButton label={t(STR.setDefault)} size="sm" variant="outline" onPress={() => makeDefault(a)} />
+                  </View>
                 )}
-                <Pressable onPress={() => remove(a)}><Text style={[styles.action, styles.danger]}>{t(STR_COMMON.delete)}</Text></Pressable>
+                <View style={styles.actionBtn}>
+                  <AppButton label={t(STR_COMMON.delete)} size="sm" variant="danger" onPress={() => remove(a)} />
+                </View>
               </View>
             </Card>
           ))}
@@ -198,9 +207,9 @@ export default function AddressesScreen() {
               />
             </View>
             <AppButton label={editing ? t(STR_COMMON.save) : t(STR_COMMON.add)} onPress={save} loading={saving} />
-            <Pressable style={styles.cancel} onPress={() => setModalVisible(false)}>
-              <Text style={styles.cancelText}>{t(STR_COMMON.cancel)}</Text>
-            </Pressable>
+            <View style={styles.cancelWrap}>
+              <AppButton label={t(STR_COMMON.cancel)} variant="outline" onPress={() => setModalVisible(false)} />
+            </View>
           </View>
         </View>
       </Modal>
@@ -222,9 +231,8 @@ function makeStyles(c: ReturnType<typeof useTheme>['colors']) {
     defaultPill: { backgroundColor: c.accent, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 3 },
     defaultPillText: { fontSize: 12, fontWeight: '700', color: c.primaryDeep },
     detail: { fontSize: 14, color: c.textMuted, marginTop: 4 },
-    actions: { flexDirection: 'row', marginTop: 12, gap: 20 },
-    action: { fontSize: 14, fontWeight: '600', color: c.primary },
-    danger: { color: c.danger },
+    actions: { flexDirection: 'row', marginTop: 12, gap: 8 },
+    actionBtn: { flex: 1 },
     empty: { textAlign: 'center', color: c.textMuted, marginVertical: 24, fontSize: 15 },
     overlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.4)', justifyContent: 'flex-end' },
     sheet: { borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 20, paddingBottom: 32, borderWidth: 1, borderBottomWidth: 0, borderColor: c.border },
@@ -236,7 +244,6 @@ function makeStyles(c: ReturnType<typeof useTheme>['colors']) {
     },
     switchRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginVertical: 12 },
     switchLabel: { fontSize: 16, color: c.text, fontWeight: '600' },
-    cancel: { alignItems: 'center', marginTop: 12 },
-    cancelText: { fontSize: 15, color: c.textMuted, fontWeight: '600' },
+    cancelWrap: { marginTop: 8 },
   });
 }

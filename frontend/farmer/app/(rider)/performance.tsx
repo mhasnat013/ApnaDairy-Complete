@@ -145,7 +145,7 @@ export default function RiderPerformanceScreen(): React.JSX.Element {
             key={ride.id}
             item={ride}
             actionLabel="open"
-            onAction={() => router.push({ pathname: '/(rider)/navigation', params: { rideId: ride.id } })}
+            onAction={() => router.push({ pathname: '/(rider)/current', params: { rideId: ride.id } })}
           />
         ))
       )}

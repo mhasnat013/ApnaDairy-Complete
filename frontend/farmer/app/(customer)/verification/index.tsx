@@ -128,8 +128,8 @@ const makeStyles = (c: Palette) =>
     docInfo: { flex: 1 },
     docLabel: { fontSize: 15, fontWeight: '600', color: c.text },
     docOk: { fontSize: 13, color: c.success, marginTop: 2 },
-    pickBtn: { backgroundColor: c.primary, borderRadius: 999, paddingHorizontal: 18, paddingVertical: 10 },
-    pickText: { color: c.surface, fontSize: 14, fontWeight: '700' },
+    pickBtn: { backgroundColor: c.accent, borderRadius: 8, paddingHorizontal: 18, paddingVertical: 10 },
+    pickText: { color: c.primaryDeep, fontSize: 14, fontWeight: '700' },
     dim: { opacity: 0.5 },
   });
 
@@ -233,7 +233,7 @@ export default function VerificationScreen() {
     if (loading) {
       return (
         <View style={styles.center}>
-          <ActivityIndicator size="large" color={c.primary} />
+          <ActivityIndicator size="large" color={c.success} />
         </View>
       );
     }

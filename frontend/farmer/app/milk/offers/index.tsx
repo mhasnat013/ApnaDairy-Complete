@@ -92,7 +92,7 @@ export default function OffersScreen() {
   if (loading) {
     return (
       <Screen title={t(STR.myOffers)} subtitle={t(STR.subtitle)}>
-        <View style={S.center}><ActivityIndicator size="large" color={c.primary} /></View>
+        <View style={S.center}><ActivityIndicator size="large" color={c.success} /></View>
       </Screen>
     );
   }

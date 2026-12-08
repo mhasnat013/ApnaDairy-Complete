@@ -1,8 +1,9 @@
 // app/(rider)/_layout.tsx
-// Bottom tab navigator for the rider app: Home, Performance, Navigation,
-// Profile. Follows app/(tabs)/_layout.tsx exactly (theme tokens, bilingual
-// titles, Ionicons filled/outline). Chat, notifications and onboarding are
-// hidden routes — reachable via navigation, never shown in the tab bar.
+// Bottom tab navigator for the rider app: Dashboard, Current, Chat,
+// Performance, Profile. Follows app/(tabs)/_layout.tsx exactly (theme
+// tokens, bilingual titles, Ionicons filled/outline). Navigation (the
+// active-ride detail screen) and the per-ride chat thread are hidden
+// routes — reachable from Current / Chat, never shown in the tab bar.
 // IMPORTANT (web): every route file in this folder becomes a tab unless
 // declared here with href: null.
 import React from 'react';
@@ -14,8 +15,10 @@ import { useLanguage } from '../../src/i18n/LanguageContext';
 import { STR_COMMON } from '../../src/i18n/common';
 
 const STR = {
+  dashboard: { en: 'Dashboard', ur: 'ڈیش بورڈ' },
+  current: { en: 'Current', ur: 'موجودہ' },
+  chat: { en: 'Chat', ur: 'چیٹ' },
   performance: { en: 'Performance', ur: 'کارکردگی' },
-  navigation: { en: 'Navigation', ur: 'نیویگیشن' },
 };
 
 function makeIcon(iconName: string, iconNameOutline: string) {
@@ -59,8 +62,22 @@ export default function RiderTabsLayout() {
       <Tabs.Screen
         name="home"
         options={{
-          title: t(STR_COMMON.home),
+          title: t(STR.dashboard),
           tabBarIcon: makeIcon('home', 'home-outline'),
+        }}
+      />
+      <Tabs.Screen
+        name="current"
+        options={{
+          title: t(STR.current),
+          tabBarIcon: makeIcon('bicycle', 'bicycle-outline'),
+        }}
+      />
+      <Tabs.Screen
+        name="chats"
+        options={{
+          title: t(STR.chat),
+          tabBarIcon: makeIcon('chatbubbles', 'chatbubbles-outline'),
         }}
       />
       <Tabs.Screen
@@ -71,13 +88,6 @@ export default function RiderTabsLayout() {
         }}
       />
       <Tabs.Screen
-        name="navigation"
-        options={{
-          title: t(STR.navigation),
-          tabBarIcon: makeIcon('navigate', 'navigate-outline'),
-        }}
-      />
-      <Tabs.Screen
         name="profile"
         options={{
           title: t(STR_COMMON.profile),
@@ -85,6 +95,7 @@ export default function RiderTabsLayout() {
         }}
       />
       {/* Hidden routes: reachable via navigation, never shown in the tab bar. */}
+      <Tabs.Screen name="navigation" options={{ href: null }} />
       <Tabs.Screen name="chat" options={{ href: null }} />
       <Tabs.Screen name="notifications" options={{ href: null }} />
       <Tabs.Screen name="onboarding" options={{ href: null }} />

@@ -225,7 +225,7 @@ const makeStyles = (c: Palette) =>
       fontFamily: 'BricolageGrotesque_400Regular',
     },
     priceRow: { flexDirection: 'row', alignItems: 'baseline', marginTop: 6 },
-    price: { fontSize: 16, color: c.primary, fontFamily: 'BricolageGrotesque_700Bold' },
+    price: { fontSize: 16, color: c.success, fontFamily: 'BricolageGrotesque_700Bold' },
     unit: { fontSize: 12, color: c.textMuted, marginLeft: 2, fontFamily: 'BricolageGrotesque_400Regular' },
     badgeRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 6 },
     gradeBadge: { borderRadius: 999, paddingHorizontal: 10, paddingVertical: 3 },
@@ -239,7 +239,7 @@ const makeStyles = (c: Palette) =>
     stockText: { fontSize: 11, color: c.danger, fontFamily: 'BricolageGrotesque_700Bold' },
     orderButton: {
       backgroundColor: c.crimson,
-      borderRadius: 999,
+      borderRadius: 8,
       minHeight: 38,
       alignItems: 'center',
       justifyContent: 'center',
@@ -254,7 +254,7 @@ const makeStyles = (c: Palette) =>
       elevation: 3,
     },
     orderButtonDisabled: { backgroundColor: c.surfaceAlt, borderBottomWidth: 0, shadowOpacity: 0, elevation: 0 },
-    orderText: { fontSize: 14, color: c.surface, fontFamily: 'BricolageGrotesque_700Bold' },
+    orderText: { fontSize: 14, color: c.primaryDeep, fontFamily: 'BricolageGrotesque_700Bold' },
     orderTextDisabled: { color: c.textMuted },
     shopRow: {
       flexDirection: 'row',

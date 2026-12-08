@@ -204,7 +204,7 @@ export default function CustomerProfileScreen() {
   return (
     <Screen title={t(STR.title)} subtitle={t(STR.subtitle)} backgroundColor={c.background}>
       {loading ? (
-        <View style={styles.center}><ActivityIndicator size="large" color={c.primary} /></View>
+        <View style={styles.center}><ActivityIndicator size="large" color={c.success} /></View>
       ) : (
         <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scroll}>
           {/* Deep-green identity card: white name + pale-green contact lines
@@ -319,7 +319,7 @@ function makeStyles(c: ReturnType<typeof useTheme>['colors']) {
     menuText: { flex: 1, marginRight: 12 },
     menuLabel: { fontSize: 16, color: c.text, fontFamily: 'BricolageGrotesque_700Bold' },
     menuHint: { fontSize: 13, color: c.textMuted, marginTop: 2 },
-    chevron: { fontSize: 24, color: c.primary },
+    chevron: { fontSize: 24, color: c.success },
     logoutRow: {
       borderRadius: 20, padding: 16, marginTop: 24, alignItems: 'center',
       borderWidth: 1, borderColor: c.danger, backgroundColor: c.dangerTint,

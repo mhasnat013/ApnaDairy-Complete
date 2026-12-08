@@ -80,7 +80,7 @@ export default function EditFarmScreen() {
   };
 
   if (loading) {
-    return <Screen title={t(STR.farmDetails)}><View style={S.center}><ActivityIndicator size="large" color={c.primary} /></View></Screen>;
+    return <Screen title={t(STR.farmDetails)}><View style={S.center}><ActivityIndicator size="large" color={c.success} /></View></Screen>;
   }
 
   return (

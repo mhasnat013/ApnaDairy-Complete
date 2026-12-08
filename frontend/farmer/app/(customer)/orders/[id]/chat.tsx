@@ -1,5 +1,7 @@
 // Two-way chat with the assigned rider for a delivery.
 // Phase 1 = polling every 10s for new messages (no realtime yet).
+// Rule 3 (2026-12-09): when the order completes the chat closes and no
+// chat is saved — closed state, no history, no input.
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   View,
@@ -34,6 +36,8 @@ const STR = {
   failedLoad: { en: 'Failed to load chat.', ur: 'چیٹ لوڈ نہیں ہو سکی۔' },
   notSent: { en: 'Message not sent. Try again.', ur: 'پیغام نہیں بھیجا جا سکا۔ دوبارہ کوشش کریں۔' },
   noDelivery: { en: 'No delivery assigned yet. Please try again once a rider is assigned.', ur: 'ابھی ڈیلیوری مقرر نہیں ہوئی۔ رائیڈر مقرر ہونے کے بعد دوبارہ کوشش کریں۔' },
+  chatClosed: { en: 'This chat is closed', ur: 'یہ چیٹ بند ہو گئی ہے' },
+  chatClosedBody: { en: 'The order is delivered. Messages are not saved.', ur: 'آرڈر ڈیلیور ہو گیا ہے۔ پیغامات محفوظ نہیں کیے جاتے۔' },
 };
 
 
@@ -62,6 +66,10 @@ export default function RiderChatScreen() {
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Rule 3 (2026-12-09): a completed order's chat is CLOSED — no saved
+  // messages, no input. closedRef mirrors the state for the poll timer.
+  const [chatClosed, setChatClosed] = useState(false);
+  const closedRef = useRef(false);
   const listRef = useRef<FlatList>(null);
 
   const refresh = useCallback(async () => {
@@ -74,7 +82,22 @@ export default function RiderChatScreen() {
     }
     try {
       const delivery = await trackOrder(orderId);
-      setMessages(delivery.messages ?? []);
+      // The backend returns chat_closed (or an empty thread) for a
+      // completed order; a delivered/cancelled delivery status closes
+      // the chat too. Either way: clear any cached thread content —
+      // nothing is saved once the order completes.
+      const closed =
+        delivery.chat_closed === true ||
+        delivery.status === 'delivered' ||
+        delivery.status === 'cancelled';
+      if (closed) {
+        closedRef.current = true;
+        setChatClosed(true);
+        setMessages([]);
+        setDraft('');
+      } else {
+        setMessages(delivery.messages ?? []);
+      }
       setError(null);
     } catch (e) {
       if (isUnauthorized(e)) { void clearSession(); router.replace('/(auth)/login'); return; }
@@ -84,16 +107,19 @@ export default function RiderChatScreen() {
     }
   }, [orderId, loading, router, t]);
 
-  // Initial load + poll every 10s (Phase 1: no realtime).
+  // Initial load + poll every 10s (Phase 1: no realtime). Polling stops
+  // once the chat closes — completion is terminal.
   useEffect(() => {
     refresh();
-    const timer = setInterval(refresh, 10000);
+    const timer = setInterval(() => {
+      if (!closedRef.current) refresh();
+    }, 10000);
     return () => clearInterval(timer);
   }, [refresh]);
 
   const send = useCallback(async () => {
     const text = draft.trim();
-    if (!text || sending) return;
+    if (!text || sending || closedRef.current) return;
     // No delivery yet: previously a silent no-op. Say so instead of
     // leaving the user wondering why nothing was sent.
     if (!did) {
@@ -120,11 +146,11 @@ export default function RiderChatScreen() {
       <View style={[styles.bubbleRow, mine ? styles.mineRow : styles.theirsRow]}>
         {!mine ? (
           <View style={[styles.avatar, { backgroundColor: c.primary }]}>
-            <Text style={[styles.avatarText, { color: c.card }]}>{(rider ?? 'R').charAt(0).toUpperCase()}</Text>
+            <Text style={[styles.avatarText, { color: c.white }]}>{(rider ?? 'R').charAt(0).toUpperCase()}</Text>
           </View>
         ) : null}
         <View style={[styles.bubble, mine ? { backgroundColor: c.primary, borderBottomRightRadius: 4 } : { backgroundColor: c.surface, borderBottomLeftRadius: 4, borderWidth: 1, borderColor: c.border }]}>
-          <Text style={[styles.msgText, { color: mine ? c.card : c.text }]}>
+          <Text style={[styles.msgText, { color: mine ? c.white : c.text }]}>
             {item.text}
           </Text>
           {item.created_at ? (
@@ -141,7 +167,7 @@ export default function RiderChatScreen() {
     return (
       <Screen title={t(STR.title)} backgroundColor={c.background}>
         <View style={styles.center}>
-          <ActivityIndicator size="large" color={c.primary} />
+          <ActivityIndicator size="large" color={c.success} />
         </View>
       </Screen>
     );
@@ -151,11 +177,16 @@ export default function RiderChatScreen() {
     <Screen
       title={t(STR.title)}
       subtitle={
-        rider
-          ? `with ${rider}${orderId ? ` · Order #${orderId.slice(0, 8)}` : ''}`
-          : orderId
+        // Rule 2/3: a closed chat names no rider.
+        chatClosed
+          ? orderId
             ? `Order #${orderId.slice(0, 8)}`
             : undefined
+          : rider
+            ? `with ${rider}${orderId ? ` · Order #${orderId.slice(0, 8)}` : ''}`
+            : orderId
+              ? `Order #${orderId.slice(0, 8)}`
+              : undefined
       }
       backgroundColor={c.background}
     >
@@ -171,10 +202,10 @@ export default function RiderChatScreen() {
           onRetry={() => { setError(null); refresh(); }}
         />
 
-        {rider ? (
+        {rider && !chatClosed ? (
           <View style={[styles.headerCard, { backgroundColor: c.surfaceAlt, borderColor: c.border }]}>
             <View style={[styles.headerAvatar, { backgroundColor: c.primary }]}>
-              <Text style={[styles.headerAvatarText, { color: c.card }]}>{rider.charAt(0).toUpperCase()}</Text>
+              <Text style={[styles.headerAvatarText, { color: c.white }]}>{rider.charAt(0).toUpperCase()}</Text>
             </View>
             <View style={{ flex: 1 }}>
               <Text style={[styles.headerName, { color: c.text }]}>{rider}</Text>
@@ -186,46 +217,59 @@ export default function RiderChatScreen() {
           </View>
         ) : null}
 
-        <FlatList
-          ref={listRef}
-          data={messages}
-          keyExtractor={(_, i) => `msg-${i}`}
-          renderItem={renderItem}
-          contentContainerStyle={styles.list}
-          onContentSizeChange={() => listRef.current?.scrollToEnd({ animated: false })}
-          ListEmptyComponent={
-            <View style={[styles.center, { backgroundColor: c.surfaceAlt, borderWidth: 1, borderColor: c.border, borderRadius: 20, margin: 16 }]}>
-              <Text style={[styles.emptyText, { color: c.textMuted }]}>
-                {t(STR.empty)}
-              </Text>
-            </View>
-          }
-        />
+        {chatClosed ? (
+          <View testID="chat-closed" style={[styles.center, { backgroundColor: c.surfaceAlt, borderWidth: 1, borderColor: c.border, borderRadius: 20, margin: 16 }]}>
+            <Text style={[styles.emptyText, { color: c.text, fontFamily: 'BricolageGrotesque_700Bold', fontSize: 16 }]}>
+              {t(STR.chatClosed)}
+            </Text>
+            <Text style={[styles.emptyText, { color: c.textMuted, marginTop: 8 }]}>
+              {t(STR.chatClosedBody)}
+            </Text>
+          </View>
+        ) : (
+          <>
+            <FlatList
+              ref={listRef}
+              data={messages}
+              keyExtractor={(_, i) => `msg-${i}`}
+              renderItem={renderItem}
+              contentContainerStyle={styles.list}
+              onContentSizeChange={() => listRef.current?.scrollToEnd({ animated: false })}
+              ListEmptyComponent={
+                <View style={[styles.center, { backgroundColor: c.surfaceAlt, borderWidth: 1, borderColor: c.border, borderRadius: 20, margin: 16 }]}>
+                  <Text style={[styles.emptyText, { color: c.textMuted }]}>
+                    {t(STR.empty)}
+                  </Text>
+                </View>
+              }
+            />
 
-        <View style={[styles.composer, { borderTopColor: c.line, backgroundColor: c.background }]}>
-          <TextInput
-            style={[styles.input, { backgroundColor: c.input, borderColor: c.border, color: c.text }]}
-            value={draft}
-            onChangeText={setDraft}
-            placeholder={t(STR.placeholder)}
-            placeholderTextColor={c.textMuted}
-            multiline
-            maxLength={1000}
-            editable={!sending}
-          />
-          <Pressable
-            onPress={send}
-            disabled={sending || !draft.trim()}
-            // v3: Send is the primary action — red CTA (theme's red token).
-            style={[styles.sendBtn, { backgroundColor: c.crimson }, (!draft.trim() || sending) && styles.sendBtnDim]}
-          >
-            {sending ? (
-              <ActivityIndicator size="small" color={c.card} />
-            ) : (
-              <Text style={[styles.sendText, { color: c.card }]}>{t(STR.send)}</Text>
-            )}
-          </Pressable>
-        </View>
+            <View style={[styles.composer, { borderTopColor: c.line, backgroundColor: c.background }]}>
+              <TextInput
+                style={[styles.input, { backgroundColor: c.input, borderColor: c.border, color: c.text }]}
+                value={draft}
+                onChangeText={setDraft}
+                placeholder={t(STR.placeholder)}
+                placeholderTextColor={c.textMuted}
+                multiline
+                maxLength={1000}
+                editable={!sending}
+              />
+              <Pressable
+                onPress={send}
+                disabled={sending || !draft.trim()}
+                // v3: Send is the primary action — red CTA (theme's red token).
+                style={[styles.sendBtn, { backgroundColor: c.crimson }, (!draft.trim() || sending) && styles.sendBtnDim]}
+              >
+                {sending ? (
+                  <ActivityIndicator size="small" color={c.primaryDeep} />
+                ) : (
+                  <Text style={[styles.sendText, { color: c.primaryDeep }]}>{t(STR.send)}</Text>
+                )}
+              </Pressable>
+            </View>
+          </>
+        )}
       </KeyboardAvoidingView>
     </Screen>
   );
@@ -283,7 +327,7 @@ const styles = StyleSheet.create({
     maxHeight: 100,
   },
   sendBtn: {
-    borderRadius: 999,
+    borderRadius: 8,
     paddingHorizontal: 18,
     paddingVertical: 10,
     marginLeft: 8,

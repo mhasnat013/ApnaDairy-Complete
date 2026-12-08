@@ -230,7 +230,18 @@ const makeStyles = (c: Palette) =>
       gap: 10,
     },
     searchText: { fontSize: 15, color: c.textMuted },
-    section: { marginTop: 8 },
+    // THEME 2026-12-09: every Home section is a card with a light
+    // translucent gold border (c.sectionBorder) around it — Fresh today,
+    // Value picks, Discount offers, each category section, Nearby shops.
+    section: {
+      marginTop: 8,
+      marginHorizontal: 12,
+      borderWidth: 1,
+      borderColor: c.sectionBorder,
+      borderRadius: 20,
+      backgroundColor: c.surface,
+      paddingBottom: 12,
+    },
     // v4: the in-depth category sections sit together in one tinted
     // band so Home reads as Fresh → Value → Discount → categories.
     categoryBand: {
@@ -239,6 +250,8 @@ const makeStyles = (c: Palette) =>
       marginHorizontal: 12,
       marginTop: 12,
       paddingBottom: 12,
+      borderWidth: 1,
+      borderColor: c.sectionBorder,
     },
     categoryBandTitle: {
       fontSize: 13,

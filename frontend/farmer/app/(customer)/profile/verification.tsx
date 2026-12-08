@@ -160,7 +160,7 @@ export default function VerificationScreen() {
   return (
     <Screen title={t(STR.title)} subtitle={t(STR.subtitle)} backgroundColor={c.background}>
       {loading ? (
-        <View style={styles.center}><ActivityIndicator size="large" color={c.primary} /></View>
+        <View style={styles.center}><ActivityIndicator size="large" color={c.success} /></View>
       ) : (
         <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scroll}>
           {/* Deep-green status hero: white title + pale-green detail on the
@@ -188,7 +188,7 @@ export default function VerificationScreen() {
                       disabled={uploading !== null}
                     >
                       {uploading === d.type ? (
-                        <ActivityIndicator size="small" color={c.white} />
+                        <ActivityIndicator size="small" color={c.primaryDeep} />
                       ) : (
                         <Text style={paths[d.type] ? styles.uploadedText : styles.uploadText}>{paths[d.type] ? t(STR.uploaded) : t(STR.upload)}</Text>
                       )}
@@ -226,11 +226,11 @@ function makeStyles(c: ReturnType<typeof useTheme>['colors']) {
     section: { fontSize: 18, color: c.text, fontFamily: 'BricolageGrotesque_700Bold', marginTop: 16, marginBottom: 12 },
     docRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
     docLabel: { fontSize: 16, fontWeight: '600', color: c.text },
-    uploadBtn: { backgroundColor: c.primary, borderRadius: 999, paddingHorizontal: 20, paddingVertical: 10 },
+    uploadBtn: { backgroundColor: c.accent, borderRadius: 8, paddingHorizontal: 20, paddingVertical: 10 },
     // Uploaded state: amber tint + dark-amber label (readable in both modes);
     // white text on the light-green success fill fails dark-mode contrast.
     uploadedBtn: { backgroundColor: c.accentTint, borderWidth: 1.5, borderColor: c.accent },
-    uploadText: { color: c.white, fontSize: 14, fontWeight: '700' },
+    uploadText: { color: c.primaryDeep, fontSize: 14, fontWeight: '700' },
     uploadedText: { color: c.accentText, fontSize: 14, fontWeight: '700' },
     input: {
       backgroundColor: c.surfaceAlt, borderRadius: 16, padding: 14, marginBottom: 12,

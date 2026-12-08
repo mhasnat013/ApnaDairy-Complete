@@ -162,7 +162,11 @@ const TIMELINE_STR = {
  *  `events` = the order/delivery timeline events the API returned;
  *  `liveUpdatedAt` = the rider's latest live-location stamp, when the
  *  caller has one. Cancelled/rejected orders show every step pending
- *  with a journey-ended note. */
+ *  with a journey-ended note.
+ *  THEME 2026-12-09 — deep green + amber, zero pink: completed steps
+ *  are a GREEN dot with an AMBER ring, the current step is AMBER,
+ *  upcoming steps are muted. The check is c.white (white in both
+ *  modes); c.card is deep green in dark mode and unreadable on green. */
 export function DeliveryTimeline({ status, events, liveUpdatedAt }: {
   status: string;
   events?: TimelineEvent[];
@@ -186,11 +190,11 @@ export function DeliveryTimeline({ status, events, liveUpdatedAt }: {
                 style={[
                   timelineStyles.dot,
                   { backgroundColor: c.surfaceAlt, borderColor: c.line },
-                  done && { backgroundColor: c.primary, borderColor: c.primary },
+                  done && { backgroundColor: c.primary, borderColor: c.accent },
                   current && { backgroundColor: c.accent, borderColor: c.accent },
                 ]}
               >
-                {done ? <Text style={[timelineStyles.check, { color: c.card }]}>✓</Text> : null}
+                {done ? <Text style={[timelineStyles.check, { color: c.white }]}>✓</Text> : null}
               </View>
               {i < STEP_KEYS.length - 1 ? (
                 <View style={[timelineStyles.line, { backgroundColor: c.line }, done && { backgroundColor: c.primary }]} />
@@ -203,7 +207,7 @@ export function DeliveryTimeline({ status, events, liveUpdatedAt }: {
               {time ? (
                 <Text style={[timelineStyles.sub, { color: c.textMuted }]}>{time}</Text>
               ) : current ? (
-                <Text style={[timelineStyles.sub, { color: c.accent, fontWeight: '700' }]}>{t(TIMELINE_STR.inProgress)}</Text>
+                <Text style={[timelineStyles.sub, { color: c.accentText, fontWeight: '700' }]}>{t(TIMELINE_STR.inProgress)}</Text>
               ) : (
                 <Text style={[timelineStyles.sub, { color: c.textMuted }]}>{t(TIMELINE_STR.notYet)}</Text>
               )}

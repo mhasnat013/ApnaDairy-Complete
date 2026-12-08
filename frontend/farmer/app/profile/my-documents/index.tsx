@@ -84,7 +84,7 @@ export default function MyDocumentsScreen() {
   if (loading) {
     return (
       <Screen title={t(STR.myDocuments)}>
-        <View style={S.center}><ActivityIndicator size="large" color={c.primary} /></View>
+        <View style={S.center}><ActivityIndicator size="large" color={c.success} /></View>
       </Screen>
     );
   }

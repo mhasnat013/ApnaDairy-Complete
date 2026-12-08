@@ -126,7 +126,7 @@ export default function PaymentDetailScreen(): React.JSX.Element {
     return (
       <Screen>
         <View style={S.center}>
-          <ActivityIndicator size="large" color={c.primary} />
+          <ActivityIndicator size="large" color={c.success} />
         </View>
       </Screen>
     );

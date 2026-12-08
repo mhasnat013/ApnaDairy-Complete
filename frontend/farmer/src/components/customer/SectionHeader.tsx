@@ -27,11 +27,12 @@ const makeStyles = (c: Palette) =>
     titleCol: { flex: 1, minWidth: 0 },
     title: { fontSize: 18, color: c.text, fontFamily: 'BricolageGrotesque_700Bold' },
     subtitle: { fontSize: 12, color: c.textMuted, fontFamily: 'BricolageGrotesque_400Regular', marginTop: 2 },
-    // v4: "See all ›" is an amber pill with depth (dark forest text on
-    // amber reads in both modes; the pill's bottom edge gives depth).
+    // v4: "See all ›" is a rectangular amber button with depth (dark
+    // forest text on amber reads in both modes; the button's bottom
+    // edge gives depth). THEME 2026-12-09: radius 8, never pill.
     action: {
       backgroundColor: c.accent,
-      borderRadius: 999,
+      borderRadius: 8,
       paddingHorizontal: 12,
       paddingVertical: 7,
       borderBottomWidth: 3,

@@ -248,7 +248,7 @@ function ProductRow({ item, onPress, onShopPress }: { item: Product; onPress: ()
             resizeMode="cover"
           />
         ) : (
-          <CategoryIcon category={item.category} name={item.name} size={40} color={c.primary} />
+          <CategoryIcon category={item.category} name={item.name} size={40} color={c.success} />
         )}
       </View>
       <View style={{ flex: 1, paddingVertical: 2 }}>
@@ -271,7 +271,7 @@ function ProductRow({ item, onPress, onShopPress }: { item: Product; onPress: ()
           </View>
         ) : null}
         <View style={{ flexDirection: 'row', alignItems: 'baseline', marginTop: 6 }}>
-          <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 18, color: c.primary }}>
+          <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 18, color: c.success }}>
             {formatRs(price)}
           </Text>
           {unitLabel ? (
@@ -485,7 +485,7 @@ export default function MarketplaceScreen(): React.JSX.Element {
             onPress={() => setFilterVisible(true)}
             accessibilityLabel="Open filters"
             style={{
-              width: 48, height: 48, borderRadius: 24, backgroundColor: c.accent,
+              width: 48, height: 48, borderRadius: 8, backgroundColor: c.accent,
               alignItems: 'center', justifyContent: 'center',
             }}
           >
@@ -551,12 +551,12 @@ export default function MarketplaceScreen(): React.JSX.Element {
                 key={opt.value}
                 onPress={() => setQuality(opt.value)}
                 style={{
-                  backgroundColor: active ? c.primary : c.card,
-                  borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8,
-                  borderWidth: 1, borderColor: active ? c.primary : c.border,
+                  backgroundColor: active ? c.accent : c.card,
+                  borderRadius: 8, paddingHorizontal: 14, paddingVertical: 8,
+                  borderWidth: 1, borderColor: active ? c.accent : c.border,
                 }}
               >
-                <Text style={{ fontFamily: 'BricolageGrotesque_600SemiBold', fontSize: 12, color: active ? c.surface : c.text }}>
+                <Text style={{ fontFamily: 'BricolageGrotesque_600SemiBold', fontSize: 12, color: active ? c.primaryDeep : c.text }}>
                   {opt.value === 'all' ? t(STR.qualityAll) : t(STR[opt.labelKey])}
                 </Text>
               </TouchableOpacity>
@@ -571,12 +571,12 @@ export default function MarketplaceScreen(): React.JSX.Element {
                 key={opt.value}
                 onPress={() => setDateFilter(opt.value)}
                 style={{
-                  backgroundColor: active ? c.primary : c.card,
-                  borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8,
-                  borderWidth: 1, borderColor: active ? c.primary : c.border,
+                  backgroundColor: active ? c.accent : c.card,
+                  borderRadius: 8, paddingHorizontal: 14, paddingVertical: 8,
+                  borderWidth: 1, borderColor: active ? c.accent : c.border,
                 }}
               >
-                <Text style={{ fontFamily: 'BricolageGrotesque_600SemiBold', fontSize: 12, color: active ? c.surface : c.text }}>
+                <Text style={{ fontFamily: 'BricolageGrotesque_600SemiBold', fontSize: 12, color: active ? c.primaryDeep : c.text }}>
                   {opt.value === 'all' ? t(STR.dateAll) : t(STR[opt.labelKey])}
                 </Text>
               </TouchableOpacity>
@@ -587,7 +587,7 @@ export default function MarketplaceScreen(): React.JSX.Element {
 
       {loading ? (
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-          <ActivityIndicator size="large" color={c.primary} />
+          <ActivityIndicator size="large" color={c.success} />
         </View>
       ) : (
         <FlatList

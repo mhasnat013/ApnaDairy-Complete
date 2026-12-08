@@ -102,11 +102,11 @@ function Stepper({ qty, onChange, disabled, c }: { qty: number; onChange: (q: nu
         disabled={disabled}
         accessibilityLabel="Decrease quantity"
         style={{
-          width: 48, height: 48, borderRadius: 24, backgroundColor: c.primary,
+          width: 48, height: 48, borderRadius: 8, backgroundColor: c.accent,
           alignItems: 'center', justifyContent: 'center',
         }}
       >
-        <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 22, color: c.surface }}>−</Text>
+        <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 22, color: c.primaryDeep }}>−</Text>
       </TouchableOpacity>
       <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 20, color: c.text, marginHorizontal: 18, minWidth: 32, textAlign: 'center' }}>
         {qty}
@@ -116,7 +116,7 @@ function Stepper({ qty, onChange, disabled, c }: { qty: number; onChange: (q: nu
         disabled={disabled}
         accessibilityLabel="Increase quantity"
         style={{
-          width: 48, height: 48, borderRadius: 24, backgroundColor: c.crimson,
+          width: 48, height: 48, borderRadius: 8, backgroundColor: c.crimson,
           alignItems: 'center', justifyContent: 'center',
         }}
       >
@@ -216,7 +216,7 @@ export default function ProductDetailScreen(): React.JSX.Element {
             dismissable={false}
           />
         ) : (
-          <ActivityIndicator size="large" color={c.primary} />
+          <ActivityIndicator size="large" color={c.success} />
         )}
       </View>
     );
@@ -313,7 +313,7 @@ export default function ProductDetailScreen(): React.JSX.Element {
               hitSlop={6}
               style={{ flexShrink: 1 }}
             >
-              <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 14, color: c.primary }} numberOfLines={1}>
+              <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 14, color: c.success }} numberOfLines={1}>
                 {product.manager.center_name}
                 {product.manager?.city ? ` • ${product.manager.city}` : ''}
                 {product.milk_type ? ` • ${product.milk_type}` : ''}
@@ -329,7 +329,7 @@ export default function ProductDetailScreen(): React.JSX.Element {
 
         {/* Price per litre first */}
         <View style={{ flexDirection: 'row', alignItems: 'baseline', marginTop: 12 }}>
-          <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 28, color: c.primary }}>
+          <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 28, color: c.success }}>
             {formatRs(price)}
           </Text>
           {unitLabel ? (

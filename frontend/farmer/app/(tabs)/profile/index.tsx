@@ -213,7 +213,7 @@ export default function ProfileScreen() {
   if (loading) {
     return (
       <Screen title="Profile">
-        <View style={S.center}><ActivityIndicator size="large" color={c.primary} /></View>
+        <View style={S.center}><ActivityIndicator size="large" color={c.success} /></View>
       </Screen>
     );
   }

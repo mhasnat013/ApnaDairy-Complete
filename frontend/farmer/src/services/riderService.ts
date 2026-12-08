@@ -63,7 +63,7 @@ export interface RiderRide {
   id: string;
   order_id: string | null;
   delivery_id: string | null;
-  status: 'accepted' | 'picked_up' | 'delivered' | 'cancelled';
+  status: 'accepted' | 'picked_up' | 'on_the_way' | 'delivered' | 'cancelled';
   customer_name: string | null;
   customer_phone: string | null;
   pickup_address: string | null;
@@ -74,11 +74,34 @@ export interface RiderRide {
   accepted_at: string | null;
   picked_up_at: string | null;
   delivered_at: string | null;
+  /** 4-digit delivery code the customer gives at handover, when the flow
+   *  has one. Null/absent when the backend issues no code for this ride —
+   *  the rider then confirms delivery without a code (see updateRideStatus). */
+  delivery_code?: string | null;
+  /** Customer drop-point coordinates, when the backend returns them.
+   *  Null until then — the Current screen falls back to the address. */
+  customer_latitude?: number | null;
+  customer_longitude?: number | null;
   /** Live GPS from the rider's phone (SQL 14: location_updated_at).
    *  Null until the rider's app has shared a fix for this ride. */
   live_latitude?: number | null;
   live_longitude?: number | null;
   live_updated_at?: string | null;
+}
+
+/** One incoming delivery request (inDrive-style offer, rider dispatch).
+ *  GET /api/v1/rider/incoming — built by the parallel backend worker;
+ *  no rider-portal equivalent exists (see LEDGER). */
+export interface IncomingRequest {
+  order_id: string;
+  order_number: number | null;
+  customer_name: string | null;
+  pickup_address: string | null;
+  drop_address: string | null;
+  distance_km: number | null;
+  delivery_fee: number | null;
+  items_summary: string | null;
+  created_at: string | null;
 }
 
 /** An unassigned delivery the rider may accept (inDrive-style offer). */
@@ -251,7 +274,10 @@ export async function acceptRide(deliveryId: string): Promise<RiderRide> {
   );
 }
 
-/** Advance the active ride: accepted -> picked_up -> delivered. */
+/** Advance the active ride: accepted -> picked_up -> delivered.
+ *  Kept for the old rider-portal route; new screens use updateRideStatus
+ *  (POST /api/v1/rider/rides/{ride_id}/status) which also covers
+ *  on_the_way, delivery_code and cancel_reason. */
 export async function advanceRide(
   rideId: string,
   status: 'picked_up' | 'delivered',
@@ -262,11 +288,75 @@ export async function advanceRide(
   );
 }
 
-/** Cancel the active ride (frees the delivery for another rider). */
+/** Cancel the active ride (frees the delivery for another rider).
+ *  Kept for the old rider-portal route; new screens cancel through
+ *  updateRideStatus(rideId, 'cancelled', { cancel_reason }). */
 export async function cancelRide(rideId: string, reason?: string): Promise<RiderRide> {
   return b2cPost<RiderRide>(
     `/api/v1/rider-portal/rides/${encodeURIComponent(rideId)}/cancel`,
     { reason: reason ?? null },
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Rider dispatch (Part B contract, 2026-12-09) — POST/GET /api/v1/rider/*.
+// These endpoints are being built by the parallel backend worker; no
+// rider-portal equivalent exists for availability / incoming / decline, so
+// the UI is written against the contract as specified. If the backend
+// lands them under rider-portal instead, only the paths below change.
+// ---------------------------------------------------------------------------
+
+/** Set online/offline availability (POST /api/v1/rider/availability). */
+export async function setRiderAvailability(online: boolean): Promise<{ online: boolean }> {
+  return b2cPost<{ online: boolean }>('/api/v1/rider/availability', { online });
+}
+
+/** Incoming delivery requests while online (GET /api/v1/rider/incoming). */
+export async function listIncomingRequests(): Promise<IncomingRequest[]> {
+  const res = await b2cGet<IncomingRequest[] | { requests: IncomingRequest[] }>(
+    '/api/v1/rider/incoming',
+  );
+  if (Array.isArray(res)) return res;
+  if (res && Array.isArray((res as { requests?: unknown }).requests)) {
+    return (res as { requests: IncomingRequest[] }).requests;
+  }
+  return [];
+}
+
+/** Accept an incoming request. Returns the ride; throws 409 when another
+ *  rider already took it (callers show "already taken" + refresh). */
+export async function acceptIncomingRequest(orderId: string): Promise<RiderRide> {
+  return b2cPost<RiderRide>(
+    `/api/v1/rider/incoming/${encodeURIComponent(orderId)}/accept`,
+    {},
+  );
+}
+
+/** Decline an incoming request (it stays available to other riders). */
+export async function declineIncomingRequest(orderId: string): Promise<void> {
+  await b2cPost<{ ok: boolean }>(
+    `/api/v1/rider/incoming/${encodeURIComponent(orderId)}/decline`,
+    {},
+  );
+}
+
+/** Delivery-flow status step: picked_up -> on_the_way -> delivered, or
+ *  cancelled (before pickup) with a reason. The optional 4-digit
+ *  delivery_code is sent only when the rider entered one — the backend
+ *  issues a code only on flows that have one, and delivery must not be
+ *  blocked when it does not. Status updates reach the customer timeline
+ *  through the existing order/delivery polling (track screen, 5s). */
+export async function updateRideStatus(
+  rideId: string,
+  status: 'picked_up' | 'on_the_way' | 'delivered' | 'cancelled',
+  opts: { delivery_code?: string; cancel_reason?: string } = {},
+): Promise<RiderRide> {
+  const body: Record<string, string> = { status };
+  if (opts.delivery_code) body.delivery_code = opts.delivery_code;
+  if (opts.cancel_reason) body.cancel_reason = opts.cancel_reason;
+  return b2cPost<RiderRide>(
+    `/api/v1/rider/rides/${encodeURIComponent(rideId)}/status`,
+    body,
   );
 }
 
@@ -282,12 +372,25 @@ export async function postRideLocation(
   );
 }
 
+/** One order-chat thread, with its closed state.
+ * Rule 3 (2026-12-09): when the order completes, the chat closes and NO
+ * chat is saved — the backend returns closed: true (or chat_closed) with
+ * an empty messages list for a completed ride. Callers must clear any
+ * cached thread content and render the closed state, never the history. */
+export interface RideChatThread {
+  messages: RiderMessage[];
+  closed: boolean;
+}
+
 /** Chat thread with the customer for one ride (polls every 10s, like the customer chat). */
-export async function getRideMessages(rideId: string): Promise<RiderMessage[]> {
-  const res = await b2cGet<{ messages: RiderMessage[] }>(
+export async function getRideMessages(rideId: string): Promise<RideChatThread> {
+  const res = await b2cGet<{ messages: RiderMessage[]; closed?: boolean; chat_closed?: boolean }>(
     `/api/v1/rider-portal/rides/${encodeURIComponent(rideId)}/messages`,
   );
-  return Array.isArray(res?.messages) ? res.messages : [];
+  return {
+    messages: Array.isArray(res?.messages) ? res.messages : [],
+    closed: res?.closed === true || res?.chat_closed === true,
+  };
 }
 
 /** Send a chat message to the customer on this ride. Returns the full thread. */

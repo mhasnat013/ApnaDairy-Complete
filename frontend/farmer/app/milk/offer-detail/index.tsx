@@ -207,7 +207,7 @@ export default function OfferDetailScreen() {
   if (loading) {
     return (
       <Screen title={t(STR.offerDetails)}>
-        <View style={S.center}><ActivityIndicator size="large" color={c.primary} /></View>
+        <View style={S.center}><ActivityIndicator size="large" color={c.success} /></View>
       </Screen>
     );
   }
@@ -344,9 +344,7 @@ export default function OfferDetailScreen() {
             </Text>
             <AppButton label={t(STR.yesAccept)} onPress={handleAccept} loading={acting} />
             <View style={{ height: 8 }} />
-            <Pressable onPress={() => setShowConfirm(false)} style={S.cancelBtn}>
-              <Text style={S.cancelText}>{t(STR.backBtn)}</Text>
-            </Pressable>
+            <AppButton label={t(STR.backBtn)} variant="outline" onPress={() => setShowConfirm(false)} />
           </View>
         </View>
       </Modal>
@@ -369,9 +367,7 @@ export default function OfferDetailScreen() {
             </View>
             <AppButton label={t(STR.confirmDecline)} onPress={handleRefuse} loading={acting} />
             <View style={{ height: 8 }} />
-            <Pressable onPress={() => setShowRefuse(false)} style={S.cancelBtn}>
-              <Text style={S.cancelText}>{t(STR.backBtn)}</Text>
-            </Pressable>
+            <AppButton label={t(STR.backBtn)} variant="outline" onPress={() => setShowRefuse(false)} />
           </View>
         </View>
       </Modal>
@@ -414,7 +410,7 @@ const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.crea
   receiptNo: { fontSize: 17, color: c.text, fontFamily: 'BricolageGrotesque_700Bold' },
   actions: { marginTop: 4 },
   declineBtn: {
-    height: 56, borderRadius: 999, alignItems: 'center', justifyContent: 'center',
+    height: 56, borderRadius: 8, alignItems: 'center', justifyContent: 'center',
     borderWidth: 2, borderColor: c.danger, backgroundColor: 'transparent',
   },
   declineText: { fontSize: 17, color: c.danger, fontFamily: 'BricolageGrotesque_700Bold' },
@@ -423,10 +419,8 @@ const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.crea
   dialog: { backgroundColor: c.surface, borderRadius: 20, padding: 20, width: '100%', borderWidth: 1, borderColor: c.border },
   dialogTitle: { fontSize: 19, color: c.text, fontFamily: 'BricolageGrotesque_700Bold', marginBottom: 8 },
   dialogText: { fontSize: 15, color: c.text, lineHeight: 22, marginBottom: 16 },
-  cancelBtn: { height: 48, alignItems: 'center', justifyContent: 'center' },
-  cancelText: { fontSize: 15, fontWeight: '700', color: c.textMuted },
   chips: { flexDirection: 'row', flexWrap: 'wrap', marginBottom: 16 },
-  chip: { borderWidth: 1.5, borderColor: c.line, borderRadius: 999, paddingHorizontal: 16, paddingVertical: 10, marginRight: 8, marginBottom: 8 },
+  chip: { borderWidth: 1.5, borderColor: c.line, borderRadius: 8, paddingHorizontal: 16, paddingVertical: 10, marginRight: 8, marginBottom: 8 },
   chipActive: { borderColor: c.primary, backgroundColor: c.successTint },
   chipText: { fontSize: 14, color: c.textMuted, fontWeight: '600' },
   chipTextActive: { color: c.success },

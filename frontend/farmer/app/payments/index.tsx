@@ -145,7 +145,7 @@ export default function FarmerPaymentsScreen(): React.JSX.Element {
     return (
       <Screen title={t(STR.payments)}>
         <View style={S.center}>
-          <ActivityIndicator size="large" color={c.primary} />
+          <ActivityIndicator size="large" color={c.success} />
         </View>
       </Screen>
     );
@@ -236,7 +236,7 @@ const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.crea
   summaryRow: { flexDirection: 'row', gap: 12, marginBottom: 4 },
   chips: { flexDirection: 'row', gap: 8, marginVertical: 12 },
   chip: {
-    borderRadius: 999,
+    borderRadius: 8,
     paddingHorizontal: 20,
     minHeight: 44,
     alignItems: 'center',
@@ -245,9 +245,9 @@ const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.crea
     borderWidth: 1,
     borderColor: c.line,
   },
-  chipActive: { backgroundColor: c.primary, borderColor: c.primary },
+  chipActive: { backgroundColor: c.accent, borderColor: c.accent },
   chipText: { fontSize: 14, color: c.text, fontFamily: 'BricolageGrotesque_600SemiBold' },
-  chipTextActive: { color: c.surface }, // v4 fix: c.background on primary
+  chipTextActive: { color: c.primaryDeep }, // dark on the gold active chip (6.0:1)
   // is 1.9:1 in dark mode; white on primary is 5.1:1 in both modes.
   sectionBand: {
     backgroundColor: c.surfaceAlt,

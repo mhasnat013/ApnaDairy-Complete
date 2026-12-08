@@ -110,6 +110,6 @@ const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.crea
   error: { color: c.danger, fontSize: 14, marginTop: 12, fontWeight: '600' },
   gap: { marginTop: 12 },
   card: { marginTop: 16 },
-  successTitle: { fontSize: 20, fontWeight: '700', color: c.primary },
+  successTitle: { fontSize: 20, fontWeight: '700', color: c.success },
   successText: { fontSize: 15, color: c.text, marginTop: 8, lineHeight: 22 },
 });

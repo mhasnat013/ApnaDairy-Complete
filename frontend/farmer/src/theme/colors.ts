@@ -50,6 +50,11 @@ export interface Palette {
    *  on light band is 12.8:1; white text on dark band is 8.6:1; accentText
    *  on light band is 6.3:1 (all computed WCAG ratios). */
   band: string;
+  /** Light translucent gold border around Home section cards (theme
+   *  consistency 2026-12-09): amber at 45% opacity in light mode,
+   *  light amber at 45% in dark mode — visible on cream and on deep
+   *  green without shouting. */
+  sectionBorder: string;
   /** Pure white, SAME in both palettes — the ONLY safe white for text on
    *  coloured fills (gradient heroes, forest chat bubbles, amber chips,
    *  amber crimson-token fills). TRAP: c.surface is white in light mode but deep
@@ -99,6 +104,7 @@ export const lightPalette: Palette = {
   card: '#ffffff',
   input: '#ffffff',
   band: '#f1e3b8', // amber-sand section band (light)
+  sectionBorder: 'rgba(226, 169, 59, 0.45)', // light translucent gold border (Home section cards)
   white: '#ffffff', // text on coloured fills (see Palette.white)
 };
 
@@ -162,6 +168,7 @@ export const darkPalette: Palette = {
   card: '#0f4d36',
   input: '#145c40',
   band: '#11573d', // lighter deep-green section band (dark)
+  sectionBorder: 'rgba(245, 201, 92, 0.45)', // light translucent gold border (Home section cards)
   white: '#ffffff', // text on coloured fills — same value as light (see Palette.white)
 };
 
@@ -192,5 +199,6 @@ export const colors = {
   gradientStart: '#2e7d4f',
   gradientEnd: '#173a28',
   band: '#f1e3b8', // amber-sand section band (light value)
+  sectionBorder: 'rgba(226, 169, 59, 0.45)', // light translucent gold border (light value)
   white: '#ffffff', // text on coloured fills (light value; same in dark)
 };

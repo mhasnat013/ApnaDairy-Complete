@@ -21,6 +21,7 @@ import { router, useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { Screen } from '../../../src/components/common/Screen';
 import { Card } from '../../../src/components/common/Card';
+import { AppButton } from '../../../src/components/common/AppButton';
 import { useTheme } from '../../../src/theme/ThemeContext';
 import { useLanguage } from '../../../src/i18n/LanguageContext';
 import { ErrorPopup } from '../../../src/components/common/ErrorPopup';
@@ -241,20 +242,20 @@ export default function OrdersScreen() {
         </View>
         <Pressable
           onPress={() => router.push('/(customer)/cart' as never)}
-          // v3: Cart is a red CTA (theme's crimson token) — video's
-          // crimson accent for discount/CTA elements.
+          // THEME 2026-12-09: Cart is a gold button (amber fill, dark
+          // label) — the same button language as everywhere else.
           style={[styles.cartButton, { backgroundColor: c.crimson }]}
           accessibilityLabel="Open cart"
           accessibilityRole="button"
         >
-          <Ionicons name="cart-outline" size={24} color={c.card} />
-          <Text style={[styles.cartLabel, { color: c.card }]}>{t(STR.cart)}</Text>
+          <Ionicons name="cart-outline" size={24} color={c.primaryDeep} />
+          <Text style={[styles.cartLabel, { color: c.primaryDeep }]}>{t(STR.cart)}</Text>
         </Pressable>
       </View>
       <View style={styles.dashboard}>
         <View style={[styles.statCard, { backgroundColor: c.primaryDeep }]}>
-          <Text style={[styles.statValue, { color: c.card }]}>{stats.total}</Text>
-          <Text style={[styles.statLabel, { color: c.card }]}>{t(STR.totalOrders)}</Text>
+          <Text style={[styles.statValue, { color: c.white }]}>{stats.total}</Text>
+          <Text style={[styles.statLabel, { color: c.white }]}>{t(STR.totalOrders)}</Text>
         </View>
         <Card style={styles.statCard}>
           <Text style={[styles.statValue, { color: c.text }]}>{stats.pending}</Text>
@@ -274,17 +275,19 @@ export default function OrdersScreen() {
           renderItem={({ item: f }) => {
             const tone = statusColors(f, c);
             const selected = filter === f;
-            const selectedBg = f === 'all' ? c.primary : tone.fg;
             return (
               <Pressable
                 onPress={() => setFilter(f as (typeof FILTERS)[number])}
                 style={[
                   styles.filterPill,
                   { backgroundColor: tone.bg, borderColor: tone.fg },
-                  selected && { backgroundColor: selectedBg, borderColor: selectedBg },
+                  // THEME 2026-12-09: the selected filter is gold with
+                  // dark text — one button language everywhere (the tone
+                  // still shows on the unselected pill).
+                  selected && { backgroundColor: c.accent, borderColor: c.accent },
                 ]}
               >
-                <Text style={[styles.filterText, { color: tone.fg }, selected && { color: c.card }]}>
+                <Text style={[styles.filterText, { color: tone.fg }, selected && { color: c.primaryDeep }]}>
                   {f === 'all' ? t(STR.all) : f.charAt(0).toUpperCase() + f.slice(1)}
                 </Text>
               </Pressable>
@@ -327,7 +330,7 @@ export default function OrdersScreen() {
       ) : null}
       {loading ? (
         <View style={styles.center}>
-          <ActivityIndicator size="large" color={c.primary} />
+          <ActivityIndicator size="large" color={c.success} />
         </View>
       ) : (
         <>
@@ -342,13 +345,15 @@ export default function OrdersScreen() {
                 </View>
                 <OrderStatusChip status={activeOrder.status} />
               </View>
-              <Pressable
-                onPress={() => router.push(`/(customer)/orders/track?orderId=${encodeURIComponent(activeOrder.id)}` as never)}
-                style={styles.trackButton}
-              >
-                {/* v3: Track is the primary action — red accent (theme token). */}
-                <Text style={[styles.trackText, { color: c.accentText }]}>{t(STR.trackDelivery)}</Text>
-              </Pressable>
+              {/* THEME 2026-12-09: Track is the card's primary action — a
+                  real gold button, never a plain text link. */}
+              <View style={styles.trackButton}>
+                <AppButton
+                  label={t(STR.trackDelivery)}
+                  size="sm"
+                  onPress={() => router.push(`/(customer)/orders/track?orderId=${encodeURIComponent(activeOrder.id)}` as never)}
+                />
+              </View>
             </Card>
           ) : null}
           <SectionList
@@ -388,7 +393,7 @@ const styles = StyleSheet.create({
   subtitle: { fontSize: 14, marginTop: 4 },
   cartButton: {
     flexDirection: 'row', alignItems: 'center', gap: 6,
-    borderRadius: 999, paddingHorizontal: 14, paddingVertical: 10, minHeight: 44,
+    borderRadius: 8, paddingHorizontal: 14, paddingVertical: 10, minHeight: 44,
   },
   cartLabel: { fontSize: 14, fontWeight: '600' },
   dashboard: { flexDirection: 'row', gap: 8, marginTop: 8 },
@@ -403,7 +408,7 @@ const styles = StyleSheet.create({
   },
   sectionTitle: { fontSize: 15, fontFamily: 'BricolageGrotesque_700Bold' },
   filterPill: {
-    borderRadius: 999, paddingHorizontal: 14, paddingVertical: 10,
+    borderRadius: 8, paddingHorizontal: 14, paddingVertical: 10,
     marginRight: 8, borderWidth: 1, minHeight: 40, justifyContent: 'center',
   },
   filterText: { fontSize: 13, fontWeight: '600' },
@@ -411,8 +416,7 @@ const styles = StyleSheet.create({
   card: { marginBottom: 10 },
   activeCard: { marginBottom: 12 },
   activeTitle: { fontSize: 16, fontFamily: 'BricolageGrotesque_700Bold' },
-  trackButton: { marginTop: 12, alignItems: 'center', minHeight: 44, justifyContent: 'center' },
-  trackText: { fontSize: 15, fontFamily: 'BricolageGrotesque_700Bold' },
+  trackButton: { marginTop: 12 },
   row: { flexDirection: 'row', alignItems: 'center' },
   shopRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   flex: { flex: 1, marginRight: 8 },

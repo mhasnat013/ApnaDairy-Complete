@@ -126,9 +126,11 @@ export function ErrorPopup({
           <View style={styles.actions}>
             <AppButton label={primaryLabel} onPress={primaryAction} />
             {onRetry && dismissable ? (
-              <Pressable onPress={onClose} hitSlop={8} style={styles.dismissWrap}>
-                <Text style={[styles.dismiss, { color: colors.success }]}>{t(STR.dismiss)}</Text>
-              </Pressable>
+              // THEME 2026-12-09: Dismiss is a real outlined gold button,
+              // never a plain text link.
+              <View style={styles.dismissWrap}>
+                <AppButton label={t(STR.dismiss)} variant="outline" onPress={onClose} />
+              </View>
             ) : null}
           </View>
         </Pressable>
@@ -162,14 +164,5 @@ const styles = StyleSheet.create({
     fontFamily: 'BricolageGrotesque_400Regular',
   },
   actions: { marginTop: 20 },
-  dismissWrap: {
-    minHeight: 44,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: 4,
-  },
-  dismiss: {
-    fontSize: 15,
-    fontFamily: 'BricolageGrotesque_700Bold',
-  },
+  dismissWrap: { marginTop: 8 },
 });

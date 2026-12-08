@@ -91,7 +91,7 @@ const makeStyles = (c: Palette) =>
       fontFamily: 'BricolageGrotesque_700Bold' },
     shopRow: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 2 },
     shop: { flexShrink: 1, fontSize: 12, color: c.textMuted, fontFamily: 'BricolageGrotesque_400Regular' },
-    price: { fontSize: 16, color: c.primary, marginTop: 4, fontFamily: 'BricolageGrotesque_700Bold' },
+    price: { fontSize: 16, color: c.success, marginTop: 4, fontFamily: 'BricolageGrotesque_700Bold' },
     actions: { flexDirection: 'row', alignItems: 'center', marginTop: 12, gap: 12 },
     removeHit: { padding: 8 },
     removeText: { fontSize: 14, color: c.danger, fontWeight: '600' },
@@ -215,7 +215,7 @@ export default function WishlistScreen() {
     <Screen title={t(STR.wishlist)} subtitle={t(STR.subtitle)} backgroundColor={c.background}>
       {loading ? (
         <View style={styles.center}>
-          <ActivityIndicator size="large" color={c.primary} />
+          <ActivityIndicator size="large" color={c.success} />
         </View>
       ) : (
         <>

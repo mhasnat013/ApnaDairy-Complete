@@ -157,7 +157,7 @@ export default function VerificationStatusScreen(): React.JSX.Element {
               dismissable={false}
             />
           ) : (
-            <ActivityIndicator size="large" color={c.primary} />
+            <ActivityIndicator size="large" color={c.success} />
           )}
         </View>
       </Screen>

@@ -149,7 +149,7 @@ export default function NotificationsScreen() {
     return (
       <Screen title={t(STR.notifications)}>
         <View style={S.center}>
-          <ActivityIndicator size="large" color={c.primary} />
+          <ActivityIndicator size="large" color={c.success} />
         </View>
       </Screen>
     );
@@ -195,7 +195,7 @@ const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.crea
     backgroundColor: c.amberTint,
     borderWidth: 1,
     borderColor: c.accent,
-    borderRadius: 999,
+    borderRadius: 8,
   },
   markAllText: { color: c.accentText, fontSize: 14, fontFamily: 'BricolageGrotesque_700Bold' },
   list: { paddingBottom: 24 },

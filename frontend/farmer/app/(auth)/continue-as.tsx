@@ -192,7 +192,7 @@ export default function ContinueAsScreen() {
     return (
       <Screen title={t(STR.title)} subtitle={t(STR.subtitle)}>
         <View style={S.center}>
-          <ActivityIndicator size="large" color={c.primary} />
+          <ActivityIndicator size="large" color={c.success} />
         </View>
       </Screen>
     );
@@ -276,5 +276,5 @@ const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.crea
   error: { color: c.danger, fontSize: 14, marginTop: 12, fontWeight: '600', textAlign: 'center' },
   gap: { marginTop: 12 },
   linkRow: { alignItems: 'center', marginTop: 16 },
-  link: { color: c.primary, fontWeight: '700', fontSize: 15 },
+  link: { color: c.success, fontWeight: '700', fontSize: 15 },
 });

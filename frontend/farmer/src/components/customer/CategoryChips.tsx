@@ -29,12 +29,12 @@ const makeStyles = (c: Palette) =>
   StyleSheet.create({
     row: { paddingHorizontal: 20, paddingVertical: 8, gap: 8 },
     chip: {
-      backgroundColor: c.card, borderRadius: 999, paddingHorizontal: 18, paddingVertical: 12,
+      backgroundColor: c.card, borderRadius: 8, paddingHorizontal: 18, paddingVertical: 12,
       borderWidth: 1, borderColor: c.border,
     },
-    chipActive: { backgroundColor: c.primary, borderColor: c.primary },
+    chipActive: { backgroundColor: c.accent, borderColor: c.accent },
     label: { fontSize: 14, color: c.text, fontFamily: 'BricolageGrotesque_600SemiBold' },
-    labelActive: { color: c.surface },
+    labelActive: { color: c.primaryDeep },
   });
 
 /** Horizontally scrollable category filter chips. */

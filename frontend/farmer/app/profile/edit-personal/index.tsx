@@ -71,7 +71,7 @@ export default function EditPersonalScreen() {
   };
 
   if (loading) {
-    return <Screen title={t(STR.personalDetails)}><View style={S.center}><ActivityIndicator size="large" color={c.primary} /></View></Screen>;
+    return <Screen title={t(STR.personalDetails)}><View style={S.center}><ActivityIndicator size="large" color={c.success} /></View></Screen>;
   }
 
   return (

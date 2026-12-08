@@ -352,7 +352,7 @@ export default function CheckoutScreen() {
     return (
       <Screen title={t(STR.title)} backgroundColor={c.background}>
         <View style={styles.center}>
-          <ActivityIndicator size="large" color={c.primary} />
+          <ActivityIndicator size="large" color={c.success} />
         </View>
       </Screen>
     );
@@ -421,12 +421,15 @@ export default function CheckoutScreen() {
           const active = delivery === opt.value;
           const content = (
             <View style={styles.row}>
-              <View style={[styles.radio, { borderColor: active ? c.card : c.textMuted }, active && { borderColor: c.card }]}>
-                {active ? <View style={[styles.radioDot, { backgroundColor: c.card }]} /> : null}
+              {/* THEME 2026-12-09: text on the deep-green selected card is
+                  c.white (white in BOTH modes); c.card is deep green in
+                  dark mode and unreadable here. */}
+              <View style={[styles.radio, { borderColor: active ? c.white : c.textMuted }, active && { borderColor: c.white }]}>
+                {active ? <View style={[styles.radioDot, { backgroundColor: c.white }]} /> : null}
               </View>
               <View style={styles.flex}>
-                <Text style={[styles.addrLabel, { color: active ? c.card : c.text }]}>{opt.label}</Text>
-                <Text style={[styles.muted, { color: active ? c.card : c.textMuted }]}>{opt.hint}</Text>
+                <Text style={[styles.addrLabel, { color: active ? c.white : c.text }]}>{opt.label}</Text>
+                <Text style={[styles.muted, { color: active ? c.white : c.textMuted }]}>{opt.hint}</Text>
               </View>
             </View>
           );
@@ -450,9 +453,9 @@ export default function CheckoutScreen() {
                   <Pressable
                     key={d.iso}
                     onPress={() => setScheduleDate(d.iso)}
-                    style={[styles.chip, { backgroundColor: c.surface, borderColor: c.border }, active && { backgroundColor: c.primary, borderColor: c.primary }]}
+                    style={[styles.chip, { backgroundColor: c.surface, borderColor: c.border }, active && { backgroundColor: c.accent, borderColor: c.accent }]}
                   >
-                    <Text style={[styles.chipText, { color: c.text }, active && { color: c.card }]}>{d.label}</Text>
+                    <Text style={[styles.chipText, { color: c.text }, active && { color: c.primaryDeep }]}>{d.label}</Text>
                   </Pressable>
                 );
               })}
@@ -465,9 +468,9 @@ export default function CheckoutScreen() {
                   <Pressable
                     key={slot}
                     onPress={() => setScheduleSlot(slot)}
-                    style={[styles.chip, { backgroundColor: c.surface, borderColor: c.border }, active && { backgroundColor: c.primary, borderColor: c.primary }]}
+                    style={[styles.chip, { backgroundColor: c.surface, borderColor: c.border }, active && { backgroundColor: c.accent, borderColor: c.accent }]}
                   >
-                    <Text style={[styles.chipText, { color: c.text }, active && { color: c.card }]}>{slot}</Text>
+                    <Text style={[styles.chipText, { color: c.text }, active && { color: c.primaryDeep }]}>{slot}</Text>
                   </Pressable>
                 );
               })}
@@ -555,7 +558,7 @@ export default function CheckoutScreen() {
                 <View style={[styles.divider, { backgroundColor: c.line }]} />
                 <View style={styles.lineRow}>
                   <Text style={[styles.totalLabel, { color: c.text }]}>{t(STR.totalServer)}</Text>
-                  <Text style={[styles.totalAmount, { color: c.primary }]}>
+                  <Text style={[styles.totalAmount, { color: c.success }]}>
                     Rs {(((directProduct.final_price ?? directProduct.price) ?? 0) * directQty).toFixed(2)}
                   </Text>
                 </View>
@@ -576,7 +579,7 @@ export default function CheckoutScreen() {
               <View style={[styles.divider, { backgroundColor: c.line }]} />
               <View style={styles.lineRow}>
                 <Text style={[styles.totalLabel, { color: c.text }]}>{t(STR.totalServer)}</Text>
-                <Text style={[styles.totalAmount, { color: c.primary }]}>Rs {(cart?.total_amount ?? 0).toFixed(2)}</Text>
+                <Text style={[styles.totalAmount, { color: c.success }]}>Rs {(cart?.total_amount ?? 0).toFixed(2)}</Text>
               </View>
               <Text style={[styles.muted, { color: c.textMuted }]}>{t(STR.serverNote)}</Text>
             </>
@@ -618,7 +621,7 @@ const styles = StyleSheet.create({
   subLabel: { fontSize: 14, fontFamily: 'BricolageGrotesque_700Bold', marginTop: 8, marginBottom: 8 },
   chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 8 },
   chip: {
-    borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8,
+    borderRadius: 8, paddingHorizontal: 14, paddingVertical: 8,
     borderWidth: 1, minHeight: 36,
   },
   chipText: { fontSize: 13, fontWeight: '600' },

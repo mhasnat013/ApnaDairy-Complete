@@ -41,9 +41,9 @@ export default function CheckoutSuccessScreen() {
       <View style={styles.wrap}>
         <Card style={styles.card}>
           <View style={[styles.check, { backgroundColor: c.success }]}>
-            <Text style={[styles.checkMark, { color: c.surface }]}>✓</Text>
+            <Text style={[styles.checkMark, { color: c.white }]}>✓</Text>
           </View>
-          <Text style={[styles.heading, { color: c.primary }]}>{t(STR.heading)}</Text>
+          <Text style={[styles.heading, { color: c.success }]}>{t(STR.heading)}</Text>
           <Text style={[styles.body, { color: c.text }]}>
             {hasSummary
               ? `${countRaw} ${t(STR.bodyWithSummary)} ${totalRaw.toFixed(2)}.`

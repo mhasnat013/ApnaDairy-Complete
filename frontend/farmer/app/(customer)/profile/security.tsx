@@ -86,7 +86,7 @@ export default function SecurityScreen() {
   return (
     <Screen title={t(STR.title)} subtitle={t(STR.subtitle)} backgroundColor={c.background}>
       {loading ? (
-        <View style={styles.center}><ActivityIndicator size="large" color={c.primary} /></View>
+        <View style={styles.center}><ActivityIndicator size="large" color={c.success} /></View>
       ) : (
         <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scroll}>
           <Card style={[styles.card, { backgroundColor: c.surface }]}>
@@ -148,7 +148,7 @@ function makeStyles(c: ReturnType<typeof useTheme>['colors']) {
     label: { fontSize: 16, color: c.text, fontFamily: 'BricolageGrotesque_700Bold' },
     hint: { fontSize: 13, color: c.textMuted, marginTop: 2 },
     value: { fontSize: 14, color: c.textMuted, textTransform: 'capitalize', textAlign: 'right', flexShrink: 1 },
-    chevron: { fontSize: 24, color: c.primary },
+    chevron: { fontSize: 24, color: c.success },
     noteBox: { backgroundColor: c.accentTint, borderWidth: 1, borderColor: c.border, borderRadius: 16, padding: 14, marginTop: 12 },
     note: { fontSize: 14, color: c.accentText, lineHeight: 20 },
   });

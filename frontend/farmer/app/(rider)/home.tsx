@@ -1,9 +1,17 @@
-// Rider Home — available rides + current ride, go-online/offline.
-// inDrive-style: the rider sees unassigned deliveries and accepts one.
-// ONE active ride at a time is enforced server-side (accept returns 409
-// while another ride is active); the screen never invents rides — empty
-// states until the backend returns real rows.
-import React, { useCallback, useEffect, useState } from 'react';
+// Rider Dashboard (Home tab) — online/offline availability + incoming
+// delivery requests, inDrive-style: the rider sees unassigned deliveries
+// and accepts one. ONE active ride at a time is enforced server-side
+// (accept returns 409 while another ride is active / taken); the screen
+// never invents rides — empty states until the backend returns real rows.
+//
+// Dispatch contract (Part B, 2026-12-09 — parallel backend worker):
+//   POST /api/v1/rider/availability {online}
+//   GET  /api/v1/rider/incoming
+//   POST /api/v1/rider/incoming/{order_id}/accept   (409 = already taken)
+//   POST /api/v1/rider/incoming/{order_id}/decline
+// Availability has no GET in the contract, so the toggle starts OFF on
+// each open unless an active ride exists (an active ride implies online).
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   RefreshControl,
@@ -13,7 +21,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import { router } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../../src/theme/ThemeContext';
 import { useLanguage } from '../../src/i18n/LanguageContext';
@@ -22,34 +30,119 @@ import { EmptyState } from '../../src/components/common/EmptyState';
 import { AppButton } from '../../src/components/common/AppButton';
 import { RideCard } from '../../src/components/rider/RideCard';
 import {
-  acceptRide,
+  acceptIncomingRequest,
+  declineIncomingRequest,
   getActiveRide,
   getRiderMe,
-  listAvailableRides,
-  type AvailableRide,
+  listIncomingRequests,
+  setRiderAvailability,
+  type IncomingRequest,
   type RiderRide,
 } from '../../src/services/riderService';
 import { clearSession } from '../../src/api/client';
 
 const STR = {
-  title: { en: 'Rider Home', ur: 'رائیڈر ہوم' },
+  title: { en: 'Rider Dashboard', ur: 'رائیڈر ڈیش بورڈ' },
   online: { en: 'Online', ur: 'آن لائن' },
   offline: { en: 'Offline', ur: 'آف لائن' },
-  onlineHint: { en: 'You can receive new rides.', ur: 'آپ نئی رائیڈز حاصل کر سکتے ہیں۔' },
-  offlineHint: { en: 'You will not receive new rides.', ur: 'آپ کو نئی رائیڈز نہیں ملیں گی۔' },
+  onlineHint: { en: 'You can receive new delivery requests.', ur: 'آپ نئی ڈیلیوری کی درخواستیں حاصل کر سکتے ہیں۔' },
+  offlineHint: { en: 'You will not receive new delivery requests.', ur: 'آپ کو نئی ڈیلیوری کی درخواستیں نہیں ملیں گی۔' },
   currentRide: { en: 'Current ride', ur: 'موجودہ رائیڈ' },
-  available: { en: 'Available rides', ur: 'دستیاب رائیڈز' },
-  noRides: { en: 'No rides available', ur: 'کوئی رائیڈ دستیاب نہیں ہے' },
-  noRidesBody: { en: 'New delivery requests will appear here when managers dispatch orders.', ur: 'مینجرز کے آرڈر بھیجنے پر نئی ڈیلیوری کی درخواستیں یہاں نظر آئیں گی۔' },
+  incoming: { en: 'Incoming delivery requests', ur: 'آنے والی ڈیلیوری کی درخواستیں' },
+  noRequests: { en: 'No requests right now', ur: 'ابھی کوئی درخواست نہیں ہے' },
+  noRequestsBody: { en: 'New delivery requests will appear here when managers dispatch orders.', ur: 'مینجرز کے آرڈر بھیجنے پر نئی ڈیلیوری کی درخواستیں یہاں نظر آئیں گی۔' },
   notVerified: { en: 'Verification pending', ur: 'تصدیق زیر التوا ہے' },
   notVerifiedBody: { en: 'Your documents are under review. You can go online after approval.', ur: 'آپ کے دستاویزات کا جائزہ لیا جا رہا ہے۔ منظوری کے بعد آپ آن لائن جا سکیں گے۔' },
   completeOnboarding: { en: 'Complete onboarding', ur: 'آن بورڈنگ مکمل کریں' },
-  failedLoad: { en: 'Rides could not be loaded.', ur: 'رائیڈز لوڈ نہیں ہو سکیں۔' },
+  failedLoad: { en: 'Requests could not be loaded.', ur: 'درخواستیں لوڈ نہیں ہو سکیں۔' },
+  alreadyTaken: { en: 'Already taken — another rider accepted this delivery.', ur: 'پہلے ہی لی جا چکی ہے — کسی اور رائیڈر نے یہ ڈیلیوری قبول کر لی ہے۔' },
+  failedAvailability: { en: 'Could not change availability. Please try again.', ur: 'دستیابی تبدیل نہیں ہو سکی۔ دوبارہ کوشش کریں۔' },
   notifications: { en: 'Notifications', ur: 'اطلاعات' },
+  pickup: { en: 'Pickup', ur: 'پک اپ' },
+  drop: { en: 'Drop', ur: 'ڈراپ' },
+  distance: { en: 'Distance', ur: 'فاصلہ' },
+  deliveryFee: { en: 'Delivery fee', ur: 'ڈیلیوری فیس' },
+  accept: { en: 'Accept', ur: 'قبول کریں' },
+  decline: { en: 'Decline', ur: 'مسترد کریں' },
+  order: { en: 'Order', ur: 'آرڈر' },
 };
 
 function isUnauthorized(e: unknown): boolean {
   return e instanceof Error && /failed: 401\b/.test(e.message);
+}
+
+function isConflict(e: unknown): boolean {
+  return e instanceof Error && /failed: 409\b/.test(e.message);
+}
+
+function IncomingCard({
+  item,
+  busy,
+  onAccept,
+  onDecline,
+}: {
+  item: IncomingRequest;
+  busy: boolean;
+  onAccept: () => void;
+  onDecline: () => void;
+}): React.JSX.Element {
+  const { colors: c } = useTheme();
+  const { t } = useLanguage();
+  return (
+    <View
+      testID={`incoming-request-${item.order_id}`}
+      style={{
+        backgroundColor: c.surface, borderColor: c.border, borderWidth: 1,
+        borderRadius: 20, padding: 16, marginBottom: 12,
+      }}
+    >
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+        <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 17, color: c.text }}>
+          {t(STR.order)}{item.order_number != null ? ` #${item.order_number}` : ''}
+        </Text>
+        {item.delivery_fee != null ? (
+          <View style={{ backgroundColor: c.accentTint, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4 }}>
+            <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 12, color: c.accentText }}>
+              Rs {item.delivery_fee} · {t(STR.deliveryFee)}
+            </Text>
+          </View>
+        ) : null}
+      </View>
+      {item.customer_name ? (
+        <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 15, color: c.text, marginTop: 8 }}>
+          {item.customer_name}
+        </Text>
+      ) : null}
+      {item.pickup_address ? (
+        <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 14, color: c.textMuted, marginTop: 8 }}>
+          {t(STR.pickup)}: {item.pickup_address}
+        </Text>
+      ) : null}
+      {item.drop_address ? (
+        <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 14, color: c.text, marginTop: 4 }}>
+          {t(STR.drop)}: {item.drop_address}
+        </Text>
+      ) : null}
+      {item.items_summary ? (
+        <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 14, color: c.textMuted, marginTop: 4 }}>
+          {item.items_summary}
+        </Text>
+      ) : null}
+      {item.distance_km != null ? (
+        <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 14, color: c.textMuted, marginTop: 4 }}>
+          {t(STR.distance)}: {item.distance_km} km
+        </Text>
+      ) : null}
+      <View style={{ flexDirection: 'row', gap: 12, marginTop: 14 }}>
+        <View style={{ flex: 1 }}>
+          <AppButton label={t(STR.accept)} variant="yellow" onPress={onAccept} loading={busy} />
+        </View>
+        <View style={{ flex: 1 }}>
+          <AppButton label={t(STR.decline)} variant="outline" onPress={onDecline} disabled={busy} />
+        </View>
+      </View>
+    </View>
+  );
 }
 
 export default function RiderHomeScreen(): React.JSX.Element {
@@ -59,30 +152,33 @@ export default function RiderHomeScreen(): React.JSX.Element {
   const [verified, setVerified] = useState(false);
   const [onboarded, setOnboarded] = useState(false);
   const [active, setActive] = useState<RiderRide | null>(null);
-  const [available, setAvailable] = useState<AvailableRide[]>([]);
+  const [incoming, setIncoming] = useState<IncomingRequest[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
-  const [accepting, setAccepting] = useState(false);
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [toggling, setToggling] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (silent = false) => {
     try {
-      setError(null);
+      if (!silent) setError(null);
       const me = await getRiderMe();
       setOnboarded(me.rider_profile !== null);
       setVerified(me.verification_status === 'approved');
       if (me.rider_profile && me.verification_status === 'approved') {
-        const [act, list] = await Promise.all([getActiveRide(), listAvailableRides()]);
+        const act = await getActiveRide();
         setActive(act);
-        // While one ride is active, no new offers are shown (one at a time).
-        setAvailable(act ? [] : list);
+        // An active ride implies the rider is online.
+        if (act) setOnline(true);
+        setIncoming(act ? [] : await listIncomingRequests());
       } else {
         setActive(null);
-        setAvailable([]);
+        setIncoming([]);
       }
     } catch (e) {
       if (isUnauthorized(e)) { void clearSession(); router.replace('/(auth)/login'); return; }
-      setError(e instanceof Error ? e.message : t(STR.failedLoad));
+      if (!silent) setError(e instanceof Error ? e.message : t(STR.failedLoad));
     }
   }, [t]);
 
@@ -90,26 +186,81 @@ export default function RiderHomeScreen(): React.JSX.Element {
     load().finally(() => setLoading(false));
   }, [load]);
 
+  // While online with no active ride, refresh the incoming list every
+  // 10s so a dispatched request appears without a manual pull.
+  const onlineRef = useRef(online);
+  onlineRef.current = online;
+  const activeRef = useRef(active);
+  activeRef.current = active;
+  const verifiedRef = useRef(verified);
+  verifiedRef.current = verified;
+  useFocusEffect(
+    useCallback(() => {
+      const tick = () => {
+        if (!onlineRef.current || !verifiedRef.current || activeRef.current) return;
+        void load(true);
+      };
+      const id = setInterval(tick, 10_000);
+      return () => clearInterval(id);
+    }, [load]),
+  );
+
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
     await load();
     setRefreshing(false);
   }, [load]);
 
-  const onAccept = useCallback(async (deliveryId: string) => {
-    if (accepting) return;
-    setAccepting(true);
+  const onToggleOnline = useCallback(async (v: boolean) => {
+    if (toggling || !verified) return;
+    const prev = online;
+    setOnline(v);
+    setToggling(true);
     try {
-      const ride = await acceptRide(deliveryId);
+      await setRiderAvailability(v);
+      setNotice(null);
+      if (v) await load(true);
+      else setIncoming([]);
+    } catch (e) {
+      setOnline(prev);
+      setError(e instanceof Error ? e.message : t(STR.failedAvailability));
+    } finally {
+      setToggling(false);
+    }
+  }, [toggling, verified, online, load, t]);
+
+  const onAccept = useCallback(async (orderId: string) => {
+    if (busyId) return;
+    setBusyId(orderId);
+    try {
+      const ride = await acceptIncomingRequest(orderId);
       setActive(ride);
-      setAvailable([]);
-      router.push({ pathname: '/(rider)/navigation', params: { rideId: ride.id } });
+      setIncoming([]);
+      router.push({ pathname: '/(rider)/current', params: { rideId: ride.id } });
+    } catch (e) {
+      if (isConflict(e)) {
+        setNotice(t(STR.alreadyTaken));
+        await load(true);
+      } else {
+        setError(e instanceof Error ? e.message : t(STR.failedLoad));
+      }
+    } finally {
+      setBusyId(null);
+    }
+  }, [busyId, load, t]);
+
+  const onDecline = useCallback(async (orderId: string) => {
+    if (busyId) return;
+    setBusyId(orderId);
+    try {
+      await declineIncomingRequest(orderId);
+      setIncoming((prev) => prev.filter((r) => r.order_id !== orderId));
     } catch (e) {
       setError(e instanceof Error ? e.message : t(STR.failedLoad));
     } finally {
-      setAccepting(false);
+      setBusyId(null);
     }
-  }, [accepting, t]);
+  }, [busyId, t]);
 
   if (loading) {
     return (
@@ -126,6 +277,11 @@ export default function RiderHomeScreen(): React.JSX.Element {
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={c.primary} />}
     >
       <ErrorPopup message={error} visible={!!error} onClose={() => setError(null)} />
+      {notice ? (
+        <View style={{ backgroundColor: c.accentTint, borderRadius: 12, padding: 12, marginBottom: 12 }}>
+          <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 14, color: c.accentText }}>{notice}</Text>
+        </View>
+      ) : null}
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12, backgroundColor: c.band, borderWidth: 1, borderColor: c.border, borderRadius: 16, paddingHorizontal: 14, paddingVertical: 12 }}>
         <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 24, color: c.text }}>
           {t(STR.title)}
@@ -155,6 +311,7 @@ export default function RiderHomeScreen(): React.JSX.Element {
       ) : (
         <>
           <View
+            testID="availability-toggle"
             style={{
               flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
               backgroundColor: c.surface, borderColor: c.border, borderWidth: 1,
@@ -171,8 +328,8 @@ export default function RiderHomeScreen(): React.JSX.Element {
             </View>
             <Switch
               value={online}
-              onValueChange={(v) => setOnline(v)}
-              disabled={!verified}
+              onValueChange={(v) => void onToggleOnline(v)}
+              disabled={!verified || toggling}
               trackColor={{ false: c.border, true: c.primary }}
               thumbColor={c.surface}
             />
@@ -193,7 +350,7 @@ export default function RiderHomeScreen(): React.JSX.Element {
           <RideCard
             item={active}
             actionLabel="open"
-            onAction={() => router.push({ pathname: '/(rider)/navigation', params: { rideId: active.id } })}
+            onAction={() => router.push({ pathname: '/(rider)/current', params: { rideId: active.id } })}
           />
         </View>
       ) : null}
@@ -201,17 +358,18 @@ export default function RiderHomeScreen(): React.JSX.Element {
       {verified && online && !active ? (
         <View style={{ marginTop: 20 }}>
           <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 18, color: c.text, marginBottom: 10 }}>
-            {t(STR.available)}
+            {t(STR.incoming)}
           </Text>
-          {available.length === 0 ? (
-            <EmptyState title={t(STR.noRides)} message={t(STR.noRidesBody)} />
+          {incoming.length === 0 ? (
+            <EmptyState title={t(STR.noRequests)} message={t(STR.noRequestsBody)} />
           ) : (
-            available.map((ride) => (
-              <RideCard
-                key={ride.delivery_id}
-                item={ride}
-                actionLabel="accept"
-                onAction={() => void onAccept(ride.delivery_id)}
+            incoming.map((req) => (
+              <IncomingCard
+                key={req.order_id}
+                item={req}
+                busy={busyId === req.order_id}
+                onAccept={() => void onAccept(req.order_id)}
+                onDecline={() => void onDecline(req.order_id)}
               />
             ))
           )}

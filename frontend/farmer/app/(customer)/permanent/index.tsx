@@ -129,7 +129,7 @@ export default function PermanentScreen() {
     if (loading) {
       return (
         <View style={styles.center}>
-          <ActivityIndicator size="large" color={c.primary} />
+          <ActivityIndicator size="large" color={c.success} />
         </View>
       );
     }
@@ -283,12 +283,12 @@ function makeStyles(c: ReturnType<typeof useTheme>['colors']) {
     },
     cycleRow: { flexDirection: 'row', gap: 10 },
     cycleBtn: {
-      flex: 1, borderRadius: 16, borderWidth: 2, borderColor: c.border,
+      flex: 1, borderRadius: 8, borderWidth: 2, borderColor: c.border,
       paddingVertical: 12, alignItems: 'center', backgroundColor: c.surface,
     },
-    cycleActive: { borderColor: c.primary, backgroundColor: c.primary },
+    cycleActive: { borderColor: c.accent, backgroundColor: c.accent },
     cycleText: { fontSize: 16, fontWeight: '600', color: c.textMuted },
-    cycleTextActive: { color: c.surface },
+    cycleTextActive: { color: c.primaryDeep },
     balanceRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 8, paddingTop: 12, borderTopWidth: 1, borderTopColor: c.border },
     balanceLabel: { fontSize: 15, color: c.textMuted },
     balanceValue: { fontSize: 22, color: c.success, fontFamily: 'BricolageGrotesque_700Bold' },

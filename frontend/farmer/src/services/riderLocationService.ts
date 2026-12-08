@@ -74,7 +74,17 @@ async function maybeSend(
 
 function stopWatchers(): void {
   if (subscription) {
-    subscription.remove();
+    // FIX 2026-12-09 (rider UI verify): on web, expo-location's
+    // subscription.remove() throws
+    // "LocationEventEmitter.removeSubscription is not a function" — an
+    // uncaught throw in the focus-effect cleanup unmounts the whole
+    // screen (blank green page) when the ride status changes. Swallow
+    // it: the watcher is dropped either way.
+    try {
+      subscription.remove();
+    } catch {
+      // Already stopped / web provider without remove — nothing to do.
+    }
     subscription = null;
   }
   if (webWatchId !== null && typeof navigator !== 'undefined' && navigator.geolocation) {

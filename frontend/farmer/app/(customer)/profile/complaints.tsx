@@ -139,7 +139,7 @@ export default function ComplaintsScreen() {
   return (
     <Screen title={t(STR.title)} subtitle={t(STR.subtitle)} backgroundColor={c.background}>
       {loading ? (
-        <View style={styles.center}><ActivityIndicator size="large" color={c.primary} /></View>
+        <View style={styles.center}><ActivityIndicator size="large" color={c.success} /></View>
       ) : (
         <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scroll}>
           {complaints.map((cmp) => (
@@ -215,7 +215,7 @@ function makeStyles(c: ReturnType<typeof useTheme>['colors']) {
     sheetTitle: { fontSize: 20, color: c.text, fontFamily: 'BricolageGrotesque_700Bold', marginBottom: 12 },
     label: { fontSize: 14, fontWeight: '600', color: c.text, marginBottom: 8 },
     chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 16 },
-    chip: { borderWidth: 1.5, borderColor: c.border, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8 },
+    chip: { borderWidth: 1.5, borderColor: c.border, borderRadius: 8, paddingHorizontal: 14, paddingVertical: 8 },
     // Selected category: amber fill, dark-green label (6.0:1 both modes).
     chipActive: { backgroundColor: c.accent, borderColor: c.accent },
     chipText: { fontSize: 14, color: c.textMuted, textTransform: 'capitalize' },
@@ -225,7 +225,7 @@ function makeStyles(c: ReturnType<typeof useTheme>['colors']) {
       fontSize: 16, color: c.text, borderWidth: 1, borderColor: c.border,
     },
     multiline: { minHeight: 100 },
-    photoBtn: { borderWidth: 1.5, borderStyle: 'dashed', borderColor: c.accent, borderRadius: 16, padding: 14, marginBottom: 12, alignItems: 'center', backgroundColor: c.accentTint },
+    photoBtn: { borderWidth: 1.5, borderStyle: 'dashed', borderColor: c.accent, borderRadius: 8, padding: 14, marginBottom: 12, alignItems: 'center', backgroundColor: c.accentTint },
     photoText: { fontSize: 14, color: c.accentText, fontWeight: '700' },
     cancel: { alignItems: 'center', marginTop: 12 },
     cancelText: { fontSize: 15, color: c.textMuted, fontWeight: '600' },

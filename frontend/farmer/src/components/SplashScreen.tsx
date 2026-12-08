@@ -46,6 +46,12 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../theme/ThemeContext';
+import { colors } from '../theme/colors';
+
+/** The bottle lockup (THEME 2026-12-09): the bottle WITH "Apna Dairy"
+ *  written on it is the logo on every splash screen — the top row
+ *  carries it at top-left, next to Skip. */
+const BOTTLE = require('../../assets/boot-bottle.png');
 
 /** Fixed white for the splash's headline/body/button text (brand surface). */
 const SPLASH_WHITE = '#ffffff';
@@ -179,9 +185,18 @@ export function SplashScreen({
   return (
     <View style={S.root}>
       <View style={S.amberCircle} />
-      {onSkip && skipLabel ? (
-        <View style={S.topRow}>
-          <View style={S.spacer} />
+      {/* THEME 2026-12-09: the bottle logo sits top-left on every splash
+          screen (the art is the story picture, not the logo); Skip stays
+          top-right when present. */}
+      <View style={S.topRow}>
+        <Image
+          source={BOTTLE}
+          style={S.topLogo}
+          resizeMode="contain"
+          accessibilityLabel="Apna Dairy"
+        />
+        <View style={S.spacer} />
+        {onSkip && skipLabel ? (
           <Pressable
             onPress={onSkip}
             accessibilityRole="button"
@@ -194,8 +209,8 @@ export function SplashScreen({
           >
             <Text style={S.skipText}>{skipLabel}</Text>
           </Pressable>
-        </View>
-      ) : null}
+        ) : null}
+      </View>
 
       <View style={S.artWrap}>
         {!artLoaded ? (
@@ -336,12 +351,13 @@ const makeStyles = (
       zIndex: 10,
     },
     spacer: { flex: 1 },
-    // Pill with its own dark background so the amber corner can never clip
-    // or wash it out — fully visible on every width.
+    // THEME 2026-12-09: the bottle lockup, top-left on every splash.
+    topLogo: { width: 40, height: 40 },
+    // Rectangular (radius 8) Skip — same button shape as everywhere else.
     skipButton: {
       paddingVertical: 10,
       paddingHorizontal: 18,
-      borderRadius: 999,
+      borderRadius: 8,
       backgroundColor: 'rgba(0,0,0,0.28)',
       zIndex: 10,
     },
@@ -422,7 +438,7 @@ const makeStyles = (
     cta: { paddingHorizontal: 24, paddingBottom: short ? 28 : 40 },
     button: {
       height: 56,
-      borderRadius: 999,
+      borderRadius: 8,
       backgroundColor: c.crimson,
       alignItems: 'center',
       justifyContent: 'center',
@@ -477,7 +493,10 @@ const makeStyles = (
     roleCardDesc: {
       fontSize: 13,
       fontFamily: 'BricolageGrotesque_400Regular',
-      color: '#475569',
+      // Sage (the light textMuted value) as a literal: the role cards are
+      // white in BOTH modes, so the theme token would flip unreadable in
+      // dark mode. Never the slate #475569 — off-theme.
+      color: colors.sage,
       marginTop: 1,
     },
   });

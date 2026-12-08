@@ -79,7 +79,7 @@ export default function NotificationsScreen() {
       backgroundColor={c.background}
     >
       {loading ? (
-        <View style={styles.center}><ActivityIndicator size="large" color={c.primary} /></View>
+        <View style={styles.center}><ActivityIndicator size="large" color={c.success} /></View>
       ) : (
         <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scroll}>
           {unread > 0 && (
@@ -116,9 +116,9 @@ function makeStyles(c: ReturnType<typeof useTheme>['colors']) {
   return StyleSheet.create({
     center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
     scroll: { paddingBottom: 32 },
-    // Mark-all-read: amber pill, dark-green label (6.0:1 both modes) —
-    // a real coloured button, not a bare text link.
-    markAll: { alignSelf: 'flex-end', marginBottom: 16, backgroundColor: c.accent, borderRadius: 999, paddingHorizontal: 16, paddingVertical: 10 },
+    // Mark-all-read: rectangular amber button, dark-green label (6.0:1
+    // both modes) — a real coloured button, not a bare text link.
+    markAll: { alignSelf: 'flex-end', marginBottom: 16, backgroundColor: c.accent, borderRadius: 8, paddingHorizontal: 16, paddingVertical: 10 },
     markAllText: { fontSize: 14, fontWeight: '700', color: c.primaryDeep },
     card: { marginBottom: 16, borderWidth: 1, borderColor: c.border },
     unreadCard: { borderWidth: 1.5, borderColor: c.accent },

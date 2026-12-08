@@ -114,7 +114,7 @@ export default function PaymentsScreen() {
   return (
     <Screen title={t(STR.title)} subtitle={t(STR.subtitle)} backgroundColor={c.background}>
       {loading ? (
-        <View style={styles.center}><ActivityIndicator size="large" color={c.primary} /></View>
+        <View style={styles.center}><ActivityIndicator size="large" color={c.success} /></View>
       ) : (
         <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scroll}>
           {dues && (dues.total_dues ?? 0) > 0 && (
@@ -182,11 +182,13 @@ function makeStyles(c: ReturnType<typeof useTheme>['colors']) {
     orderInfo: { flex: 1, marginRight: 12 },
     orderText: { fontSize: 15, fontWeight: '600', color: c.text },
     orderDetail: { fontSize: 13, color: c.textMuted, marginTop: 2 },
-    payBtn: { backgroundColor: c.primary, borderRadius: 999, paddingHorizontal: 18, paddingVertical: 10, minHeight: 44, justifyContent: 'center' },
+    // THEME 2026-12-09: the Pay button is gold with dark text (same
+    // button language as everywhere); radius 8, never pill.
+    payBtn: { backgroundColor: c.accent, borderRadius: 8, paddingHorizontal: 18, paddingVertical: 10, minHeight: 44, justifyContent: 'center' },
     payBtnDisabled: { opacity: 0.6 },
-    // Text on the filled green Pay button: c.white (theme token) — white
-    // in BOTH modes; c.surface is deep green in dark mode and unreadable here.
-    payBtnText: { fontSize: 14, fontWeight: '700', color: c.white },
+    // Text on the filled gold Pay button: dark green (6.0:1 on amber);
+    // white on amber is 2.1:1 and must never be used.
+    payBtnText: { fontSize: 14, fontWeight: '700', color: c.primaryDeep },
     section: { fontSize: 18, color: c.text, fontFamily: 'BricolageGrotesque_700Bold', marginTop: 16, marginBottom: 12 },
     row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
     info: { flex: 1 },

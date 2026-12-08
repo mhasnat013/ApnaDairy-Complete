@@ -130,8 +130,8 @@ export default function ChatScreen() {
       return (
         <View style={[styles.bubble, { backgroundColor: c.surface, borderWidth: 1, borderColor: c.danger }]}>
           <Text style={[styles.failedText, { color: c.danger }]}>{t(STR.noResponse)}</Text>
-          <Pressable onPress={retryLast} style={[styles.retryBtn, { backgroundColor: c.primary }]}>
-            <Text style={[styles.retryText, { color: c.card }]}>{t(STR.tryAgain)}</Text>
+          <Pressable onPress={retryLast} style={[styles.retryBtn, { backgroundColor: c.accent }]}>
+            <Text style={[styles.retryText, { color: c.primaryDeep }]}>{t(STR.tryAgain)}</Text>
           </Pressable>
         </View>
       );
@@ -139,7 +139,7 @@ export default function ChatScreen() {
     const isUser = item.role === 'user';
     return (
       <View style={[styles.bubble, isUser ? { backgroundColor: c.primary, borderBottomRightRadius: 4, alignSelf: 'flex-end' } : { backgroundColor: c.surface, borderBottomLeftRadius: 4, borderWidth: 1, borderColor: c.border, alignSelf: 'flex-start' }]}>
-        <Text style={[styles.msgText, { color: isUser ? c.card : c.text }]}>{item.text}</Text>
+        <Text style={[styles.msgText, { color: isUser ? c.white : c.text }]}>{item.text}</Text>
         {item.demo ? <Text style={[styles.demoTag, { color: c.textMuted }]}>{t(STR.demo)}</Text> : null}
       </View>
     );
@@ -154,13 +154,13 @@ export default function ChatScreen() {
       >
         {messages.length === 0 ? (
           <View style={[styles.empty, { backgroundColor: c.surfaceAlt, borderWidth: 1, borderColor: c.border, borderRadius: 20, margin: 16, padding: 24 }]}>
-            <Text style={[styles.emptyTitle, { color: c.primary }]}>{t(STR.emptyTitle)}</Text>
+            <Text style={[styles.emptyTitle, { color: c.success }]}>{t(STR.emptyTitle)}</Text>
             <Text style={[styles.emptyBody, { color: c.textMuted }]}>
               {t(STR.emptyBody)}
             </Text>
             {SUGGESTIONS.map((s) => (
               <Pressable key={s.en} style={[styles.suggestion, { backgroundColor: c.surface, borderColor: c.border }]} onPress={() => void send(t(s))}>
-                <Text style={[styles.suggestionText, { color: c.primary }]}>{t(s)}</Text>
+                <Text style={[styles.suggestionText, { color: c.success }]}>{t(s)}</Text>
               </Pressable>
             ))}
           </View>
@@ -177,7 +177,7 @@ export default function ChatScreen() {
 
         {sending ? (
           <View style={styles.typing}>
-            <ActivityIndicator size="small" color={c.primary} />
+            <ActivityIndicator size="small" color={c.success} />
             <Text style={[styles.typingText, { color: c.textMuted }]}>{t(STR.composing)}</Text>
           </View>
         ) : null}
@@ -232,7 +232,7 @@ const styles = StyleSheet.create({
   retryBtn: {
     marginTop: 8,
     alignSelf: 'flex-start',
-    borderRadius: 999,
+    borderRadius: 8,
     paddingHorizontal: 14,
     paddingVertical: 8,
   },
@@ -251,7 +251,7 @@ const styles = StyleSheet.create({
   },
   suggestion: {
     borderWidth: 1,
-    borderRadius: 999,
+    borderRadius: 8,
     paddingHorizontal: 16,
     paddingVertical: 10,
     marginTop: 8,
@@ -276,7 +276,7 @@ const styles = StyleSheet.create({
     maxHeight: 120,
     fontFamily: 'BricolageGrotesque_400Regular' },
   sendBtn: {
-    borderRadius: 999,
+    borderRadius: 8,
     paddingHorizontal: 20,
     paddingVertical: 13,
     justifyContent: 'center',

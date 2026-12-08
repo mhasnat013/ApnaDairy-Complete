@@ -111,7 +111,7 @@ export default function ShopScreen(): React.JSX.Element {
             dismissable={false}
           />
         ) : (
-          <ActivityIndicator size="large" color={c.primary} />
+          <ActivityIndicator size="large" color={c.success} />
         )}
       </View>
     );
@@ -138,7 +138,7 @@ export default function ShopScreen(): React.JSX.Element {
                 accessibilityLabel="Back"
                 style={{ alignSelf: 'flex-start', paddingVertical: 8, paddingRight: 12 }}
               >
-                <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 15, color: c.primary }}>‹ {t(STR_COMMON.back)}</Text>
+                <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 15, color: c.success }}>‹ {t(STR_COMMON.back)}</Text>
               </TouchableOpacity>
               <View
                 style={{
@@ -156,7 +156,7 @@ export default function ShopScreen(): React.JSX.Element {
                     alignItems: 'center', justifyContent: 'center', marginRight: 12,
                   }}
                 >
-                  <Text style={{ fontSize: 24, color: c.surface, fontFamily: 'BricolageGrotesque_700Bold' }}>
+                  <Text style={{ fontSize: 24, color: c.white, fontFamily: 'BricolageGrotesque_700Bold' }}>
                     {name.slice(0, 1).toUpperCase()}
                   </Text>
                 </View>
@@ -242,7 +242,7 @@ function ShopProductRow({ item, onPress }: { item: Product; onPress: () => void 
         <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 15, color: c.text }} numberOfLines={1}>
           {item.name ?? t(STR.product)}
         </Text>
-        <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 16, color: c.primary, marginTop: 2 }}>
+        <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 16, color: c.success, marginTop: 2 }}>
           {formatRs(price)}
           {item.unit ? (
             <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 12, color: c.textMuted }}> / {item.unit}</Text>

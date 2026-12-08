@@ -35,6 +35,10 @@ export interface Delivery {
   live_updated_at: string | null;
   messages: Array<{ from: string; text: string; created_at: string }>;
   events: TimelineEvent[];
+  // Rule 3 (2026-12-09): true once the order completes — the order chat
+  // is closed and no messages are kept. Null/absent on older payloads;
+  // callers also treat a delivered/cancelled delivery status as closed.
+  chat_closed?: boolean | null;
 }
 
 /** Random UUID v4 for the Idempotency-Key header (one per checkout attempt). */
@@ -134,6 +138,7 @@ export async function trackOrder(orderId: string): Promise<Delivery> {
     live_updated_at: typeof d.live_updated_at === 'string' ? d.live_updated_at : null,
     messages: Array.isArray(d.messages) ? d.messages : [],
     events: Array.isArray(d.events) ? d.events : [],
+    chat_closed: typeof d.chat_closed === 'boolean' ? d.chat_closed : null,
   };
 }
 

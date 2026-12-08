@@ -171,7 +171,7 @@ export default function FarmerHomeScreen(): React.JSX.Element {
   if (loading) {
     return (
       <View style={S.center}>
-        <ActivityIndicator size="large" color={c.primary} />
+        <ActivityIndicator size="large" color={c.success} />
         <Text style={S.loadingText}>{t(STR.loading)}</Text>
       </View>
     );
@@ -319,6 +319,8 @@ const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.crea
     borderRadius: 24, paddingHorizontal: 20, paddingVertical: 18, marginBottom: 16,
     elevation: 3, shadowColor: '#000', shadowOpacity: 0.12, shadowRadius: 8,
     shadowOffset: { width: 0, height: 2 },
+    // THEME 2026-12-09: light translucent gold border around the section card.
+    borderWidth: 1, borderColor: c.sectionBorder,
   },
   hello: { fontSize: 14, color: c.chatTint, fontFamily: 'BricolageGrotesque_400Regular' },
   name: { fontSize: 28, color: WHITE, fontFamily: 'BricolageGrotesque_700Bold', marginTop: 2 },
@@ -341,6 +343,7 @@ const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.crea
   grid: { marginHorizontal: -6 },
   row: { flexDirection: 'row', gap: 12, marginBottom: 12 },
   statCard: { flex: 1, margin: 6, borderRadius: 24, padding: 20, elevation: 3,
+    borderWidth: 1, borderColor: c.sectionBorder,
     shadowColor: '#000', shadowOpacity: 0.12, shadowRadius: 8, shadowOffset: { width: 0, height: 2 } },
   statLabel: { fontSize: 13, color: WHITE, fontFamily: 'BricolageGrotesque_400Regular' },
   statValue: {
@@ -350,7 +353,7 @@ const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.crea
     marginTop: 6,
   },
   statSub: { fontSize: 12, color: WHITE, fontFamily: 'BricolageGrotesque_400Regular', marginTop: 4 },
-  managerCard: { marginTop: 16, borderWidth: 2, borderColor: c.primary },
+  managerCard: { marginTop: 16, borderWidth: 1, borderColor: c.sectionBorder },
   managerAccent: {
     backgroundColor: c.accent,
     borderRadius: 4,
@@ -370,7 +373,7 @@ const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.crea
   quickGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
   quickCard: {
     flexBasis: '47%', flexGrow: 1, backgroundColor: c.surface, borderRadius: 20,
-    borderWidth: 1, borderColor: c.border, paddingVertical: 18, paddingHorizontal: 16,
+    borderWidth: 1, borderColor: c.sectionBorder, paddingVertical: 18, paddingHorizontal: 16,
     alignItems: 'center', justifyContent: 'center',
   },
   quickLabel: { fontSize: 15, color: c.text, fontFamily: 'BricolageGrotesque_700Bold', textAlign: 'center' },

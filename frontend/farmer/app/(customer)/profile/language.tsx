@@ -71,7 +71,7 @@ function makeStyles(c: ReturnType<typeof useTheme>['colors']) {
       paddingVertical: 16, paddingHorizontal: 12, minHeight: 56,
     },
     // Selected language: amber fill, dark-green text (6.0:1 both modes).
-    rowSelected: { backgroundColor: c.accent, borderRadius: 16 },
+    rowSelected: { backgroundColor: c.accent, borderRadius: 8 },
     divider: { borderBottomWidth: 1, borderBottomColor: c.border },
     label: { fontSize: 16, color: c.text, fontFamily: 'BricolageGrotesque_700Bold' },
     labelSelected: { color: c.primaryDeep },

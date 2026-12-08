@@ -68,9 +68,12 @@ export function ConfirmDialog({
               variant={destructive ? 'danger' : 'primary'}
               onPress={onConfirm}
             />
-            <Pressable onPress={onCancel} hitSlop={8} style={styles.dismissWrap}>
-              <Text style={[styles.dismiss, { color: colors.success }]}>{cancelLabel}</Text>
-            </Pressable>
+            {/* THEME 2026-12-09: Cancel is a real outlined gold button,
+                never a plain text link — same button language as the
+                rest of the app. */}
+            <View style={styles.cancelWrap}>
+              <AppButton label={cancelLabel} variant="outline" onPress={onCancel} />
+            </View>
           </View>
         </Pressable>
       </Pressable>
@@ -104,14 +107,5 @@ const styles = StyleSheet.create({
     fontFamily: 'BricolageGrotesque_400Regular',
   },
   actions: { marginTop: 20 },
-  dismissWrap: {
-    minHeight: 44,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: 4,
-  },
-  dismiss: {
-    fontSize: 15,
-    fontFamily: 'BricolageGrotesque_700Bold',
-  },
+  cancelWrap: { marginTop: 8 },
 });

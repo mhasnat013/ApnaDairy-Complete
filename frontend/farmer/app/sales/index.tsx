@@ -145,7 +145,7 @@ export default function FarmerSaleScreen(): React.JSX.Element {
     return (
       <Screen title={t(STR.todaySale)}>
         <View style={S.center}>
-          <ActivityIndicator size="large" color={c.primary} />
+          <ActivityIndicator size="large" color={c.success} />
         </View>
       </Screen>
     );
@@ -263,7 +263,7 @@ const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.crea
   },
   resultAmount: {
     fontSize: 40,
-    color: c.primary,
+    color: c.success,
     fontFamily: 'BricolageGrotesque_800ExtraBold',
     marginTop: 8,
   },
@@ -309,7 +309,7 @@ const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.crea
   priceLabel: { fontSize: 14, color: c.textMuted, fontFamily: 'BricolageGrotesque_400Regular' },
   price: {
     fontSize: 52,
-    color: c.primary,
+    color: c.success,
     fontFamily: 'BricolageGrotesque_800ExtraBold',
     marginTop: 4,
   },
@@ -327,16 +327,16 @@ const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.crea
   },
   hugeBtn: {
     minHeight: 72,
-    borderRadius: 24,
+    borderRadius: 8,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 12,
   },
-  acceptBtn: { backgroundColor: c.primary },
+  acceptBtn: { backgroundColor: c.accent },
   refuseBtn: { backgroundColor: c.surface, borderWidth: 2, borderColor: c.danger },
   hugeBtnText: {
     fontSize: 24,
-    color: c.surface,
+    color: c.primaryDeep,
     fontFamily: 'BricolageGrotesque_700Bold',
   },
   refuseText: { color: c.danger },

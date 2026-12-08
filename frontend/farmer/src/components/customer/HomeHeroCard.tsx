@@ -7,7 +7,7 @@
 //
 // v4: the badge is forest-dark with white text (an amber badge would
 // vanish on the amber banner), an amber rule sits under the headline,
-// and the CTA pill has depth (crimsonDeep bottom edge + shadow). The
+// and the CTA button has depth (crimsonDeep bottom edge + shadow). The
 // banner itself is AMBER (v4 red->yellow, 2026-12-04 UI feedback) and
 // ALL text on it is dark forest (c.primaryDeep, 6.0:1 on amber) — white
 // on amber is 2.1:1 and must never be used. The white CTA pill keeps
@@ -45,6 +45,10 @@ const makeStyles = (c: Palette) =>
       marginTop: 16,
       backgroundColor: c.crimson,
       overflow: 'hidden',
+      // THEME 2026-12-09: the hero is a Home section — light translucent
+      // gold border around the section card, same as every Home section.
+      borderWidth: 1,
+      borderColor: c.sectionBorder,
     },
     // Echo of the video's big amber circle: a soft translucent disc
     // tucked into the banner's top-right corner.
@@ -101,8 +105,8 @@ const makeStyles = (c: Palette) =>
       flexDirection: 'row',
       alignItems: 'center',
       alignSelf: 'flex-start',
-      backgroundColor: '#ffffff', // brand pill — stays white in dark mode so dark text keeps contrast
-      borderRadius: 999,
+      backgroundColor: '#ffffff', // brand button — stays white in dark mode so dark text keeps contrast
+      borderRadius: 8,
       paddingHorizontal: 16,
       paddingVertical: 10,
       marginTop: 14,

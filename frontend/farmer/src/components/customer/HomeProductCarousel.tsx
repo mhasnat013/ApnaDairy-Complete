@@ -126,7 +126,7 @@ const makeStyles = (c: Palette) =>
       fontFamily: 'BricolageGrotesque_400Regular',
     },
     priceRow: { flexDirection: 'row', alignItems: 'baseline', marginTop: 6 },
-    price: { fontSize: 16, color: c.primary, fontFamily: 'BricolageGrotesque_700Bold' },
+    price: { fontSize: 16, color: c.success, fontFamily: 'BricolageGrotesque_700Bold' },
     unit: { fontSize: 12, color: c.textMuted, marginLeft: 2, fontFamily: 'BricolageGrotesque_400Regular' },
     badgeRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 6 },
     categoryBadge: { borderRadius: 999, paddingHorizontal: 10, paddingVertical: 3 },
@@ -146,7 +146,7 @@ const makeStyles = (c: Palette) =>
     aiLine: { flex: 1 },
     addButton: {
       backgroundColor: c.crimson,
-      borderRadius: 999,
+      borderRadius: 8,
       minHeight: 38,
       alignItems: 'center',
       justifyContent: 'center',

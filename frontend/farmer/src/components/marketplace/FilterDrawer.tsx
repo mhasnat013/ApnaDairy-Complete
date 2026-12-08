@@ -161,7 +161,7 @@ export function FilterDrawer({ visible, onClose, initial, onApply, onClear }: {
                   <Text style={{ flex: 1, fontFamily: 'BricolageGrotesque_600SemiBold', fontSize: 15, color: active ? c.primary : c.text }}>
                     {t(STR[cat.labelKey])}
                   </Text>
-                  {active ? <Ionicons name="checkmark" size={20} color={c.primary} /> : null}
+                  {active ? <Ionicons name="checkmark" size={20} color={c.success} /> : null}
                 </TouchableOpacity>
               );
             })}
@@ -217,7 +217,7 @@ export function FilterDrawer({ visible, onClose, initial, onApply, onClear }: {
                   <Text style={{ fontFamily: 'BricolageGrotesque_600SemiBold', fontSize: 15, color: active ? c.primary : c.text }}>
                     {t(STR[s.labelKey])}
                   </Text>
-                  {active ? <Ionicons name="checkmark" size={20} color={c.primary} /> : null}
+                  {active ? <Ionicons name="checkmark" size={20} color={c.success} /> : null}
                 </TouchableOpacity>
               );
             })}
@@ -226,7 +226,7 @@ export function FilterDrawer({ visible, onClose, initial, onApply, onClear }: {
           <View style={{ flexDirection: 'row', gap: 8, padding: 16, paddingTop: 8 }}>
             <TouchableOpacity
               onPress={onClear}
-              style={{ flex: 1, backgroundColor: c.card, borderRadius: 999, minHeight: 48, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: c.border }}
+              style={{ flex: 1, backgroundColor: c.card, borderRadius: 8, minHeight: 48, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: c.border }}
             >
               <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 15, color: c.text }}>
                 {t(STR.clear)}
@@ -234,9 +234,9 @@ export function FilterDrawer({ visible, onClose, initial, onApply, onClear }: {
             </TouchableOpacity>
             <TouchableOpacity
               onPress={() => onApply({ category, minPrice, maxPrice, city, sort })}
-              style={{ flex: 1, backgroundColor: c.primary, borderRadius: 999, minHeight: 48, alignItems: 'center', justifyContent: 'center' }}
+              style={{ flex: 1, backgroundColor: c.accent, borderRadius: 8, minHeight: 48, alignItems: 'center', justifyContent: 'center' }}
             >
-              <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 15, color: c.surface }}>
+              <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 15, color: c.primaryDeep }}>
                 {t(STR.applyFilters)}
               </Text>
             </TouchableOpacity>
