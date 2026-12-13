@@ -1,5 +1,3 @@
-import { supabase } from './supabase'
-import { activeOrders } from './center'
 
 // ---------- live rider position (customer API) ----------
 // The web mirror (shop_orders) carries no rider, ride or fulfilment
@@ -76,43 +74,43 @@ export async function fetchRideLive(rideId) {
   return normalizeRideLive(await staffFetch(`/api/v1/rider/rides/${encodeURIComponent(rideId)}/live`))
 }
 
-// ---------- riders (web mirror — supabase/47_riders.sql, staged) ----------
-// Riders sign up in the customer app; their profiles are mirrored into the
-// web project's `riders` table the same way shop_orders are mirrored.
-// Until the mirror runs, the list is honestly empty.
+// ---------- SuperAdmin approvals (customer API, mobile rows) ----------
+// Riders and customers sign up in the app; approval writes the MOBILE
+// rider_profiles / customer_profiles verification_status the app itself
+// gates on (rider incoming/accept, customer buying). No web mirror.
 export const riderStatusLabel = { pending: 'Pending', approved: 'Approved', rejected: 'Rejected' }
 
+// status 'pending' = awaiting a decision (pending + submitted server-side).
 export async function listRiders(status) {
-  const { data, error } = await supabase.from('riders').select('*')
-    .eq('verification_status', status).order('created_at', { ascending: false })
-  if (error) throw error
-  return data ?? []
+  const q = status ? `?verification_status=${encodeURIComponent(status)}&page_size=100` : '?page_size=100'
+  const body = await staffFetch(`/api/v1/staff/riders${q}`)
+  return { items: body?.items ?? [], counts: body?.counts ?? {} }
 }
 
-export async function listRiderDocs(riderId) {
-  const { data, error } = await supabase.from('rider_documents').select('*')
-    .eq('rider_id', riderId).order('uploaded_at')
-  if (error) throw error
-  return data ?? []
-}
-
-// Approve / reject through the existing set_verification RPC (same call the
-// Approvals page makes for area managers and businesses). The RPC maps
-// 'active' to the rider's 'approved' status (supabase/47).
 export async function setRiderVerification(id, next, reason) {
-  const { error } = await supabase.rpc('set_verification', {
-    p_kind: 'rider', p_id: id,
-    p_status: next === 'approved' ? 'active' : 'rejected',
-    p_reason: reason ?? null,
+  return staffFetch(`/api/v1/staff/riders/${encodeURIComponent(id)}/verify`, {
+    method: 'POST',
+    body: { approved: next === 'approved', rejection_reason: reason ?? null },
   })
-  if (error) throw error
+}
+
+export async function listCustomers(status) {
+  const q = status ? `?verification_status=${encodeURIComponent(status)}&page_size=100` : '?page_size=100'
+  const body = await staffFetch(`/api/v1/staff/customers${q}`)
+  return { items: body?.items ?? [], counts: body?.counts ?? {} }
+}
+
+export async function setCustomerVerification(id, next, reason) {
+  return staffFetch(`/api/v1/staff/customers/${encodeURIComponent(id)}/verify`, {
+    method: 'POST',
+    body: { approved: next === 'approved', rejection_reason: reason ?? null },
+  })
 }
 
 // ---------- orders waiting for a rider ----------
-// The mirror carries no ride assignment yet, so every open app order is
-// listed as waiting: an order leaves this list once the mirror carries its
-// ride_id. Walk-in sales are not deliveries, so they are not listed.
+// Real dispatch state from the customer API: delivery orders with no
+// rider accepted yet.
 export async function unassignedOrders() {
-  const rows = await activeOrders()
-  return (rows ?? []).filter((o) => o.channel === 'app' && !o.ride_id)
+  const body = await staffFetch('/api/v1/staff/unassigned-deliveries')
+  return body?.items ?? []
 }

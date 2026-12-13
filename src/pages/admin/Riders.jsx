@@ -7,20 +7,18 @@ import Badge from '../../components/Badge'
 import Segmented from '../../components/Segmented'
 import EmptyState from '../../components/EmptyState'
 import { date, relative, rs, cap } from '../../lib/format'
-import { timeOf, orderStatusLabel, orderTone } from '../../lib/center'
-import { riderDocLabel, openRiderDoc } from '../../lib/docs'
+import { timeOf } from '../../lib/center'
+import { riderDocLabel } from '../../lib/docs'
 import {
-  listRiders, listRiderDocs, setRiderVerification, unassignedOrders, riderStatusLabel,
+  listRiders, setRiderVerification, unassignedOrders, riderStatusLabel,
 } from '../../lib/rider'
 
 const statuses = ['pending', 'approved', 'rejected']
 
-// SuperAdmin riders: who delivers app orders. Riders sign up in the
-// customer app; their profiles are mirrored into the web project's `riders`
-// table (supabase/47_riders.sql, staged) the same way shop_orders are
-// mirrored. Approve / reject goes through the existing set_verification RPC,
-// the same call the Approvals page makes. Until the mirror runs, the list is
-// honestly empty — no rider is invented here.
+// SuperAdmin riders: who delivers app orders. Riders sign up in the app;
+// this page reads the MOBILE rider_profiles through the customer API staff
+// endpoints, and Approve / Reject writes the same verification_status the
+// app's incoming/accept gate checks — approval takes effect immediately.
 export default function Riders() {
   const [status, setStatus] = useState('pending')
   const [rows, setRows] = useState([])
@@ -36,25 +34,19 @@ export default function Riders() {
   const load = useCallback(async () => {
     setLoading(true)
     try {
-      const [pending, approved, rejected] = await Promise.all([
-        listRiders('pending'), listRiders('approved'), listRiders('rejected'),
-      ])
-      setCounts({ pending: pending.length, approved: approved.length, rejected: rejected.length })
-      const rowsFor = { pending, approved, rejected }[status]
-      setRows(rowsFor)
+      const { items, counts: c } = await listRiders(status)
+      setCounts({
+        pending: (c.pending ?? 0) + (c.submitted ?? 0),
+        approved: c.approved ?? 0,
+        rejected: c.rejected ?? 0,
+      })
+      setRows(items)
+      const grouped = {}
+      items.forEach((r) => { grouped[r.id] = r.documents ?? [] })
+      setDocsByRider(grouped)
       setError('')
-      const ids = rowsFor.map((r) => r.id)
-      if (ids.length) {
-        const all = (await Promise.all(ids.map((id) => listRiderDocs(id).catch(() => [])))).flat()
-        const grouped = {}
-        all.forEach((d) => { (grouped[d.rider_id] ??= []).push(d) })
-        setDocsByRider(grouped)
-      } else setDocsByRider({})
     } catch (e) {
-      // the mirror table does not exist until supabase/47 is applied
-      setError(e.message?.includes('does not exist')
-        ? 'Rider records are not mirrored to the web admin yet — apply supabase/47_riders.sql in the Supabase SQL editor first.'
-        : e.message)
+      setError(e.message)
       setRows([])
     }
     try { setWaiting(await unassignedOrders()) } catch { setWaiting([]) }
@@ -105,7 +97,7 @@ export default function Riders() {
           <tbody>
             {loading && <SkeletonRows cols={6} />}
             {!loading && rows.length === 0 && (
-              <tr><td colSpan={6}><EmptyState title={`No ${status} riders`}>{status === 'pending' ? 'New rider sign-ups appear here once their profiles are mirrored.' : `No riders are ${status}.`}</EmptyState></td></tr>
+              <tr><td colSpan={6}><EmptyState title={`No ${status} riders`}>{status === 'pending' ? 'New rider sign-ups from the app appear here for approval.' : `No riders are ${status}.`}</EmptyState></td></tr>
             )}
             {!loading && rows.map((r) => {
               const docs = docsByRider[r.id] ?? []
@@ -124,10 +116,10 @@ export default function Riders() {
                   <td>
                     <button onClick={() => setViewing(r)} className="text-left hover:underline">
                       <span className="flex items-center gap-2">
-                        <span className={`h-2 w-2 rounded-full ${r.docs_submitted_at ? 'bg-forest-2' : docs.length ? 'bg-amber' : 'bg-danger'}`} />
+                        <span className={`h-2 w-2 rounded-full ${r.verification_status === 'submitted' ? 'bg-forest-2' : docs.length ? 'bg-amber' : 'bg-danger'}`} />
                         <span className="text-xs">{docs.length} file{docs.length === 1 ? '' : 's'}</span>
                       </span>
-                      <span className={`text-xs ${r.docs_submitted_at ? 'text-forest' : 'text-amber'}`}>{r.docs_submitted_at ? 'Submitted' : docs.length ? 'Uploaded, not submitted' : 'Not submitted yet'}</span>
+                      <span className={`text-xs ${r.verification_status === 'submitted' ? 'text-forest' : 'text-amber'}`}>{r.verification_status === 'submitted' ? 'Submitted' : docs.length ? 'Uploaded, not submitted' : 'Not submitted yet'}</span>
                     </button>
                   </td>
                   <td className="num text-muted">{date(r.created_at)}</td>
@@ -139,8 +131,8 @@ export default function Riders() {
                     <div className={`flex justify-end gap-2 ${busy === r.id ? 'pointer-events-none opacity-50' : ''}`}>
                       {r.verification_status === 'pending' && (
                         <>
-                          <button onClick={() => act(r, 'approved')} className="btn-primary btn-sm" disabled={!r.docs_submitted_at}
-                            title={r.docs_submitted_at ? undefined : 'They have not submitted their documents yet'}>Approve</button>
+                          <button onClick={() => act(r, 'approved')} className="btn-primary btn-sm" disabled={!r.verification_status === 'submitted'}
+                            title={r.verification_status === 'submitted' ? undefined : 'They have not submitted their documents yet'}>Approve</button>
                           <button onClick={() => act(r, 'rejected')} className="btn-danger btn-sm">Reject</button>
                         </>
                       )}
@@ -157,26 +149,25 @@ export default function Riders() {
         <div className="px-5 pt-4">
           <h2 className="text-[15px] font-semibold">Waiting for a rider</h2>
           <p className="mt-1 text-[13.5px] text-muted">
-            Open app orders with no rider assigned yet. Rider assignment is not mirrored to the web admin yet,
-            so every open app order is listed here — an order leaves this list once the mirror carries its ride.
+            Delivery orders broadcast to riders that nobody has accepted yet.
           </p>
         </div>
         <table className="table mt-3 min-w-[680px]">
-          <thead><tr><th>Customer</th><th className="text-right">Total</th><th>When</th><th>Status</th></tr></thead>
+          <thead><tr><th>Customer</th><th>Items</th><th className="text-right">Delivery fee</th><th>When</th></tr></thead>
           <tbody>
             {loading && <SkeletonRows cols={4} />}
             {!loading && waiting.length === 0 && (
               <tr><td colSpan={4}><EmptyState title="Nothing waiting">No open app orders are waiting for a rider.</EmptyState></td></tr>
             )}
             {!loading && waiting.map((o) => (
-              <tr key={o.id}>
+              <tr key={o.order_id}>
                 <td>
-                  <p className="font-semibold text-ink">{o.customer_name}</p>
-                  <p className="max-w-[260px] truncate text-[13px] text-muted">{o.delivery_address ?? 'App order'}</p>
+                  <p className="font-semibold text-ink">{o.customer_name ?? 'Customer'}</p>
+                  <p className="text-[13px] text-muted">Order #{o.order_number ?? '—'}</p>
                 </td>
-                <td className="num text-right font-semibold">{rs(o.total_amount)}</td>
+                <td className="max-w-[280px] truncate text-[13.5px]">{o.items_summary ?? '—'}</td>
+                <td className="num text-right font-semibold">{o.delivery_fee != null ? rs(o.delivery_fee) : '—'}</td>
                 <td className="num text-muted">{timeOf(o.created_at)} · {relative(o.created_at)}</td>
-                <td><Badge tone={orderTone[o.status]}>{orderStatusLabel[o.status]}</Badge></td>
               </tr>
             ))}
           </tbody>
@@ -189,11 +180,14 @@ export default function Riders() {
 }
 
 // Same side-panel shell as DocsDrawer, for one rider's documents. Files stay
-// in the private rider-documents bucket and open through a 60-second signed
-// URL (or the view_url on the mirror row when the mirror carries one).
+// in the private rider-documents bucket; the staff API returns a 1-hour
+// signed URL per document.
 function RiderDocsDrawer({ row, docs, onClose }) {
   const [error, setError] = useState('')
-  const open = (d) => openRiderDoc(d).catch((e) => setError(e.message))
+  const open = (d) => {
+    if (d.url) window.open(d.url, '_blank', 'noopener')
+    else setError('This document link could not be created. Refresh and try again.')
+  }
   return (
     <div className="fixed inset-0 z-50">
       <div className="absolute inset-0 bg-ink/40" onClick={onClose} />
@@ -220,7 +214,7 @@ function RiderDocsDrawer({ row, docs, onClose }) {
                 className="w-full rounded-[10px] border border-line p-4 text-left hover:border-forest">
                 <p className="text-sm font-semibold text-ink">{riderDocLabel[d.doc_type] ?? cap(d.doc_type)}</p>
                 <p className="mt-1 truncate text-[13px] text-muted">
-                  {d.file_name}, {(Number(d.size_bytes) / 1024).toFixed(0)} KB, uploaded {date(d.uploaded_at)}
+                  {d.uploaded_at ? `Uploaded ${date(d.uploaded_at)}` : 'Uploaded'}
                 </p>
                 <p className="mt-2 text-[13px] font-semibold text-forest">Open file</p>
               </button>
