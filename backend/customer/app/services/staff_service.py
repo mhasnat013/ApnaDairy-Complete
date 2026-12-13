@@ -312,16 +312,18 @@ def list_unassigned_deliveries() -> dict:
     delivery orders with no delivery row at all (placed before dispatch
     rows existed at checkout). Newest first, capped at 50."""
     client = get_mobile_client()
+    # No status=in.(...) filter here: customer_deliveries.status
+    # rejects some OFFER_STATUSES values at the DB level (see
+    # rider_portal_service.OFFER_STATUSES) — filter in Python.
     res = (
         client.table("customer_deliveries")
         .select("*")
         .is_("rider_id", "null")
-        .in_("status", list(OFFER_STATUSES))
         .order("assigned_at", desc=True)
-        .limit(50)
+        .limit(200)
         .execute()
     )
-    rows = res.data or []
+    rows = [r for r in (res.data or []) if r.get("status") in OFFER_STATUSES][:50]
     seen_orders = {str(r.get("order_id")) for r in rows if r.get("order_id")}
     orders = (
         client.table("customer_orders")

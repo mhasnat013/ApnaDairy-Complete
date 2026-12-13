@@ -55,6 +55,12 @@ DOC_TYPES = {
 }
 
 ACTIVE_STATUSES = ("accepted", "picked_up", "on_the_way")
+# Delivery-row states that are still offerable to riders. NOTE: these
+# must never be sent to PostgREST as a status=in.(...) filter — the
+# customer_deliveries.status column does not accept every value here
+# (accepted/preparing are ORDER statuses), and Postgres rejects the
+# whole query for an invalid enum value, which 500s every caller
+# (performance, incoming, staff board). Filter in Python instead.
 OFFER_STATUSES = ("pending", "accepted", "preparing", "dispatched")
 _PHONE_RE = re.compile(r"^03\d{9}$")
 
@@ -65,6 +71,17 @@ def _now_iso() -> str:
 
 def _as_list(value: Any) -> list[dict[str, Any]]:
     return value if isinstance(value, list) else []
+
+
+def _offer_rows(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Rows still in a dispatchable state (see OFFER_STATUSES note)."""
+    return [r for r in rows if r.get("status") in OFFER_STATUSES]
+
+
+def _checkout_dict(row: dict[str, Any]) -> dict[str, Any]:
+    """customer_checkout JSON as a dict; {} for null/non-dict legacy rows."""
+    value = row.get("customer_checkout")
+    return value if isinstance(value, dict) else {}
 
 
 def _as_float(value: Any) -> float:
@@ -253,7 +270,7 @@ def _customer_coords(order_id: Optional[str]) -> tuple[Optional[float], Optional
                     return lat, lng
         except Exception as exc:  # noqa: BLE001 - coordinates are best-effort
             logger.warning("customer coords lookup failed for %s: %s", order_id, exc)
-    snapshot = row.get("customer_checkout") or {}
+    snapshot = _checkout_dict(row)
     addr = snapshot.get("address_snapshot") or {}
     return (
         _as_float_or_none(addr.get("latitude")),
@@ -423,16 +440,16 @@ def _order_info(order_id: Optional[str]) -> dict[str, Any]:
         # columns first; the checkout JSON is the fallback (orders
         # placed while the columns lagged), same as order_service.
         "fulfilment_type": row.get("fulfilment_type")
-        or (row.get("customer_checkout") or {}).get("fulfilment_type"),
+        or _checkout_dict(row).get("fulfilment_type"),
         "distance_km": _as_float_or_none(
             row.get("distance_km")
             if row.get("distance_km") is not None
-            else (row.get("customer_checkout") or {}).get("distance_km")
+            else _checkout_dict(row).get("distance_km")
         ),
         "delivery_fee": _as_float_or_none(
             row.get("delivery_fee")
             if row.get("delivery_fee") is not None
-            else (row.get("customer_checkout") or {}).get("delivery_fee")
+            else _checkout_dict(row).get("delivery_fee")
         ),
         "web_order_id": row.get("web_order_id"),
     }
@@ -559,17 +576,22 @@ def list_available_rides(rider_id: Optional[str] = None) -> list[dict[str, Any]]
         client.table(_DELIVERIES)
         .select("*")
         .is_("rider_id", "null")
-        .in_("status", list(OFFER_STATUSES))
         .order("assigned_at", desc=True)
-        .limit(50)
+        .limit(200)
         .execute()
     )
     declined = _declined_delivery_ids(rider_id) if rider_id else set()
     out = []
-    for row in resp.data or []:
+    for row in _offer_rows(resp.data or []):
+        if len(out) >= 50:
+            break
         if str(row.get("id")) in declined:
             continue
-        info = _order_info(row.get("order_id"))
+        try:
+            info = _order_info(row.get("order_id"))
+        except Exception as exc:  # noqa: BLE001 - one bad row must not 500 the list
+            logger.warning("offer row %s skipped: %s", row.get("id"), exc)
+            continue
         if info.get("fulfilment_type") == "pickup":
             continue
         order_number = None
@@ -725,12 +747,10 @@ def _unassigned_delivery_for_order(order_id: str) -> Optional[dict[str, Any]]:
         .select("*")
         .eq("order_id", order_id)
         .is_("rider_id", "null")
-        .in_("status", list(OFFER_STATUSES))
         .order("assigned_at", desc=True)
-        .limit(1)
         .execute()
     )
-    rows = resp.data or []
+    rows = _offer_rows(resp.data or [])
     return rows[0] if rows else None
 
 
@@ -994,6 +1014,20 @@ def update_ride_status(
                 }
             )
         client.table(_DELIVERIES).update(update).eq("id", delivery_id).execute()
+    if status == "delivered" and order_id:
+        # The order itself is delivered — flip customer_orders too, or a
+        # delivered COD order counts as unpaid dues forever and blocks
+        # the customer's next checkout. Same update shape as
+        # staff_service.set_order_status; fail-open like the mirror so a
+        # hiccup here never undoes the completed ride.
+        try:
+            client.table(_ORDERS).update(
+                {"status": "delivered", "updated_at": _now_iso()}
+            ).eq("id", order_id).execute()
+        except Exception as exc:  # noqa: BLE001 - fail-open, logged
+            logger.warning(
+                "customer_orders delivered flip failed for %s: %s", order_id, exc
+            )
     # Mirror onto the web shop order where one exists (fail-open inside).
     if status == "picked_up":
         _sync_mirror_status(info.get("web_order_id"), "dispatched")
@@ -1189,7 +1223,11 @@ def get_performance(rider_id: str) -> dict[str, Any]:
         # v2). A null fee (coordinates were missing) contributes 0 —
         # earnings are never invented.
         earnings += info.get("delivery_fee") or 0
-    available = list_available_rides()
+    try:
+        available = list_available_rides()
+    except Exception as exc:  # noqa: BLE001 - count is nice-to-have only
+        logger.warning("available count failed for rider %s: %s", rider_id, exc)
+        available = []
     return {
         "delivered_count": len(delivered),
         "active_count": len([r for r in rows if r.get("status") in ACTIVE_STATUSES]),
