@@ -4,6 +4,9 @@ import { b2cPost } from '../../api/b2cClient';
 
 export interface RiderMessage {
   from: string;
+  // Rider v2: order thread now includes area-manager messages
+  // (sender_role 'manager'); older payloads omit it and use `from`.
+  sender_role?: string | null;
   text: string;
   created_at: string;
 }

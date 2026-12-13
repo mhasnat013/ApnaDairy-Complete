@@ -10,6 +10,7 @@ import { useLanguage } from '../../../src/i18n/LanguageContext';
 import { ErrorPopup } from '../../../src/components/common/ErrorPopup';
 import { OrderStatusChip, DeliveryTimeline, statusCardStyle } from '../../../src/components/customer/OrderStatusChip';
 import { RiderLiveLine } from '../../../src/components/customer/RiderLiveLine';
+import { LiveMap } from '../../../src/components/LiveMap';
 import { RateDelivery } from '../../../src/components/customer/RateDelivery';
 import {
   trackOrder,
@@ -33,6 +34,7 @@ const STR = {
   noRider: { en: 'Rider not assigned yet. The area manager will assign one soon.', ur: 'ابھی رائیڈر مقرر نہیں ہوا۔ ایریا مینیجر جلد مقرر کرے گا۔' },
   deliveredNote: { en: 'Delivered — the rider’s details are no longer shown.', ur: 'ڈیلیور ہو گیا ہے — رائیڈر کی تفصیلات اب نہیں دکھائی جاتیں۔' },
   noLiveLocation: { en: 'Rider location not available yet', ur: 'رائیڈر کی لوکیشن ابھی دستیاب نہیں ہے' },
+  liveMap: { en: 'Live map', ur: 'لائیو نقشہ' },
   riderFallback: { en: 'Rider', ur: 'رائیڈر' },
   rating: { en: 'Rating', ur: 'درجہ بندی' },
   noOrder: { en: 'No order was selected. Please open an order from My Orders.', ur: 'کوئی آرڈر منتخب نہیں ہوا۔ براہ کرم میرے آرڈرز سے آرڈر کھولیں۔' },
@@ -268,6 +270,33 @@ export default function TrackOrderScreen() {
             </Text>
           </Card>
         )}
+
+        {/* Rider v2 live map: shop + customer + rider (rider marker
+            moves with the 5s polling). Hidden after delivery — rider
+            info ends on completion (Dec 9 rule). Only real coordinates
+            are drawn; LiveMap shows its honest empty card otherwise. */}
+        {!isDelivered ? (
+          <>
+            <Text style={[styles.sectionTitle, { color: c.text }]}>{t(STR.liveMap)}</Text>
+            <LiveMap
+              shop={
+                delivery?.shop_latitude != null && delivery?.shop_longitude != null
+                  ? { latitude: delivery.shop_latitude, longitude: delivery.shop_longitude }
+                  : null
+              }
+              customer={
+                delivery?.customer_latitude != null && delivery?.customer_longitude != null
+                  ? { latitude: delivery.customer_latitude, longitude: delivery.customer_longitude }
+                  : null
+              }
+              rider={
+                delivery && delivery.live.latitude != null && delivery.live.longitude != null
+                  ? { latitude: delivery.live.latitude, longitude: delivery.live.longitude }
+                  : null
+              }
+            />
+          </>
+        ) : null}
 
         {/* v4: Foodpanda-style timeline — 5 steps derived from the order
             status + the timeline events the API already returns. Steps

@@ -8,14 +8,15 @@ import { AppButton } from '../../../src/components/common/AppButton';
 import { useTheme } from '../../../src/theme/ThemeContext';
 import { useLanguage, type LangEntry } from '../../../src/i18n/LanguageContext';
 import { STR_COMMON } from '../../../src/i18n/common';
-import { friendlyErrorMessage } from '../../../src/components/common/ErrorPopup';
+import { ErrorPopup, friendlyErrorMessage } from '../../../src/components/common/ErrorPopup';
+import * as Location from 'expo-location';
 import {
   listAddresses, createAddress, updateAddress, deleteAddress, setDefaultAddress,
   type Address, type AddressForm,
 } from '../../../src/services/customer/accountService';
 import { clearSession } from '../../../src/api/client';
 
-const EMPTY: AddressForm = { label: '', recipient_name: '', phone: '', address_line: '', city: '', is_default: false };
+const EMPTY: AddressForm = { label: '', recipient_name: '', phone: '', address_line: '', city: '', latitude: null, longitude: null, is_default: false };
 
 const STR: Record<string, LangEntry> = {
   title: { en: 'Addresses', ur: 'پتے' },
@@ -39,6 +40,11 @@ const STR: Record<string, LangEntry> = {
   phonePh: { en: 'Phone', ur: 'فون' },
   addressPh: { en: 'Address', ur: 'پتہ' },
   cityPh: { en: 'City', ur: 'شہر' },
+  useMyLocation: { en: 'Use my current location', ur: 'میری موجودہ لوکیشن استعمال کریں' },
+  locationSaved: { en: 'Location captured', ur: 'لوکیشن محفوظ ہو گئی' },
+  locationHint: { en: 'Save your exact location with this address so the delivery fee can be calculated.', ur: 'اس پتے کے ساتھ اپنی درست لوکیشن محفوظ کریں تاکہ ڈیلیوری فیس حساب ہو سکے۔' },
+  locationDenied: { en: 'Location permission was not given. You can still save the address without a location.', ur: 'لوکیشن کی اجازت نہیں ملی۔ آپ بغیر لوکیشن کے بھی پتہ محفوظ کر سکتے ہیں۔' },
+  locationOnFile: { en: 'Location saved with this address', ur: 'اس پتے کے ساتھ لوکیشن محفوظ ہے' },
 };
 
 const FIELD_KEYS = ['label', 'recipient_name', 'phone', 'address_line', 'city'] as const;
@@ -63,13 +69,15 @@ export default function AddressesScreen() {
   const [editing, setEditing] = useState<Address | null>(null);
   const [form, setForm] = useState<AddressForm>(EMPTY);
   const [saving, setSaving] = useState(false);
+  const [capturing, setCapturing] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const styles = makeStyles(c);
 
   const load = useCallback(async () => {
     try {
       setAddresses((await listAddresses()) ?? []);
     } catch (e) {
-      if (isUnauthorized(e)) { void clearSession(); router.replace('/(auth)/login'); } else { Alert.alert(t(STR_COMMON.error), friendlyErrorMessage(e)); }
+      if (isUnauthorized(e)) { void clearSession(); router.replace('/(auth)/login'); } else { setError(friendlyErrorMessage(e)); }
     } finally {
       setLoading(false);
     }
@@ -80,11 +88,31 @@ export default function AddressesScreen() {
   const openAdd = () => { setEditing(null); setForm(EMPTY); setModalVisible(true); };
   const openEdit = (a: Address) => {
     setEditing(a);
-    setForm({ label: a.label, recipient_name: a.recipient_name, phone: a.phone, address_line: a.address_line, city: a.city, is_default: !!a.is_default });
+    setForm({ label: a.label, recipient_name: a.recipient_name, phone: a.phone, address_line: a.address_line, city: a.city, latitude: a.latitude ?? null, longitude: a.longitude ?? null, is_default: !!a.is_default });
     setModalVisible(true);
   };
 
   const set = (k: keyof AddressForm, v: string | boolean) => setForm((f) => ({ ...f, [k]: v }));
+
+  // Rider v2: capture the device position and store lat/lng with the
+  // address (checkout quotes the delivery fee from it). Denial is
+  // honest — the address still saves without coordinates.
+  const captureLocation = async () => {
+    setCapturing(true);
+    try {
+      const { status } = await Location.requestForegroundPermissionsAsync();
+      if (status !== 'granted') {
+        setError(t(STR.locationDenied));
+        return;
+      }
+      const pos = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
+      setForm((f) => ({ ...f, latitude: pos.coords.latitude, longitude: pos.coords.longitude }));
+    } catch {
+      setError(t(STR.locationDenied));
+    } finally {
+      setCapturing(false);
+    }
+  };
 
   const validate = (): LangEntry | null => {
     if (!form.label.trim()) return STR.labelRequired;
@@ -97,7 +125,7 @@ export default function AddressesScreen() {
 
   const save = async () => {
     const err = validate();
-    if (err) { Alert.alert(t(STR.missing), t(err)); return; }
+    if (err) { setError(`${t(STR.missing)} — ${t(err)}`); return; }
     setSaving(true);
     try {
       if (editing) {
@@ -111,7 +139,7 @@ export default function AddressesScreen() {
       setModalVisible(false);
       await load();
     } catch (e) {
-      if (isUnauthorized(e)) { void clearSession(); router.replace('/(auth)/login'); } else { Alert.alert(t(STR_COMMON.error), friendlyErrorMessage(e)); }
+      if (isUnauthorized(e)) { void clearSession(); router.replace('/(auth)/login'); } else { setError(friendlyErrorMessage(e)); }
     } finally {
       setSaving(false);
     }
@@ -124,7 +152,7 @@ export default function AddressesScreen() {
         text: t(STR_COMMON.delete), style: 'destructive',
         onPress: async () => {
           try { await deleteAddress(a.id); await load(); }
-          catch (e) { if (isUnauthorized(e)) { void clearSession(); router.replace('/(auth)/login'); } else { Alert.alert(t(STR_COMMON.error), friendlyErrorMessage(e)); } }
+          catch (e) { if (isUnauthorized(e)) { void clearSession(); router.replace('/(auth)/login'); } else { setError(friendlyErrorMessage(e)); } }
         },
       },
     ]);
@@ -132,11 +160,12 @@ export default function AddressesScreen() {
 
   const makeDefault = async (a: Address) => {
     try { await setDefaultAddress(a.id); await load(); }
-    catch (e) { if (isUnauthorized(e)) { void clearSession(); router.replace('/(auth)/login'); } else { Alert.alert(t(STR_COMMON.error), friendlyErrorMessage(e)); } }
+    catch (e) { if (isUnauthorized(e)) { void clearSession(); router.replace('/(auth)/login'); } else { setError(friendlyErrorMessage(e)); } }
   };
 
   return (
     <Screen title={t(STR.title)} subtitle={t(STR.subtitle)} backgroundColor={c.background}>
+      <ErrorPopup visible={!!error} message={error} onClose={() => setError(null)} />
       {loading ? (
         <View style={styles.center}><ActivityIndicator size="large" color={c.success} /></View>
       ) : (
@@ -155,6 +184,9 @@ export default function AddressesScreen() {
                   </View>
                   <Text style={styles.detail}>{a.recipient_name} — {a.phone}</Text>
                   <Text style={styles.detail}>{a.address_line}, {a.city}</Text>
+                  {a.latitude != null && a.longitude != null ? (
+                    <Text style={styles.detail}>{t(STR.locationOnFile)}: {a.latitude.toFixed(5)}, {a.longitude.toFixed(5)}</Text>
+                  ) : null}
                 </View>
               </View>
               {/* THEME 2026-12-09: Edit / Set default / Delete are real
@@ -198,6 +230,14 @@ export default function AddressesScreen() {
                 keyboardType={k === 'phone' ? 'phone-pad' : 'default'}
               />
             ))}
+            <Text style={[styles.detail, { marginBottom: 8 }]}>
+              {form.latitude != null && form.longitude != null
+                ? `${t(STR.locationSaved)}: ${form.latitude.toFixed(5)}, ${form.longitude.toFixed(5)}`
+                : t(STR.locationHint)}
+            </Text>
+            <View style={{ marginBottom: 12 }}>
+              <AppButton label={t(STR.useMyLocation)} variant="outline" size="sm" loading={capturing} onPress={() => void captureLocation()} />
+            </View>
             <View style={styles.switchRow}>
               <Text style={styles.switchLabel}>{t(STR.defaultAddress)}</Text>
               <Switch

@@ -15,6 +15,7 @@ import {
   type RiderProfile,
 } from '../../../src/services/riderService';
 import { clearSession } from '../../../src/api/client';
+import { Logo } from '../../../src/components/common/Logo';
 
 const STR = {
   title: { en: 'Profile', ur: 'پروفائل' },
@@ -143,13 +144,16 @@ export default function RiderProfileScreen(): React.JSX.Element {
     <ScrollView style={{ flex: 1, backgroundColor: c.background }} contentContainerStyle={{ padding: 16, paddingBottom: 112 }}>
       <ErrorPopup message={error} visible={!!error} onClose={() => setError(null)} />
       {/* Deep-green identity band: white title + pale-green name on primaryDeep. */}
-      <View style={{ backgroundColor: c.primaryDeep, borderRadius: 20, padding: 16 }}>
+      <View style={{ backgroundColor: c.primaryDeep, borderRadius: 20, padding: 16, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+        <Logo size={44} />
+        <View style={{ flex: 1 }}>
         <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 24, color: c.white }}>{t(STR.title)}</Text>
         {profile?.full_name ? (
           <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 15, color: c.chatTint, marginTop: 4 }}>
             {profile.full_name}
           </Text>
         ) : null}
+        </View>
       </View>
       {notice ? (
         <View style={{ backgroundColor: c.accentTint, borderRadius: 12, padding: 12, marginTop: 12 }}>

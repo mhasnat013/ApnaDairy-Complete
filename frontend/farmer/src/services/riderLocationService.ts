@@ -25,6 +25,9 @@ import { postRideLocation } from './riderService';
 export interface LiveLocationCallbacks {
   /** A fresh fix was sent. `at` is when it was shared. */
   onSharing?: (at: Date) => void;
+  /** Each fresh, accurate fix (rider v2: Current screen draws the
+   *  rider's own marker from the same GPS that is POSTed). */
+  onLocation?: (latitude: number, longitude: number) => void;
   /** Sharing is not possible. `reason` is a short honest explanation. */
   onUnavailable?: (reason: string) => void;
 }
@@ -59,6 +62,7 @@ async function maybeSend(
   callbacks: LiveLocationCallbacks,
 ): Promise<void> {
   if (!isFresh(timestamp) || !isAccurate(accuracy)) return;
+  callbacks.onLocation?.(latitude, longitude);
   const now = Date.now();
   if (now - lastSentAt < SEND_INTERVAL_MS) return;
   lastSentAt = now;

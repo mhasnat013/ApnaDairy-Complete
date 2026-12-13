@@ -24,10 +24,11 @@ import {
   type RiderRide,
 } from '../../src/services/riderService';
 import { clearSession } from '../../src/api/client';
+import { Logo } from '../../src/components/common/Logo';
 
 const STR = {
   title: { en: 'Chats', ur: 'چیٹس' },
-  subtitle: { en: 'Your chats with customers', ur: 'گاہکوں کے ساتھ آپ کی چیٹس' },
+  subtitle: { en: 'Your chats with customers and the area manager', ur: 'گاہکوں اور ایریا مینیجر کے ساتھ آپ کی چیٹس' },
   noChats: { en: 'No chats yet', ur: 'ابھی کوئی چیٹ نہیں ہے' },
   noChatsBody: { en: 'Accept a ride and your chat with the customer will appear here.', ur: 'رائیڈ قبول کریں اور گاہک کے ساتھ آپ کی چیٹ یہاں نظر آئے گی۔' },
   activeRide: { en: 'Active ride', ur: 'جاری رائیڈ' },
@@ -138,9 +139,12 @@ export default function RiderChatsScreen(): React.JSX.Element {
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={c.primary} />}
     >
       <ErrorPopup message={error} visible={!!error} onClose={() => setError(null)} />
-      <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 24, color: c.text }}>
-        {t(STR.title)}
-      </Text>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+        <Logo size={40} />
+        <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 24, color: c.text }}>
+          {t(STR.title)}
+        </Text>
+      </View>
       <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 14, color: c.textMuted, marginTop: 2 }}>
         {t(STR.subtitle)}
       </Text>

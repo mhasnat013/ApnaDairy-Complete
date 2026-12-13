@@ -33,7 +33,18 @@ export interface Delivery {
   // Stamp of the latest live-location update; null until the backend
   // migration adds it (the live line then shows no time).
   live_updated_at: string | null;
-  messages: Array<{ from: string; text: string; created_at: string }>;
+  // Rider v2: manager messages ride the same thread (sender_role).
+  messages: Array<{ from: string; sender_role?: string | null; text: string; created_at: string }>;
+  // Rider v2 map points (null until the backend returns them — the
+  // track map draws only real coordinates). Aliases from alternate
+  // payloads (pickup_*/delivery_*) normalize into shop_*/customer_*.
+  shop_latitude?: number | null;
+  shop_longitude?: number | null;
+  customer_latitude?: number | null;
+  customer_longitude?: number | null;
+  distance_km?: number | null;
+  delivery_fee?: number | null;
+  manager_id?: string | null;
   events: TimelineEvent[];
   // Rule 3 (2026-12-09): true once the order completes — the order chat
   // is closed and no messages are kept. Null/absent on older payloads;
@@ -129,8 +140,23 @@ export async function trackOrder(orderId: string): Promise<Delivery> {
     throw new Error('The delivery details could not be loaded. Please try again.');
   }
   const live = d.live && typeof d.live === 'object' ? d.live : null;
+  const raw = d as unknown as Record<string, unknown>;
+  const num = (...keys: string[]): number | null => {
+    for (const k of keys) if (typeof raw[k] === 'number') return raw[k] as number;
+    return null;
+  };
   return {
     ...d,
+    shop_latitude: num('shop_latitude', 'pickup_latitude', 'manager_latitude'),
+    shop_longitude: num('shop_longitude', 'pickup_longitude', 'manager_longitude'),
+    customer_latitude: num('customer_latitude', 'delivery_latitude', 'drop_latitude'),
+    customer_longitude: num('customer_longitude', 'delivery_longitude', 'drop_longitude'),
+    distance_km: num('distance_km'),
+    delivery_fee: num('delivery_fee'),
+    manager_id:
+      typeof raw.manager_id === 'string' ? raw.manager_id
+      : typeof raw.area_manager_id === 'string' ? raw.area_manager_id
+      : null,
     live: {
       latitude: typeof live?.latitude === 'number' ? live.latitude : null,
       longitude: typeof live?.longitude === 'number' ? live.longitude : null,

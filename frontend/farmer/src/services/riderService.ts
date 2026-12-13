@@ -82,6 +82,15 @@ export interface RiderRide {
    *  Null until then — the Current screen falls back to the address. */
   customer_latitude?: number | null;
   customer_longitude?: number | null;
+  /** Shop/pickup coordinates (rider v2), null until backend returns them. */
+  pickup_latitude?: number | null;
+  pickup_longitude?: number | null;
+  shop_latitude?: number | null;
+  shop_longitude?: number | null;
+  /** Rider v2: quoted distance + delivery price for this ride. Null
+   *  until the backend prices it — earnings sum only real fees. */
+  distance_km?: number | null;
+  delivery_fee?: number | null;
   /** Live GPS from the rider's phone (SQL 14: location_updated_at).
    *  Null until the rider's app has shared a fix for this ride. */
   live_latitude?: number | null;
@@ -100,6 +109,15 @@ export interface IncomingRequest {
   drop_address: string | null;
   distance_km: number | null;
   delivery_fee: number | null;
+  /** Rider v2 map points for the request card; null when unknown. */
+  pickup_latitude?: number | null;
+  pickup_longitude?: number | null;
+  shop_latitude?: number | null;
+  shop_longitude?: number | null;
+  drop_latitude?: number | null;
+  drop_longitude?: number | null;
+  customer_latitude?: number | null;
+  customer_longitude?: number | null;
   items_summary: string | null;
   created_at: string | null;
 }
@@ -128,6 +146,8 @@ export interface RiderPerformance {
 
 export interface RiderMessage {
   from: string;
+  /** Rider v2: 'manager' messages now appear in the order thread. */
+  sender_role?: string | null;
   text: string;
   created_at: string | null;
 }

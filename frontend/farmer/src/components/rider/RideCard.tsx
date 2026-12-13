@@ -2,10 +2,11 @@
 // Reuses the customer OrderStatusChip tone idea with rider-local labels;
 // amounts always come from the real order row, never invented.
 import React from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 import { useTheme } from '../../theme/ThemeContext';
 import { useLanguage } from '../../i18n/LanguageContext';
 import type { AvailableRide, RiderRide } from '../../services/riderService';
+import { AppButton } from '../common/AppButton';
 
 const STR = {
   pickup: { en: 'Pickup', ur: 'پک اپ' },
@@ -13,6 +14,7 @@ const STR = {
   cod: { en: 'Cash on delivery', ur: 'کیش آن ڈیلیوری' },
   accept: { en: 'Accept ride', ur: 'رائیڈ قبول کریں' },
   open: { en: 'Open ride', ur: 'رائیڈ کھولیں' },
+  deliveryFee: { en: 'Delivery fee', ur: 'ڈیلیوری فیس' },
 };
 
 export type RideCardItem = RiderRide | AvailableRide;
@@ -74,22 +76,17 @@ export function RideCard({
           {t(STR.deliverTo)}: {item.delivery_address}
         </Text>
       ) : null}
-      <Pressable
-        onPress={onAction}
-        accessibilityRole="button"
-        style={{
-          marginTop: 14,
-          height: 48,
-          borderRadius: 999,
-          backgroundColor: actionLabel === 'accept' ? c.crimson : c.primary,
-          alignItems: 'center',
-          justifyContent: 'center',
-        }}
-      >
-        <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 16, color: actionLabel === 'accept' ? c.primaryDeep : c.surface }}>
-          {t(actionLabel === 'accept' ? STR.accept : STR.open)}
+      {isRiderRide(item) && (item.delivery_fee != null || item.distance_km != null) ? (
+        <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 14, color: c.textMuted, marginTop: 6 }}>
+          {item.delivery_fee != null ? `${t(STR.deliveryFee)}: Rs ${item.delivery_fee}` : ''}
+          {item.delivery_fee != null && item.distance_km != null ? ' · ' : ''}
+          {item.distance_km != null ? `${item.distance_km} km` : ''}
         </Text>
-      </Pressable>
+      ) : null}
+      {/* Theme: rectangular gold button (AppButton, radius 8) — never pill. */}
+      <View style={{ marginTop: 14 }}>
+        <AppButton label={t(actionLabel === 'accept' ? STR.accept : STR.open)} onPress={onAction} />
+      </View>
     </View>
   );
 }

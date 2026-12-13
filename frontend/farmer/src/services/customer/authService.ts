@@ -280,7 +280,19 @@ export async function loginCustomer(email: string, password: string): Promise<Cu
     throw e;
   }
   await saveSession(res.access_token, 'customer', res.refresh_token);
-  const profile = await getMyProfile();
+  let profile: CustomerProfile;
+  try {
+    profile = await getMyProfile();
+  } catch (e) {
+    // No customer profile row (e.g. a rider account: /auth/me answers
+    // 404 "Profile not found."). This is not a customer account, so
+    // clear the session and say so — the login screen then falls
+    // through to the rider lane instead of showing a wrong-password
+    // error. A real customer whose row is missing ends up with the
+    // same generic error as before, after the rider + farmer lanes.
+    await clearSession();
+    throw new Error('This account is not a customer account.');
+  }
   if (profile.role !== 'customer') {
     // Wrong portal: a farmer account must never enter the customer app.
     await clearSession();

@@ -47,6 +47,8 @@ import {
   type LiveLocationState,
 } from '../../src/services/riderLocationService';
 import { clearSession } from '../../src/api/client';
+import { LiveMap } from '../../src/components/LiveMap';
+import { Logo } from '../../src/components/common/Logo';
 
 const STR = {
   title: { en: 'Current ride', ur: 'موجودہ رائیڈ' },
@@ -89,6 +91,8 @@ const STR = {
   stepOnTheWay: { en: 'On the way', ur: 'راستے میں' },
   stepDelivered: { en: 'Order delivered', ur: 'آرڈر ڈیلیور کر دیا گیا' },
   rideCancelled: { en: 'Ride cancelled', ur: 'رائیڈ منسوخ کر دی گئی' },
+  deliveryFee: { en: 'Delivery fee', ur: 'ڈیلیوری فیس' },
+  distance: { en: 'Distance', ur: 'فاصلہ' },
 };
 
 // Rule 1 (2026-12-09): the FULL workflow, placed first — a ride only
@@ -130,6 +134,8 @@ export default function RiderCurrentScreen(): React.JSX.Element {
   const [showCode, setShowCode] = useState(false);
   const [code, setCode] = useState('');
   const [showCancel, setShowCancel] = useState(false);
+  // Rider v2: own GPS fix (same fix POSTed for the customer) for the map.
+  const [ownPos, setOwnPos] = useState<{ latitude: number; longitude: number } | null>(null);
   const [cancelReason, setCancelReason] = useState<string | null>(null);
 
   const load = useCallback(async (silent = false) => {
@@ -182,6 +188,7 @@ export default function RiderCurrentScreen(): React.JSX.Element {
         setLiveState('unavailable');
         setLiveReason(reason);
       },
+      onLocation: (latitude, longitude) => setOwnPos({ latitude, longitude }),
     });
   }, []);
 
@@ -278,7 +285,10 @@ export default function RiderCurrentScreen(): React.JSX.Element {
         contentContainerStyle={{ padding: 16, paddingBottom: 32 }}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={c.primary} />}
       >
-        <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 24, color: c.text }}>{t(STR.title)}</Text>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+          <Logo size={40} />
+          <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 24, color: c.text }}>{t(STR.title)}</Text>
+        </View>
         <EmptyState title={t(STR.noRide)} message={t(STR.noRideBody)} />
         <AppButton label={t(STR.goDashboard)} onPress={() => router.replace('/(rider)/home')} />
       </ScrollView>
@@ -303,7 +313,38 @@ export default function RiderCurrentScreen(): React.JSX.Element {
           <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 14, color: c.accentText }}>{notice}</Text>
         </View>
       ) : null}
-      <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 24, color: c.text }}>{t(STR.title)}</Text>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+        <Logo size={40} />
+        <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 24, color: c.text }}>{t(STR.title)}</Text>
+      </View>
+
+      {/* Rider v2 live map: pickup + drop + own position, while active. */}
+      {isActive ? (
+        <View style={{ marginTop: 12 }}>
+          <LiveMap
+            shop={
+              (ride.pickup_latitude ?? ride.shop_latitude) != null &&
+              (ride.pickup_longitude ?? ride.shop_longitude) != null
+                ? {
+                    latitude: (ride.pickup_latitude ?? ride.shop_latitude) as number,
+                    longitude: (ride.pickup_longitude ?? ride.shop_longitude) as number,
+                  }
+                : null
+            }
+            customer={
+              ride.customer_latitude != null && ride.customer_longitude != null
+                ? { latitude: ride.customer_latitude, longitude: ride.customer_longitude }
+                : null
+            }
+            rider={
+              ownPos ??
+              (ride.live_latitude != null && ride.live_longitude != null
+                ? { latitude: ride.live_latitude, longitude: ride.live_longitude }
+                : null)
+            }
+          />
+        </View>
+      ) : null}
 
       {/* Foodpanda-style timeline: accepted -> picked up -> on the way -> delivered. */}
       <View testID="delivery-timeline" style={{ backgroundColor: c.surface, borderColor: c.border, borderWidth: 1, borderRadius: 20, padding: 16, marginTop: 12 }}>
@@ -358,7 +399,7 @@ export default function RiderCurrentScreen(): React.JSX.Element {
             {liveState === 'unavailable' && ride ? (
               <TouchableOpacity
                 onPress={() => startSharing(ride.id)}
-                style={{ paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999, backgroundColor: c.accent }}
+                style={{ paddingHorizontal: 12, paddingVertical: 6, borderRadius: 8, backgroundColor: c.accent }}
               >
                 <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 13, color: c.primaryDeep }}>{t(STR.tryAgain)}</Text>
               </TouchableOpacity>
@@ -378,6 +419,13 @@ export default function RiderCurrentScreen(): React.JSX.Element {
           Rs {ride.total_amount}
           {ride.payment_method === 'cod' ? ` · ${t(STR.cash)}` : ''}
         </Text>
+        {ride.delivery_fee != null || ride.distance_km != null ? (
+          <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 14, color: c.textMuted, marginTop: 4 }}>
+            {ride.delivery_fee != null ? `${t(STR.deliveryFee)}: Rs ${ride.delivery_fee}` : ''}
+            {ride.delivery_fee != null && ride.distance_km != null ? ' · ' : ''}
+            {ride.distance_km != null ? `${t(STR.distance)}: ${ride.distance_km} km` : ''}
+          </Text>
+        ) : null}
         {ride.pickup_address ? (
           <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 14, color: c.textMuted, marginTop: 10 }}>
             {t(STR.pickup)}: {ride.pickup_address}
@@ -416,14 +464,14 @@ export default function RiderCurrentScreen(): React.JSX.Element {
           {ride.customer_phone ? (
             <TouchableOpacity
               onPress={() => Linking.openURL(`tel:${ride.customer_phone}`)}
-              style={{ flex: 1, height: 48, borderRadius: 999, backgroundColor: c.primary, alignItems: 'center', justifyContent: 'center' }}
+              style={{ flex: 1, height: 48, borderRadius: 8, backgroundColor: c.accent, alignItems: 'center', justifyContent: 'center' }}
             >
-              <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 15, color: c.surface }}>{t(STR.callCustomer)}</Text>
+              <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 15, color: c.primaryDeep }}>{t(STR.callCustomer)}</Text>
             </TouchableOpacity>
           ) : null}
           <TouchableOpacity
             onPress={() => router.push({ pathname: '/(rider)/chat', params: { rideId: ride.id } })}
-            style={{ flex: 1, height: 48, borderRadius: 999, backgroundColor: c.accent, alignItems: 'center', justifyContent: 'center' }}
+            style={{ flex: 1, height: 48, borderRadius: 8, backgroundColor: c.accent, alignItems: 'center', justifyContent: 'center' }}
           >
             <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 15, color: c.primaryDeep }}>{t(STR.chatCustomer)}</Text>
           </TouchableOpacity>
@@ -482,7 +530,7 @@ export default function RiderCurrentScreen(): React.JSX.Element {
                         key={key}
                         onPress={() => setCancelReason(t(STR[key]))}
                         style={{
-                          borderRadius: 999, paddingHorizontal: 14, paddingVertical: 10,
+                          borderRadius: 8, paddingHorizontal: 14, paddingVertical: 10,
                           borderWidth: 1, borderColor: selected ? c.accent : c.border,
                           backgroundColor: selected ? c.accentTint : 'transparent',
                         }}

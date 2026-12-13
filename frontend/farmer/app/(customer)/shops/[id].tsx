@@ -30,6 +30,8 @@ import { AiMilkReading } from '../../../src/components/customer/AiMilkReading';
 import { ShopBadge } from '../../../src/components/common/ShopBadge';
 import { productImageFor } from '../../../src/components/customer/productImages';
 import { clearSession } from '../../../src/api/client';
+import { AppButton } from '../../../src/components/common/AppButton';
+import { Logo } from '../../../src/components/common/Logo';
 
 const STR = {
   milkShop: { en: 'Milk shop', ur: 'دودھ کی دکان' },
@@ -41,6 +43,7 @@ const STR = {
   noProducts: { en: 'No products from this shop yet.', ur: 'اس دکان کی ابھی کوئی مصنوعات نہیں ہیں۔' },
   expired: { en: 'Expired', ur: 'میعاد ختم' },
   product: { en: 'Product', ur: 'مصنوعات' },
+  chatManager: { en: 'Chat with manager', ur: 'مینجر سے بات کریں' },
 };
 
 function formatRs(value: number | null | undefined): string {
@@ -150,15 +153,9 @@ export default function ShopScreen(): React.JSX.Element {
                   shadowOffset: { width: 0, height: 2 }, elevation: 2,
                 }}
               >
-                <View
-                  style={{
-                    width: 56, height: 56, borderRadius: 28, backgroundColor: c.primary,
-                    alignItems: 'center', justifyContent: 'center', marginRight: 12,
-                  }}
-                >
-                  <Text style={{ fontSize: 24, color: c.white, fontFamily: 'BricolageGrotesque_700Bold' }}>
-                    {name.slice(0, 1).toUpperCase()}
-                  </Text>
+                {/* Theme: bottle logo on the shop header. */}
+                <View style={{ marginRight: 12 }}>
+                  <Logo size={56} />
                 </View>
                 <View style={{ flex: 1 }}>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
@@ -178,6 +175,17 @@ export default function ShopScreen(): React.JSX.Element {
                     </Text>
                   ) : null}
                 </View>
+              </View>
+              <View style={{ marginTop: 12 }}>
+                <AppButton
+                  label={t(STR.chatManager)}
+                  onPress={() =>
+                    router.push({
+                      pathname: '/(customer)/manager-chat' as never,
+                      params: { managerId: String(manager?.id ?? id), managerName: name },
+                    })
+                  }
+                />
               </View>
               {manager?.has_iot_device ? (
                 <View style={{ alignSelf: 'flex-start', backgroundColor: c.successTint, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6, marginTop: 12 }}>

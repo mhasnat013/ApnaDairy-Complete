@@ -106,6 +106,7 @@ export default function CustomerTabsLayout() {
       <Tabs.Screen name="profile/appearance" options={{ href: null }} />
       <Tabs.Screen name="verification" options={{ href: null }} />
       <Tabs.Screen name="wishlist" options={{ href: null }} />
+      <Tabs.Screen name="manager-chat" options={{ href: null }} />
     </Tabs>
   );
 }

@@ -48,6 +48,11 @@ export interface AddressForm {
   phone: string;
   address_line: string;
   city: string;
+  // Rider v2: captured via "Use my current location" on the Addresses
+  // screen; stored with the address so checkout can quote delivery.
+  // Null/absent = not captured — never invented.
+  latitude?: number | null;
+  longitude?: number | null;
   is_default?: boolean;
 }
 

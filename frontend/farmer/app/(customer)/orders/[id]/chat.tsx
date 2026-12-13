@@ -38,6 +38,9 @@ const STR = {
   noDelivery: { en: 'No delivery assigned yet. Please try again once a rider is assigned.', ur: 'ابھی ڈیلیوری مقرر نہیں ہوئی۔ رائیڈر مقرر ہونے کے بعد دوبارہ کوشش کریں۔' },
   chatClosed: { en: 'This chat is closed', ur: 'یہ چیٹ بند ہو گئی ہے' },
   chatClosedBody: { en: 'The order is delivered. Messages are not saved.', ur: 'آرڈر ڈیلیور ہو گیا ہے۔ پیغامات محفوظ نہیں کیے جاتے۔' },
+  you: { en: 'You', ur: 'آپ' },
+  manager: { en: 'Area manager', ur: 'ایریا مینیجر' },
+  riderRole: { en: 'Rider', ur: 'رائیڈر' },
 };
 
 
@@ -141,15 +144,22 @@ export default function RiderChatScreen() {
   }, [did, draft, sending, router, t]);
 
   const renderItem = ({ item }: { item: RiderMessage }) => {
-    const mine = item.from === 'customer';
+    // Rider v2: the order thread includes manager messages — label
+    // every sender by role (customer / rider / area manager).
+    const role = item.sender_role || item.from;
+    const mine = role === 'customer';
+    const roleLabel = mine ? t(STR.you) : role === 'manager' ? t(STR.manager) : t(STR.riderRole);
     return (
       <View style={[styles.bubbleRow, mine ? styles.mineRow : styles.theirsRow]}>
         {!mine ? (
-          <View style={[styles.avatar, { backgroundColor: c.primary }]}>
-            <Text style={[styles.avatarText, { color: c.white }]}>{(rider ?? 'R').charAt(0).toUpperCase()}</Text>
+          <View style={[styles.avatar, { backgroundColor: role === 'manager' ? c.accent : c.primary }]}>
+            <Text style={[styles.avatarText, { color: role === 'manager' ? c.primaryDeep : c.white }]}>
+              {role === 'manager' ? 'M' : (rider ?? 'R').charAt(0).toUpperCase()}
+            </Text>
           </View>
         ) : null}
         <View style={[styles.bubble, mine ? { backgroundColor: c.primary, borderBottomRightRadius: 4 } : { backgroundColor: c.surface, borderBottomLeftRadius: 4, borderWidth: 1, borderColor: c.border }]}>
+          <Text style={[styles.roleText, { color: mine ? c.chatTint : c.accentText }]}>{roleLabel}</Text>
           <Text style={[styles.msgText, { color: mine ? c.white : c.text }]}>
             {item.text}
           </Text>
@@ -308,6 +318,7 @@ const styles = StyleSheet.create({
   },
   avatarText: { fontFamily: 'BricolageGrotesque_700Bold', fontSize: 12 },
   bubble: { maxWidth: '78%', borderRadius: 18, paddingHorizontal: 14, paddingVertical: 10 },
+  roleText: { fontSize: 11, fontFamily: 'BricolageGrotesque_700Bold', marginBottom: 2 },
   msgText: { fontSize: 15, lineHeight: 21 },
   time: { fontSize: 11, marginTop: 4 },
   composer: {

@@ -2,6 +2,7 @@
 import React from 'react';
 import { SafeAreaView, View, Text, StyleSheet } from 'react-native';
 import { useTheme } from '../../theme/ThemeContext';
+import { Logo } from './Logo';
 
 interface Props {
   title?: string;
@@ -22,8 +23,12 @@ export function Screen({ title, subtitle, backgroundColor, children }: Props) {
     <SafeAreaView style={[styles.safe, { backgroundColor: backgroundColor ?? colors.background }]}>
       {titleText ? (
         <View style={[styles.header, { backgroundColor: colors.surfaceAlt, borderBottomColor: colors.border }]}>
-          <Text style={[styles.title, { color: colors.text }]}>{titleText}</Text>
-          {subtitleText ? <Text style={[styles.subtitle, { color: colors.textMuted }]}>{subtitleText}</Text> : null}
+          {/* Rider v2 theme: bottle logo on every page header. */}
+          <Logo size={40} style={styles.logo} />
+          <View style={styles.headerText}>
+            <Text style={[styles.title, { color: colors.text }]}>{titleText}</Text>
+            {subtitleText ? <Text style={[styles.subtitle, { color: colors.textMuted }]}>{subtitleText}</Text> : null}
+          </View>
         </View>
       ) : null}
       <View style={styles.body}>{children}</View>
@@ -35,7 +40,9 @@ const styles = StyleSheet.create({
   safe: { flex: 1 },
   // v4: tinted header band (cream alt surface + bottom border) so the
   // page title never floats on bare page background.
-  header: { paddingHorizontal: 20, paddingTop: 12, paddingBottom: 12, borderBottomWidth: 1 },
+  header: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 20, paddingTop: 12, paddingBottom: 12, borderBottomWidth: 1 },
+  logo: { alignSelf: 'center' },
+  headerText: { flex: 1 },
   title: { fontSize: 24, fontFamily: 'BricolageGrotesque_700Bold' },
   subtitle: { fontSize: 14, marginTop: 4 },
   body: { flex: 1, paddingHorizontal: 20 },

@@ -23,6 +23,7 @@ import {
   type RiderRide,
 } from '../../src/services/riderService';
 import { clearSession } from '../../src/api/client';
+import { Logo } from '../../src/components/common/Logo';
 
 const STR = {
   title: { en: 'Performance', ur: 'کارکردگی' },
@@ -37,6 +38,12 @@ const STR = {
   noHistory: { en: 'No rides yet', ur: 'ابھی کوئی رائیڈ نہیں ہے' },
   noHistoryBody: { en: 'Your delivered and cancelled rides will appear here.', ur: 'آپ کی ڈیلیور اور منسوخ شدہ رائیڈز یہاں نظر آئیں گی۔' },
   failedLoad: { en: 'Performance could not be loaded.', ur: 'کارکردگی لوڈ نہیں ہو سکی۔' },
+  earnings: { en: 'Delivery earnings', ur: 'ڈیلیوری کی کمائی' },
+  earningsNote: { en: 'Sum of delivery fees on your delivered rides.', ur: 'آپ کی ڈیلیور شدہ رائیڈز کی ڈیلیوری فیس کا مجموعہ۔' },
+  earningsUnavailable: { en: 'Delivery fees are not recorded on your rides yet, so earnings cannot be shown.', ur: 'آپ کی رائیڈز پر ڈیلیوری فیس ابھی درج نہیں ہے، اس لیے کمائی نہیں دکھائی جا سکتی۔' },
+  today: { en: 'Today', ur: 'آج' },
+  last7: { en: 'Last 7 days', ur: 'پچھلے 7 دن' },
+  total: { en: 'Total', ur: 'کل' },
 };
 
 function isUnauthorized(e: unknown): boolean {
@@ -99,6 +106,29 @@ export default function RiderPerformanceScreen(): React.JSX.Element {
     );
   }
 
+  // Rider v2 earnings: sum of REAL delivery_fee on delivered rides
+  // (today / last 7 days / total by delivered_at, falling back to
+  // created_at). Rides without a recorded fee contribute nothing and
+  // are never estimated; if no ride carries a fee, say so honestly.
+  const deliveredWithFee = history.filter(
+    (r) => r.status === 'delivered' && typeof r.delivery_fee === 'number',
+  );
+  const startOfToday = new Date();
+  startOfToday.setHours(0, 0, 0, 0);
+  const weekAgo = new Date(startOfToday.getTime() - 6 * 24 * 60 * 60 * 1000);
+  const feeSince = (from: Date) =>
+    deliveredWithFee
+      .filter((r) => {
+        const at = r.delivered_at ?? r.created_at;
+        if (!at) return false;
+        const d = new Date(at);
+        return !Number.isNaN(d.getTime()) && d >= from;
+      })
+      .reduce((sum, r) => sum + (r.delivery_fee ?? 0), 0);
+  const earningsToday = feeSince(startOfToday);
+  const earningsWeek = feeSince(weekAgo);
+  const earningsTotal = deliveredWithFee.reduce((sum, r) => sum + (r.delivery_fee ?? 0), 0);
+
   return (
     <ScrollView
       style={{ flex: 1, backgroundColor: c.background }}
@@ -106,9 +136,12 @@ export default function RiderPerformanceScreen(): React.JSX.Element {
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={c.primary} />}
     >
       <ErrorPopup message={error} visible={!!error} onClose={() => setError(null)} />
-      <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 24, color: c.text }}>
-        {t(STR.title)}
-      </Text>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+        <Logo size={40} />
+        <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 24, color: c.text }}>
+          {t(STR.title)}
+        </Text>
+      </View>
       <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 14, color: c.textMuted, marginTop: 2 }}>
         {t(STR.subtitle)}
       </Text>
@@ -132,6 +165,28 @@ export default function RiderPerformanceScreen(): React.JSX.Element {
         <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 13, color: c.textMuted, marginTop: 4 }}>
           {t(STR.orderValueNote)}
         </Text>
+      </View>
+
+      <View style={{ backgroundColor: c.surface, borderColor: c.border, borderWidth: 1, borderRadius: 20, padding: 16, marginTop: 12 }}>
+        <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 16, color: c.text }}>
+          {t(STR.earnings)}
+        </Text>
+        {deliveredWithFee.length === 0 ? (
+          <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 13, color: c.textMuted, marginTop: 6 }}>
+            {t(STR.earningsUnavailable)}
+          </Text>
+        ) : (
+          <>
+            <View style={{ flexDirection: 'row', gap: 12, marginTop: 12 }}>
+              <StatCard label={t(STR.today)} value={`Rs ${earningsToday}`} color={c.primary} />
+              <StatCard label={t(STR.last7)} value={`Rs ${earningsWeek}`} color={c.accentText} />
+              <StatCard label={t(STR.total)} value={`Rs ${earningsTotal}`} color={c.text} />
+            </View>
+            <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 13, color: c.textMuted, marginTop: 8 }}>
+              {t(STR.earningsNote)}
+            </Text>
+          </>
+        )}
       </View>
 
       <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 18, color: c.text, marginTop: 20, marginBottom: 10 }}>

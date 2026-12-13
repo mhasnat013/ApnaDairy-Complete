@@ -40,6 +40,8 @@ import {
   type RiderRide,
 } from '../../src/services/riderService';
 import { clearSession } from '../../src/api/client';
+import { LiveMap } from '../../src/components/LiveMap';
+import { Logo } from '../../src/components/common/Logo';
 
 const STR = {
   title: { en: 'Rider Dashboard', ur: 'رائیڈر ڈیش بورڈ' },
@@ -65,6 +67,8 @@ const STR = {
   accept: { en: 'Accept', ur: 'قبول کریں' },
   decline: { en: 'Decline', ur: 'مسترد کریں' },
   order: { en: 'Order', ur: 'آرڈر' },
+  feePending: { en: 'Delivery price not set yet', ur: 'ڈیلیوری کی قیمت ابھی طے نہیں ہوئی' },
+  distancePending: { en: 'Distance not available yet', ur: 'فاصلہ ابھی دستیاب نہیں ہے' },
 };
 
 function isUnauthorized(e: unknown): boolean {
@@ -128,10 +132,38 @@ function IncomingCard({
           {item.items_summary}
         </Text>
       ) : null}
-      {item.distance_km != null ? (
-        <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 14, color: c.textMuted, marginTop: 4 }}>
-          {t(STR.distance)}: {item.distance_km} km
-        </Text>
+      <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 14, color: c.textMuted, marginTop: 4 }}>
+        {item.distance_km != null ? `${t(STR.distance)}: ${item.distance_km} km` : t(STR.distancePending)}
+        {item.delivery_fee == null ? ` · ${t(STR.feePending)}` : ''}
+      </Text>
+      {/* Rider v2: pickup -> drop map when the backend sends coordinates. */}
+      {((item.pickup_latitude ?? item.shop_latitude) != null &&
+        (item.pickup_longitude ?? item.shop_longitude) != null) ||
+      ((item.drop_latitude ?? item.customer_latitude) != null &&
+        (item.drop_longitude ?? item.customer_longitude) != null) ? (
+        <View style={{ marginTop: 12 }}>
+          <LiveMap
+            height={180}
+            shop={
+              (item.pickup_latitude ?? item.shop_latitude) != null &&
+              (item.pickup_longitude ?? item.shop_longitude) != null
+                ? {
+                    latitude: (item.pickup_latitude ?? item.shop_latitude) as number,
+                    longitude: (item.pickup_longitude ?? item.shop_longitude) as number,
+                  }
+                : null
+            }
+            customer={
+              (item.drop_latitude ?? item.customer_latitude) != null &&
+              (item.drop_longitude ?? item.customer_longitude) != null
+                ? {
+                    latitude: (item.drop_latitude ?? item.customer_latitude) as number,
+                    longitude: (item.drop_longitude ?? item.customer_longitude) as number,
+                  }
+                : null
+            }
+          />
+        </View>
       ) : null}
       <View style={{ flexDirection: 'row', gap: 12, marginTop: 14 }}>
         <View style={{ flex: 1 }}>
@@ -283,9 +315,12 @@ export default function RiderHomeScreen(): React.JSX.Element {
         </View>
       ) : null}
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12, backgroundColor: c.band, borderWidth: 1, borderColor: c.border, borderRadius: 16, paddingHorizontal: 14, paddingVertical: 12 }}>
-        <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 24, color: c.text }}>
-          {t(STR.title)}
-        </Text>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+          <Logo size={40} />
+          <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 24, color: c.text }}>
+            {t(STR.title)}
+          </Text>
+        </View>
         <TouchableOpacity
           onPress={() => router.push('/(rider)/notifications')}
           accessibilityRole="button"

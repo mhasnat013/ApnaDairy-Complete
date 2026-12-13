@@ -14,6 +14,10 @@ export interface ManagerOut {
   shop_type?: string | null;
   is_verified?: boolean | null;
   has_iot_device?: boolean | null;
+  // Shop coordinates (rider v2 backend): null until the manager saves a
+  // shop location — maps/fees must treat null as unknown, never guess.
+  latitude?: number | null;
+  longitude?: number | null;
 }
 
 // One shop storefront: GET /marketplace/shops/{manager_id}.
@@ -92,6 +96,10 @@ export interface WishlistItem {
 export interface CartItem {
   id: string;
   product_id: string;
+  // Owning shop, when the cart payload carries it (rider v2 delivery
+  // quote needs a manager_id; absent = quote degrades honestly).
+  manager_id?: string | null;
+  area_manager_id?: string | null;
   product_name: string;
   quantity: number;
   unit_price: number;

@@ -66,6 +66,7 @@ const STR = {
   failedLoad: { en: 'Failed to load order.', ur: 'آرڈر لوڈ نہیں ہو سکا۔' },
   notFound: { en: 'Order not found.', ur: 'آرڈر نہیں ملا۔' },
   tryAgain: { en: 'Try again.', ur: 'دوبارہ کوشش کریں۔' },
+  chatManager: { en: 'Chat with manager', ur: 'مینجر سے بات کریں' },
 };
 
 
@@ -429,6 +430,24 @@ export default function OrderDetailScreen() {
           {/* v4: Reorder is amber (secondary) — colourful with depth.
               Track stays the red CTA, Cancel stays danger. */}
           <AppButton label={t(STR.reorder)} variant="yellow" onPress={onReorder} loading={acting} />
+          {order.area_manager_id ? (
+            <>
+              <View style={styles.gap} />
+              <AppButton
+                label={t(STR.chatManager)}
+                variant="outline"
+                onPress={() =>
+                  router.push({
+                    pathname: '/(customer)/manager-chat' as never,
+                    params: {
+                      managerId: order.area_manager_id,
+                      managerName: order.manager_name ?? '',
+                    },
+                  })
+                }
+              />
+            </>
+          ) : null}
           {cancellable ? (
             <>
               <View style={styles.gap} />

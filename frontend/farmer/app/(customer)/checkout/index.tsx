@@ -1,6 +1,6 @@
 // Customer checkout: address selector, payment method, server-priced summary.
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, Pressable, ActivityIndicator, Alert, Image } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, Pressable, ActivityIndicator, Image } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Screen } from '../../../src/components/common/Screen';
 import { Card } from '../../../src/components/common/Card';
@@ -15,10 +15,10 @@ import {
 } from '../../../src/services/customer/addressService';
 import { getCart } from '../../../src/services/customer/cartService';
 import { getProduct } from '../../../src/services/customer/marketplaceService';
-import { checkout } from '../../../src/services/customer/checkoutService';
+import { checkout, getDeliveryQuote, type DeliveryQuote } from '../../../src/services/customer/checkoutService';
+import * as Location from 'expo-location';
 import { createPayment } from '../../../src/services/customer/paymentService';
 import {
-  calculateDeliveryFee,
   coordinatesFromAddress,
   type Coordinates,
 } from '../../../src/services/deliveryFee';
@@ -48,7 +48,12 @@ const STR = {
   deliveryHint: { en: 'A rider brings your order to your home', ur: 'رائیڈر آپ کا آرڈر آپ کے گھر پہنچائے گا' },
   deliveryFee: { en: 'Delivery fee', ur: 'ڈیلیوری فیس' },
   deliveryFeeUnavailable: { en: 'Not available yet', ur: 'ابھی دستیاب نہیں' },
-  deliveryFeeUnavailableHint: { en: 'The shop location is not saved yet, so the distance — and the fee — cannot be calculated here. The area manager will confirm the fee with your order; nothing extra is charged at checkout.', ur: 'دکان کا مقام ابھی محفوظ نہیں ہے، اس لیے فاصلہ — اور فیس — یہاں حساب نہیں ہو سکتی۔ ایریا مینیجر آپ کے آرڈر کے ساتھ فیس کی تصدیق کرے گا؛ چیک آؤٹ پر کوئی اضافی رقم نہیں لی جائے گی۔' },
+  deliveryFeeUnavailableHint: { en: 'The fee cannot be calculated here yet. The area manager will confirm the fee with your order; nothing extra is charged at checkout.', ur: 'فیس یہاں ابھی حساب نہیں ہو سکتی۔ ایریا مینیجر آپ کے آرڈر کے ساتھ فیس کی تصدیق کرے گا؛ چیک آؤٹ پر کوئی اضافی رقم نہیں لی جائے گی۔' },
+  estimated: { en: 'estimated', ur: 'تخمینی' },
+  feeQuoting: { en: 'Calculating delivery fee…', ur: 'ڈیلیوری فیس حساب ہو رہی ہے…' },
+  locationNeeded: { en: 'Your location is needed to calculate the delivery fee.', ur: 'ڈیلیوری فیس کے حساب کے لیے آپ کی لوکیشن درکار ہے۔' },
+  useMyLocation: { en: 'Use my current location', ur: 'میری موجودہ لوکیشن استعمال کریں' },
+  locationDenied: { en: 'Location permission was not given, so the fee cannot be calculated. The area manager will confirm the fee.', ur: 'لوکیشن کی اجازت نہیں ملی، اس لیے فیس حساب نہیں ہو سکتی۔ ایریا مینیجر فیس کی تصدیق کرے گا۔' },
   deliveryOptions: { en: 'Delivery options', ur: 'ڈیلیوری کے طریقے' },
   now: { en: 'Now', ur: 'ابھی' },
   nowHint: { en: 'Delivered as soon as possible', ur: 'جلد از جلد پہنچایا جائے گا' },
@@ -148,15 +153,18 @@ export default function CheckoutScreen() {
   //   stays null and calculateDeliveryFee honestly reports unavailable.
   const [fulfilment, setFulfilment] = useState<'pickup' | 'delivery'>('delivery');
   const selectedAddressObj = addresses.find((a) => a.id === selectedAddress) ?? null;
-  const shopCoords: Coordinates | null = null;
-  // Pickup is Rs 0 with no distance; delivery quotes from the fee module
-  // (null when the distance cannot be calculated — never guessed).
-  const feeQuote =
-    fulfilment === 'pickup'
-      ? null
-      : calculateDeliveryFee(shopCoords, coordinatesFromAddress(selectedAddressObj));
-  const feeDistanceKm = feeQuote?.available ? feeQuote.distanceKm : null;
-  const feeAmount = fulfilment === 'pickup' ? 0 : feeQuote?.available ? feeQuote.fee : null;
+  // Rider v2 delivery fee: the SERVER quotes it
+  // (POST /checkout/delivery-quote) from the customer's coordinates —
+  // saved address lat/lng first, else the device's current position
+  // (expo-location, with permission). No coordinates / no manager id /
+  // basis 'unavailable' / endpoint 404-503 => honest "manager will
+  // confirm the fee", never a guessed fee.
+  const [deviceCoords, setDeviceCoords] = useState<Coordinates | null>(null);
+  const [locationState, setLocationState] = useState<'idle' | 'asking' | 'denied' | 'unavailable'>('idle');
+  const addressCoords = coordinatesFromAddress(selectedAddressObj);
+  const customerCoords: Coordinates | null = addressCoords ?? deviceCoords;
+  const [quote, setQuote] = useState<DeliveryQuote | null>(null);
+  const [quoting, setQuoting] = useState(false);
   const [cart, setCart] = useState<Cart | null>(null);
   const [directProduct, setDirectProduct] = useState<Product | null>(null);
   const [loading, setLoading] = useState(true);
@@ -168,6 +176,82 @@ export default function CheckoutScreen() {
   // followed by a retry hits the same idempotency key server-side (no
   // duplicate orders on double-tap / network blips).
   const idempotencyKey = useRef(newIdempotencyKey());
+
+  // Shop for the quote: direct product's manager, else the cart items'
+  // manager when the payload carries one. Unknown/mixed => no quote
+  // call (coordinates still go with checkout for the server).
+  const quoteManagerId: string | null = direct
+    ? (directProduct?.manager?.id ?? null)
+    : (() => {
+        const ids = new Set(
+          (cart?.items ?? [])
+            .map((it) => it.manager_id ?? it.area_manager_id ?? null)
+            .filter((v): v is string => !!v),
+        );
+        return ids.size === 1 ? [...ids][0] : null;
+      })();
+
+  const captureLocation = useCallback(async () => {
+    setLocationState('asking');
+    try {
+      const { status } = await Location.requestForegroundPermissionsAsync();
+      if (status !== 'granted') {
+        setLocationState('denied');
+        return;
+      }
+      const pos = await Location.getCurrentPositionAsync({
+        accuracy: Location.Accuracy.Balanced,
+      });
+      setDeviceCoords({
+        latitude: pos.coords.latitude,
+        longitude: pos.coords.longitude,
+      });
+      setLocationState('idle');
+    } catch {
+      setLocationState('unavailable');
+    }
+  }, []);
+
+  // Delivery selected + no saved coordinates: ask for the current
+  // position once (the button below retries after a denial).
+  const askedLocationRef = useRef(false);
+  useEffect(() => {
+    if (fulfilment !== 'delivery' || addressCoords || deviceCoords) return;
+    if (askedLocationRef.current) return;
+    askedLocationRef.current = true;
+    void captureLocation();
+  }, [fulfilment, addressCoords, deviceCoords, captureLocation]);
+
+  // Quote whenever delivery + coordinates + shop are known.
+  useEffect(() => {
+    if (fulfilment !== 'delivery' || !customerCoords || !quoteManagerId) {
+      setQuote(null);
+      setQuoting(false);
+      return;
+    }
+    let alive = true;
+    setQuoting(true);
+    getDeliveryQuote(quoteManagerId, customerCoords.latitude, customerCoords.longitude)
+      .then((q) => { if (alive) setQuote(q); })
+      .catch(() => {
+        // 404/503 = backend quote not deployed yet: degrade honestly.
+        if (alive) setQuote({ distance_km: null, delivery_fee: null, basis: 'unavailable' });
+      })
+      .finally(() => { if (alive) setQuoting(false); });
+    return () => { alive = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fulfilment, customerCoords?.latitude, customerCoords?.longitude, quoteManagerId]);
+
+  const feeDistanceKm =
+    fulfilment === 'delivery' && quote && quote.basis !== 'unavailable'
+      ? quote.distance_km
+      : null;
+  const feeAmount =
+    fulfilment === 'pickup'
+      ? 0
+      : quote && quote.basis !== 'unavailable'
+        ? quote.delivery_fee
+        : null;
 
   const PAYMENT_OPTIONS: Array<{ value: PaymentMethod; label: string; hint: string }> = [
     { value: 'cod', label: t(STR.cod), hint: t(STR.codHint) },
@@ -200,7 +284,7 @@ export default function CheckoutScreen() {
     let note: string;
     if (fulfilment === 'pickup') note = 'Fulfilment: Pickup (fee Rs 0)';
     else if (feeAmount != null && feeDistanceKm != null) note = `Fulfilment: Delivery — ${feeDistanceKm.toFixed(1)} km, fee Rs ${feeAmount}`;
-    else note = 'Fulfilment: Delivery (fee not calculated — shop location missing)';
+    else note = 'Fulfilment: Delivery (fee to be confirmed by manager)';
     if (delivery === 'fast') note += ' | Delivery: Fast delivery (express)';
     else if (delivery === 'schedule') {
       const dateLabel = scheduleDates.find((d) => d.iso === scheduleDate)?.label ?? scheduleDate;
@@ -251,21 +335,21 @@ export default function CheckoutScreen() {
 
   const onPlaceOrder = useCallback(async () => {
     if (!selectedAddress) {
-      Alert.alert(t(STR.selectAddress), t(STR.selectAddressBody));
+      setPlaceError(`${t(STR.selectAddress)} — ${t(STR.selectAddressBody)}`);
       return;
     }
     // Bank transfer cannot be placed without its screenshot.
     if (payment === 'bank_transfer' && !receipt) {
-      Alert.alert(t(STR.receiptRequired), t(STR.receiptRequiredBody));
+      setPlaceError(`${t(STR.receiptRequired)} — ${t(STR.receiptRequiredBody)}`);
       return;
     }
     if (direct) {
       if (!directProduct) {
-        Alert.alert(t(STR.unavailable), t(STR.unavailableBody));
+        setPlaceError(`${t(STR.unavailable)} — ${t(STR.unavailableBody)}`);
         return;
       }
     } else if (!cart || cart.total_items === 0) {
-      Alert.alert(t(STR.cartEmpty), t(STR.cartEmpty));
+      setPlaceError(t(STR.cartEmpty));
       return;
     }
     setPlacing(true);
@@ -273,10 +357,20 @@ export default function CheckoutScreen() {
       const res = await checkout(
         direct
           ? { address_id: selectedAddress, payment_method: payment, note: deliveryNote(),
-              fulfilment_type: fulfilment, distance_km: feeDistanceKm, delivery_fee: feeAmount,
+              fulfilment_type: fulfilment,
+              // Coordinates go to the server, which computes distance/fee
+              // itself; client-quoted fee fields stay null for delivery.
+              latitude: fulfilment === 'delivery' ? customerCoords?.latitude ?? null : null,
+              longitude: fulfilment === 'delivery' ? customerCoords?.longitude ?? null : null,
+              distance_km: null,
+              delivery_fee: fulfilment === 'pickup' ? 0 : null,
               items: [{ product_id: directProductId, quantity: directQty }] }
           : { address_id: selectedAddress, payment_method: payment, note: deliveryNote(),
-              fulfilment_type: fulfilment, distance_km: feeDistanceKm, delivery_fee: feeAmount },
+              fulfilment_type: fulfilment,
+              latitude: fulfilment === 'delivery' ? customerCoords?.latitude ?? null : null,
+              longitude: fulfilment === 'delivery' ? customerCoords?.longitude ?? null : null,
+              distance_km: null,
+              delivery_fee: fulfilment === 'pickup' ? 0 : null },
         idempotencyKey.current,
       );
       const orders = res.orders ?? [];
@@ -301,7 +395,7 @@ export default function CheckoutScreen() {
           }
         }
         if (attachFailed) {
-          Alert.alert(t(STR.receiptAttachFailed), t(STR.receiptAttachFailedBody));
+          setPlaceError(`${t(STR.receiptAttachFailed)} — ${t(STR.receiptAttachFailedBody)}`);
         }
       }
       // Rotate the key now that the order is placed — the next checkout
@@ -322,7 +416,7 @@ export default function CheckoutScreen() {
     } finally {
       setPlacing(false);
     }
-  }, [selectedAddress, payment, receipt, cart, direct, directProduct, directProductId, directQty, deliveryNote, orderComment, t]);
+  }, [selectedAddress, payment, receipt, cart, direct, directProduct, directProductId, directQty, deliveryNote, orderComment, fulfilment, customerCoords, t]);
 
   // Delivery-fee rows for the order summary, shown BEFORE Place Order in
   // both cart and direct mode. Pickup is Rs 0; a delivery fee shows with
@@ -334,16 +428,42 @@ export default function CheckoutScreen() {
       <View style={styles.lineRow}>
         <Text style={[styles.lineName, { color: c.text }]}>
           {t(STR.deliveryFee)}
-          {fulfilment === 'delivery' && feeDistanceKm != null ? ` (${feeDistanceKm.toFixed(1)} km)` : ''}
+          {fulfilment === 'delivery' && feeDistanceKm != null
+            ? ` (${feeDistanceKm.toFixed(1)} km${quote?.basis === 'estimated' ? ` · ${t(STR.estimated)}` : ''})`
+            : ''}
         </Text>
         <Text style={[styles.lineAmount, { color: c.text }]}>
-          {feeAmount != null
-            ? `Rs ${feeAmount}`
-            : t(STR.deliveryFeeUnavailable)}
+          {fulfilment === 'delivery' && quoting
+            ? '…'
+            : feeAmount != null
+              ? `Rs ${feeAmount}`
+              : t(STR.deliveryFeeUnavailable)}
         </Text>
       </View>
-      {fulfilment === 'delivery' && feeAmount == null ? (
-        <Text style={[styles.muted, { color: c.textMuted }]}>{t(STR.deliveryFeeUnavailableHint)}</Text>
+      {fulfilment === 'delivery' && quoting ? (
+        <Text style={[styles.muted, { color: c.textMuted }]}>{t(STR.feeQuoting)}</Text>
+      ) : null}
+      {fulfilment === 'delivery' && !quoting && feeAmount == null ? (
+        <>
+          <Text style={[styles.muted, { color: c.textMuted }]}>
+            {!customerCoords
+              ? locationState === 'denied' || locationState === 'unavailable'
+                ? t(STR.locationDenied)
+                : t(STR.locationNeeded)
+              : t(STR.deliveryFeeUnavailableHint)}
+          </Text>
+          {!addressCoords ? (
+            <View style={{ marginTop: 8 }}>
+              <AppButton
+                label={t(STR.useMyLocation)}
+                variant="outline"
+                size="sm"
+                loading={locationState === 'asking'}
+                onPress={() => { askedLocationRef.current = true; void captureLocation(); }}
+              />
+            </View>
+          ) : null}
+        </>
       ) : null}
     </>
   );

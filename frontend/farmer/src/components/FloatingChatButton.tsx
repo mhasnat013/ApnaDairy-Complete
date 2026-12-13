@@ -44,7 +44,7 @@ export function FloatingChatButton() {
   // input / Send button: top-level /chat, the (tabs) assistant tab,
   // order chats (orders/[id]/chat) and rider chat. Any route segment
   // named 'chat' or 'assistant' hides it, whatever group it sits in.
-  if (segments.includes('chat') || segments.includes('assistant')) return null;
+  if (segments.includes('chat') || segments.includes('chats') || segments.includes('manager-chat') || segments.includes('assistant')) return null;
 
   const inTabs = TAB_GROUPS.has(segments[0]);
   const bottom = inTabs ? ABOVE_TAB_BAR : ABOVE_BOTTOM_EDGE;

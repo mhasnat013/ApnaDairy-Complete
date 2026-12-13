@@ -15,6 +15,11 @@ export interface CheckoutInput {
   fulfilment_type?: 'pickup' | 'delivery';
   distance_km?: number | null;
   delivery_fee?: number | null;
+  // Rider v2: customer coordinates for delivery. The SERVER computes
+  // distance/fee from these (delivery-quote contract) — the client does
+  // not price the delivery. Null/absent = no coordinates known.
+  latitude?: number | null;
+  longitude?: number | null;
   // Direct (Order Now) mode: order these items instead of the cart.
   // Absent means cart mode. Prices stay server-side.
   items?: Array<{ product_id: string; quantity: number }>;
@@ -38,4 +43,37 @@ export async function checkout(
     throw new Error('The order could not be placed. Please try again.');
   }
   return res;
+}
+
+// ---------------------------------------------------------------------------
+// Delivery quote (rider v2 contract, 2026-12-13):
+//   POST /api/v1/checkout/delivery-quote {manager_id, latitude, longitude}
+//     -> {distance_km, delivery_fee, basis: 'google'|'estimated'|'unavailable'}
+// 'unavailable' (or a 404/503 while the backend is not deployed yet)
+// means the fee cannot be quoted here — callers show the honest
+// "manager will confirm the fee" state, never a guessed fee.
+// ---------------------------------------------------------------------------
+export interface DeliveryQuote {
+  distance_km: number | null;
+  delivery_fee: number | null;
+  basis: 'google' | 'estimated' | 'unavailable';
+}
+
+export async function getDeliveryQuote(
+  managerId: string,
+  latitude: number,
+  longitude: number,
+): Promise<DeliveryQuote> {
+  const res = await b2cPost<DeliveryQuote>('/api/v1/checkout/delivery-quote', {
+    manager_id: managerId,
+    latitude,
+    longitude,
+  });
+  const basis =
+    res?.basis === 'google' || res?.basis === 'estimated' ? res.basis : 'unavailable';
+  return {
+    distance_km: typeof res?.distance_km === 'number' ? res.distance_km : null,
+    delivery_fee: typeof res?.delivery_fee === 'number' ? res.delivery_fee : null,
+    basis,
+  };
 }

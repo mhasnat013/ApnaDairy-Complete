@@ -39,6 +39,9 @@ const STR = {
   notSent: { en: 'Message not sent. Try again.', ur: 'پیغام نہیں بھیجا جا سکا۔ دوبارہ کوشش کریں۔' },
   chatClosed: { en: 'This chat is closed', ur: 'یہ چیٹ بند ہو گئی ہے' },
   chatClosedBody: { en: 'The order is complete. Messages are not saved after delivery.', ur: 'آرڈر مکمل ہو گیا ہے۔ ڈیلیوری کے بعد پیغامات محفوظ نہیں کیے جاتے۔' },
+  you: { en: 'You', ur: 'آپ' },
+  customer: { en: 'Customer', ur: 'گاہک' },
+  manager: { en: 'Area manager', ur: 'ایریا مینیجر' },
 };
 
 function isUnauthorized(e: unknown): boolean {
@@ -139,7 +142,10 @@ export default function RiderChatScreen() {
   }, [id, draft, sending, router]);
 
   const renderItem = ({ item }: { item: RiderMessage }) => {
-    const mine = item.from === 'rider';
+    // Rider v2: manager messages appear here too — label by role.
+    const role = item.sender_role || item.from;
+    const mine = role === 'rider';
+    const roleLabel = mine ? t(STR.you) : role === 'manager' ? t(STR.manager) : t(STR.customer);
     return (
       <View style={[styles.bubbleRow, mine ? styles.mineRow : styles.theirsRow]}>
         <View
@@ -151,7 +157,10 @@ export default function RiderChatScreen() {
             },
           ]}
         >
-          <Text style={[styles.bubbleText, { color: mine ? c.surface : c.text }]}>{item.text}</Text>
+          <Text style={{ fontSize: 11, fontFamily: 'BricolageGrotesque_700Bold', marginBottom: 2, color: mine ? c.chatTint : c.accentText }}>
+            {roleLabel}
+          </Text>
+          <Text style={[styles.bubbleText, { color: mine ? c.white : c.text }]}>{item.text}</Text>
         </View>
       </View>
     );
@@ -240,6 +249,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16, paddingVertical: 10, fontSize: 15,
     fontFamily: 'BricolageGrotesque_400Regular', maxHeight: 110,
   },
-  sendButton: { height: 48, borderRadius: 24, paddingHorizontal: 18, alignItems: 'center', justifyContent: 'center' },
+  sendButton: { height: 48, borderRadius: 8, paddingHorizontal: 18, alignItems: 'center', justifyContent: 'center' },
   sendText: { fontSize: 15, fontFamily: 'BricolageGrotesque_700Bold' },
 });
