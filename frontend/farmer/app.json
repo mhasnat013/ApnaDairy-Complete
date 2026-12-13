@@ -15,13 +15,13 @@
     "icon": "./assets/boot-bottle.png",
     "splash": {
       "image": "./assets/boot-bottle.png",
-      "backgroundColor": "#f5eee3",
+      "backgroundColor": "#174ea6",
       "resizeMode": "contain"
     },
     "android": {
       "adaptiveIcon": {
         "foregroundImage": "./assets/boot-bottle.png",
-        "backgroundColor": "#f5eee3"
+        "backgroundColor": "#174ea6"
       },
       "package": "com.hasnatfakhar.apnadairy"
     },

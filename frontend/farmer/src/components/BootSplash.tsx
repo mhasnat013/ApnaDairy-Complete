@@ -1,11 +1,14 @@
-// BOOT SPLASH (2026-12-04; restyled 2026-12-13 on Hasnat's order):
-// 1-second cold-start splash = his bottle picture's look — the gold-cap
-// Apna Dairy bottle (assets/boot-bottle.png) large and centred on the
-// cream background of his reference image, dark-green "ApnaDairy"
-// wordmark and loading spinner under it. Cream in both light and dark
-// mode: the splash is his picture, not the app theme. The bottle flies
-// in from below and fades in. React Native Animated works on native and
-// web (react-native-web), so one implementation serves both.
+// BOOT SPLASH (2026-12-04; cream restyle reverted 2026-12-13 on
+// Hasnat's order — splash keeps the in-app Google colour scheme):
+// 1-second cold-start splash on the deep-blue splash background
+// (c.splashGreen #174ea6, same in light and dark). The bottle logo
+// (assets/boot-bottle.png — the gold-cap bottle WITH "Apna Dairy"
+// written on it, same artwork as the app icon/favicon, transparent
+// background) flies in from below and fades in, with a white loading
+// spinner under it. The lockup already carries the name, so no
+// separate wordmark is rendered below it. React Native Animated works
+// on native and web (react-native-web), so one implementation serves
+// both.
 // useNativeDriver: false — the JS driver works everywhere; the animation
 // is 700ms and the parent hides this screen after ~1s.
 import React, { useEffect, useRef } from 'react';
@@ -15,19 +18,16 @@ import {
   Easing,
   Image,
   StyleSheet,
-  Text,
   View,
   useWindowDimensions,
 } from 'react-native';
+import { useTheme } from '../theme/ThemeContext';
 
 const BOTTLE = require('../../assets/boot-bottle.png');
 
-// Colours sampled from Hasnat's bottle picture (2026-12-13).
-const SPLASH_CREAM = '#f5eee3';
-const SPLASH_GREEN = '#26452e';
-
-/** 1-second boot splash: gold-cap bottle on cream + wordmark + spinner. */
+/** 1-second boot splash: bottle flies in + loading indicator. */
 export function BootSplash(): React.JSX.Element {
+  const { colors: c } = useTheme();
   const { width } = useWindowDimensions();
   const fly = useRef(new Animated.Value(0)).current;
   useEffect(() => {
@@ -39,9 +39,9 @@ export function BootSplash(): React.JSX.Element {
     }).start();
   }, [fly]);
 
-  const size = Math.round(Math.min(width * 0.66, 320));
+  const size = Math.round(Math.min(width * 0.5, 220));
   return (
-    <View style={S.root}>
+    <View style={[S.root, { backgroundColor: c.splashGreen }]}>
       <Animated.View
         style={[
           S.bottleWrap,
@@ -60,27 +60,14 @@ export function BootSplash(): React.JSX.Element {
           resizeMode="contain"
           accessibilityLabel="Apna Dairy milk bottle"
         />
-        <Text style={S.wordmark}>ApnaDairy</Text>
       </Animated.View>
-      <ActivityIndicator size="large" color={SPLASH_GREEN} style={S.spinner} />
+      <ActivityIndicator size="large" color={c.white} style={S.spinner} />
     </View>
   );
 }
 
 const S = StyleSheet.create({
-  root: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: SPLASH_CREAM,
-  },
+  root: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   bottleWrap: { alignItems: 'center', justifyContent: 'center' },
-  wordmark: {
-    marginTop: 4,
-    fontSize: 34,
-    letterSpacing: 0.5,
-    fontFamily: 'BricolageGrotesque_700Bold',
-    color: SPLASH_GREEN,
-  },
-  spinner: { marginTop: 24 },
+  spinner: { marginTop: 28 },
 });

@@ -258,18 +258,6 @@ export async function submitRiderVerification(): Promise<{ status: string }> {
   return b2cPost<{ status: string }>('/api/v1/rider-portal/submit-verification', {});
 }
 
-/** Unassigned deliveries the rider may accept. Empty until the backend returns rows. */
-export async function listAvailableRides(): Promise<AvailableRide[]> {
-  const res = await b2cGet<AvailableRide[] | { rides: AvailableRide[] }>(
-    '/api/v1/rider-portal/rides/available',
-  );
-  if (Array.isArray(res)) return res;
-  if (res && Array.isArray((res as { rides?: unknown }).rides)) {
-    return (res as { rides: AvailableRide[] }).rides;
-  }
-  return [];
-}
-
 /** The rider's single active ride (accepted/picked_up), or null. One ride at a time. */
 export async function getActiveRide(): Promise<RiderRide | null> {
   const res = await b2cGet<RiderRide | null>('/api/v1/rider-portal/rides/active');
@@ -284,38 +272,6 @@ export async function listRides(): Promise<RiderRide[]> {
     return (res as { rides: RiderRide[] }).rides;
   }
   return [];
-}
-
-/** Accept an available ride. Fails with 409 if the rider already has an active ride. */
-export async function acceptRide(deliveryId: string): Promise<RiderRide> {
-  return b2cPost<RiderRide>(
-    `/api/v1/rider-portal/rides/${encodeURIComponent(deliveryId)}/accept`,
-    {},
-  );
-}
-
-/** Advance the active ride: accepted -> picked_up -> delivered.
- *  Kept for the old rider-portal route; new screens use updateRideStatus
- *  (POST /api/v1/rider/rides/{ride_id}/status) which also covers
- *  on_the_way, delivery_code and cancel_reason. */
-export async function advanceRide(
-  rideId: string,
-  status: 'picked_up' | 'delivered',
-): Promise<RiderRide> {
-  return b2cPost<RiderRide>(
-    `/api/v1/rider-portal/rides/${encodeURIComponent(rideId)}/status`,
-    { status },
-  );
-}
-
-/** Cancel the active ride (frees the delivery for another rider).
- *  Kept for the old rider-portal route; new screens cancel through
- *  updateRideStatus(rideId, 'cancelled', { cancel_reason }). */
-export async function cancelRide(rideId: string, reason?: string): Promise<RiderRide> {
-  return b2cPost<RiderRide>(
-    `/api/v1/rider-portal/rides/${encodeURIComponent(rideId)}/cancel`,
-    { reason: reason ?? null },
-  );
 }
 
 // ---------------------------------------------------------------------------

@@ -23,10 +23,6 @@ export function getProfile(): Promise<CustomerProfile> {
   return b2cGet<CustomerProfile>('/api/v1/profile/');
 }
 
-export function updateProfile(data: { first_name?: string; last_name?: string; phone?: string }): Promise<CustomerProfile> {
-  return b2cPut<CustomerProfile>('/api/v1/profile/', data);
-}
-
 // ---------- addresses ----------
 
 export interface Address {
@@ -212,10 +208,6 @@ export function markNotificationRead(id: string): Promise<AppNotification> {
 
 export function markAllNotificationsRead(): Promise<{ marked: number }> {
   return b2cPost<{ marked: number }>('/api/v1/notifications/read-all', {});
-}
-
-export function deleteNotification(id: string): Promise<void> {
-  return b2cDelete<void>(`/api/v1/notifications/${id}`);
 }
 
 // ---------- verification ----------

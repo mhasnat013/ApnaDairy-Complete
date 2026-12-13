@@ -1,6 +1,6 @@
 // Big-number stat card for the dashboard.
 import React from 'react';
-import { View, Text, StyleSheet } from 'react-native';
+import { Text, StyleSheet } from 'react-native';
 import { useTheme } from '../../theme/ThemeContext';
 import { Card } from './Card';
 
