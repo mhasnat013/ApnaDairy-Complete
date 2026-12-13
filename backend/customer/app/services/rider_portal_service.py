@@ -261,6 +261,33 @@ def _customer_coords(order_id: Optional[str]) -> tuple[Optional[float], Optional
     )
 
 
+def delivery_map_coords(order_id: Optional[str]) -> dict[str, Optional[float]]:
+    """Shop + customer-home coordinates for the customer track map.
+
+    Fail-open: any lookup problem returns nulls (the app then shows the
+    rider pin only) — coordinates are never invented."""
+    out: dict[str, Optional[float]] = {
+        "shop_latitude": None,
+        "shop_longitude": None,
+        "customer_latitude": None,
+        "customer_longitude": None,
+    }
+    try:
+        cust_lat, cust_lng = _customer_coords(order_id)
+        out["customer_latitude"] = cust_lat
+        out["customer_longitude"] = cust_lng
+        manager_id = _order_row(order_id).get("manager_id")
+        if manager_id:
+            from app.services import pricing_service
+
+            shop = pricing_service.shop_coordinates(str(manager_id))
+            if shop:
+                out["shop_latitude"], out["shop_longitude"] = shop
+    except Exception as exc:  # noqa: BLE001 - map pins are best-effort
+        logger.warning("delivery map coords lookup failed for %s: %s", order_id, exc)
+    return out
+
+
 def _declined_delivery_ids(rider_id: str) -> set[str]:
     """Delivery ids this rider declined (SQL 15 rider_offer_declines).
     Fail-open: a missing table just means no filtering yet."""
@@ -392,10 +419,21 @@ def _order_info(order_id: Optional[str]) -> dict[str, Any]:
         "total_amount": _as_float(row.get("total_amount") or row.get("total")),
         "payment_method": row.get("payment_method"),
         # v4 fulfilment (SQL 13) + web mirror id (used by the ride flow
-        # to mirror dispatched/delivered onto shop_orders).
-        "fulfilment_type": row.get("fulfilment_type"),
-        "distance_km": _as_float_or_none(row.get("distance_km")),
-        "delivery_fee": _as_float_or_none(row.get("delivery_fee")),
+        # to mirror dispatched/delivered onto shop_orders). Typed
+        # columns first; the checkout JSON is the fallback (orders
+        # placed while the columns lagged), same as order_service.
+        "fulfilment_type": row.get("fulfilment_type")
+        or (row.get("customer_checkout") or {}).get("fulfilment_type"),
+        "distance_km": _as_float_or_none(
+            row.get("distance_km")
+            if row.get("distance_km") is not None
+            else (row.get("customer_checkout") or {}).get("distance_km")
+        ),
+        "delivery_fee": _as_float_or_none(
+            row.get("delivery_fee")
+            if row.get("delivery_fee") is not None
+            else (row.get("customer_checkout") or {}).get("delivery_fee")
+        ),
         "web_order_id": row.get("web_order_id"),
     }
 
@@ -476,6 +514,11 @@ def _ride_out(row: dict[str, Any]) -> dict[str, Any]:
         "delivery_address": info.get("delivery_address"),
         "total_amount": info.get("total_amount", 0),
         "payment_method": info.get("payment_method"),
+        # Rider v2: distance + fee on the current/active ride too (not
+        # only on incoming offers); earnings = delivery_fee.
+        "distance_km": info.get("distance_km"),
+        "delivery_fee": info.get("delivery_fee"),
+        "earnings": info.get("delivery_fee"),
         "live_latitude": None if delivered else live_latitude,
         "live_longitude": None if delivered else live_longitude,
         "live_updated_at": None if delivered else live_updated_at,
@@ -552,6 +595,7 @@ def list_available_rides(rider_id: Optional[str] = None) -> list[dict[str, Any]]
                 "drop_address": delivery_address,
                 "distance_km": info.get("distance_km"),
                 "delivery_fee": info.get("delivery_fee"),
+                "earnings": info.get("delivery_fee"),
                 "items_summary": items_summary(row.get("order_id")),
                 "total_amount": info.get("total_amount", 0),
                 "payment_method": info.get("payment_method"),
@@ -1137,9 +1181,14 @@ def get_performance(rider_id: str) -> dict[str, Any]:
     rows = resp.data or []
     delivered = [r for r in rows if r.get("status") == "delivered"]
     value = 0.0
+    earnings = 0.0
     for r in delivered:
         info = _order_info(r.get("order_id"))
         value += info.get("total_amount", 0)
+        # Rider earnings per ride = the order's delivery_fee (rider
+        # v2). A null fee (coordinates were missing) contributes 0 —
+        # earnings are never invented.
+        earnings += info.get("delivery_fee") or 0
     available = list_available_rides()
     return {
         "delivered_count": len(delivered),
@@ -1147,6 +1196,7 @@ def get_performance(rider_id: str) -> dict[str, Any]:
         "cancelled_count": len([r for r in rows if r.get("status") == "cancelled"]),
         "available_count": len(available),
         "delivered_order_value": value,
+        "total_earnings": round(earnings, 2),
     }
 
 

@@ -8,6 +8,7 @@ from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException, Query
 
 from app.core.deps import require_staff
+from app.schemas.chat import ChatMessageIn
 from app.schemas.rider import MessageIn
 from app.schemas.staff import (
     AssignRiderIn,
@@ -17,7 +18,7 @@ from app.schemas.staff import (
     VerifyCustomerIn,
     VerifyPaymentIn,
 )
-from app.services import permanent_service, rider_service, staff_service
+from app.services import chat_service, permanent_service, rider_service, staff_service
 
 
 router = APIRouter(
@@ -52,6 +53,21 @@ def staff_assign_rider(order_id: str, body: AssignRiderIn):
         body.vehicle_label,
         body.vehicle_plate,
     )
+
+
+@router.get("/orders/{order_id}/chat")
+def staff_get_order_chat(order_id: str):
+    """3-way order chat (rider v2): the area manager reads the SAME
+    thread as customer + rider during an active delivery. Once
+    delivered the thread is purged: messages empty, chat_closed true."""
+    return chat_service.get_order_chat(order_id)
+
+
+@router.post("/orders/{order_id}/chat")
+def staff_post_order_chat(order_id: str, payload: ChatMessageIn):
+    """Manager posts into the order thread (sender_role "manager").
+    410 once the order is delivered."""
+    return chat_service.post_order_chat(order_id, payload.text)
 
 
 @router.get("/unassigned-deliveries")
@@ -139,11 +155,39 @@ def staff_reject_permanent(request_id: str, body: PermanentReviewIn | None = Non
     return updated
 
 
+# ------------------------------------------------- direct manager chat ----
+
+
+@router.get("/chat")
+def staff_list_chat_threads(
+    manager_id: Optional[str] = Query(default=None),
+):
+    """Direct customer<->manager threads (rider v2), newest first with
+    a last-message preview. Optional ?manager_id= narrows to one shop.
+    503 until SQL 16 (chat_threads/chat_messages) is applied."""
+    return {"threads": chat_service.staff_list_threads(manager_id)}
+
+
+@router.get("/chat/{thread_id}")
+def staff_get_chat_thread(thread_id: str):
+    return chat_service.staff_get_thread(thread_id)
+
+
+@router.post("/chat/{thread_id}")
+def staff_post_chat_thread(thread_id: str, payload: ChatMessageIn):
+    """Manager replies in a direct thread (sender_role "manager")."""
+    return chat_service.staff_post_thread(thread_id, payload.text)
+
+
 # --------------------------------------------------------------- deliveries ----
 
 
 @router.post("/deliveries/{delivery_id}/message")
 def staff_send_delivery_message(delivery_id: str, payload: MessageIn):
+    """Legacy staff post into a delivery thread (stored as "rider").
+    Kept for compatibility; the area manager's own voice in the 3-way
+    order chat is POST /staff/orders/{order_id}/chat (sender_role
+    "manager")."""
     try:
         messages = rider_service.append_rider_message(delivery_id, payload.text)
     except ValueError as exc:

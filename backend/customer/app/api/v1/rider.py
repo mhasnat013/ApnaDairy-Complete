@@ -56,7 +56,14 @@ def _delivery_out(row: dict) -> DeliveryOut:
         live = {"latitude": None, "longitude": None}
         live_updated_at = None
         messages: list = []
+        map_coords = {
+            "shop_latitude": None,
+            "shop_longitude": None,
+            "customer_latitude": None,
+            "customer_longitude": None,
+        }
     else:
+        map_coords = rider_portal_service.delivery_map_coords(row.get("order_id"))
         if row.get("rider_name") or row.get("rider_id"):
             rider = RiderInfo(
                 name=row.get("rider_name"),
@@ -80,6 +87,10 @@ def _delivery_out(row: dict) -> DeliveryOut:
         rider=rider,
         message=message,
         live=live,
+        shop_latitude=map_coords["shop_latitude"],
+        shop_longitude=map_coords["shop_longitude"],
+        customer_latitude=map_coords["customer_latitude"],
+        customer_longitude=map_coords["customer_longitude"],
         live_updated_at=live_updated_at,
         delivery_code=row.get("delivery_code"),
         messages=messages,

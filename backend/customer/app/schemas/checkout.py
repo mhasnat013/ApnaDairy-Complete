@@ -36,11 +36,15 @@ class CheckoutIn(BaseModel):
     # instead of the cart. Absent means cart mode.
     items: Optional[list[DirectCheckoutItem]] = Field(default=None, min_length=1)
     # v4: pickup vs delivery. 'pickup' (customer collects it, fee Rs 0) or
-    # 'delivery' (rider brings it home). distance_km is the shop-to-home
-    # haversine distance (1 decimal); delivery_fee is max(Rs 90,
-    # distance_km x Rs 15), Rs 0 for pickup. All optional: null when the
-    # distance could not be calculated (shop coordinates missing) — the
-    # app shows "not available", never a guessed fee.
+    # 'delivery' (rider brings it home).
+    # Rider v2: for delivery the SERVER computes distance_km +
+    # delivery_fee itself (variable pricing, app.services.pricing_service:
+    # Rs 100 base + Rs 10/km, nearest Rs 10) from the shop coordinates and
+    # the delivery address coordinates, per area manager, and ignores the
+    # client-quoted values below. The client fields stay accepted for
+    # older app builds and are only kept as a fallback while the shop
+    # coordinates are not set up yet (quote basis "unavailable") — null
+    # then means the manager confirms the fee manually, never a guess.
     fulfilment_type: Optional[Literal["pickup", "delivery"]] = None
     distance_km: Optional[float] = Field(default=None, ge=0)
     delivery_fee: Optional[float] = Field(default=None, ge=0)
@@ -48,3 +52,23 @@ class CheckoutIn(BaseModel):
 
 class CheckoutOut(BaseModel):
     orders: list[OrderOut]
+
+
+class DeliveryQuoteIn(BaseModel):
+    """POST /checkout/delivery-quote body: one shop + the customer's
+    coordinates (the delivery address pin)."""
+
+    manager_id: str = Field(min_length=1)
+    latitude: float = Field(ge=-90, le=90)
+    longitude: float = Field(ge=-180, le=180)
+
+
+class DeliveryQuoteOut(BaseModel):
+    """Variable delivery quote. basis: "road" (Google road distance),
+    "estimated" (haversine x road factor), or "unavailable" (shop or
+    customer coordinates missing — distance/fee null, never guessed;
+    the manager confirms the fee manually)."""
+
+    distance_km: Optional[float] = None
+    delivery_fee: Optional[float] = None
+    basis: Literal["road", "estimated", "unavailable"]

@@ -93,6 +93,14 @@ class RideOut(BaseModel):
     delivery_address: Optional[str] = None
     total_amount: float = 0
     payment_method: Optional[str] = None
+    # Rider v2: shop->customer distance + the variable delivery fee for
+    # this ride (server-computed at checkout, SQL 13 columns). The
+    # rider's earnings for the ride ARE the delivery fee; `earnings`
+    # is the same value under the name the rider screens use. Null
+    # when the fee could not be calculated (coordinates missing).
+    distance_km: Optional[float] = None
+    delivery_fee: Optional[float] = None
+    earnings: Optional[float] = None
     live_latitude: Optional[float] = None
     live_longitude: Optional[float] = None
     live_updated_at: Optional[str] = None
@@ -119,6 +127,8 @@ class AvailableRideOut(BaseModel):
     drop_address: Optional[str] = None  # alias of delivery_address
     distance_km: Optional[float] = None
     delivery_fee: Optional[float] = None
+    # Rider earnings for accepting this offer = the delivery fee.
+    earnings: Optional[float] = None
     items_summary: Optional[str] = None
     total_amount: float = 0
     payment_method: Optional[str] = None
@@ -172,9 +182,12 @@ class RiderPerformanceOut(BaseModel):
     active_count: int = 0
     cancelled_count: int = 0
     available_count: int = 0
-    # Sum of real order totals on delivered rides. NOT rider pay: no rider
-    # payout/commission rule exists yet, so no earnings figure is returned.
+    # Sum of real order totals on delivered rides (goods value, not pay).
     delivered_order_value: float = 0
+    # Rider v2 earnings: sum of the delivery_fee on delivered rides —
+    # the rider earns the delivery fee per ride. Rides whose fee could
+    # not be calculated (null) contribute 0; no fee is ever invented.
+    total_earnings: float = 0
 
 
 class RiderNotificationOut(BaseModel):

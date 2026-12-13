@@ -41,6 +41,13 @@ class DeliveryOut(BaseModel):
     rider: Optional[RiderInfo] = None
     message: Optional[str] = None  # e.g. "Rider not assigned yet." when rider is None
     live: dict[str, Optional[float]] = {"latitude": None, "longitude": None}
+    # Map pins for the customer track screen (rider v2 live map): shop
+    # and customer-home coordinates, null when not stored — never
+    # invented. Null after delivery (rule 2: location info ends).
+    shop_latitude: Optional[float] = None
+    shop_longitude: Optional[float] = None
+    customer_latitude: Optional[float] = None
+    customer_longitude: Optional[float] = None
     # Stamp of the latest live-location update (None until migration 09
     # adds customer_deliveries.updated_at); the app shows "updated HH:MM"
     # only when this is present.

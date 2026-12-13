@@ -30,7 +30,12 @@ from fastapi import HTTPException
 
 from app.db.supabase_client import get_mobile_client, get_web_client
 from app.services.cart_service import _is_available, _resolve_cart_id
-from app.services import ledger_service, marketplace_service, payment_service
+from app.services import (
+    ledger_service,
+    marketplace_service,
+    payment_service,
+    pricing_service,
+)
 from app.schemas.orders import (
     OrderItemOut,
     OrderListOut,
@@ -706,9 +711,14 @@ def checkout(
     _require_verified_and_clear_dues(customer_id)
 
     # 0c. v4 fulfilment normalisation: pickup is always Rs 0 with no
-    #     distance; delivery keeps the quoted distance/fee, or None when
-    #     the distance could not be calculated (never guessed). An
-    #     unexpected value is a 400, not a silent default.
+    #     distance. An unexpected value is a 400, not a silent default.
+    #     Rider v2: a delivery fee is computed SERVER-side per manager
+    #     below (variable pricing) whenever the shop + address
+    #     coordinates are available, ignoring the client-quoted
+    #     distance_km/delivery_fee. The client values are only kept as
+    #     a fallback while shop coordinates are not set up yet (quote
+    #     basis "unavailable"); with no client distance either, the fee
+    #     stays None and the manager confirms it manually.
     if fulfilment_type is not None and fulfilment_type not in ("pickup", "delivery"):
         raise HTTPException(status_code=400, detail="Invalid fulfilment type.")
     if fulfilment_type == "pickup":
@@ -804,6 +814,28 @@ def checkout(
     placed: list[dict] = []
     for manager_id, lines in groups.items():
         total = round(sum(line["line_total"] for line in lines), 2)
+        # Rider v2 server-side delivery fee, per manager (each shop has
+        # its own distance to the customer): quote from the shop
+        # coordinates (web area_managers) to the delivery address
+        # coordinates. When the quote is available it REPLACES the
+        # client-quoted distance/fee entirely. Basis "unavailable"
+        # (coordinates missing) keeps the client-quoted fallback for
+        # now; the basis is recorded in the checkout JSON so a stored
+        # fee is always traceable to how it was derived.
+        order_distance_km, order_delivery_fee = distance_km, delivery_fee
+        delivery_fee_basis = None
+        if fulfilment_type == "delivery":
+            quote = pricing_service.quote_delivery(
+                manager_id,
+                address_snapshot.get("latitude"),
+                address_snapshot.get("longitude"),
+            )
+            delivery_fee_basis = quote["basis"]
+            if quote["basis"] != "unavailable":
+                order_distance_km = quote["distance_km"]
+                order_delivery_fee = quote["delivery_fee"]
+            elif order_distance_km is not None:
+                delivery_fee_basis = "client_quoted"
         checkout_payload = {
             "items": lines,
             "address_snapshot": address_snapshot,
@@ -812,8 +844,9 @@ def checkout(
             "idempotency_key": idempotency_key,
             # v4 fulfilment, also stored as typed columns below (SQL 13).
             "fulfilment_type": fulfilment_type,
-            "distance_km": distance_km,
-            "delivery_fee": delivery_fee,
+            "distance_km": order_distance_km,
+            "delivery_fee": order_delivery_fee,
+            "delivery_fee_basis": delivery_fee_basis,
         }
         ins = (
             mobile.table(_ORDERS)
@@ -827,8 +860,8 @@ def checkout(
                     # v4 fulfilment columns (SQL 13 must run BEFORE this
                     # backend deploys — ADD COLUMN IF NOT EXISTS).
                     "fulfilment_type": fulfilment_type,
-                    "distance_km": distance_km,
-                    "delivery_fee": delivery_fee,
+                    "distance_km": order_distance_km,
+                    "delivery_fee": order_delivery_fee,
                     "total_amount": total,
                     "currency": "PKR",
                 }
