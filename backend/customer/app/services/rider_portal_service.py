@@ -377,7 +377,7 @@ def store_document(
 
 def submit_verification(rider_id: str) -> str:
     """File for SuperAdmin review. Requires all 7 documents first; approval
-    itself is a staff action (no endpoint here approves a rider)."""
+    itself is the staff action POST /staff/riders/{id}/verify."""
     docs = {d.get("doc_type") for d in list_documents(rider_id) if d.get("path")}
     missing = sorted(DOC_TYPES - docs)
     if missing:

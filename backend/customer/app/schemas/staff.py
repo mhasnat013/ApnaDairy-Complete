@@ -35,5 +35,10 @@ class VerifyCustomerIn(BaseModel):
     area_manager_id: Optional[str] = None
 
 
+class VerifyRiderIn(BaseModel):
+    approved: bool
+    rejection_reason: Optional[str] = None
+
+
 class PermanentReviewIn(BaseModel):
     rejection_reason: Optional[str] = None

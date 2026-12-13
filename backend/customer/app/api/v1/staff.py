@@ -17,6 +17,7 @@ from app.schemas.staff import (
     StaffOrderStatusIn,
     VerifyCustomerIn,
     VerifyPaymentIn,
+    VerifyRiderIn,
 )
 from app.services import chat_service, permanent_service, rider_service, staff_service
 
@@ -119,6 +120,27 @@ def staff_list_customers(
 def staff_verify_customer(customer_id: str, body: VerifyCustomerIn):
     return staff_service.verify_customer(
         customer_id, body.approved, body.rejection_reason, body.area_manager_id
+    )
+
+
+# ----------------------------------------------------------------- riders ----
+# SuperAdmin rider approval acts on the MOBILE rider_profiles row the app
+# itself checks (incoming/accept gate) — no web mirror in between.
+
+
+@router.get("/riders")
+def staff_list_riders(
+    verification_status: Optional[str] = Query(default=None),
+    page: int = Query(default=1, ge=1),
+    page_size: int = Query(default=50, ge=1, le=100),
+):
+    return staff_service.list_riders(verification_status, page, page_size)
+
+
+@router.post("/riders/{rider_id}/verify")
+def staff_verify_rider(rider_id: str, body: VerifyRiderIn):
+    return staff_service.verify_rider(
+        rider_id, body.approved, body.rejection_reason
     )
 
 

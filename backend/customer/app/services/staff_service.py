@@ -456,6 +456,91 @@ def respond_complaint(
 
 # -------------------------------------------------------------- customers ----
 
+#: Private buckets holding KYC / rider documents (mobile project).
+_CUSTOMER_DOCS_BUCKET = "customer-documents"
+_RIDER_DOCS_BUCKET = "rider-documents"
+
+
+def _signed_url(bucket: str, path: str | None) -> str | None:
+    """1-hour signed URL for a private document, or None (fail-open:
+    the approvals list must render even when storage is unreachable)."""
+    if not path:
+        return None
+    try:
+        res = (
+            get_mobile_client()
+            .storage.from_(bucket)
+            .create_signed_url(path, 3600)
+        )
+        if isinstance(res, dict):
+            return res.get("signedURL") or res.get("signed_url")
+        signed = getattr(res, "signed_url", None) or getattr(
+            res, "signedURL", None
+        )
+        return str(signed) if signed else None
+    except Exception:
+        return None
+
+
+def _status_counts(table: str) -> dict:
+    """{verification_status: n} for the approvals tab badges (fail-open)."""
+    try:
+        res = (
+            get_mobile_client()
+            .table(table)
+            .select("verification_status")
+            .limit(1000)
+            .execute()
+        )
+        counts: dict = {}
+        for row in res.data or []:
+            key = row.get("verification_status") or "pending"
+            counts[key] = counts.get(key, 0) + 1
+        return counts
+    except Exception:
+        return {}
+
+
+def _attach_customer_kyc(items: list[dict]) -> None:
+    """Attach each customer's latest KYC submission (documents JSONB +
+    signed CNIC/photo URLs) so SuperAdmin can actually review it.
+    Fail-open: profiles still list when the submissions read fails."""
+    for item in items:
+        item.setdefault("verification_submission", None)
+    if not items:
+        return
+    try:
+        res = (
+            get_mobile_client()
+            .table("customer_verifications")
+            .select("*")
+            .in_("customer_id", [str(i["id"]) for i in items if i.get("id")])
+            .order("created_at", desc=True)
+            .execute()
+        )
+    except Exception:
+        return
+    latest: dict = {}
+    for row in res.data or []:
+        latest.setdefault(str(row.get("customer_id")), row)
+    for item in items:
+        row = latest.get(str(item.get("id")))
+        if not row:
+            continue
+        docs = dict(row.get("documents") or {})
+        for key in ("cnic_front_path", "cnic_back_path", "profile_photo_path"):
+            if docs.get(key):
+                docs[key.replace("_path", "_url")] = _signed_url(
+                    _CUSTOMER_DOCS_BUCKET, docs[key]
+                )
+        item["verification_submission"] = {
+            "id": row.get("id"),
+            "status": row.get("status"),
+            "rejection_reason": row.get("rejection_reason"),
+            "created_at": row.get("created_at"),
+            "documents": docs,
+        }
+
 
 def list_customers(
     verification_status: str | None, page: int, page_size: int
@@ -466,14 +551,21 @@ def list_customers(
         .select("*")
         .order("created_at", desc=True)
     )
-    if verification_status:
+    if verification_status == "pending":
+        # "Pending" on the approvals screen = awaiting a decision:
+        # never submitted (pending) or submitted and under review.
+        q = q.in_("verification_status", ["pending", "submitted"])
+    elif verification_status:
         q = q.eq("verification_status", verification_status)
     start = max(0, (page - 1) * page_size)
     res = q.range(start, start + page_size - 1).execute()
+    items = res.data or []
+    _attach_customer_kyc(items)
     return {
-        "items": res.data or [],
+        "items": items,
         "page": page,
         "page_size": page_size,
+        "counts": _status_counts("customer_profiles"),
     }
 
 
@@ -539,6 +631,112 @@ def verify_customer(
             "verification_status": new_status,
             "rejection_reason": rejection_reason,
             "area_manager_id": area_manager_id,
+        },
+    )
+    return updated
+
+# ----------------------------------------------------------------- riders ----
+# SuperAdmin approval writes the MOBILE rider_profiles row directly — the
+# same verification_status the app's incoming/accept gate checks. (The web
+# `riders` mirror + set_verification RPC never synced back, so web approval
+# previously did nothing in the app.)
+
+
+def _attach_rider_documents(items: list[dict]) -> None:
+    """Attach each rider's uploaded documents with signed URLs (fail-open)."""
+    for item in items:
+        item.setdefault("documents", [])
+    if not items:
+        return
+    try:
+        res = (
+            get_mobile_client()
+            .table("rider_documents")
+            .select("*")
+            .in_("rider_id", [str(i["id"]) for i in items if i.get("id")])
+            .execute()
+        )
+    except Exception:
+        return
+    by_rider: dict = {}
+    for row in res.data or []:
+        doc = {
+            "id": row.get("id"),
+            "doc_type": row.get("doc_type"),
+            "path": row.get("path"),
+            "uploaded_at": row.get("uploaded_at") or row.get("created_at"),
+            "url": _signed_url(_RIDER_DOCS_BUCKET, row.get("path")),
+        }
+        by_rider.setdefault(str(row.get("rider_id")), []).append(doc)
+    for item in items:
+        item["documents"] = by_rider.get(str(item.get("id")), [])
+
+
+def list_riders(
+    verification_status: str | None, page: int, page_size: int
+) -> dict:
+    q = (
+        get_mobile_client()
+        .table("rider_profiles")
+        .select("*")
+        .order("created_at", desc=True)
+    )
+    if verification_status == "pending":
+        # Awaiting a decision: profile created (pending) or documents
+        # submitted for review (submitted).
+        q = q.in_("verification_status", ["pending", "submitted"])
+    elif verification_status:
+        q = q.eq("verification_status", verification_status)
+    start = max(0, (page - 1) * page_size)
+    res = q.range(start, start + page_size - 1).execute()
+    items = res.data or []
+    _attach_rider_documents(items)
+    return {
+        "items": items,
+        "page": page,
+        "page_size": page_size,
+        "counts": _status_counts("rider_profiles"),
+    }
+
+
+def verify_rider(
+    rider_id: str, approved: bool, rejection_reason: str | None
+) -> dict:
+    rider = _get_by_id("rider_profiles", rider_id, "Rider not found.")
+    new_status = "approved" if approved else "rejected"
+    payload: dict = {
+        "verification_status": new_status,
+        "rejection_reason": None if approved else rejection_reason,
+        "updated_at": _now_iso(),
+    }
+    try:
+        res = (
+            get_mobile_client()
+            .table("rider_profiles")
+            .update(payload)
+            .eq("id", rider_id)
+            .execute()
+        )
+    except Exception:
+        # Older rider_profiles DDL may lack rejection_reason; the status
+        # flip (what the app gates on) must still land.
+        payload.pop("rejection_reason", None)
+        res = (
+            get_mobile_client()
+            .table("rider_profiles")
+            .update(payload)
+            .eq("id", rider_id)
+            .execute()
+        )
+    updated = (res.data or [{**rider, **payload}])[0]
+    _audit(
+        "rider.verify",
+        "rider_profiles",
+        rider_id,
+        {
+            "approved": approved,
+            "verification_status": new_status,
+            "rejection_reason": rejection_reason,
         },
     )
     return updated
