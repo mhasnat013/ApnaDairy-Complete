@@ -7,6 +7,10 @@ import React, { useCallback, useEffect, useState } from 'react';
 import {
   View, Text, StyleSheet, ScrollView, ActivityIndicator, Modal, Pressable,
 } from 'react-native';
+// GOOGLE THEME: blue header card, grade chip tint+*Text (Excellent green /
+// Good blue / Fair yellow), yellow price card, green accept / red decline
+// fills with white labels. AppButton has no green/red-filled variant for
+// accept/decline, so those are local rectangular Pressables (radius 8).
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Screen } from '../../../src/components/common/Screen';
 import { Card } from '../../../src/components/common/Card';
@@ -237,6 +241,15 @@ export default function OfferDetailScreen() {
 
   const badge = statusBadge(offer.status, t);
   const isOffered = offer.status === 'offered';
+  // Grade identity from the existing score bands (85+ / 70+ / below).
+  const grade =
+    offer.freshnessScore != null && offer.freshnessScore >= 85
+      ? { tint: c.greenTint, fg: c.greenText, hue: c.gGreen }
+      : offer.freshnessScore != null && offer.freshnessScore >= 70
+        ? { tint: c.blueTint, fg: c.blueText, hue: c.gBlue }
+        : offer.freshnessScore != null
+          ? { tint: c.yellowTint, fg: c.yellowText, hue: c.gYellow }
+          : { tint: c.surfaceAlt, fg: c.textMuted, hue: c.border };
 
   return (
     <Screen title={t(STR.offerDetails)} subtitle={`Offer ${offer.id}`}>
@@ -247,8 +260,8 @@ export default function OfferDetailScreen() {
 
         <ErrorPopup visible={!!error} message={error} onClose={() => setError(null)} onRetry={load} />
 
-        {/* (a) Header card: manager, litres, status */}
-        <Card style={S.cardBorder}>
+        {/* (a) Header card: manager, litres, status (blue tint) */}
+        <Card style={[S.cardBorder, { backgroundColor: c.blueTint, borderColor: c.gBlue }]}>
           <View style={S.rowBetween}>
             <View>
               <Text style={S.manager}>{offer.managerName ?? 'Your manager'}</Text>
@@ -258,19 +271,21 @@ export default function OfferDetailScreen() {
           </View>
         </Card>
 
-        {/* (b) AI freshness score */}
-        <Card style={S.cardBorder}>
+        {/* (b) AI freshness score — card + ring + grade chip share the
+            grade tint identity. */}
+        <Card style={[S.cardBorder, { backgroundColor: grade.tint, borderColor: grade.hue }]}>
           <Text style={S.cardTitle}>{t(STR.aiReport)}</Text>
           <View style={S.aiRow}>
-            <View style={S.ring}>
-              <Text style={S.ringScore}>
+            <View style={[S.ring, { borderColor: grade.hue, backgroundColor: grade.tint }]}>
+              <Text style={[S.ringScore, { color: grade.fg }]}>
                 {offer.freshnessScore != null ? Math.round(offer.freshnessScore) : '—'}
               </Text>
               <Text style={S.ringSub}>/ 100</Text>
             </View>
             <View style={S.aiInfo}>
               <Text style={S.aiLabel}>{t(STR.freshness)}</Text>
-              <Text style={S.aiHint}>
+              <View style={[S.gradeChip, { backgroundColor: grade.tint, borderColor: grade.hue }]}>
+              <Text style={[S.aiHint, { color: grade.fg }]}>
                 {offer.freshnessScore != null && offer.freshnessScore >= 85
                   ? t(STR.excellent)
                   : offer.freshnessScore != null && offer.freshnessScore >= 70
@@ -279,12 +294,13 @@ export default function OfferDetailScreen() {
                       ? t(STR.belowAvg)
                       : t(STR.scoreNA)}
               </Text>
+              </View>
             </View>
           </View>
         </Card>
 
-        {/* (c) AI price — amber hero: the number the farmer decides on */}
-        <Card style={S.priceCard}>
+        {/* (c) AI price — yellow deal card: the number the farmer decides on */}
+        <Card style={[S.priceCard, { backgroundColor: c.yellowTint, borderColor: c.gYellow }]}>
           <Text style={S.cardTitle}>{t(STR.aiPrice)}</Text>
           {offer.pricePerL != null ? (
             <Text style={S.rate}>
@@ -307,7 +323,7 @@ export default function OfferDetailScreen() {
 
         {/* Receipt after acceptance */}
         {receipt ? (
-          <Card style={S.receiptCard}>
+          <Card style={[S.receiptCard, { backgroundColor: c.greenTint, borderColor: c.gGreen }]}>
             <Text style={S.cardTitle}>{t(STR.saleRecorded)}</Text>
             <Text style={S.receiptNo}>Receipt: {receipt}</Text>
           </Card>
@@ -316,7 +332,9 @@ export default function OfferDetailScreen() {
         {/* (d) Decision buttons only while the offer is open */}
         {isOffered ? (
           <View style={S.actions}>
-            <AppButton label={t(STR.accept)} onPress={() => setShowConfirm(true)} />
+            <Pressable onPress={() => setShowConfirm(true)} style={[S.decisionBtn, { backgroundColor: c.fillGreen }]}>
+              <Text style={S.decisionText}>{t(STR.accept)}</Text>
+            </Pressable>
             <View style={{ height: 12 }} />
             <Pressable onPress={() => setShowRefuse(true)} style={S.declineBtn}>
               <Text style={S.declineText}>{t(STR.decline)}</Text>
@@ -324,7 +342,10 @@ export default function OfferDetailScreen() {
           </View>
         ) : (
           decidedMessage(offer.status, t) ? (
-            <Card style={S.decidedCard}>
+            <Card style={[S.decidedCard, {
+              backgroundColor: offer.status === 'accepted' ? c.greenTint : offer.status === 'rejected' ? c.redTint : c.blueTint,
+              borderColor: offer.status === 'accepted' ? c.gGreen : offer.status === 'rejected' ? c.gRed : c.gBlue,
+            }]}>
               <Text style={S.decidedTitle}>{decidedMessage(offer.status, t)}</Text>
             </Card>
           ) : null
@@ -342,7 +363,9 @@ export default function OfferDetailScreen() {
               {offer.pricePerL != null ? ` at ${formatRs(offer.pricePerL)}/L` : ''}
               {offer.total != null ? `? Total: ${formatRs(offer.total)}.` : '?'}
             </Text>
-            <AppButton label={t(STR.yesAccept)} onPress={handleAccept} loading={acting} />
+            <Pressable onPress={handleAccept} disabled={acting} style={[S.decisionBtn, { backgroundColor: c.fillGreen }, acting && S.btnDim]}>
+              {acting ? <ActivityIndicator color={c.white} /> : <Text style={S.decisionText}>{t(STR.yesAccept)}</Text>}
+            </Pressable>
             <View style={{ height: 8 }} />
             <AppButton label={t(STR.backBtn)} variant="outline" onPress={() => setShowConfirm(false)} />
           </View>
@@ -365,7 +388,9 @@ export default function OfferDetailScreen() {
                 </Pressable>
               ))}
             </View>
-            <AppButton label={t(STR.confirmDecline)} onPress={handleRefuse} loading={acting} />
+            <Pressable onPress={handleRefuse} disabled={acting} style={[S.decisionBtn, { backgroundColor: c.fillRed }, acting && S.btnDim]}>
+              {acting ? <ActivityIndicator color={c.white} /> : <Text style={S.decisionText}>{t(STR.confirmDecline)}</Text>}
+            </Pressable>
             <View style={{ height: 8 }} />
             <AppButton label={t(STR.backBtn)} variant="outline" onPress={() => setShowRefuse(false)} />
           </View>
@@ -378,50 +403,56 @@ export default function OfferDetailScreen() {
 const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.create({
   scroll: { paddingBottom: 8 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  back: { fontSize: 16, color: c.success, fontWeight: '700', marginBottom: 12 },
-  errorText: { fontSize: 15, color: c.danger, textAlign: 'center' },
-  inlineError: { fontSize: 14, color: c.danger, marginBottom: 8 },
+  back: { fontSize: 16, color: c.blueText, fontWeight: '700', marginBottom: 12 },
+  errorText: { fontSize: 15, color: c.redText, textAlign: 'center' },
+  inlineError: { fontSize: 14, color: c.redText, marginBottom: 8 },
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   manager: { fontSize: 19, color: c.text, fontFamily: 'BricolageGrotesque_700Bold' },
   sub: { fontSize: 14, color: c.textMuted, marginTop: 4 },
   cardTitle: { fontSize: 16, color: c.text, fontFamily: 'BricolageGrotesque_700Bold', marginBottom: 12 },
   aiRow: { flexDirection: 'row', alignItems: 'center' },
   ring: {
-    width: 110, height: 110, borderRadius: 55, borderWidth: 10, borderColor: c.primary,
-    alignItems: 'center', justifyContent: 'center', backgroundColor: c.surfaceAlt,
+    width: 110, height: 110, borderRadius: 55, borderWidth: 10,
+    alignItems: 'center', justifyContent: 'center',
   },
-  ringScore: { fontSize: 34, color: c.success, fontFamily: 'BricolageGrotesque_700Bold' },
+  ringScore: { fontSize: 34, fontFamily: 'BricolageGrotesque_700Bold' },
   ringSub: { fontSize: 12, color: c.textMuted },
   aiInfo: { marginLeft: 20, flex: 1 },
   aiLabel: { fontSize: 13, color: c.textMuted },
-  aiHint: { fontSize: 14, color: c.text, fontWeight: '600', marginTop: 6 },
-  // c.success reads on the amber price card in both modes (5.0:1 light /
-  // 7.3:1 dark); c.primary as text on the dark amber tint is ~2.5:1.
-  rate: { fontSize: 32, color: c.success, fontFamily: 'BricolageGrotesque_700Bold' },
+  gradeChip: {
+    alignSelf: 'flex-start', borderWidth: 1, borderRadius: 999,
+    paddingHorizontal: 12, paddingVertical: 6, marginTop: 6,
+  },
+  aiHint: { fontSize: 14, fontWeight: '700' },
+  rate: { fontSize: 32, color: c.yellowText, fontFamily: 'BricolageGrotesque_700Bold' },
   perLitre: { fontSize: 15, fontWeight: '400', color: c.textMuted },
   total: { fontSize: 24, color: c.text, fontFamily: 'BricolageGrotesque_700Bold', marginTop: 6 },
-  // Amber text, not crimson: crimson text on the amber price card fails
-  // in dark mode (see colors.ts), and this line reports a saving.
-  discount: { fontSize: 13, color: c.accentText, marginTop: 8, fontWeight: '700' },
-  receiptCard: { backgroundColor: c.successTint, borderWidth: 1, borderColor: c.success },
+  discount: { fontSize: 13, color: c.yellowText, marginTop: 8, fontWeight: '700' },
+  receiptCard: { borderWidth: 1 },
   cardBorder: { borderWidth: 1, borderColor: c.border },
-  priceCard: { backgroundColor: c.amberTint, borderWidth: 1, borderColor: c.accent },
-  decidedCard: { backgroundColor: c.surfaceAlt, borderWidth: 1, borderColor: c.border },
+  priceCard: { borderWidth: 2 },
+  decidedCard: { borderWidth: 1 },
   receiptNo: { fontSize: 17, color: c.text, fontFamily: 'BricolageGrotesque_700Bold' },
   actions: { marginTop: 4 },
+  decisionBtn: {
+    height: 56, borderRadius: 8, alignItems: 'center', justifyContent: 'center',
+    paddingHorizontal: 24,
+  },
+  decisionText: { fontSize: 17, color: c.white, fontFamily: 'BricolageGrotesque_700Bold' },
+  btnDim: { opacity: 0.5 },
   declineBtn: {
     height: 56, borderRadius: 8, alignItems: 'center', justifyContent: 'center',
-    borderWidth: 2, borderColor: c.danger, backgroundColor: 'transparent',
+    backgroundColor: c.fillRed,
   },
-  declineText: { fontSize: 17, color: c.danger, fontFamily: 'BricolageGrotesque_700Bold' },
+  declineText: { fontSize: 17, color: c.white, fontFamily: 'BricolageGrotesque_700Bold' },
   decidedTitle: { fontSize: 15, color: c.text, fontWeight: '600', textAlign: 'center', lineHeight: 22 },
   overlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.45)', alignItems: 'center', justifyContent: 'center', padding: 24 },
   dialog: { backgroundColor: c.surface, borderRadius: 20, padding: 20, width: '100%', borderWidth: 1, borderColor: c.border },
   dialogTitle: { fontSize: 19, color: c.text, fontFamily: 'BricolageGrotesque_700Bold', marginBottom: 8 },
   dialogText: { fontSize: 15, color: c.text, lineHeight: 22, marginBottom: 16 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', marginBottom: 16 },
-  chip: { borderWidth: 1.5, borderColor: c.line, borderRadius: 8, paddingHorizontal: 16, paddingVertical: 10, marginRight: 8, marginBottom: 8 },
-  chipActive: { borderColor: c.primary, backgroundColor: c.successTint },
+  chip: { borderWidth: 1.5, borderColor: c.border, backgroundColor: c.surfaceAlt, borderRadius: 8, paddingHorizontal: 16, paddingVertical: 10, marginRight: 8, marginBottom: 8 },
+  chipActive: { borderColor: c.gRed, backgroundColor: c.redTint },
   chipText: { fontSize: 14, color: c.textMuted, fontWeight: '600' },
-  chipTextActive: { color: c.success },
+  chipTextActive: { color: c.redText },
 });

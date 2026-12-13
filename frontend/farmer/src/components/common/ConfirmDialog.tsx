@@ -68,7 +68,7 @@ export function ConfirmDialog({
               variant={destructive ? 'danger' : 'primary'}
               onPress={onConfirm}
             />
-            {/* THEME 2026-12-09: Cancel is a real outlined gold button,
+            {/* THEME 2026-12-09: Cancel is a real outlined blue button,
                 never a plain text link — same button language as the
                 rest of the app. */}
             <View style={styles.cancelWrap}>

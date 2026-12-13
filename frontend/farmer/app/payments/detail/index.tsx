@@ -18,8 +18,8 @@ import { PaymentRecord, getPayment } from '../../../src/services/paymentService'
 
 // LOCAL TOKEN — hoisted: shared c.white token now lives in src/theme/colors.ts;
 // as a shared `white` token: pure white text on coloured fills in BOTH
-// modes. c.surface is white in light mode but deep green (#0f4d36) in dark
-// mode, and c.background is near-white in light but deep green in dark,
+// modes. c.surface / c.background are tints that flip between light
+// and dark, so neither is safe as text on a coloured fill;
 // so neither can be used as text on a green fill.
 const WHITE = '#ffffff'; // == c.white (theme token) — module-level StyleSheet cannot call useTheme
 
@@ -83,7 +83,7 @@ function TimelineStep({
   const { colors: c } = useTheme();
   const S = makeStyles(c);
   const dotColor =
-    state === 'done' ? c.primary : state === 'current' ? c.accent : c.line;
+    state === 'done' ? c.fillGreen : state === 'current' ? c.gYellow : c.line;
   return (
     <View style={S.step}>
       <View style={S.stepDotWrap}>
@@ -126,7 +126,7 @@ export default function PaymentDetailScreen(): React.JSX.Element {
     return (
       <Screen>
         <View style={S.center}>
-          <ActivityIndicator size="large" color={c.success} />
+          <ActivityIndicator size="large" color={c.greenText} />
         </View>
       </Screen>
     );
@@ -207,7 +207,7 @@ const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.crea
     width: 44,
     height: 44,
     borderRadius: 22,
-    backgroundColor: c.surfaceAlt,
+    backgroundColor: c.blueTint,
     borderWidth: 1,
     borderColor: c.line,
     alignItems: 'center',
@@ -237,7 +237,7 @@ const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.crea
   value: { fontSize: 15, color: c.text, fontFamily: 'BricolageGrotesque_600SemiBold' },
   divider: { height: 1, backgroundColor: c.line, marginVertical: 8 },
   totalLabel: { fontSize: 13, color: c.textMuted, fontFamily: 'BricolageGrotesque_400Regular' },
-  total: { fontSize: 40, color: c.success, fontFamily: 'BricolageGrotesque_800ExtraBold' },
+  total: { fontSize: 40, color: c.greenText, fontFamily: 'BricolageGrotesque_800ExtraBold' },
   cardTitle: {
     fontSize: 17,
     color: c.text,
@@ -258,14 +258,14 @@ const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.crea
   },
   stepLabelTodo: { color: c.textMuted, fontFamily: 'BricolageGrotesque_400Regular' },
   note: {
-    backgroundColor: c.amberTint,
+    backgroundColor: c.yellowTint,
     borderRadius: 18,
     paddingHorizontal: 16,
     paddingVertical: 14,
     borderWidth: 1,
     borderColor: c.border,
     borderLeftWidth: 4,
-    borderLeftColor: c.accent,
+    borderLeftColor: c.gYellow,
   },
   noteText: { fontSize: 14, color: c.text, fontFamily: 'BricolageGrotesque_600SemiBold', lineHeight: 20 },
 });

@@ -57,7 +57,7 @@ export function BootSplash(): React.JSX.Element {
           accessibilityLabel="Apna Dairy milk bottle"
         />
       </Animated.View>
-      <ActivityIndicator size="large" color="#ffffff" style={S.spinner} />
+      <ActivityIndicator size="large" color={c.white} style={S.spinner} />
     </View>
   );
 }

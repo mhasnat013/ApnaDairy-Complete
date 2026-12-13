@@ -75,12 +75,13 @@ const makeStyles = (c: Palette) =>
   StyleSheet.create({
     list: { paddingBottom: 24, gap: 12 },
     card: {
+      backgroundColor: c.redTint, borderLeftWidth: 4, borderLeftColor: c.gRed,
       marginBottom: 4, shadowColor: '#000', shadowOpacity: 0.06, shadowRadius: 8,
       shadowOffset: { width: 0, height: 2 }, elevation: 2,
     },
     row: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between' },
     thumb: {
-      width: 56, height: 56, borderRadius: 16, backgroundColor: c.surfaceAlt,
+      width: 56, height: 56, borderRadius: 16, backgroundColor: c.redTint,
       alignItems: 'center', justifyContent: 'center', marginRight: 12, overflow: 'hidden',
     },
     thumbImage: { width: '100%', height: '100%' },
@@ -91,14 +92,14 @@ const makeStyles = (c: Palette) =>
       fontFamily: 'BricolageGrotesque_700Bold' },
     shopRow: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 2 },
     shop: { flexShrink: 1, fontSize: 12, color: c.textMuted, fontFamily: 'BricolageGrotesque_400Regular' },
-    price: { fontSize: 16, color: c.success, marginTop: 4, fontFamily: 'BricolageGrotesque_700Bold' },
+    price: { fontSize: 16, color: c.greenText, marginTop: 4, fontFamily: 'BricolageGrotesque_700Bold' },
     actions: { flexDirection: 'row', alignItems: 'center', marginTop: 12, gap: 12 },
     removeHit: { padding: 8 },
-    removeText: { fontSize: 14, color: c.danger, fontWeight: '600' },
+    removeText: { fontSize: 14, color: c.redText, fontWeight: '600' },
     center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12, paddingTop: 60 },
     emptyTitle: { fontSize: 18, color: c.text, fontFamily: 'BricolageGrotesque_700Bold' },
     emptyBody: { fontSize: 14, color: c.textMuted, textAlign: 'center', marginBottom: 8 },
-    errorText: { fontSize: 14, color: c.danger, textAlign: 'center', marginBottom: 8 },
+    errorText: { fontSize: 14, color: c.redText, textAlign: 'center', marginBottom: 8 },
     errorWrap: { paddingHorizontal: 20, paddingTop: 12 },
   });
 
@@ -215,7 +216,7 @@ export default function WishlistScreen() {
     <Screen title={t(STR.wishlist)} subtitle={t(STR.subtitle)} backgroundColor={c.background}>
       {loading ? (
         <View style={styles.center}>
-          <ActivityIndicator size="large" color={c.success} />
+          <ActivityIndicator size="large" color={c.greenText} />
         </View>
       ) : (
         <>
@@ -225,7 +226,7 @@ export default function WishlistScreen() {
           renderItem={renderItem}
           contentContainerStyle={styles.list}
           refreshControl={
-            <RefreshControl refreshing={refreshing} onRefresh={() => { shouldRefetch('wishlist', true); load(true); }} colors={[c.primary]} />
+            <RefreshControl refreshing={refreshing} onRefresh={() => { shouldRefetch('wishlist', true); load(true); }} colors={[c.fillBlue]} />
           }
           ListEmptyComponent={
             <EmptyState

@@ -6,8 +6,10 @@
 // here with href: null like the other hidden routes. Rider tracking also
 // stays reachable from Orders (order detail -> track); the rider tab
 // shows the active delivery.
-// Ionicons — filled when focused, outline when unfocused; active tint is
-// forest, inactive is sage. Styling follows the theme tokens; labels stay
+// Ionicons — filled when focused, outline when unfocused; Google
+// retheme: tinted blue band bar, active tint blueText, inactive
+// textMuted — all from the active palette via useTheme, so dark mode
+// (deep navy) follows automatically. Labels stay
 // in Bricolage Grotesque semibold.
 // IMPORTANT (web): Expo Router adds every route file in this folder as a
 // tab unless it is declared here with href: null. Every non-tab route is
@@ -16,7 +18,7 @@ import React from 'react';
 import { Tabs } from 'expo-router';
 import { ColorValue } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { colors } from '../../src/theme/colors';
+import { useTheme } from '../../src/theme/ThemeContext';
 import { font } from '../../src/theme/theme';
 
 function makeIcon(iconName: string, iconNameOutline: string) {
@@ -32,16 +34,18 @@ function makeIcon(iconName: string, iconNameOutline: string) {
 }
 
 export default function CustomerTabsLayout() {
+  const { colors: c } = useTheme();
   return (
     <Tabs
       screenOptions={{
         headerShown: false,
         tabBarStyle: {
-          backgroundColor: colors.cream,
-          borderTopColor: colors.line,
+          backgroundColor: c.band,
+          borderTopColor: c.gBlue,
+          // No borderTopWidth: a 2px top border clips tab labels on web.
         },
-        tabBarActiveTintColor: colors.forest,
-        tabBarInactiveTintColor: colors.sage,
+        tabBarActiveTintColor: c.blueText,
+        tabBarInactiveTintColor: c.textMuted,
         tabBarLabelStyle: {
           fontFamily: font.semibold,
           fontSize: 13,

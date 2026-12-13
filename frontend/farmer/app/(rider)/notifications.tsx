@@ -62,7 +62,7 @@ export default function RiderNotificationsScreen(): React.JSX.Element {
   if (loading) {
     return (
       <View style={{ flex: 1, backgroundColor: c.background, alignItems: 'center', justifyContent: 'center' }}>
-        <ActivityIndicator size="large" color={c.primary} />
+        <ActivityIndicator size="large" color={c.blueText} />
       </View>
     );
   }
@@ -71,7 +71,7 @@ export default function RiderNotificationsScreen(): React.JSX.Element {
     <ScrollView
       style={{ flex: 1, backgroundColor: c.background }}
       contentContainerStyle={{ padding: 16, paddingBottom: 32 }}
-      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={c.primary} />}
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={c.blueText} />}
     >
       <ErrorPopup message={error} visible={!!error} onClose={() => setError(null)} />
       <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 24, color: c.text }}>
@@ -80,11 +80,11 @@ export default function RiderNotificationsScreen(): React.JSX.Element {
       {items.length === 0 ? (
         <EmptyState title={t(STR.empty)} message={t(STR.emptyBody)} />
       ) : (
-        items.map((n) => (
+        items.map((n, i) => (
           <View
             key={n.id}
             style={{
-              backgroundColor: c.surface, borderColor: c.border, borderWidth: 1,
+              backgroundColor: [c.blueTint, c.greenTint, c.yellowTint, c.redTint][i % 4], borderColor: c.border, borderWidth: 1,
               borderRadius: 20, padding: 16, marginTop: 12,
             }}
           >

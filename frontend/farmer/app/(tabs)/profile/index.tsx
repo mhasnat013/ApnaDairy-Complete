@@ -23,9 +23,9 @@ import { signOutReal } from '../../../src/services/authService';
 import { getProfile } from '../../../src/services/farmerService';
 import type { Farmer } from '../../../src/types/farmerModels';
 
-// Worker D: the shared c.white token (src/theme/colors.ts) is used via
-// makeStyles(c) instead of a local hex constant — c.surface is deep green
-// in dark mode and cannot be used as text on the deep-green header card.
+// GOOGLE THEME: deep-blue identity header (white text), section groups
+// rotate blue/green/yellow tints with matching pure-hue chips/edges,
+// verification card tinted by status. No white cards.
 
 // User-visible strings (English + Urdu) for this screen.
 const STR = {
@@ -182,27 +182,27 @@ export default function ProfileScreen() {
     })();
   };
 
-  const renderGroup = (title: string, items: Array<{ key: string; route: string }>) => (
+  const renderGroup = (
+    title: string,
+    items: Array<{ key: string; route: string }>,
+    tint: string,
+    hue: string,
+    fg: string,
+  ) => (
     <View key={title}>
-      {/* Group label on an amber chip — tinted band, not bare text on cream. */}
-      <View style={S.groupChip}>
-        <Text style={S.groupTitle}>{title}</Text>
+      {/* Group label chip + card in the group's Google tint identity. */}
+      <View style={[S.groupChip, { backgroundColor: tint, borderColor: hue }]}>
+        <Text style={[S.groupTitle, { color: fg }]}>{title}</Text>
       </View>
-      {/* SECTION CARDS 2026-12-05 (mobile-issues fix): the card fill was
-          the Card default (c.card — pure white in light mode), so the
-          sections still read as white cards with amber borders. The fill
-          is now c.band — the amber-sand section band in light mode
-          (#f1e3b8, dark text 12.8:1) and lighter deep green in dark mode
-          (white text 8.6:1). */}
-      <Card style={[S.menuCard, { backgroundColor: c.band }]}>
+      <Card style={[S.menuCard, { backgroundColor: tint, borderTopColor: hue }]}>
         {items.map((item, i) => (
           <Pressable
             key={item.route + item.key}
             onPress={() => router.push(item.route as never)}
             style={[S.menuRow, i < items.length - 1 && S.menuDivider, dark && { borderBottomColor: c.border }]}
           >
-            <Text style={[S.menuLabel, dark && { color: c.text }]}>{t(STR[item.key as 'personal'])}</Text>
-            <Text style={[S.chevron, dark && { color: c.textMuted }]}>›</Text>
+            <Text style={S.menuLabel}>{t(STR[item.key as 'personal'])}</Text>
+            <Text style={[S.chevron, { color: fg }]}>›</Text>
           </Pressable>
         ))}
       </Card>
@@ -246,16 +246,28 @@ export default function ProfileScreen() {
 
           {photoError ? <Text style={S.photoError}>{photoError}</Text> : null}
 
-          {/* Verification status card (same band fill as the sections). */}
-          <Card style={[S.verifyCard, { backgroundColor: c.band }]}>
+          {/* Verification card tinted by status: green approved, red
+              rejected, yellow in review, blue incomplete. */}
+          <Card style={[S.verifyCard, {
+            backgroundColor:
+              farmer.verificationStatus === 'APPROVED' ? c.greenTint
+              : farmer.verificationStatus === 'REJECTED' ? c.redTint
+              : farmer.verificationStatus === 'SUBMITTED' || farmer.verificationStatus === 'PENDING' ? c.yellowTint
+              : c.blueTint,
+            borderLeftColor:
+              farmer.verificationStatus === 'APPROVED' ? c.gGreen
+              : farmer.verificationStatus === 'REJECTED' ? c.gRed
+              : farmer.verificationStatus === 'SUBMITTED' || farmer.verificationStatus === 'PENDING' ? c.gYellow
+              : c.gBlue,
+          }]}>
             <Text style={[S.cardTitle, dark && { color: c.text }]}>{t(STR.verificationStatus)}</Text>
             <Text style={[S.cardMessage, dark && { color: c.textMuted }]}>{verificationMessage(farmer.verificationStatus, t)}</Text>
             <AppButton label={t(STR.viewVerification)} variant="outline" onPress={() => router.push('/verification' as never)} />
           </Card>
 
-          {renderGroup(t(STR.account), ACCOUNT)}
-          {renderGroup(t(STR.settings), SETTINGS)}
-          {renderGroup(t(STR.support), SUPPORT)}
+          {renderGroup(t(STR.account), ACCOUNT, c.blueTint, c.gBlue, c.blueText)}
+          {renderGroup(t(STR.settings), SETTINGS, c.greenTint, c.gGreen, c.greenText)}
+          {renderGroup(t(STR.support), SUPPORT, c.yellowTint, c.gYellow, c.yellowText)}
 
           {/* Logout */}
           <View style={S.logoutWrap}>
@@ -288,23 +300,21 @@ const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.crea
   headerCard: {},
   headerRow: { flexDirection: 'row', alignItems: 'center', gap: 14 },
   avatar: {
-    width: 64, height: 64, borderRadius: 32, backgroundColor: c.surface,
+    width: 64, height: 64, borderRadius: 32, backgroundColor: c.blueTint,
     alignItems: 'center', justifyContent: 'center',
   },
-  avatarText: { color: c.text, fontSize: 22, fontFamily: 'BricolageGrotesque_700Bold' },
+  avatarText: { color: c.blueText, fontSize: 22, fontFamily: 'BricolageGrotesque_700Bold' },
   headerInfo: { flex: 1, gap: 4 },
   name: { fontSize: 22, color: c.white, fontFamily: 'BricolageGrotesque_600SemiBold' },
-  phone: { fontSize: 14, color: c.chatTint, fontFamily: 'BricolageGrotesque_400Regular' },
+  phone: { fontSize: 14, color: c.white, fontFamily: 'BricolageGrotesque_400Regular' },
   badgeRow: { marginTop: 12, alignSelf: 'flex-start' },
   cardTitle: { fontSize: 16, color: c.text, fontFamily: 'BricolageGrotesque_700Bold' },
   cardMessage: { fontSize: 14, color: c.textMuted, marginTop: 6, marginBottom: 14, fontFamily: 'BricolageGrotesque_400Regular' },
   groupTitle: {
-    fontSize: 15, color: c.accentText, fontFamily: 'BricolageGrotesque_700Bold',
+    fontSize: 15, fontFamily: 'BricolageGrotesque_700Bold',
   },
   groupChip: {
-    backgroundColor: c.amberTint,
     borderWidth: 1,
-    borderColor: c.accent,
     borderRadius: 999,
     paddingHorizontal: 12,
     paddingVertical: 6,
@@ -315,13 +325,13 @@ const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.crea
   menuCard: {
     paddingVertical: 0, paddingHorizontal: 16,
     borderWidth: 1, borderColor: c.border,
-    borderTopWidth: 3, borderTopColor: c.accent,
+    borderTopWidth: 3,
     shadowColor: '#000', shadowOpacity: 0.05, shadowRadius: 6,
     shadowOffset: { width: 0, height: 2 }, elevation: 1,
   },
   verifyCard: {
     borderWidth: 1, borderColor: c.border,
-    borderLeftWidth: 4, borderLeftColor: c.accent,
+    borderLeftWidth: 4,
     shadowColor: '#000', shadowOpacity: 0.05, shadowRadius: 6,
     shadowOffset: { width: 0, height: 2 }, elevation: 1,
   },
@@ -331,7 +341,7 @@ const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.crea
   },
   menuDivider: { borderBottomWidth: 1, borderBottomColor: c.line },
   menuLabel: { fontSize: 16, color: c.text, fontFamily: 'BricolageGrotesque_500Medium' },
-  chevron: { fontSize: 24, color: c.textMuted, fontFamily: 'BricolageGrotesque_400Regular' },
+  chevron: { fontSize: 24, fontFamily: 'BricolageGrotesque_400Regular' },
   logoutWrap: { width: '100%' },
-  photoError: { fontSize: 13, color: c.danger, fontFamily: 'BricolageGrotesque_600SemiBold', textAlign: 'center' },
+  photoError: { fontSize: 13, color: c.redText, fontFamily: 'BricolageGrotesque_600SemiBold', textAlign: 'center' },
 });

@@ -51,7 +51,7 @@ export default function RiderOnboardingProfile() {
   };
 
   const inputStyle = {
-    backgroundColor: c.surfaceAlt,
+    backgroundColor: c.input,
     borderColor: c.border,
     borderWidth: 1,
     borderRadius: 20,
@@ -83,7 +83,11 @@ export default function RiderOnboardingProfile() {
         {t(STR.subtitle)}
       </Text>
       {/* Amber accent bar — the form opens on the secondary colour. */}
-      <View style={{ backgroundColor: c.accent, borderRadius: 4, height: 8, width: 64, marginTop: 16 }} />
+      <View style={{ flexDirection: 'row', gap: 4, marginTop: 16 }}>
+        {[c.gBlue, c.gRed, c.gYellow, c.gGreen].map((hue) => (
+          <View key={hue} style={{ backgroundColor: hue, borderRadius: 4, height: 8, width: 16 }} />
+        ))}
+      </View>
       <Text style={labelStyle}>{t(STR.fullName)}</Text>
       <TextInput value={fullName} onChangeText={setFullName} placeholder={t(STR.fullName)} placeholderTextColor={c.textMuted} style={inputStyle} />
       <Text style={labelStyle}>{t(STR.bikeModel)}</Text>

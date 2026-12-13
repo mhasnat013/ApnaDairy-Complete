@@ -149,7 +149,7 @@ export default function NotificationsScreen() {
     return (
       <Screen title={t(STR.notifications)}>
         <View style={S.center}>
-          <ActivityIndicator size="large" color={c.success} />
+          <ActivityIndicator size="large" color={c.greenText} />
         </View>
       </Screen>
     );
@@ -192,16 +192,16 @@ const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.crea
     marginBottom: 12,
     paddingVertical: 8,
     paddingHorizontal: 14,
-    backgroundColor: c.amberTint,
+    backgroundColor: c.yellowTint,
     borderWidth: 1,
-    borderColor: c.accent,
+    borderColor: c.gYellow,
     borderRadius: 8,
   },
-  markAllText: { color: c.accentText, fontSize: 14, fontFamily: 'BricolageGrotesque_700Bold' },
+  markAllText: { color: c.yellowText, fontSize: 14, fontFamily: 'BricolageGrotesque_700Bold' },
   list: { paddingBottom: 24 },
   emptyWrap: { flexGrow: 1, justifyContent: 'center' },
   emptyPanel: {
-    backgroundColor: c.surfaceAlt,
+    backgroundColor: c.blueTint,
     borderWidth: 1,
     borderColor: c.border,
     borderRadius: 20,
@@ -209,13 +209,13 @@ const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.crea
   },
   rowPress: { marginBottom: 12 },
   rowCard: { padding: 16, borderWidth: 1, borderColor: c.border },
-  rowCardUnread: { backgroundColor: c.amberTint, borderColor: c.accent },
+  rowCardUnread: { backgroundColor: c.yellowTint, borderColor: c.gYellow },
   row: { flexDirection: 'row', alignItems: 'flex-start' },
   dot: {
     width: 10,
     height: 10,
     borderRadius: 5,
-    backgroundColor: c.crimson,
+    backgroundColor: c.gRed,
     marginTop: 7,
     marginRight: 12,
   },

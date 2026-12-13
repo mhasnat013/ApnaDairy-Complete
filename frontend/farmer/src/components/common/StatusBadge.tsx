@@ -10,8 +10,9 @@ export function StatusBadge({ status, label }: { status: string; label?: string 
   const { colors } = useTheme();
   const s = typeof status === 'string' ? status : '';
   const display = typeof label === 'string' && label ? label : s;
-  // Amber statuses use accentText, not amberDark: in light mode #9a6511
-  // on the amber tint is only 4.1:1, while accentText (#6b4a00) is 6.6:1.
+  // Yellow statuses pair amberTint with accentText (6.0:1 light /
+  // 10.24:1 dark); success/danger pair their tints with the matching
+  // text colour (all >=4.64:1).
   const MAP: Record<string, { bg: string; fg: string }> = {
     APPROVED: { bg: colors.successTint, fg: colors.success },
     PAID: { bg: colors.successTint, fg: colors.success },
@@ -27,9 +28,9 @@ export function StatusBadge({ status, label }: { status: string; label?: string 
     OFFERED: { bg: colors.amberTint, fg: colors.accentText },
     REJECTED: { bg: colors.dangerTint, fg: colors.danger },
     REFUSED: { bg: colors.dangerTint, fg: colors.danger },
-    EXPIRED: { bg: colors.line, fg: colors.textMuted },
+    EXPIRED: { bg: colors.surfaceAlt, fg: colors.textMuted },
   };
-  const c = MAP[s] ?? { bg: colors.line, fg: colors.textMuted };
+  const c = MAP[s] ?? { bg: colors.surfaceAlt, fg: colors.textMuted };
   return (
     <View style={[styles.pill, { backgroundColor: c.bg }]}>
       <Text style={[styles.text, { color: c.fg }]}>{display}</Text>

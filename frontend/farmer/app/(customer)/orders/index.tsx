@@ -31,6 +31,11 @@ import { ShopBadge } from '../../../src/components/common/ShopBadge';
 import { clearSession } from '../../../src/api/client';
 import type { Order } from '../../../src/types/customerModels';
 
+// Ink label on yellow fills (Google yellow #FBBC04) — same in both modes;
+// the palette contract has no ink token, so this local const is the label colour.
+const INK = '#202124';
+
+
 const STR = {
   title: { en: 'My Orders', ur: 'میرے آرڈرز' },
   subtitle: { en: 'Track your milk orders', ur: 'اپنے دودھ کے آرڈرز کی صورتحال دیکھیں' },
@@ -242,14 +247,13 @@ export default function OrdersScreen() {
         </View>
         <Pressable
           onPress={() => router.push('/(customer)/cart' as never)}
-          // THEME 2026-12-09: Cart is a gold button (amber fill, dark
-          // label) — the same button language as everywhere else.
-          style={[styles.cartButton, { backgroundColor: c.crimson }]}
+          // Cart is a Google-yellow button with an ink label.
+          style={[styles.cartButton, { backgroundColor: c.fillYellow }]}
           accessibilityLabel="Open cart"
           accessibilityRole="button"
         >
-          <Ionicons name="cart-outline" size={24} color={c.primaryDeep} />
-          <Text style={[styles.cartLabel, { color: c.primaryDeep }]}>{t(STR.cart)}</Text>
+          <Ionicons name="cart-outline" size={24} color={INK} />
+          <Text style={[styles.cartLabel, { color: INK }]}>{t(STR.cart)}</Text>
         </Pressable>
       </View>
       <View style={styles.dashboard}>
@@ -257,13 +261,13 @@ export default function OrdersScreen() {
           <Text style={[styles.statValue, { color: c.white }]}>{stats.total}</Text>
           <Text style={[styles.statLabel, { color: c.white }]}>{t(STR.totalOrders)}</Text>
         </View>
-        <Card style={styles.statCard}>
-          <Text style={[styles.statValue, { color: c.text }]}>{stats.pending}</Text>
-          <Text style={[styles.statLabel, { color: c.textMuted }]}>{t(STR.pending)}</Text>
+        <Card style={[styles.statCard, { backgroundColor: c.yellowTint }]}>
+          <Text style={[styles.statValue, { color: c.yellowText }]}>{stats.pending}</Text>
+          <Text style={[styles.statLabel, { color: c.yellowText }]}>{t(STR.pending)}</Text>
         </Card>
-        <Card style={styles.statCard}>
-          <Text style={[styles.statValue, { color: c.text }]}>{stats.paid}</Text>
-          <Text style={[styles.statLabel, { color: c.textMuted }]}>{t(STR.paid)}</Text>
+        <Card style={[styles.statCard, { backgroundColor: c.greenTint }]}>
+          <Text style={[styles.statValue, { color: c.greenText }]}>{stats.paid}</Text>
+          <Text style={[styles.statLabel, { color: c.greenText }]}>{t(STR.paid)}</Text>
         </Card>
       </View>
       <View style={styles.filters}>
@@ -281,13 +285,12 @@ export default function OrdersScreen() {
                 style={[
                   styles.filterPill,
                   { backgroundColor: tone.bg, borderColor: tone.fg },
-                  // THEME 2026-12-09: the selected filter is gold with
-                  // dark text — one button language everywhere (the tone
-                  // still shows on the unselected pill).
-                  selected && { backgroundColor: c.accent, borderColor: c.accent },
+                  // Selected status filter: yellow fill + ink label (the status
+                  // tone still shows on the unselected pill).
+                  selected && { backgroundColor: c.fillYellow, borderColor: c.gYellow },
                 ]}
               >
-                <Text style={[styles.filterText, { color: tone.fg }, selected && { color: c.primaryDeep }]}>
+                <Text style={[styles.filterText, { color: tone.fg }, selected && { color: INK }]}>
                   {f === 'all' ? t(STR.all) : f.charAt(0).toUpperCase() + f.slice(1)}
                 </Text>
               </Pressable>
@@ -309,15 +312,15 @@ export default function OrdersScreen() {
                   onPress={() => setCategory(cat)}
                   style={[
                     styles.filterPill,
-                    { backgroundColor: c.surfaceAlt, borderColor: c.accent },
-                    selected && { backgroundColor: c.accent, borderColor: c.accent },
+                    { backgroundColor: c.blueTint, borderColor: c.gBlue },
+                    selected && { backgroundColor: c.fillBlue, borderColor: c.gBlue },
                   ]}
                 >
                   <Text
                     style={[
                       styles.filterText,
-                      { color: c.amberDark },
-                      selected && { color: c.primaryDeep },
+                      { color: c.blueText },
+                      selected && { color: c.white },
                     ]}
                   >
                     {cat === 'all' ? t(STR.allCategories) : t(CATEGORY_LABELS[cat])}
@@ -330,7 +333,7 @@ export default function OrdersScreen() {
       ) : null}
       {loading ? (
         <View style={styles.center}>
-          <ActivityIndicator size="large" color={c.success} />
+          <ActivityIndicator size="large" color={c.greenText} />
         </View>
       ) : (
         <>
@@ -346,7 +349,7 @@ export default function OrdersScreen() {
                 <OrderStatusChip status={activeOrder.status} />
               </View>
               {/* THEME 2026-12-09: Track is the card's primary action — a
-                  real gold button, never a plain text link. */}
+                  real filled button, never a plain text link. */}
               <View style={styles.trackButton}>
                 <AppButton
                   label={t(STR.trackDelivery)}
@@ -361,14 +364,14 @@ export default function OrdersScreen() {
             keyExtractor={(o) => o.id}
             renderItem={renderItem}
             renderSectionHeader={({ section }) => (
-              <View style={[styles.sectionHeader, { backgroundColor: c.accentTint }]}>
-                <Text style={[styles.sectionTitle, { color: c.amberDark }]}>
+              <View style={[styles.sectionHeader, { backgroundColor: statusColors(section.title, c).bg }]}>
+                <Text style={[styles.sectionTitle, { color: statusColors(section.title, c).fg }]}>
                   {statusLabel(section.title)} · {section.data.length}
                 </Text>
               </View>
             )}
             contentContainerStyle={styles.list}
-            refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={c.primary} />}
+            refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={c.fillBlue} />}
             ListEmptyComponent={
               <View style={styles.center}>
                 <Text style={[styles.muted, { color: c.textMuted }]}>{t(STR.noOrders)}</Text>

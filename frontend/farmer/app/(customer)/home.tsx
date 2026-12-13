@@ -12,9 +12,11 @@
 // only a failed feed with nothing to show renders the error card
 // with Retry.
 //
-// v4: Home redefined once more in the v4 language — deep-green dark
-// mode (from the theme worker's palette), amber secondary accent,
-// colourful buttons with depth, red discount hero kept. Visual only:
+// Google-colours retheme: each Home section carries its own identity —
+// Fresh today green, Value picks yellow, Discount offers red, category
+// sections rotate blue/yellow/green/red, Nearby shops blue — tint
+// background + pure-hue top border per section. The hero/deal banner
+// itself is HomeHeroCard (src/components, theme worker). Visual only:
 // the v3 data rules are kept EXACTLY — full-catalogue feed
 // (listProducts page_size 50 + getHomeFeed in parallel, feed-only
 // fallback), Fresh today = ALL same-day products with the rail
@@ -23,10 +25,10 @@
 // faked (available_qty / listed_l for milk, stock_qty otherwise,
 // is_available === false = out of stock). Section order unchanged:
 // Fresh today → Value picks → Discount offers → category sections →
-// Nearby shops. New in v4: each section header carries an amber
-// accent bar + item-count subtitle, "See all" is an amber pill, the
+// Nearby shops. New in v4: each section header carries an accent
+// bar + item-count subtitle, "See all" is a pill, the
 // category sections sit together in one tinted band under a
-// "Shop by category" heading, and the search bar carries the amber accent.
+// "Shop by category" heading, and the search bar carries the blue accent.
 import React, { useCallback, useState } from 'react';
 import {
   View,
@@ -210,9 +212,9 @@ const makeStyles = (c: Palette) =>
       paddingBottom: 4,
       gap: 12,
     },
-    skeletonMark: { width: 44, height: 44, borderRadius: 12, backgroundColor: c.surfaceAlt },
-    skeletonLine: { flex: 1, height: 20, borderRadius: 10, backgroundColor: c.surfaceAlt },
-    skeletonBlock: { borderRadius: 20, backgroundColor: c.surfaceAlt, marginHorizontal: 20 },
+    skeletonMark: { width: 44, height: 44, borderRadius: 12, backgroundColor: c.blueTint },
+    skeletonLine: { flex: 1, height: 20, borderRadius: 10, backgroundColor: c.greenTint },
+    skeletonBlock: { borderRadius: 20, backgroundColor: c.yellowTint, marginHorizontal: 20 },
     heroSkeleton: { height: 148, marginTop: 16 },
     cardsSkeleton: { height: 220, marginTop: 16 },
     searchWrap: { paddingHorizontal: 20, marginTop: 12 },
@@ -221,41 +223,47 @@ const makeStyles = (c: Palette) =>
       flexDirection: 'row',
       alignItems: 'center',
       backgroundColor: c.input,
-      borderRadius: 999,
-      borderWidth: 1,
-      // v4: amber accent border + amber search icon (secondary accent).
-      borderColor: c.accent,
+      borderRadius: 12,
+      borderWidth: 1.5,
+      // Google blue search outline + blue icon.
+      borderColor: c.gBlue,
       minHeight: 48,
       paddingHorizontal: 18,
       gap: 10,
     },
     searchText: { fontSize: 15, color: c.textMuted },
-    // THEME 2026-12-09: every Home section is a card with a light
-    // translucent gold border (c.sectionBorder) around it — Fresh today,
-    // Value picks, Discount offers, each category section, Nearby shops.
+    // Google retheme: every Home section is a tinted card with a thick
+    // pure-hue top border in its own colour identity (overrides below /
+    // inline per category) — no two neighbouring sections look alike.
     section: {
-      marginTop: 8,
+      marginTop: 12,
       marginHorizontal: 12,
       borderWidth: 1,
-      borderColor: c.sectionBorder,
-      borderRadius: 20,
+      borderColor: c.border,
+      borderTopWidth: 5,
+      borderRadius: 16,
       backgroundColor: c.surface,
       paddingBottom: 12,
+      overflow: 'hidden',
     },
-    // v4: the in-depth category sections sit together in one tinted
+    sectionFresh: { backgroundColor: c.greenTint, borderTopColor: c.gGreen },
+    sectionValue: { backgroundColor: c.yellowTint, borderTopColor: c.gYellow },
+    sectionDiscount: { backgroundColor: c.redTint, borderTopColor: c.gRed },
+    sectionShops: { backgroundColor: c.blueTint, borderTopColor: c.gBlue },
+    // The in-depth category sections sit together in one tinted
     // band so Home reads as Fresh → Value → Discount → categories.
     categoryBand: {
-      backgroundColor: c.surfaceAlt,
+      backgroundColor: c.band,
       borderRadius: 24,
       marginHorizontal: 12,
       marginTop: 12,
       paddingBottom: 12,
       borderWidth: 1,
-      borderColor: c.sectionBorder,
+      borderColor: c.border,
     },
     categoryBandTitle: {
       fontSize: 13,
-      color: c.accentText,
+      color: c.blueText,
       fontFamily: 'BricolageGrotesque_700Bold',
       paddingHorizontal: 20,
       marginTop: 16,
@@ -428,12 +436,26 @@ export default function CustomerHomeScreen() {
   // from the bundled EN/UR words above — no new data, just depth.
   const countText = (n: number, word: keyof typeof STR) => `${n} ${t(STR[word])}`;
 
+  // Category section colour identity, rotating the four Google hues in
+  // CATEGORY_ORDER (milk blue, ghee yellow, cheese green, butter red,
+  // yogurt blue, cream yellow, lassi green): tint card + hue top border.
+  const categoryTint = (key: string) => {
+    const tints = [
+      { backgroundColor: c.blueTint, borderTopColor: c.gBlue },
+      { backgroundColor: c.yellowTint, borderTopColor: c.gYellow },
+      { backgroundColor: c.greenTint, borderTopColor: c.gGreen },
+      { backgroundColor: c.redTint, borderTopColor: c.gRed },
+    ];
+    const i = CATEGORY_ORDER.indexOf(key);
+    return tints[(i < 0 ? 0 : i) % tints.length];
+  };
+
   return (
     <SafeAreaView style={s.safe}>
       <ScrollView
         showsVerticalScrollIndicator={false}
         contentContainerStyle={s.scroll}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={c.primary} />}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={c.fillBlue} />}
       >
         <View style={s.wide}>
         {profileLoaded ? (
@@ -449,7 +471,7 @@ export default function CustomerHomeScreen() {
 
         <View style={s.searchWrap}>
           <Pressable style={s.searchBar} onPress={() => router.push('/(customer)/search')}>
-            <Ionicons name="search-outline" size={20} color={c.accent} />
+            <Ionicons name="search-outline" size={20} color={c.blueText} />
             <Text style={s.searchText}>{t(STR.searchProducts)}</Text>
           </Pressable>
         </View>
@@ -469,7 +491,7 @@ export default function CustomerHomeScreen() {
             />
 
             {freshRail.length ? (
-              <View style={s.section}>
+              <View style={[s.section, s.sectionFresh]}>
                 <SectionHeader
                   title={t(STR.freshToday)}
                   subtitle={countText(freshAll.length, 'productsWord')}
@@ -485,7 +507,7 @@ export default function CustomerHomeScreen() {
             ) : null}
 
             {valuePicks.length ? (
-              <View style={s.section}>
+              <View style={[s.section, s.sectionValue]}>
                 <SectionHeader
                   title={t(STR.valuePicks)}
                   subtitle={countText(valuePicks.length, 'productsWord')}
@@ -501,7 +523,7 @@ export default function CustomerHomeScreen() {
             ) : null}
 
             {discountOffers.length ? (
-              <View style={s.section}>
+              <View style={[s.section, s.sectionDiscount]}>
                 <SectionHeader
                   title={t(STR.discountOffers)}
                   subtitle={countText(discountOffers.length, 'productsWord')}
@@ -520,7 +542,7 @@ export default function CustomerHomeScreen() {
               <View style={s.categoryBand}>
                 <Text style={s.categoryBandTitle}>{t(STR.shopByCategory)}</Text>
                 {categorySections.map((section) => (
-                  <View style={s.section} key={section.key}>
+                  <View style={[s.section, categoryTint(section.key)]} key={section.key}>
                     <SectionHeader
                       title={t(STR[CATEGORY_LABELS[section.key]])}
                       subtitle={countText(section.products.length, 'productsWord')}
@@ -538,7 +560,7 @@ export default function CustomerHomeScreen() {
             ) : null}
 
             {nearbyManagers.length ? (
-              <View style={s.section}>
+              <View style={[s.section, s.sectionShops]}>
                 <SectionHeader
                   title={t(STR.nearbyShops)}
                   subtitle={countText(nearbyManagers.length, 'shopsWord')}

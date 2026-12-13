@@ -2,8 +2,9 @@
 // EN/UR strings via useLanguage(). Logic, routes, service calls unchanged.
 // app/(tabs)/_layout.tsx
 // Bottom tab navigator for the farmer app: Home, Milk, Managers,
-// Profile. Ionicons — filled when focused, outline when unfocused; active
-// tint is forest, inactive is sage. Styling follows the theme tokens; labels
+// Profile. Ionicons — filled when focused, outline when unfocused.
+// GOOGLE THEME: tinted band bar (never white), active blueText, inactive
+// textMuted — palette values flip for dark mode. Labels
 // stay in Bricolage Grotesque semibold.
 import React from 'react';
 import { Tabs } from 'expo-router';
@@ -39,7 +40,7 @@ export default function TabsLayout() {
       screenOptions={{
         headerShown: false,
         tabBarStyle: {
-          backgroundColor: c.surface,
+          backgroundColor: c.band,
           borderTopColor: c.border,
           borderTopWidth: 1,
           height: 64,
@@ -49,7 +50,7 @@ export default function TabsLayout() {
           shadowOpacity: 0.08,
           shadowRadius: 8,
         },
-        tabBarActiveTintColor: c.primary,
+        tabBarActiveTintColor: c.blueText,
         tabBarInactiveTintColor: c.textMuted,
         tabBarLabelStyle: {
           fontFamily: 'BricolageGrotesque_600SemiBold',

@@ -1,6 +1,6 @@
 // CATEGORY-FIRST FLOW (2026-12-04): the first-install front screen
 // after the 1s boot splash — three role cards, Customer first, then
-// Farmer, then Rider. Deep-green brand surface + amber circle + white
+// Farmer, then Rider. Deep-blue splash surface + Google-hue circles + white
 // copy, same as SplashScreen, no dots. Tapping a card plays that role's
 // 4 story screens; Skip goes to login.
 //
@@ -9,16 +9,17 @@
 // headline and the cards. The new layout is a tight vertical rhythm:
 // bottle lockup, headline + body, cards right below, one flex spacer
 // absorbing leftover height, so the screen feels designed, not empty.
-// Cards are white with amber icon circles and dark icons (they pop on
-// white); every pressable has the neutral opacity press state.
+// Cards are role-tinted (blue/green/yellow) with hue icon circles; every pressable has the neutral opacity press state.
 import React from 'react';
 import { Image, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../../src/theme/ThemeContext';
-import { colors } from '../../src/theme/colors';
 
 /** The app's logo lockup (bottle WITH "Apna Dairy" written on it). */
 const LOCKUP = require('../../assets/boot-bottle.png');
+// Ink label on fillYellow fills (theme contract; no ink token exists).
+const ON_YELLOW = '#202124';
+
 
 export type CategoryRole = 'customer' | 'farmer' | 'rider';
 
@@ -53,6 +54,8 @@ export function CategorySelector({
   return (
     <View style={S.root}>
       <View style={S.amberCircle} />
+      <View style={S.redCircle} />
+      <View style={S.greenCircle} />
       <View style={S.topRow}>
         <View style={S.spacer} />
         <Pressable
@@ -79,24 +82,38 @@ export function CategorySelector({
       </View>
 
       <View style={S.cards}>
-        {cards.map((card) => (
-          <Pressable
-            key={card.role}
-            onPress={() => onPick(card.role)}
-            accessibilityRole="button"
-            accessibilityLabel={`Choose ${card.role}`}
-            style={({ pressed }) => [S.card, pressed && S.pressed]}
-          >
-            <View style={S.iconCircle}>
-              <Ionicons name={card.icon} size={30} color={c.primaryDeep} />
-            </View>
-            <View style={S.cardText}>
-              <Text style={S.cardName}>{card.name}</Text>
-              <Text style={S.cardDesc}>{card.desc}</Text>
-            </View>
-            <Ionicons name="chevron-forward" size={24} color={c.amberDark} />
-          </Pressable>
-        ))}
+        {cards.map((card) => {
+          // Google-theme role colours: Customer blue, Farmer green,
+          // Rider yellow (ink icon on the yellow fill).
+          const roleStyle =
+            card.role === 'customer'
+              ? { tint: c.blueTint, fill: c.fillBlue, icon: c.white, name: c.blueText }
+              : card.role === 'farmer'
+                ? { tint: c.greenTint, fill: c.fillGreen, icon: c.white, name: c.greenText }
+                : { tint: c.yellowTint, fill: c.fillYellow, icon: ON_YELLOW, name: c.yellowText };
+          return (
+            <Pressable
+              key={card.role}
+              onPress={() => onPick(card.role)}
+              accessibilityRole="button"
+              accessibilityLabel={`Choose ${card.role}`}
+              style={({ pressed }) => [
+                S.card,
+                { backgroundColor: roleStyle.tint },
+                pressed && S.pressed,
+              ]}
+            >
+              <View style={[S.iconCircle, { backgroundColor: roleStyle.fill }]}>
+                <Ionicons name={card.icon} size={30} color={roleStyle.icon} />
+              </View>
+              <View style={S.cardText}>
+                <Text style={[S.cardName, { color: roleStyle.name }]}>{card.name}</Text>
+                <Text style={S.cardDesc}>{card.desc}</Text>
+              </View>
+              <Ionicons name="chevron-forward" size={24} color={roleStyle.name} />
+            </Pressable>
+          );
+        })}
       </View>
 
       {/* One flex spacer absorbs leftover height as a single breathing
@@ -117,8 +134,8 @@ const makeStyles = (
   // headline on short screens.
   const lockupSize = Math.round(short ? 84 : 110);
   return StyleSheet.create({
-    // Same fixed brand surface as SplashScreen: deep green + amber
-    // circle; overflow hidden contains the off-canvas circle.
+    // Same fixed brand surface as SplashScreen: deep blue + Google-hue
+    // circles; overflow hidden contains the off-canvas circles.
     root: { flex: 1, backgroundColor: c.splashGreen, overflow: 'hidden' },
     amberCircle: {
       position: 'absolute',
@@ -127,7 +144,25 @@ const makeStyles = (
       width: 300,
       height: 300,
       borderRadius: 150,
-      backgroundColor: c.crimson,
+      backgroundColor: c.gYellow,
+    },
+    redCircle: {
+      position: 'absolute',
+      bottom: -90,
+      left: -90,
+      width: 200,
+      height: 200,
+      borderRadius: 100,
+      backgroundColor: c.gRed,
+    },
+    greenCircle: {
+      position: 'absolute',
+      bottom: 60,
+      right: -70,
+      width: 140,
+      height: 140,
+      borderRadius: 70,
+      backgroundColor: c.gGreen,
     },
     topRow: {
       position: 'absolute',
@@ -145,13 +180,13 @@ const makeStyles = (
       paddingVertical: 10,
       paddingHorizontal: 18,
       borderRadius: 8,
-      backgroundColor: 'rgba(0,0,0,0.28)',
+      backgroundColor: c.fillBlue,
       zIndex: 10,
     },
     // NEUTRAL press state: subtle opacity only — never yellow, never
     // red, no coloured flash on the button or the content around it.
     pressed: { opacity: 0.7 },
-    skipText: { fontSize: 17, fontFamily: 'BricolageGrotesque_700Bold', color: '#ffffff' },
+    skipText: { fontSize: 17, fontFamily: 'BricolageGrotesque_700Bold', color: c.white },
     // Hero group: top-aligned under the Skip row (no flex centring, so
     // no dead void can open above the headline).
     hero: {
@@ -159,11 +194,11 @@ const makeStyles = (
       paddingHorizontal: 32,
       paddingTop: short ? 88 : 118,
     },
-    lockup: { width: lockupSize, height: lockupSize, marginBottom: 4 },
+    lockup: { width: lockupSize, height: lockupSize, marginBottom: 4, opacity: 1 },
     headline: {
       fontSize: narrow ? 27 : 30,
       fontFamily: 'BricolageGrotesque_700Bold',
-      color: '#ffffff',
+      color: c.white,
       textAlign: 'center',
       lineHeight: narrow ? 34 : 38,
       letterSpacing: -0.3,
@@ -171,7 +206,7 @@ const makeStyles = (
     body: {
       fontSize: 16,
       fontFamily: 'BricolageGrotesque_400Regular',
-      color: '#ffffff',
+      color: c.white,
       opacity: 0.88,
       textAlign: 'center',
       marginTop: short ? 8 : 12,
@@ -182,24 +217,21 @@ const makeStyles = (
     card: {
       flexDirection: 'row',
       alignItems: 'center',
-      backgroundColor: '#ffffff',
       borderRadius: 20,
       padding: short ? 12 : 16,
       gap: 14,
-      // Soft lift so the cards read as tappable, not flat white boxes.
+      // Soft lift so the cards read as tappable, not flat boxes.
       shadowColor: '#000000',
       shadowOpacity: 0.18,
       shadowRadius: 10,
       shadowOffset: { width: 0, height: 4 },
       elevation: 4,
     },
-    // Amber icon circle with a dark icon — pops on the white card and
-    // ties the cards to the amber CTA theme.
+    // Hue icon circle (fill set per role at render).
     iconCircle: {
       width: short ? 48 : 56,
       height: short ? 48 : 56,
       borderRadius: short ? 24 : 28,
-      backgroundColor: c.crimson,
       alignItems: 'center',
       justifyContent: 'center',
     },
@@ -207,15 +239,11 @@ const makeStyles = (
     cardName: {
       fontSize: 18,
       fontFamily: 'BricolageGrotesque_700Bold',
-      color: c.splashGreen,
     },
     cardDesc: {
       fontSize: 14,
       fontFamily: 'BricolageGrotesque_400Regular',
-      // Sage (the light textMuted value) as a literal: the cards are
-      // white in BOTH modes, so the theme token would flip unreadable in
-      // dark mode. Never the slate #475569 — off-theme.
-      color: colors.sage,
+      color: c.textMuted,
       marginTop: 2,
       lineHeight: 20,
     },

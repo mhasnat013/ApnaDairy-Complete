@@ -4,7 +4,13 @@
 // Plain Stack; headers stay hidden, screens render their own UI.
 import React from 'react';
 import { Stack } from 'expo-router';
+import { useTheme } from '../../src/theme/ThemeContext';
 
 export default function AuthLayout() {
-  return <Stack screenOptions={{ headerShown: false }} />;
+  const { colors: c } = useTheme();
+  return (
+    <Stack
+      screenOptions={{ headerShown: false, contentStyle: { backgroundColor: c.background } }}
+    />
+  );
 }

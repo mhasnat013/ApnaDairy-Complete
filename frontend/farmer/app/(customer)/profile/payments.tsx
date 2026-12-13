@@ -14,6 +14,11 @@ import { clearSession } from '../../../src/api/client';
 import { pickImage } from '../../../src/utils/imagePicker';
 import type { UploadFile } from '../../../src/api/b2cClient';
 
+// Ink label on yellow fills (Google yellow #FBBC04) — same in both modes;
+// the palette contract has no ink token, so this local const is the label colour.
+const INK = '#202124';
+
+
 const STR: Record<string, LangEntry> = {
   title: { en: 'Payments', ur: 'ادائیگیاں' },
   subtitle: { en: 'Payment history and outstanding dues', ur: 'ادائیگی کی تاریخ اور واجب الادا رقم' },
@@ -114,11 +119,11 @@ export default function PaymentsScreen() {
   return (
     <Screen title={t(STR.title)} subtitle={t(STR.subtitle)} backgroundColor={c.background}>
       {loading ? (
-        <View style={styles.center}><ActivityIndicator size="large" color={c.success} /></View>
+        <View style={styles.center}><ActivityIndicator size="large" color={c.greenText} /></View>
       ) : (
         <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scroll}>
           {dues && (dues.total_dues ?? 0) > 0 && (
-            <Card style={[styles.card, { backgroundColor: c.surface }, styles.duesCard]}>
+            <Card style={[styles.card, { backgroundColor: c.yellowTint }, styles.duesCard]}>
               <Text style={styles.duesTitle}>{t(STR.duesTitle)}</Text>
               <Text style={styles.duesAmount}>{fmt(dues.total_dues ?? 0)}</Text>
               <Text style={styles.duesHint}>
@@ -145,14 +150,14 @@ export default function PaymentsScreen() {
 
           <Text style={styles.section}>{t(STR.history)}</Text>
           {history.map((p) => (
-            <Card key={p.id} style={[styles.card, { backgroundColor: c.surface }, styles.historyCard]}>
+            <Card key={p.id} style={[styles.card, { backgroundColor: c.greenTint }, styles.historyCard]}>
               <View style={styles.row}>
                 <View style={styles.info}>
                   <Text style={styles.amount}>{fmt(p.amount ?? 0)}</Text>
                   <Text style={styles.detail}>{(p.method ?? '').replace('_', ' ').toUpperCase()} • {t(STR.order)} {String(p.order_id ?? '').slice(0, 8)}</Text>
                   <Text style={styles.detail}>{p.created_at ? new Date(p.created_at).toLocaleDateString('en-PK') : ''}</Text>
                 </View>
-                <Text style={[styles.status, { color: p.status === 'paid' || p.status === 'verified' ? c.success : c.accentText }]}>
+                <Text style={[styles.status, { color: p.status === 'paid' || p.status === 'verified' ? c.greenText : c.yellowText }]}>
                   {p.status}
                 </Text>
               </View>
@@ -172,23 +177,23 @@ function makeStyles(c: ReturnType<typeof useTheme>['colors']) {
     center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
     scroll: { paddingBottom: 32 },
     card: { marginBottom: 16, borderWidth: 1, borderColor: c.border },
-    // History rows carry an amber left edge so the list is not bare white.
-    historyCard: { borderLeftWidth: 4, borderLeftColor: c.accent },
-    duesCard: { borderWidth: 2, borderColor: c.accent },
+    // History rows carry a green left edge over the green tint card.
+    historyCard: { borderLeftWidth: 4, borderLeftColor: c.gGreen },
+    duesCard: { borderWidth: 2, borderColor: c.gYellow },
     duesTitle: { fontSize: 15, fontWeight: '600', color: c.text },
-    duesAmount: { fontSize: 32, color: c.danger, fontFamily: 'BricolageGrotesque_700Bold', marginTop: 4 },
+    duesAmount: { fontSize: 32, color: c.redText, fontFamily: 'BricolageGrotesque_700Bold', marginTop: 4 },
     duesHint: { fontSize: 14, color: c.textMuted, marginTop: 8 },
     orderRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 12, paddingTop: 12, borderTopWidth: 1, borderTopColor: c.border },
     orderInfo: { flex: 1, marginRight: 12 },
     orderText: { fontSize: 15, fontWeight: '600', color: c.text },
     orderDetail: { fontSize: 13, color: c.textMuted, marginTop: 2 },
-    // THEME 2026-12-09: the Pay button is gold with dark text (same
+    // The Pay button is yellow with ink text (same
     // button language as everywhere); radius 8, never pill.
-    payBtn: { backgroundColor: c.accent, borderRadius: 8, paddingHorizontal: 18, paddingVertical: 10, minHeight: 44, justifyContent: 'center' },
+    payBtn: { backgroundColor: c.fillYellow, borderRadius: 8, paddingHorizontal: 18, paddingVertical: 10, minHeight: 44, justifyContent: 'center' },
     payBtnDisabled: { opacity: 0.6 },
-    // Text on the filled gold Pay button: dark green (6.0:1 on amber);
-    // white on amber is 2.1:1 and must never be used.
-    payBtnText: { fontSize: 14, fontWeight: '700', color: c.primaryDeep },
+    // Text on the filled yellow Pay button: ink; white on yellow
+    // must never be used.
+    payBtnText: { fontSize: 14, fontWeight: '700', color: INK },
     section: { fontSize: 18, color: c.text, fontFamily: 'BricolageGrotesque_700Bold', marginTop: 16, marginBottom: 12 },
     row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
     info: { flex: 1 },

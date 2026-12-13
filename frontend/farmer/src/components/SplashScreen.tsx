@@ -1,7 +1,7 @@
 // Shared splash screen — one layout for every welcome screen (generic
-// welcome + each role's 4 story screens). Deep-green brand surface,
+// welcome + each role's 4 story screens). Deep-blue brand surface,
 // full-bleed square art (the whole scene, never cropped), white copy,
-// amber pill CTA, dots, Skip.
+// Google-yellow CTA, dots, Skip.
 //
 // REDESIGN 2026-12-04 ("make it the best"): the old layout centred the
 // copy in a flex:1 area, which left a big dead green void above the
@@ -14,20 +14,22 @@
 // too (rider-welcome / rider-verify / rider-earn / rider-chat).
 //
 // The splash is a fixed brand surface: it looks the same in light and
-// dark mode, so the background comes from the theme (splashGreen + amber,
-// identical in both palettes) and the white text is a literal brand
-// value, not a theme token. The CTA label is DARK (c.primaryDeep, 6.0:1
-// on the amber fill) — white on amber is 2.1:1 and must never be used.
+// dark mode, so the background comes from the theme (splashGreen deep
+// blue + Google yellow, identical in both palettes) and the white text
+// is a literal brand value, not a theme token. The CTA label is DARK
+// (c.primaryDeep, 4.59:1 on the yellow fill) — white on yellow is
+// 1.9:1 and must never be used. The bottle logo is never tinted or
+// faded: no opacity/tintColor on it, so it renders at full strength.
 //
-// RESPONSIVE (2026-12-04): root has overflow: 'hidden' — the amber
+// RESPONSIVE (2026-12-04): root has overflow: 'hidden' — the yellow
 // circle (right: -150) used to stick 150px past the right edge, which
 // expanded the mobile layout viewport from 360px to 510px and clipped
 // everything on the right. Art is full-bleed at the top on normal
 // screens (width 100%, square, no margins/box) so there is no visible
-// seam; on very short screens it shrinks (centred, plain green margins)
+// seam; on very short screens it shrinks (centred, plain blue margins)
 // so headline + CTA still fit without scrolling. Skip is an absolute
 // overlay with its own dark pill background + zIndex, inside safe
-// padding — never under or clipped by the amber corner.
+// padding — never under or clipped by the yellow corner.
 //
 // LOADING (2026-12-04): the art shows a spinner until it arrives, and
 // a prefetched/cached image can fire onLoad before a reset effect runs,
@@ -46,7 +48,6 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../theme/ThemeContext';
-import { colors } from '../theme/colors';
 
 /** The bottle lockup (THEME 2026-12-09): the bottle WITH "Apna Dairy"
  *  written on it is the logo on every splash screen — the top row
@@ -55,8 +56,8 @@ const BOTTLE = require('../../assets/boot-bottle.png');
 
 /** Fixed white for the splash's headline/body/button text (brand surface). */
 const SPLASH_WHITE = '#ffffff';
-/** Light amber for the eyebrow label on the deep-green surface (~7:1). */
-const EYEBROW_AMBER = '#f5c95c';
+/** Google yellow for the eyebrow label on deep blue (4.59:1). */
+const EYEBROW_YELLOW = '#FBBC04';
 
 /** One art key per splash screen. The ART map below lists every image in
  *  assets/ — a key with no file falls back to the v3 cow so the bundle
@@ -106,8 +107,8 @@ export function prefetchSplashArt(art: SplashArtKey) {
   }
 }
 
-/** One "Continue as" role choice (generic welcome only): a white card
- *  with an amber icon circle, name + short desc, chevron — the same
+/** One "Continue as" role choice (generic welcome only): a tinted
+ *  card with a yellow icon circle, name + short desc, chevron — the same
  *  visual language as the CategorySelector cards. */
 export interface SplashRoleOption {
   role: string;
@@ -120,7 +121,7 @@ export interface SplashRoleOption {
 export interface SplashScreenProps {
   headline: string;
   body: string;
-  /** Single amber CTA; omit when roleOptions are shown instead. */
+  /** Single yellow CTA; omit when roleOptions are shown instead. */
   buttonLabel?: string;
   onButton?: () => void;
   /** "Continue as" role choices, rendered in place of the CTA button. */
@@ -142,8 +143,8 @@ export interface SplashScreenProps {
   onSkip?: () => void;
 }
 
-/** One splash screen: deep green + amber circle + full-bleed art + white
- *  copy with eyebrow hierarchy + amber CTA. */
+/** One splash screen: deep blue + yellow circle + full-bleed art +
+ *  white copy with eyebrow hierarchy + yellow CTA. */
 export function SplashScreen({
   headline,
   body,
@@ -164,7 +165,7 @@ export function SplashScreen({
   const { width, height } = useWindowDimensions();
   const S = makeStyles(c, width, height, (roleOptions?.length ?? 0) > 0);
   // Loading state: show a spinner in the art area until the image
-  // arrives, so the screen is never blank green. `loadedArt` records
+  // arrives, so the screen is never blank blue. `loadedArt` records
   // WHICH art has reported loaded (see the header comment for the race
   // this avoids); the Image is keyed by art so it remounts per screen.
   const [artFailed, setArtFailed] = useState(false);
@@ -184,7 +185,7 @@ export function SplashScreen({
 
   return (
     <View style={S.root}>
-      <View style={S.amberCircle} />
+      <View style={S.yellowCircle} />
       {/* THEME 2026-12-09: the bottle logo sits top-left on every splash
           screen (the art is the story picture, not the logo); Skip stays
           top-right when present. */}
@@ -242,7 +243,7 @@ export function SplashScreen({
           <View style={S.chips}>
             {chips.map((chip) => (
               <View key={chip} style={S.chip}>
-                <Ionicons name="checkmark-circle" size={14} color={EYEBROW_AMBER} />
+                <Ionicons name="checkmark-circle" size={14} color={EYEBROW_YELLOW} />
                 <Text style={S.chipText}>{chip}</Text>
               </View>
             ))}
@@ -284,7 +285,7 @@ export function SplashScreen({
                     {opt.desc}
                   </Text>
                 </View>
-                <Ionicons name="chevron-forward" size={22} color={c.amberDark} />
+                <Ionicons name="chevron-forward" size={22} color={c.blueText} />
               </Pressable>
             ))}
           </View>
@@ -320,14 +321,14 @@ const makeStyles = (
   const narrow = width < 380;
   const short = height < 700;
   return StyleSheet.create({
-    // overflow: 'hidden' contains the amber circle (right: -150) — without
+    // overflow: 'hidden' contains the yellow circle (right: -150) — without
     // it the circle expands the mobile layout viewport to 510px and
     // everything on the right gets clipped.
     root: { flex: 1, backgroundColor: c.splashGreen, overflow: 'hidden' },
-    // Big amber circle, top-right, mostly off-canvas — same as the video.
+    // Big Google-yellow circle, top-right, mostly off-canvas.
     // (Hidden behind the full-bleed art on phones; visible on wide
     // screens where the art is capped.)
-    amberCircle: {
+    yellowCircle: {
       position: 'absolute',
       top: -150,
       right: -150,
@@ -337,7 +338,7 @@ const makeStyles = (
       backgroundColor: c.crimson,
     },
     // Absolute overlay over the full-bleed art: Skip floats on the art
-    // with its own dark pill background, inside safe padding — the amber
+    // with its own dark pill background, inside safe padding — the yellow
     // corner can never clip it.
     topRow: {
       position: 'absolute',
@@ -367,7 +368,7 @@ const makeStyles = (
     pressed: { opacity: 0.7 },
     skipText: { fontSize: 17, fontFamily: 'BricolageGrotesque_700Bold', color: SPLASH_WHITE },
     // Full-bleed band at the top: no side margins, no rounded box, no
-    // separate green box behind the picture.
+    // separate blue box behind the picture.
     artWrap: { width: '100%', alignItems: 'center', justifyContent: 'center' },
     artSpinner: { position: 'absolute', zIndex: 1 },
     art: { width: artSide, height: artSide, zIndex: 2 },
@@ -383,7 +384,7 @@ const makeStyles = (
     eyebrow: {
       fontSize: 12,
       fontFamily: 'BricolageGrotesque_700Bold',
-      color: EYEBROW_AMBER,
+      color: EYEBROW_YELLOW,
       // No letterSpacing: it breaks joining in the Urdu rendering of
       // the same label (Arabic script must join).
       textTransform: 'uppercase',
@@ -451,7 +452,8 @@ const makeStyles = (
       elevation: 6,
     },
     buttonText: { fontSize: 17, fontFamily: 'BricolageGrotesque_700Bold', color: c.primaryDeep },
-    // "Continue as" role choices: white cards with amber icon circles,
+    // "Continue as" role choices: tinted cards (never plain white)
+    // with yellow icon circles,
     // same language as the CategorySelector cards, compact (icon 48,
     // single-line desc) so all three fit under the art at 360px.
     roleOptions: { gap: short ? 8 : 10 },
@@ -465,7 +467,7 @@ const makeStyles = (
     roleCard: {
       flexDirection: 'row',
       alignItems: 'center',
-      backgroundColor: '#ffffff',
+      backgroundColor: c.card,
       borderRadius: 18,
       padding: short ? 10 : 12,
       paddingHorizontal: 14,
@@ -488,15 +490,13 @@ const makeStyles = (
     roleCardName: {
       fontSize: 17,
       fontFamily: 'BricolageGrotesque_700Bold',
-      color: c.splashGreen,
+      color: c.text,
     },
     roleCardDesc: {
       fontSize: 13,
       fontFamily: 'BricolageGrotesque_400Regular',
-      // Sage (the light textMuted value) as a literal: the role cards are
-      // white in BOTH modes, so the theme token would flip unreadable in
-      // dark mode. Never the slate #475569 — off-theme.
-      color: colors.sage,
+      // Theme textMuted on the tinted card (6.42:1 light / 8.84:1 dark).
+      color: c.textMuted,
       marginTop: 1,
     },
   });

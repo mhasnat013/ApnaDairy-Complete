@@ -233,7 +233,7 @@ export default function OrderDetailScreen() {
     return (
       <Screen title={t(STR.title)} backgroundColor={c.background}>
         <View style={styles.center}>
-          <ActivityIndicator size="large" color={c.success} />
+          <ActivityIndicator size="large" color={c.greenText} />
         </View>
       </Screen>
     );
@@ -288,7 +288,7 @@ export default function OrderDetailScreen() {
         <Card style={[styles.headCard, statusCardStyle(order.status, c)]}>
           <View style={styles.row}>
             <OrderStatusChip status={order.status} />
-            <Text style={[styles.total, { color: c.success }]}>Rs {(order.total_amount ?? 0).toFixed(2)}</Text>
+            <Text style={[styles.total, { color: c.greenText }]}>Rs {(order.total_amount ?? 0).toFixed(2)}</Text>
           </View>
           <Text style={[styles.meta, { color: c.textMuted }]}>
             {t(STR.placed)} {order.created_at ? new Date(order.created_at).toLocaleString() : '—'}
@@ -308,7 +308,7 @@ export default function OrderDetailScreen() {
         {receiptUrl ? (
           <>
             <Text style={[styles.sectionTitle, { color: c.text }]}>{t(STR.paymentReceipt)}</Text>
-            <Card>
+            <Card style={{ backgroundColor: c.blueTint }}>
               <Image
                 source={{ uri: receiptUrl }}
                 style={styles.receiptImage}
@@ -321,7 +321,7 @@ export default function OrderDetailScreen() {
 
         {/* v4: fulfilment — type, distance, fee, from the order record. */}
         <Text style={[styles.sectionTitle, { color: c.text }]}>{t(STR.fulfilment)}</Text>
-        <Card>
+        <Card style={{ backgroundColor: c.greenTint }}>
           <View style={styles.lineRow}>
             <Text style={[styles.itemName, { color: c.text }]}>
               {fulfilmentType === 'pickup'
@@ -354,7 +354,7 @@ export default function OrderDetailScreen() {
         </Card>
 
         <Text style={[styles.sectionTitle, { color: c.text }]}>{t(STR.items)}</Text>
-        <Card>
+        <Card style={{ backgroundColor: c.yellowTint }}>
           {(order.items ?? []).map((it) => (
             <View key={it.id} style={styles.lineRow}>
               <View style={styles.flex}>
@@ -367,7 +367,7 @@ export default function OrderDetailScreen() {
           <View style={[styles.divider, { backgroundColor: c.line }]} />
           <View style={styles.lineRow}>
             <Text style={[styles.totalLabel, { color: c.text }]}>{t(STR.total)}</Text>
-            <Text style={[styles.totalAmount, { color: c.success }]}>Rs {(order.total_amount ?? 0).toFixed(2)}</Text>
+            <Text style={[styles.totalAmount, { color: c.greenText }]}>Rs {(order.total_amount ?? 0).toFixed(2)}</Text>
           </View>
         </Card>
 
@@ -376,7 +376,7 @@ export default function OrderDetailScreen() {
             with no data yet show "Not yet", never a fake time. The raw
             events stay below as Updates, with their real timestamps. */}
         <Text style={[styles.sectionTitle, { color: c.text }]}>{t(STR.timeline)}</Text>
-        <Card>
+        <Card style={{ backgroundColor: c.blueTint }}>
           <DeliveryTimeline
             status={order.status}
             events={[...(order.timeline ?? []), ...(delivery?.events ?? [])]}
@@ -387,13 +387,13 @@ export default function OrderDetailScreen() {
         {(order.timeline ?? []).length > 0 || (delivery?.events ?? []).length > 0 ? (
           <>
             <Text style={[styles.sectionTitle, { color: c.text }]}>{t(STR.updates)}</Text>
-            <Card>
+            <Card style={{ backgroundColor: c.greenTint }}>
               {(order.timeline ?? []).map((ev, i) => {
                 const label = timelineLabel(ev) || statusLabel(order.status);
                 const dateLabel = timelineDateLabel(ev);
                 return (
                   <View key={`order-${i}`} style={styles.timelineRow}>
-                    <View style={[styles.dot, { backgroundColor: c.accent }]} />
+                    <View style={[styles.dot, { backgroundColor: c.fillGreen, borderWidth: 2, borderColor: c.gYellow }]} />
                     <View style={styles.flex}>
                       <Text style={[styles.timelineMsg, { color: c.text }]}>{label}</Text>
                       {dateLabel ? <Text style={[styles.muted, { color: c.textMuted }]}>{dateLabel}</Text> : null}
@@ -406,7 +406,7 @@ export default function OrderDetailScreen() {
                 const dateLabel = timelineDateLabel(ev);
                 return (
                   <View key={`delivery-${i}`} style={styles.timelineRow}>
-                    <View style={[styles.dot, { backgroundColor: c.accent }]} />
+                    <View style={[styles.dot, { backgroundColor: c.fillGreen, borderWidth: 2, borderColor: c.gYellow }]} />
                     <View style={styles.flex}>
                       <Text style={[styles.timelineMsg, { color: c.text }]}>{label}</Text>
                       {dateLabel ? <Text style={[styles.muted, { color: c.textMuted }]}>{dateLabel}</Text> : null}
@@ -427,7 +427,7 @@ export default function OrderDetailScreen() {
             onPress={() => router.push({ pathname: '/(customer)/orders/track', params: { orderId: order.id } } as never)}
           />
           <View style={styles.gap} />
-          {/* v4: Reorder is amber (secondary) — colourful with depth.
+          {/* Reorder is the secondary action — colourful with depth.
               Track stays the red CTA, Cancel stays danger. */}
           <AppButton label={t(STR.reorder)} variant="yellow" onPress={onReorder} loading={acting} />
           {order.area_manager_id ? (
@@ -459,7 +459,7 @@ export default function OrderDetailScreen() {
         {order.status === 'delivered' && deliveryId ? (
           <>
             <Text style={[styles.sectionTitle, { color: c.text }]}>{t(STR.rateDelivery)}</Text>
-            <Card>
+            <Card style={{ backgroundColor: c.redTint }}>
               <RateDelivery deliveryId={deliveryId} />
             </Card>
           </>
@@ -490,7 +490,7 @@ const styles = StyleSheet.create({
   totalAmount: { fontSize: 18, fontFamily: 'BricolageGrotesque_700Bold' },
   timelineRow: { flexDirection: 'row', marginBottom: 12 },
   receiptImage: { width: '100%', height: 240, borderRadius: 12 },
-  dot: { width: 10, height: 10, borderRadius: 5, marginTop: 5, marginRight: 12 },
+  dot: { width: 12, height: 12, borderRadius: 6, marginTop: 5, marginRight: 12 },
   timelineMsg: { fontSize: 14 },
   cta: { marginTop: 24 },
   gap: { height: 12 },

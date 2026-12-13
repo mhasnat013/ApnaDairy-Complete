@@ -187,13 +187,13 @@ export default function ResetPasswordScreen() {
 const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.create({
   label: { fontSize: 15, fontWeight: '700', color: c.text, marginTop: 16, marginBottom: 8 },
   input: {
-    height: 56, backgroundColor: c.surface, borderRadius: 20, paddingHorizontal: 16,
+    height: 56, backgroundColor: c.input, borderRadius: 20, paddingHorizontal: 16,
     fontSize: 16, color: c.text, borderWidth: 1, borderColor: c.line,
   },
-  error: { color: c.danger, fontSize: 14, marginTop: 12, fontWeight: '600' },
+  error: { color: c.redText, backgroundColor: c.redTint, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 10, overflow: 'hidden', fontSize: 14, marginTop: 12, fontWeight: '600' },
   gap: { marginTop: 12 },
   card: { marginTop: 16 },
-  successTitle: { fontSize: 20, fontWeight: '700', color: c.success },
+  successTitle: { fontSize: 20, fontWeight: '700', color: c.greenText },
   successText: { fontSize: 15, color: c.text, marginTop: 8, lineHeight: 22 },
   checking: { fontSize: 15, color: c.textMuted, marginTop: 24, textAlign: 'center' },
 });

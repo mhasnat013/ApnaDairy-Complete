@@ -17,6 +17,11 @@ import type { UploadFile } from '../../../src/api/b2cClient';
 import { pickImage } from '../../../src/utils/imagePicker';
 import { clearSession } from '../../../src/api/client';
 
+// Ink label on yellow fills (Google yellow #FBBC04) — same in both modes;
+// the palette contract has no ink token, so this local const is the label colour.
+const INK = '#202124';
+
+
 const CATEGORIES: ComplaintCategory[] = ['quality', 'rider', 'order', 'payment']; // DB enum customer_complaint_category
 
 const STR: Record<string, LangEntry> = {
@@ -55,11 +60,10 @@ function categoryEntry(c: string): LangEntry {
 }
 
 function statusColor(s: string, c: ReturnType<typeof useTheme>['colors']): string {
-  if (s === 'resolved') return c.success;
-  if (s === 'rejected') return c.danger;
-  // Open statuses: dark amber text (accentText), never raw amber — raw
-  // accent as text is 2.1:1 on a light card.
-  return c.accentText;
+  if (s === 'resolved') return c.greenText;
+  if (s === 'rejected') return c.redText;
+  // Open statuses: yellowText on tint, never raw yellow as text.
+  return c.yellowText;
 }
 
 // 401 after the client's silent token-refresh retry means the session is
@@ -139,12 +143,12 @@ export default function ComplaintsScreen() {
   return (
     <Screen title={t(STR.title)} subtitle={t(STR.subtitle)} backgroundColor={c.background}>
       {loading ? (
-        <View style={styles.center}><ActivityIndicator size="large" color={c.success} /></View>
+        <View style={styles.center}><ActivityIndicator size="large" color={c.greenText} /></View>
       ) : (
         <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scroll}>
           {complaints.map((cmp) => (
             <Pressable key={cmp.id} onPress={() => router.push(`/(customer)/profile/complaints/${cmp.id}` as never)}>
-              <Card style={[styles.card, { backgroundColor: c.surface }]}>
+              <Card style={[styles.card, { backgroundColor: c.redTint }]}>
                 <View style={styles.row}>
                   <View style={styles.info}>
                     <Text style={styles.subject}>{cmp.subject}</Text>
@@ -164,7 +168,7 @@ export default function ComplaintsScreen() {
 
       <Modal visible={modalVisible} animationType="slide" transparent>
         <View style={styles.overlay}>
-          <View style={[styles.sheet, { backgroundColor: c.surface }]}>
+          <View style={[styles.sheet, { backgroundColor: c.band }]}>
             <Text style={styles.sheetTitle}>{t(STR.newComplaint)}</Text>
             <Text style={styles.label}>{t(STR.category)}</Text>
             <View style={styles.chips}>
@@ -216,17 +220,17 @@ function makeStyles(c: ReturnType<typeof useTheme>['colors']) {
     label: { fontSize: 14, fontWeight: '600', color: c.text, marginBottom: 8 },
     chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 16 },
     chip: { borderWidth: 1.5, borderColor: c.border, borderRadius: 8, paddingHorizontal: 14, paddingVertical: 8 },
-    // Selected category: amber fill, dark-green label (6.0:1 both modes).
-    chipActive: { backgroundColor: c.accent, borderColor: c.accent },
+    // Selected category: yellow fill, ink label (both modes).
+    chipActive: { backgroundColor: c.fillYellow, borderColor: c.gYellow },
     chipText: { fontSize: 14, color: c.textMuted, textTransform: 'capitalize' },
-    chipTextActive: { color: c.primaryDeep, fontWeight: '700' },
+    chipTextActive: { color: INK, fontWeight: '700' },
     input: {
-      backgroundColor: c.surfaceAlt, borderRadius: 16, padding: 14, marginBottom: 10,
+      backgroundColor: c.yellowTint, borderRadius: 16, padding: 14, marginBottom: 10,
       fontSize: 16, color: c.text, borderWidth: 1, borderColor: c.border,
     },
     multiline: { minHeight: 100 },
-    photoBtn: { borderWidth: 1.5, borderStyle: 'dashed', borderColor: c.accent, borderRadius: 8, padding: 14, marginBottom: 12, alignItems: 'center', backgroundColor: c.accentTint },
-    photoText: { fontSize: 14, color: c.accentText, fontWeight: '700' },
+    photoBtn: { borderWidth: 1.5, borderStyle: 'dashed', borderColor: c.gYellow, borderRadius: 8, padding: 14, marginBottom: 12, alignItems: 'center', backgroundColor: c.yellowTint },
+    photoText: { fontSize: 14, color: c.yellowText, fontWeight: '700' },
     cancel: { alignItems: 'center', marginTop: 12 },
     cancelText: { fontSize: 15, color: c.textMuted, fontWeight: '600' },
   });

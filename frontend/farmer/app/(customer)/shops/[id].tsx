@@ -114,7 +114,7 @@ export default function ShopScreen(): React.JSX.Element {
             dismissable={false}
           />
         ) : (
-          <ActivityIndicator size="large" color={c.success} />
+          <ActivityIndicator size="large" color={c.greenText} />
         )}
       </View>
     );
@@ -133,7 +133,7 @@ export default function ShopScreen(): React.JSX.Element {
           data={products}
           keyExtractor={(item, i) => String(item.id ?? i)}
           contentContainerStyle={{ padding: 16, paddingBottom: 32 }}
-          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={c.primary} />}
+          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={c.fillBlue} />}
           ListHeaderComponent={
             <View>
               <TouchableOpacity
@@ -141,14 +141,14 @@ export default function ShopScreen(): React.JSX.Element {
                 accessibilityLabel="Back"
                 style={{ alignSelf: 'flex-start', paddingVertical: 8, paddingRight: 12 }}
               >
-                <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 15, color: c.success }}>‹ {t(STR_COMMON.back)}</Text>
+                <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 15, color: c.blueText }}>‹ {t(STR_COMMON.back)}</Text>
               </TouchableOpacity>
               <View
                 style={{
-                  backgroundColor: c.card, borderRadius: 20, padding: 16,
+                  backgroundColor: c.blueTint, borderRadius: 20, padding: 16,
                   flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderColor: c.border,
-                  // Amber top accent (v4 red->yellow shop colour): matches the product cards.
-                  borderTopWidth: 3, borderTopColor: c.accent,
+                  // Google yellow top accent on the blue shop header card.
+                  borderTopWidth: 3, borderTopColor: c.gYellow,
                   shadowColor: '#000', shadowOpacity: 0.06, shadowRadius: 8,
                   shadowOffset: { width: 0, height: 2 }, elevation: 2,
                 }}
@@ -188,8 +188,8 @@ export default function ShopScreen(): React.JSX.Element {
                 />
               </View>
               {manager?.has_iot_device ? (
-                <View style={{ alignSelf: 'flex-start', backgroundColor: c.successTint, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6, marginTop: 12 }}>
-                  <Text style={{ fontFamily: 'BricolageGrotesque_600SemiBold', fontSize: 12, color: c.success }}>
+                <View style={{ alignSelf: 'flex-start', backgroundColor: c.greenTint, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6, marginTop: 12 }}>
+                  <Text style={{ fontFamily: 'BricolageGrotesque_600SemiBold', fontSize: 12, color: c.greenText }}>
                     {t(STR.iotNote)}
                   </Text>
                 </View>
@@ -232,15 +232,15 @@ function ShopProductRow({ item, onPress }: { item: Product; onPress: () => void 
     <TouchableOpacity
       onPress={onPress}
       style={{
-        flexDirection: 'row', alignItems: 'center', backgroundColor: c.card,
-        borderRadius: 20, padding: 12, marginBottom: 10, borderWidth: 1, borderColor: c.border,
+        flexDirection: 'row', alignItems: 'center', backgroundColor: c.greenTint,
+        borderRadius: 16, padding: 12, marginBottom: 10, borderWidth: 1, borderColor: c.border, borderLeftWidth: 4, borderLeftColor: c.gGreen,
         shadowColor: '#000', shadowOpacity: 0.05, shadowRadius: 6,
         shadowOffset: { width: 0, height: 2 }, elevation: 1,
       }}
     >
       <View
         style={{
-          width: 64, height: 64, borderRadius: 12, backgroundColor: c.surfaceAlt,
+          width: 64, height: 64, borderRadius: 12, backgroundColor: c.yellowTint,
           alignItems: 'center', justifyContent: 'center', overflow: 'hidden', marginRight: 12,
         }}
       >
@@ -250,7 +250,7 @@ function ShopProductRow({ item, onPress }: { item: Product; onPress: () => void 
         <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 15, color: c.text }} numberOfLines={1}>
           {item.name ?? t(STR.product)}
         </Text>
-        <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 16, color: c.success, marginTop: 2 }}>
+        <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 16, color: c.greenText, marginTop: 2 }}>
           {formatRs(price)}
           {item.unit ? (
             <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 12, color: c.textMuted }}> / {item.unit}</Text>
@@ -262,8 +262,8 @@ function ShopProductRow({ item, onPress }: { item: Product; onPress: () => void 
           <AiMilkReading reading={item.ai_reading} variant="line" />
         ) : null}
         {expired ? (
-          <View style={{ alignSelf: 'flex-start', backgroundColor: c.dangerTint, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 3, marginTop: 6 }}>
-            <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 11, color: c.danger }}>
+          <View style={{ alignSelf: 'flex-start', backgroundColor: c.redTint, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 3, marginTop: 6 }}>
+            <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 11, color: c.redText }}>
               {t(STR.expired)}
             </Text>
           </View>

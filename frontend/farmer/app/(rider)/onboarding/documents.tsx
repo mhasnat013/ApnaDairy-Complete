@@ -21,6 +21,9 @@ import {
   type RiderDocType,
 } from '../../../src/services/riderService';
 
+// Ink label on fillYellow fills (theme contract; no ink token exists).
+const ON_YELLOW = '#202124';
+
 const STR = {
   title: { en: 'Your documents', ur: 'آپ کے دستاویزات' },
   subtitle: { en: 'Upload all 7 photos. They are checked once by our team.', ur: 'ساتوں تصاویر اپ لوڈ کریں۔ ہماری ٹیم انہیں ایک بار چیک کرتی ہے۔' },
@@ -108,7 +111,7 @@ export default function RiderOnboardingDocuments() {
   if (loading) {
     return (
       <View style={{ flex: 1, backgroundColor: c.background, alignItems: 'center', justifyContent: 'center' }}>
-        <ActivityIndicator size="large" color={c.primary} />
+        <ActivityIndicator size="large" color={c.blueText} />
       </View>
     );
   }
@@ -125,7 +128,7 @@ export default function RiderOnboardingDocuments() {
       <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 14, color: c.textMuted, marginTop: 4 }}>
         {t(STR.subtitle)}
       </Text>
-      {RIDER_DOC_TYPES.map((kind) => {
+      {RIDER_DOC_TYPES.map((kind, i) => {
         const done = !!uploaded[kind];
         const busy = busyKind === kind;
         return (
@@ -133,7 +136,7 @@ export default function RiderOnboardingDocuments() {
             key={kind}
             style={{
               flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-              backgroundColor: c.surface, borderColor: c.border, borderWidth: 1,
+              backgroundColor: done ? c.greenTint : [c.blueTint, c.yellowTint, c.redTint, c.greenTint][i % 4], borderColor: c.border, borderWidth: 1,
               borderRadius: 20, padding: 16, marginTop: 12,
             }}
           >
@@ -141,7 +144,7 @@ export default function RiderOnboardingDocuments() {
               <Ionicons
                 name={done ? 'checkmark-circle' : 'camera-outline'}
                 size={26}
-                color={done ? c.primary : c.textMuted}
+                color={done ? c.greenText : c.textMuted}
               />
               <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 15, color: c.text, marginLeft: 12, flex: 1 }}>
                 {t(STR[LABELS[kind]])}
@@ -153,11 +156,11 @@ export default function RiderOnboardingDocuments() {
               accessibilityRole="button"
               style={{
                 height: 44, borderRadius: 999, paddingHorizontal: 16,
-                backgroundColor: done ? c.primary : c.accent,
+                backgroundColor: done ? c.fillGreen : c.fillYellow,
                 alignItems: 'center', justifyContent: 'center', marginLeft: 12,
               }}
             >
-              <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 14, color: done ? c.surface : c.primaryDeep }}>
+              <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 14, color: done ? c.white : ON_YELLOW }}>
                 {busy ? t(STR.uploading) : done ? t(STR.uploaded) : t(STR.upload)}
               </Text>
             </TouchableOpacity>

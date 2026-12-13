@@ -17,6 +17,11 @@ import type { UploadFile } from '../../../src/api/b2cClient';
 import { pickImage } from '../../../src/utils/imagePicker';
 import { clearSession } from '../../../src/api/client';
 
+// Ink label on yellow fills (Google yellow #FBBC04) — same in both modes;
+// the palette contract has no ink token, so this local const is the label colour.
+const INK = '#202124';
+
+
 const STR: Record<string, LangEntry> = {
   title: { en: 'Verification', ur: 'تصدیق' },
   subtitle: { en: 'Account verification', ur: 'اکاؤنٹ کی تصدیق' },
@@ -160,10 +165,10 @@ export default function VerificationScreen() {
   return (
     <Screen title={t(STR.title)} subtitle={t(STR.subtitle)} backgroundColor={c.background}>
       {loading ? (
-        <View style={styles.center}><ActivityIndicator size="large" color={c.success} /></View>
+        <View style={styles.center}><ActivityIndicator size="large" color={c.greenText} /></View>
       ) : (
         <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scroll}>
-          {/* Deep-green status hero: white title + pale-green detail on the
+          {/* Deep-blue status hero: white title + detail on the
               primaryDeep fill; rejection reason sits in a danger-tint box. */}
           <Card style={[styles.card, { backgroundColor: c.primaryDeep }]}>
             <Text style={styles.statusTitle}>{t(STR.status)}: {status?.status || 'pending'}</Text>
@@ -179,7 +184,7 @@ export default function VerificationScreen() {
             <>
               <Text style={styles.section}>{t(STR.documents)}</Text>
               {DOCS.map((d) => (
-                <Card key={d.type} style={[styles.card, { backgroundColor: c.surface }]}>
+                <Card key={d.type} style={[styles.card, { backgroundColor: c.blueTint }]}>
                   <View style={styles.docRow}>
                     <Text style={styles.docLabel}>{t(d.label)}</Text>
                     <Pressable
@@ -188,7 +193,7 @@ export default function VerificationScreen() {
                       disabled={uploading !== null}
                     >
                       {uploading === d.type ? (
-                        <ActivityIndicator size="small" color={c.primaryDeep} />
+                        <ActivityIndicator size="small" color={INK} />
                       ) : (
                         <Text style={paths[d.type] ? styles.uploadedText : styles.uploadText}>{paths[d.type] ? t(STR.uploaded) : t(STR.upload)}</Text>
                       )}
@@ -220,20 +225,20 @@ function makeStyles(c: ReturnType<typeof useTheme>['colors']) {
     scroll: { paddingBottom: 32 },
     card: { marginBottom: 16, borderWidth: 1, borderColor: c.border },
     statusTitle: { fontSize: 16, color: c.white, fontFamily: 'BricolageGrotesque_700Bold', textTransform: 'capitalize' },
-    statusText: { fontSize: 14, color: c.chatTint, marginTop: 6, lineHeight: 20 },
-    rejectionBox: { backgroundColor: c.dangerTint, borderRadius: 12, padding: 10, marginTop: 10 },
-    rejection: { fontSize: 14, color: c.danger },
+    statusText: { fontSize: 14, color: c.white, marginTop: 6, lineHeight: 20 },
+    rejectionBox: { backgroundColor: c.redTint, borderRadius: 12, padding: 10, marginTop: 10 },
+    rejection: { fontSize: 14, color: c.redText },
     section: { fontSize: 18, color: c.text, fontFamily: 'BricolageGrotesque_700Bold', marginTop: 16, marginBottom: 12 },
     docRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
     docLabel: { fontSize: 16, fontWeight: '600', color: c.text },
-    uploadBtn: { backgroundColor: c.accent, borderRadius: 8, paddingHorizontal: 20, paddingVertical: 10 },
-    // Uploaded state: amber tint + dark-amber label (readable in both modes);
+    uploadBtn: { backgroundColor: c.fillYellow, borderRadius: 8, paddingHorizontal: 20, paddingVertical: 10 },
+    // Uploaded state: yellow tint + yellowText label (both modes);
     // white text on the light-green success fill fails dark-mode contrast.
-    uploadedBtn: { backgroundColor: c.accentTint, borderWidth: 1.5, borderColor: c.accent },
-    uploadText: { color: c.primaryDeep, fontSize: 14, fontWeight: '700' },
-    uploadedText: { color: c.accentText, fontSize: 14, fontWeight: '700' },
+    uploadedBtn: { backgroundColor: c.yellowTint, borderWidth: 1.5, borderColor: c.gYellow },
+    uploadText: { color: INK, fontSize: 14, fontWeight: '700' },
+    uploadedText: { color: c.yellowText, fontSize: 14, fontWeight: '700' },
     input: {
-      backgroundColor: c.surfaceAlt, borderRadius: 16, padding: 14, marginBottom: 12,
+      backgroundColor: c.greenTint, borderRadius: 16, padding: 14, marginBottom: 12,
       fontSize: 16, color: c.text, borderWidth: 1, borderColor: c.border,
     },
     multiline: { minHeight: 80 },

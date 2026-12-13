@@ -29,6 +29,9 @@ import {
 } from '../../src/services/riderService';
 import { clearSession } from '../../src/api/client';
 
+// Ink label on fillYellow fills (theme contract; no ink token exists).
+const ON_YELLOW = '#202124';
+
 const STR = {
   title: { en: 'Customer chat', ur: 'گاہک سے بات چیت' },
   empty: { en: 'No messages yet. Say hello to your customer.', ur: 'ابھی کوئی پیغام نہیں ہے۔ اپنے گاہک کو سلام کہیں۔' },
@@ -152,12 +155,12 @@ export default function RiderChatScreen() {
           style={[
             styles.bubble,
             {
-              backgroundColor: mine ? c.primary : c.surface,
+              backgroundColor: mine ? c.fillBlue : c.surfaceAlt,
               borderColor: c.border,
             },
           ]}
         >
-          <Text style={{ fontSize: 11, fontFamily: 'BricolageGrotesque_700Bold', marginBottom: 2, color: mine ? c.chatTint : c.accentText }}>
+          <Text style={{ fontSize: 11, fontFamily: 'BricolageGrotesque_700Bold', marginBottom: 2, color: mine ? c.white : c.blueText }}>
             {roleLabel}
           </Text>
           <Text style={[styles.bubbleText, { color: mine ? c.white : c.text }]}>{item.text}</Text>
@@ -169,7 +172,7 @@ export default function RiderChatScreen() {
   if (loading) {
     return (
       <View style={{ flex: 1, backgroundColor: c.background, alignItems: 'center', justifyContent: 'center' }}>
-        <ActivityIndicator size="large" color={c.primary} />
+        <ActivityIndicator size="large" color={c.blueText} />
       </View>
     );
   }
@@ -214,17 +217,17 @@ export default function RiderChatScreen() {
                 onChangeText={setDraft}
                 placeholder={t(STR.placeholder)}
                 placeholderTextColor={c.textMuted}
-                style={[styles.input, { backgroundColor: c.surface, color: c.text, borderColor: c.border }]}
+                style={[styles.input, { backgroundColor: c.input, color: c.text, borderColor: c.border }]}
                 multiline
               />
               <Pressable
                 onPress={() => void send()}
                 disabled={sending || !draft.trim()}
                 accessibilityRole="button"
-                style={[styles.sendButton, { backgroundColor: c.crimson, opacity: sending || !draft.trim() ? 0.5 : 1 }]}
+                style={[styles.sendButton, { backgroundColor: c.fillYellow, opacity: sending || !draft.trim() ? 0.5 : 1 }]}
               >
-                {/* THEME 2026-12-04: send fill is the crimson token, now amber — dark label. */}
-                <Text style={[styles.sendText, { color: c.primaryDeep }]}>{t(STR.send)}</Text>
+                {/* Google theme: send fill is fillYellow — ink label. */}
+                <Text style={[styles.sendText, { color: ON_YELLOW }]}>{t(STR.send)}</Text>
               </Pressable>
             </View>
           </>

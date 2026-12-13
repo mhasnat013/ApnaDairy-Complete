@@ -278,11 +278,11 @@ export default function Welcome() {
   }
 
   // Flag still loading, or the role bypass redirect is running: blank
-  // green + spinner, never flash the wrong flow.
+  // deep-blue splash + spinner, never flash the wrong flow.
   if (seen === null || bypassRole) {
     return (
       <View style={[S.loading, { backgroundColor: c.splashGreen }]}>
-        <ActivityIndicator size="large" color="#ffffff" />
+        <ActivityIndicator size="large" color={c.white} />
       </View>
     );
   }

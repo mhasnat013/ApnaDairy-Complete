@@ -9,7 +9,7 @@
 // to bundle for native too. Tiles: tile.openstreetmap.org, attribution
 // shown on the map as OSM requires.
 //
-// Markers (theme colours): shop = deep green "S", customer = amber "C"
+// Markers (Google fills, white letters): shop = green "S", customer = red "C", rider = blue "R"
 // (dark letter), rider = blue "R". A dashed polyline joins shop ->
 // customer when both are known. The rider marker moves in place as
 // polling updates arrive (setLatLng, no map rebuild); bounds are fitted
@@ -95,9 +95,9 @@ export function LiveMap({ shop, customer, rider, height = 260 }: LiveMapProps): 
   const shopLabel = t(STR.shop);
   const customerLabel = t(STR.customer);
   const riderLabel = t(STR.rider);
-  const primaryDeep = c.primaryDeep;
-  const accent = c.accent;
-  const verifiedBlue = c.verifiedBlue;
+  const fillBlue = c.fillBlue;
+  const fillGreen = c.fillGreen;
+  const fillRed = c.fillRed;
   const white = c.white;
 
   useEffect(() => {
@@ -105,8 +105,8 @@ export function LiveMap({ shop, customer, rider, height = 260 }: LiveMapProps): 
     let cancelled = false;
 
     const iconFor = (L: any, kind: PointKind, label: string) => {
-      const bg = kind === 'shop' ? primaryDeep : kind === 'customer' ? accent : verifiedBlue;
-      const fg = kind === 'customer' ? primaryDeep : white;
+      const bg = kind === 'shop' ? fillGreen : kind === 'customer' ? fillRed : fillBlue;
+      const fg = white; // white on fillGreen/fillRed/fillBlue = 5.02/4.77/4.51:1
       const letter = kind === 'shop' ? 'S' : kind === 'customer' ? 'C' : 'R';
       return L.divIcon({
         className: 'apnadairy-map-marker',
@@ -181,7 +181,7 @@ export function LiveMap({ shop, customer, rider, height = 260 }: LiveMapProps): 
           if (lineRef.current) lineRef.current.setLatLngs(latlngs);
           else {
             lineRef.current = L.polyline(latlngs, {
-              color: primaryDeep, weight: 3, dashArray: '6 6', opacity: 0.8,
+              color: fillBlue, weight: 3, dashArray: '6 6', opacity: 0.8,
             }).addTo(map);
           }
         } else if (lineRef.current) {
@@ -208,7 +208,7 @@ export function LiveMap({ shop, customer, rider, height = 260 }: LiveMapProps): 
     return () => { cancelled = true; };
   }, [
     hasPoints, shopLat, shopLng, custLat, custLng, riderLat, riderLng,
-    shopLabel, customerLabel, riderLabel, primaryDeep, accent, verifiedBlue, white,
+    shopLabel, customerLabel, riderLabel, fillBlue, fillGreen, fillRed, white,
   ]);
 
   // Tear the Leaflet map down on unmount so its DOM/listeners do not leak.

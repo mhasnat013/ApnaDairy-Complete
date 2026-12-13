@@ -24,11 +24,11 @@ import {
   type VerificationResult,
 } from '../../src/services/verificationService';
 
-// LOCAL TOKEN — hoisted: shared c.white token now lives in src/theme/colors.ts;
-// as a shared `white` token: pure white text on coloured fills in BOTH
-// modes. c.surface is white in light mode but deep green (#0f4d36) in dark
-// mode, so it cannot be used as text on a green dot.
-const WHITE = '#ffffff'; // == c.white (theme token) — module-level StyleSheet cannot call useTheme
+// GOOGLE THEME: blue tracker band, done stage fillBlue + white check,
+// current stage fillYellow + ink centre, status cards yellow pending /
+// green verified / red rejected tints.
+// Ink centre for the yellow stage dot (ink on yellow in both modes).
+const INK = '#202124';
 
 // User-visible strings (English + Urdu) for this screen.
 const STR = {
@@ -233,9 +233,9 @@ export default function VerificationStatusScreen(): React.JSX.Element {
 const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.create({
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   trackerBand: {
-    backgroundColor: c.surfaceAlt,
+    backgroundColor: c.blueTint,
     borderWidth: 1,
-    borderColor: c.border,
+    borderColor: c.gBlue,
     borderRadius: 20,
     paddingHorizontal: 12,
     paddingVertical: 14,
@@ -253,7 +253,7 @@ const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.crea
     borderRadius: 2,
     backgroundColor: c.line,
   },
-  connectorDone: { backgroundColor: c.primary },
+  connectorDone: { backgroundColor: c.fillBlue },
   dot: {
     width: 40,
     height: 40,
@@ -262,10 +262,10 @@ const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.crea
     alignItems: 'center',
     justifyContent: 'center',
   },
-  dotDone: { backgroundColor: c.primary },
-  dotCurrent: { backgroundColor: c.accent, borderWidth: 4, borderColor: c.amberTint },
-  dotCheck: { color: WHITE, fontSize: 18, fontFamily: 'BricolageGrotesque_700Bold' },
-  dotInner: { width: 10, height: 10, borderRadius: 5, backgroundColor: c.primaryDeep },
+  dotDone: { backgroundColor: c.fillBlue },
+  dotCurrent: { backgroundColor: c.fillYellow, borderWidth: 4, borderColor: c.yellowTint },
+  dotCheck: { color: c.white, fontSize: 18, fontFamily: 'BricolageGrotesque_700Bold' },
+  dotInner: { width: 10, height: 10, borderRadius: 5, backgroundColor: INK },
   stageLabel: {
     fontSize: 13,
     color: c.textMuted,
@@ -275,9 +275,9 @@ const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.crea
   },
   stageLabelOn: { color: c.text, fontFamily: 'BricolageGrotesque_700Bold' },
   statusCard: { marginTop: 8, padding: 24 },
-  cardPending: { borderWidth: 2, borderColor: c.accent, backgroundColor: c.amberTint },
-  cardVerified: { borderWidth: 2, borderColor: c.success, backgroundColor: c.successTint },
-  cardRejected: { borderWidth: 2, borderColor: c.danger, backgroundColor: c.dangerTint },
+  cardPending: { borderWidth: 2, borderColor: c.gYellow, backgroundColor: c.yellowTint },
+  cardVerified: { borderWidth: 2, borderColor: c.gGreen, backgroundColor: c.greenTint },
+  cardRejected: { borderWidth: 2, borderColor: c.gRed, backgroundColor: c.redTint },
   badgeRow: { alignItems: 'flex-start', marginBottom: 4 },
   cardTitle: {
     fontSize: 28,
@@ -293,5 +293,5 @@ const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.crea
     fontFamily: 'BricolageGrotesque_400Regular',
   },
   action: { marginTop: 20 },
-  error: { color: c.danger, fontSize: 14, marginTop: 12, textAlign: 'center', fontFamily: 'BricolageGrotesque_400Regular' },
+  error: { color: c.redText, fontSize: 14, marginTop: 12, textAlign: 'center', fontFamily: 'BricolageGrotesque_400Regular' },
 });

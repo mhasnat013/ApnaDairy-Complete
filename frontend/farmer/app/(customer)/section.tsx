@@ -15,8 +15,8 @@
 // expired product is listed with its badge and a disabled Order
 // button, never as available.
 //
-// v4 (visual only): amber accent on the back button and on each
-// card's left edge, Order button with depth (crimsonDeep bottom
+// Google retheme (visual only): yellow accent on the back button,
+// green left edge per card, blue Order button with depth (deep-blue bottom
 // edge + shadow), deeper card shadows, and an item-count line under
 // the title. Fetch, section definitions, stock rule, expiry gate,
 // navigation and ErrorPopup behaviour are unchanged from v3.
@@ -43,6 +43,8 @@ import { getHomeFeed } from '../../src/services/customer/homeService';
 import { listProducts } from '../../src/services/customer/marketplaceService';
 import type { ManagerOut, Product } from '../../src/types/customerModels';
 import { isExpiredProduct } from '../../src/types/customerModels';
+
+
 
 const STR = {
   freshToday: { en: 'Fresh today', ur: 'آج کی تازہ اشیاء' },
@@ -177,10 +179,10 @@ const makeStyles = (c: Palette) =>
       width: 40,
       height: 40,
       borderRadius: 20,
-      backgroundColor: c.card,
+      backgroundColor: c.blueTint,
       borderWidth: 1,
-      // v4: amber accent border on the back button.
-      borderColor: c.accent,
+      // Google yellow border on the back button.
+      borderColor: c.gYellow,
       alignItems: 'center',
       justifyContent: 'center',
     },
@@ -189,14 +191,14 @@ const makeStyles = (c: Palette) =>
     countText: { paddingHorizontal: 20, marginTop: 2, fontSize: 12, color: c.textMuted, fontFamily: 'BricolageGrotesque_400Regular' },
     list: { paddingHorizontal: 20, paddingTop: 12, gap: 12 },
     card: {
-      backgroundColor: c.card,
+      backgroundColor: c.greenTint,
       borderRadius: 20,
       padding: 12,
       borderWidth: 1,
       borderColor: c.border,
-      // v4: amber left accent + deeper shadow for depth.
+      // Google green left accent + deeper shadow for depth.
       borderLeftWidth: 3,
-      borderLeftColor: c.accent,
+      borderLeftColor: c.gGreen,
       shadowColor: '#000',
       shadowOpacity: 0.08,
       shadowRadius: 8,
@@ -208,7 +210,7 @@ const makeStyles = (c: Palette) =>
       width: 76,
       height: 76,
       borderRadius: 14,
-      backgroundColor: c.surfaceAlt,
+      backgroundColor: c.yellowTint,
       alignItems: 'center',
       justifyContent: 'center',
       overflow: 'hidden',
@@ -225,41 +227,41 @@ const makeStyles = (c: Palette) =>
       fontFamily: 'BricolageGrotesque_400Regular',
     },
     priceRow: { flexDirection: 'row', alignItems: 'baseline', marginTop: 6 },
-    price: { fontSize: 16, color: c.success, fontFamily: 'BricolageGrotesque_700Bold' },
+    price: { fontSize: 16, color: c.greenText, fontFamily: 'BricolageGrotesque_700Bold' },
     unit: { fontSize: 12, color: c.textMuted, marginLeft: 2, fontFamily: 'BricolageGrotesque_400Regular' },
     badgeRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 6 },
     gradeBadge: { borderRadius: 999, paddingHorizontal: 10, paddingVertical: 3 },
     gradeText: { fontSize: 11, fontFamily: 'BricolageGrotesque_700Bold' },
     stockBadge: {
-      backgroundColor: c.dangerTint,
+      backgroundColor: c.redTint,
       borderRadius: 999,
       paddingHorizontal: 10,
       paddingVertical: 3,
     },
-    stockText: { fontSize: 11, color: c.danger, fontFamily: 'BricolageGrotesque_700Bold' },
+    stockText: { fontSize: 11, color: c.redText, fontFamily: 'BricolageGrotesque_700Bold' },
     orderButton: {
-      backgroundColor: c.crimson,
+      backgroundColor: c.fillBlue,
       borderRadius: 8,
       minHeight: 38,
       alignItems: 'center',
       justifyContent: 'center',
       marginTop: 10,
-      // v4 depth: crimsonDeep bottom edge + shadow (disabled stays flat).
+      // Depth: deep-blue bottom edge + shadow (disabled stays flat).
       borderBottomWidth: 3,
-      borderBottomColor: c.crimsonDeep,
+      borderBottomColor: c.primaryDeep,
       shadowColor: '#000',
       shadowOpacity: 0.2,
       shadowRadius: 5,
       shadowOffset: { width: 0, height: 3 },
       elevation: 3,
     },
-    orderButtonDisabled: { backgroundColor: c.surfaceAlt, borderBottomWidth: 0, shadowOpacity: 0, elevation: 0 },
-    orderText: { fontSize: 14, color: c.primaryDeep, fontFamily: 'BricolageGrotesque_700Bold' },
+    orderButtonDisabled: { backgroundColor: c.blueTint, borderBottomWidth: 0, shadowOpacity: 0, elevation: 0 },
+    orderText: { fontSize: 14, color: c.white, fontFamily: 'BricolageGrotesque_700Bold' },
     orderTextDisabled: { color: c.textMuted },
     shopRow: {
       flexDirection: 'row',
       alignItems: 'center',
-      backgroundColor: c.card,
+      backgroundColor: c.blueTint,
       borderRadius: 16,
       borderWidth: 1,
       borderColor: c.border,
@@ -358,10 +360,10 @@ export default function CustomerHomeSectionScreen() {
 
   const gradeChip = (key: GradeKey) =>
     key === 'excellent'
-      ? { bg: c.successTint, text: c.success }
+      ? { bg: c.greenTint, text: c.greenText }
       : key === 'good'
-        ? { bg: c.amberTint, text: c.amberDark }
-        : { bg: c.dangerTint, text: c.danger };
+        ? { bg: c.yellowTint, text: c.yellowText }
+        : { bg: c.redTint, text: c.redText };
 
   // v4: item-count line under the title (shops for nearby-shops, else products).
   const listCount = section === 'nearby-shops' ? managers.length : items.length;
@@ -372,7 +374,7 @@ export default function CustomerHomeSectionScreen() {
       <ScrollView
         showsVerticalScrollIndicator={false}
         contentContainerStyle={s.scroll}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={c.primary} />}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={c.fillBlue} />}
       >
         <View style={s.wide}>
           <View style={s.header}>

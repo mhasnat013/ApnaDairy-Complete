@@ -18,14 +18,13 @@ const makeStyles = (c: Palette) =>
     hit: { padding: 6 },
     dim: { opacity: 0.5 },
     heart: { fontWeight: '700' },
-    // Filled amber — dark amber, not the pale accent: #6b4a00 on white is
-    // 8.1:1 (light) and #f5c95c on deep green is 6.3:1 (dark); the raw
-    // amber accent on white would be 2.1:1 and wash out.
+    // Filled heart uses accentText (dark yellow-brown light / light
+    // yellow dark) on the tinted card — raw Google yellow would wash out.
     filled: { color: c.accentText },
-    outline: { color: c.border },
+    outline: { color: c.textMuted },
   });
 
-/** Heart button: filled amber when wishlisted, outline otherwise. */
+/** Heart button: filled yellow-brown when wishlisted, outline otherwise. */
 export function WishlistHeart({ productId, initialWishlisted, onToggle, size = 22 }: Props) {
   const { colors: c } = useTheme();
   const s = makeStyles(c);

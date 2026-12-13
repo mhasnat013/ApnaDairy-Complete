@@ -25,6 +25,9 @@ import { router } from 'expo-router';
 import { askAssistant } from '../../src/services/customer/chatService';
 import { clearSession } from '../../src/api/client';
 
+// Ink label on fillYellow fills (theme contract; no ink token exists).
+const ON_YELLOW = '#202124';
+
 const STR = {
   title: { en: 'AI Assistant', ur: 'اے آئی اسسٹنٹ' },
   subtitle: { en: 'ApnaDairy', ur: 'اپنا ڈیری' },
@@ -128,19 +131,19 @@ export default function ChatScreen() {
   const renderItem = ({ item }: { item: Message }) => {
     if (item.failed) {
       return (
-        <View style={[styles.bubble, { backgroundColor: c.surface, borderWidth: 1, borderColor: c.danger }]}>
-          <Text style={[styles.failedText, { color: c.danger }]}>{t(STR.noResponse)}</Text>
-          <Pressable onPress={retryLast} style={[styles.retryBtn, { backgroundColor: c.accent }]}>
-            <Text style={[styles.retryText, { color: c.primaryDeep }]}>{t(STR.tryAgain)}</Text>
+        <View style={[styles.bubble, { backgroundColor: c.redTint, borderWidth: 1, borderColor: c.fillRed }]}>
+          <Text style={[styles.failedText, { color: c.redText }]}>{t(STR.noResponse)}</Text>
+          <Pressable onPress={retryLast} style={[styles.retryBtn, { backgroundColor: c.fillYellow }]}>
+            <Text style={[styles.retryText, { color: ON_YELLOW }]}>{t(STR.tryAgain)}</Text>
           </Pressable>
         </View>
       );
     }
     const isUser = item.role === 'user';
     return (
-      <View style={[styles.bubble, isUser ? { backgroundColor: c.primary, borderBottomRightRadius: 4, alignSelf: 'flex-end' } : { backgroundColor: c.surface, borderBottomLeftRadius: 4, borderWidth: 1, borderColor: c.border, alignSelf: 'flex-start' }]}>
+      <View style={[styles.bubble, isUser ? { backgroundColor: c.fillBlue, borderBottomRightRadius: 4, alignSelf: 'flex-end' } : { backgroundColor: c.surfaceAlt, borderBottomLeftRadius: 4, borderWidth: 1, borderColor: c.border, alignSelf: 'flex-start' }]}>
         <Text style={[styles.msgText, { color: isUser ? c.white : c.text }]}>{item.text}</Text>
-        {item.demo ? <Text style={[styles.demoTag, { color: c.textMuted }]}>{t(STR.demo)}</Text> : null}
+        {item.demo ? <Text style={[styles.demoTag, { color: isUser ? c.white : c.textMuted }]}>{t(STR.demo)}</Text> : null}
       </View>
     );
   };
@@ -153,14 +156,14 @@ export default function ChatScreen() {
         keyboardVerticalOffset={90}
       >
         {messages.length === 0 ? (
-          <View style={[styles.empty, { backgroundColor: c.surfaceAlt, borderWidth: 1, borderColor: c.border, borderRadius: 20, margin: 16, padding: 24 }]}>
-            <Text style={[styles.emptyTitle, { color: c.success }]}>{t(STR.emptyTitle)}</Text>
+          <View style={[styles.empty, { backgroundColor: c.greenTint, borderWidth: 1, borderColor: c.border, borderRadius: 20, margin: 16, padding: 24 }]}>
+            <Text style={[styles.emptyTitle, { color: c.greenText }]}>{t(STR.emptyTitle)}</Text>
             <Text style={[styles.emptyBody, { color: c.textMuted }]}>
               {t(STR.emptyBody)}
             </Text>
             {SUGGESTIONS.map((s) => (
-              <Pressable key={s.en} style={[styles.suggestion, { backgroundColor: c.surface, borderColor: c.border }]} onPress={() => void send(t(s))}>
-                <Text style={[styles.suggestionText, { color: c.success }]}>{t(s)}</Text>
+              <Pressable key={s.en} style={[styles.suggestion, { backgroundColor: c.blueTint, borderColor: c.gBlue }]} onPress={() => void send(t(s))}>
+                <Text style={[styles.suggestionText, { color: c.blueText }]}>{t(s)}</Text>
               </Pressable>
             ))}
           </View>
@@ -177,7 +180,7 @@ export default function ChatScreen() {
 
         {sending ? (
           <View style={styles.typing}>
-            <ActivityIndicator size="small" color={c.success} />
+            <ActivityIndicator size="small" color={c.greenText} />
             <Text style={[styles.typingText, { color: c.textMuted }]}>{t(STR.composing)}</Text>
           </View>
         ) : null}
@@ -197,14 +200,14 @@ export default function ChatScreen() {
             onSubmitEditing={() => void send(input)}
           />
           <Pressable
-            style={[styles.sendBtn, { backgroundColor: c.crimson }, (!input.trim() || sending) && styles.sendBtnDim]}
+            style={[styles.sendBtn, { backgroundColor: c.fillYellow }, (!input.trim() || sending) && styles.sendBtnDim]}
             onPress={() => void send(input)}
             disabled={!input.trim() || sending}
           >
             {sending ? (
-              <ActivityIndicator size="small" color={c.primaryDeep} />
+              <ActivityIndicator size="small" color={ON_YELLOW} />
             ) : (
-              <Text style={[styles.sendText, { color: c.primaryDeep }]}>{t(STR.send)}</Text>
+              <Text style={[styles.sendText, { color: ON_YELLOW }]}>{t(STR.send)}</Text>
             )}
           </Pressable>
         </View>

@@ -36,6 +36,11 @@ import { ShopBadge } from '../../../src/components/common/ShopBadge';
 import { FilterDrawer, type MarketplaceFilters } from '../../../src/components/marketplace/FilterDrawer';
 import { clearSession } from '../../../src/api/client';
 
+// Ink label on yellow fills (Google yellow #FBBC04) — same in both modes;
+// the palette contract has no ink token, so this local const is the label colour.
+const INK = '#202124';
+
+
 const F = font.family;
 
 const STR = {
@@ -216,10 +221,10 @@ function ProductRow({ item, onPress, onShopPress }: { item: Product; onPress: ()
   // Grade chip: tint background + strong text (readable on light and true-black dark).
   const gradeChip =
     word === 'Excellent'
-      ? { bg: c.successTint, text: c.success }
+      ? { bg: c.greenTint, text: c.greenText }
       : word === 'Good'
-        ? { bg: c.amberTint, text: c.amberDark }
-        : { bg: c.dangerTint, text: c.danger };
+        ? { bg: c.yellowTint, text: c.yellowText }
+        : { bg: c.redTint, text: c.redText };
   const gradeText = word === 'Excellent' ? t(STR.excellent) : word === 'Good' ? t(STR.good) : t(STR.fair);
   // Price per litre first; the unit is per litre for milk, otherwise
   // the product's own unit.
@@ -228,7 +233,7 @@ function ProductRow({ item, onPress, onShopPress }: { item: Product; onPress: ()
     <TouchableOpacity
       onPress={onPress}
       style={{
-        backgroundColor: c.card, borderRadius: 20, padding: 12,
+        backgroundColor: c.blueTint, borderRadius: 16, padding: 12, borderTopWidth: 4, borderTopColor: c.gBlue,
         marginBottom: 12, flexDirection: 'row', gap: 12,
         borderWidth: 1, borderColor: c.border,
         shadowColor: '#000', shadowOpacity: 0.06, shadowRadius: 8,
@@ -237,7 +242,7 @@ function ProductRow({ item, onPress, onShopPress }: { item: Product; onPress: ()
     >
       <View
         style={{
-          width: 96, height: 96, borderRadius: 14, backgroundColor: c.surfaceAlt,
+          width: 96, height: 96, borderRadius: 14, backgroundColor: c.greenTint,
           alignItems: 'center', justifyContent: 'center', overflow: 'hidden',
         }}
       >
@@ -248,7 +253,7 @@ function ProductRow({ item, onPress, onShopPress }: { item: Product; onPress: ()
             resizeMode="cover"
           />
         ) : (
-          <CategoryIcon category={item.category} name={item.name} size={40} color={c.success} />
+          <CategoryIcon category={item.category} name={item.name} size={40} color={c.greenText} />
         )}
       </View>
       <View style={{ flex: 1, paddingVertical: 2 }}>
@@ -271,7 +276,7 @@ function ProductRow({ item, onPress, onShopPress }: { item: Product; onPress: ()
           </View>
         ) : null}
         <View style={{ flexDirection: 'row', alignItems: 'baseline', marginTop: 6 }}>
-          <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 18, color: c.success }}>
+          <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 18, color: c.greenText }}>
             {formatRs(price)}
           </Text>
           {unitLabel ? (
@@ -280,9 +285,9 @@ function ProductRow({ item, onPress, onShopPress }: { item: Product; onPress: ()
             </Text>
           ) : null}
           {hasDiscount ? (
-            <View style={{ backgroundColor: c.crimson, borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2, marginLeft: 8 }}>
-              {/* Dark label on the amber badge (6.0:1); white on amber is 2.1:1. */}
-              <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 11, color: c.primaryDeep }}>
+            <View style={{ backgroundColor: c.fillRed, borderRadius: 8, paddingHorizontal: 8, paddingVertical: 2, marginLeft: 8 }}>
+              {/* Deal badge: Google red fill, white label. */}
+              <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 11, color: c.white }}>
                 -{item.discount_pct}%
               </Text>
             </View>
@@ -306,15 +311,15 @@ function ProductRow({ item, onPress, onShopPress }: { item: Product; onPress: ()
             </View>
           ) : null}
           {outOfStock ? (
-            <View style={{ backgroundColor: c.dangerTint, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 3 }}>
-              <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 11, color: c.danger }}>
+            <View style={{ backgroundColor: c.redTint, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 3 }}>
+              <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 11, color: c.redText }}>
                 {t(STR.outOfStock)}
               </Text>
             </View>
           ) : null}
           {expired ? (
-            <View style={{ backgroundColor: c.dangerTint, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 3 }}>
-              <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 11, color: c.danger }}>
+            <View style={{ backgroundColor: c.redTint, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 3 }}>
+              <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 11, color: c.redText }}>
                 {t(STR.expired)}
               </Text>
             </View>
@@ -465,8 +470,8 @@ export default function MarketplaceScreen(): React.JSX.Element {
     <View style={{ flex: 1, backgroundColor: c.background, alignItems: 'center' }}>
       <View style={{ flex: 1, width: '100%', maxWidth: 1024 }}>
       <View style={[gradient, { padding: 16, paddingBottom: 12 }]}>
-        <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 24, color: c.chatTint }}>{t(STR.categories)}</Text>
-        <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 13, color: c.chatTint, marginTop: 2, opacity: 0.85 }}>
+        <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 24, color: c.white }}>{t(STR.categories)}</Text>
+        <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 13, color: c.white, marginTop: 2, opacity: 0.85 }}>
           {t(STR.subtitle)}
         </Text>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 12 }}>
@@ -485,13 +490,13 @@ export default function MarketplaceScreen(): React.JSX.Element {
             onPress={() => setFilterVisible(true)}
             accessibilityLabel="Open filters"
             style={{
-              width: 48, height: 48, borderRadius: 8, backgroundColor: c.accent,
+              width: 48, height: 48, borderRadius: 8, backgroundColor: c.fillYellow,
               alignItems: 'center', justifyContent: 'center',
             }}
           >
-            <Ionicons name="options" size={22} color={c.primaryDeep} />
+            <Ionicons name="options" size={22} color={INK} />
             {activeFilterCount > 0 ? (
-              <View style={{ position: 'absolute', top: -4, right: -4, minWidth: 20, height: 20, borderRadius: 10, backgroundColor: c.card, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4, borderWidth: 1, borderColor: c.border }}>
+              <View style={{ position: 'absolute', top: -4, right: -4, minWidth: 20, height: 20, borderRadius: 10, backgroundColor: c.yellowTint, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4, borderWidth: 1, borderColor: c.border }}>
                 <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 11, color: c.text }}>{activeFilterCount}</Text>
               </View>
             ) : null}
@@ -514,21 +519,21 @@ export default function MarketplaceScreen(): React.JSX.Element {
                 <View
                   style={{
                     width: 56, height: 56, borderRadius: 28, overflow: 'hidden',
-                    backgroundColor: active ? c.primary : c.card,
-                    borderWidth: active ? 2 : 1, borderColor: active ? c.crimson : c.border,
+                    backgroundColor: active ? c.fillBlue : c.blueTint,
+                    borderWidth: active ? 2 : 1, borderColor: active ? c.gYellow : c.border,
                     alignItems: 'center', justifyContent: 'center',
                   }}
                 >
                   {picture ? (
                     <Image source={picture} style={{ width: '100%', height: '100%' }} resizeMode="cover" />
                   ) : (
-                    <Ionicons name="grid" size={24} color={active ? c.surface : c.primary} />
+                    <Ionicons name="grid" size={24} color={active ? c.white : c.blueText} />
                   )}
                 </View>
                 <Text
                   style={{
                     fontFamily: active ? 'BricolageGrotesque_700Bold' : 'BricolageGrotesque_400Regular',
-                    fontSize: 11, color: active ? c.primary : c.text,
+                    fontSize: 11, color: active ? c.blueText : c.text,
                     marginTop: 4, textAlign: 'center',
                   }}
                   numberOfLines={1}
@@ -551,12 +556,12 @@ export default function MarketplaceScreen(): React.JSX.Element {
                 key={opt.value}
                 onPress={() => setQuality(opt.value)}
                 style={{
-                  backgroundColor: active ? c.accent : c.card,
+                  backgroundColor: active ? c.fillYellow : c.surface,
                   borderRadius: 8, paddingHorizontal: 14, paddingVertical: 8,
-                  borderWidth: 1, borderColor: active ? c.accent : c.border,
+                  borderWidth: 1, borderColor: active ? c.gYellow : c.border,
                 }}
               >
-                <Text style={{ fontFamily: 'BricolageGrotesque_600SemiBold', fontSize: 12, color: active ? c.primaryDeep : c.text }}>
+                <Text style={{ fontFamily: 'BricolageGrotesque_600SemiBold', fontSize: 12, color: active ? INK : c.text }}>
                   {opt.value === 'all' ? t(STR.qualityAll) : t(STR[opt.labelKey])}
                 </Text>
               </TouchableOpacity>
@@ -571,12 +576,12 @@ export default function MarketplaceScreen(): React.JSX.Element {
                 key={opt.value}
                 onPress={() => setDateFilter(opt.value)}
                 style={{
-                  backgroundColor: active ? c.accent : c.card,
+                  backgroundColor: active ? c.fillYellow : c.surface,
                   borderRadius: 8, paddingHorizontal: 14, paddingVertical: 8,
-                  borderWidth: 1, borderColor: active ? c.accent : c.border,
+                  borderWidth: 1, borderColor: active ? c.gYellow : c.border,
                 }}
               >
-                <Text style={{ fontFamily: 'BricolageGrotesque_600SemiBold', fontSize: 12, color: active ? c.primaryDeep : c.text }}>
+                <Text style={{ fontFamily: 'BricolageGrotesque_600SemiBold', fontSize: 12, color: active ? INK : c.text }}>
                   {opt.value === 'all' ? t(STR.dateAll) : t(STR[opt.labelKey])}
                 </Text>
               </TouchableOpacity>
@@ -587,14 +592,14 @@ export default function MarketplaceScreen(): React.JSX.Element {
 
       {loading ? (
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-          <ActivityIndicator size="large" color={c.success} />
+          <ActivityIndicator size="large" color={c.greenText} />
         </View>
       ) : (
         <FlatList
           data={visibleItems}
           keyExtractor={(item, i) => String(item.id ?? i)}
           contentContainerStyle={{ padding: 16, paddingTop: 8, paddingBottom: 32 }}
-          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={c.primary} />}
+          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={c.fillBlue} />}
           renderItem={({ item }) => <ProductRow item={item} onPress={() => openProduct(item.id ?? null)} onShopPress={() => openShop(item.manager?.id)} />}
           ListEmptyComponent={
             <EmptyState title={t(STR.noProducts)} message={t(STR.subtitle)} />

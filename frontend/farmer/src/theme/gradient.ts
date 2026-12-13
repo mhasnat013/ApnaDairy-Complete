@@ -3,19 +3,19 @@
 // native gets a solid color (expo-linear-gradient is NOT installed —
 // do not add it).
 //
-// Use the hooks, never a static export: useGradient() returns the shape
-// for the ACTIVE theme, useCrimsonGradient() the amber equivalent for
-// discount banners, useAmberGradient() the amber equivalent for secondary
-// CTAs (AppButton variant="yellow"). Dark label text on the amber gradient
-// is 6.0:1 (on #e2a93b) to 8.0:1 (on #f5c95c); never put white text on
-// amber (~2.1:1 on #e2a93b). NOTE (2026-12-04 UI feedback, red->yellow):
-// useCrimsonGradient keeps its STABLE name but now renders AMBER — the
-// red gradient is gone; it is kept as an alias so existing discount-banner
-// callers flip with the token change instead of being renamed.
+// Use the hooks, never a static export: useGradient() is the Google-blue
+// gradient (white text 4.51:1 at the light end, 7.85:1 at primaryDeep),
+// useCrimsonGradient() the Google-yellow deal gradient, useAmberGradient()
+// the same yellow gradient for secondary CTAs (AppButton variant="yellow"
+// / "red"). Yellow gradients take DARK labels only: ink #202124 is
+// 9.43:1 on #FBBC04 and 8.32:1 on crimsonDeep #f9ab00; primaryDeep
+// #174ea6 is 4.59:1 on #FBBC04 but only 4.05:1 on #f9ab00, so labels
+// spanning the full gradient should be ink. Never white on yellow
+// (1.9:1). Names are stable aliases from the forest/amber era.
 import { Platform, ViewStyle } from 'react-native';
 import { useTheme } from './ThemeContext';
 
-/** Theme-aware gradient: green in light mode, brighter primary in dark. */
+/** Theme-aware Google-blue gradient; white text passes at both ends. */
 export function useGradient(): ViewStyle {
   const { colors: c } = useTheme();
   if (Platform.OS === 'web') {
@@ -26,11 +26,8 @@ export function useGradient(): ViewStyle {
   return { backgroundColor: c.primary };
 }
 
-/** v4 — theme-aware AMBER gradient (was red; 2026-12-04 UI feedback
- *  red->yellow, name kept stable so discount-banner callers flip with
- *  the token change). Same shape as useGradient(), colors from the
- *  active palette (native: solid amber). DARK label text on it is
- *  6.0:1 (on #e2a93b); WHITE text on it is 2.1:1 — never use white. */
+/** Google-yellow deal gradient (stable name; native: solid yellow).
+ *  DARK label text only — ink 9.43:1 on #FBBC04; white is 1.9:1. */
 export function useCrimsonGradient(): ViewStyle {
   const { colors: c } = useTheme();
   if (Platform.OS === 'web') {
@@ -41,18 +38,14 @@ export function useCrimsonGradient(): ViewStyle {
   return { backgroundColor: c.crimson };
 }
 
-/** v4 — theme-aware amber gradient: same shape as useGradient(), colors
- *  from the active palette (native: solid amber). Amber is identical in
- *  both palettes, so this is the same gradient in light and dark mode.
- *  Dark label text on it is 6.0:1 (#173a28 on #e2a93b); white text on
- *  amber fails (~2.5:1 on the deep end) — never use a white label here. */
+/** Google-yellow gradient for secondary CTAs (native: solid yellow).
+ *  Identical in both palettes. DARK label only — never white. */
 export function useAmberGradient(): ViewStyle {
   const { colors: c } = useTheme();
   if (Platform.OS === 'web') {
-    // Start is the literal light amber #f5c95c in both modes — c.accentText
-    // is #6b4a00 (dark amber) in light mode and must never be a fill here.
+    // Yellow in both modes: gYellow -> accent (same #FBBC04) -> crimsonDeep.
     return {
-      backgroundImage: `linear-gradient(135deg, #f5c95c 0%, ${c.accent} 55%, #d29e2f 100%)`,
+      backgroundImage: `linear-gradient(135deg, ${c.gYellow} 0%, ${c.accent} 55%, ${c.crimsonDeep} 100%)`,
     } as unknown as ViewStyle;
   }
   return { backgroundColor: c.accent };

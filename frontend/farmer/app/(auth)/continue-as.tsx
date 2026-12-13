@@ -39,8 +39,8 @@ const STR = {
 };
 
 
-/** One big selectable role card. The selected card uses the landing-page
- *  yellow (amber token) so the choice is unmistakable. */
+/** One big selectable role card, tinted by role (Farmer green,
+ *  Customer blue); the selected card gets the matching hue border. */
 function RoleCard({
   role, title, desc, selected, onPress,
 }: {
@@ -48,9 +48,16 @@ function RoleCard({
 }) {
   const { colors: c } = useTheme();
   const S = makeStyles(c);
+  // Farmer = green, Customer = blue (Google-theme role tints).
+  const tint = role === 'farmer' ? c.greenTint : c.blueTint;
+  const hue = role === 'farmer' ? c.gGreen : c.gBlue;
+  const titleColor = role === 'farmer' ? c.greenText : c.blueText;
   return (
-    <Pressable onPress={() => onPress(role)} style={[S.card, selected && S.cardSelected]}>
-      <Text style={S.cardTitle}>{title}</Text>
+    <Pressable
+      onPress={() => onPress(role)}
+      style={[S.card, { backgroundColor: tint }, selected && { borderColor: hue }]}
+    >
+      <Text style={[S.cardTitle, { color: titleColor }]}>{title}</Text>
       <Text style={S.cardDesc}>{desc}</Text>
     </Pressable>
   );
@@ -192,7 +199,7 @@ export default function ContinueAsScreen() {
     return (
       <Screen title={t(STR.title)} subtitle={t(STR.subtitle)}>
         <View style={S.center}>
-          <ActivityIndicator size="large" color={c.success} />
+          <ActivityIndicator size="large" color={c.greenText} />
         </View>
       </Screen>
     );
@@ -259,22 +266,21 @@ const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.crea
   email: { fontSize: 14, color: c.textMuted, textAlign: 'center', marginTop: 4 },
   label: { fontSize: 15, fontWeight: '700', color: c.text, marginTop: 16, marginBottom: 8 },
   input: {
-    backgroundColor: c.surface, borderRadius: 16,
+    backgroundColor: c.input, borderRadius: 16,
     paddingHorizontal: 16, height: 56, fontSize: 16, color: c.text,
     borderWidth: 1, borderColor: c.line,
   },
   list: { marginTop: 8 },
   card: {
-    minHeight: 110, backgroundColor: c.surface, borderRadius: 20, padding: 16,
+    minHeight: 110, backgroundColor: c.blueTint, borderRadius: 20, padding: 16,
     marginTop: 12, borderWidth: 2, borderColor: c.line,
     justifyContent: 'center',
   },
-  cardSelected: { borderColor: c.crimson, backgroundColor: c.crimsonTint },
   cardTitle: { fontSize: 24, fontWeight: '700', color: c.text },
   cardDesc: { fontSize: 15, color: c.textMuted, marginTop: 6 },
   note: { fontSize: 13, color: c.textMuted, marginTop: 16, textAlign: 'center', lineHeight: 19 },
-  error: { color: c.danger, fontSize: 14, marginTop: 12, fontWeight: '600', textAlign: 'center' },
+  error: { color: c.redText, backgroundColor: c.redTint, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 10, overflow: 'hidden', fontSize: 14, marginTop: 12, fontWeight: '600', textAlign: 'center' },
   gap: { marginTop: 12 },
   linkRow: { alignItems: 'center', marginTop: 16 },
-  link: { color: c.success, fontWeight: '700', fontSize: 15 },
+  link: { color: c.blueText, fontWeight: '700', fontSize: 15 },
 });

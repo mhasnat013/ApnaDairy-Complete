@@ -121,8 +121,8 @@ export default function RequestDetailScreen() {
           <Text style={S.back}>{t(STR.back)}</Text>
         </Pressable>
 
-        {/* Request info card */}
-        <Card style={S.cardBorder}>
+        {/* Request info card (blue tint) */}
+        <Card style={[S.cardBorder, { backgroundColor: c.blueTint, borderColor: c.gBlue }]}>
           <View style={S.rowBetween}>
             <View>
               <Text style={S.litres}>{request.litres} litre</Text>
@@ -132,8 +132,8 @@ export default function RequestDetailScreen() {
           </View>
         </Card>
 
-        {/* Vertical timeline — sand band so the steps sit on colour */}
-        <Card style={S.timelineCard}>
+        {/* Vertical timeline on green tint: done green, current yellow. */}
+        <Card style={[S.timelineCard, { backgroundColor: c.greenTint, borderColor: c.gGreen }]}>
           <Text style={S.cardTitle}>{t(STR.progress)}</Text>
           {steps.map((step, i) => (
             <View key={step.label} style={S.stepRow}>
@@ -162,6 +162,7 @@ export default function RequestDetailScreen() {
         {offer && (
           <AppButton
             label={t(STR.viewOffer)}
+            variant="yellow"
             onPress={() => router.push(`/milk/offer-detail?id=${offer.id}`)}
           />
         )}
@@ -174,9 +175,9 @@ export default function RequestDetailScreen() {
 const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.create({
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   cardBorder: { borderWidth: 1, borderColor: c.border },
-  timelineCard: { backgroundColor: c.surfaceAlt, borderWidth: 1, borderColor: c.border },
-  back: { fontSize: 16, color: c.success, fontWeight: '700', marginBottom: 12 },
-  errorText: { fontSize: 15, color: c.danger, textAlign: 'center' },
+  timelineCard: { borderWidth: 1 },
+  back: { fontSize: 16, color: c.blueText, fontWeight: '700', marginBottom: 12 },
+  errorText: { fontSize: 15, color: c.redText, textAlign: 'center' },
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   litres: { fontSize: 24, color: c.text, fontFamily: 'BricolageGrotesque_700Bold' },
   sub: { fontSize: 13, color: c.textMuted, marginTop: 4 },
@@ -184,11 +185,11 @@ const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.crea
   stepRow: { flexDirection: 'row', alignItems: 'flex-start' },
   dotCol: { width: 24, alignItems: 'center' },
   dot: { width: 16, height: 16, borderRadius: 8, backgroundColor: c.line, borderWidth: 2, borderColor: c.textMuted },
-  dotDone: { backgroundColor: c.primary, borderColor: c.accent },
-  dotCurrent: { backgroundColor: c.accent, borderColor: c.accent },
+  dotDone: { backgroundColor: c.fillGreen, borderColor: c.gGreen },
+  dotCurrent: { backgroundColor: c.fillYellow, borderColor: c.gYellow },
   line: { width: 2, height: 28, backgroundColor: c.line, marginVertical: 2 },
-  lineDone: { backgroundColor: c.primary },
+  lineDone: { backgroundColor: c.gGreen },
   stepLabel: { fontSize: 15, color: c.text, fontWeight: '600', marginLeft: 12, paddingTop: 1 },
   stepPending: { color: c.textMuted, fontWeight: '400' },
-  stepCurrent: { color: c.success, fontWeight: '700' },
+  stepCurrent: { color: c.greenText, fontWeight: '700' },
 });

@@ -57,13 +57,13 @@ function formatRs(value: number | null | undefined): string {
 }
 
 // One big number row inside the offer card.
-function OfferRow({ label, value }: { label: string; value: string }): React.JSX.Element {
+function OfferRow({ label, value, valueColor }: { label: string; value: string; valueColor?: string }): React.JSX.Element {
   const { colors: c } = useTheme();
   const S = makeStyles(c);
   return (
     <View style={S.row}>
       <Text style={S.rowLabel}>{label}</Text>
-      <Text style={S.rowValue}>{value}</Text>
+      <Text style={[S.rowValue, valueColor ? { color: valueColor } : null]}>{value}</Text>
     </View>
   );
 }
@@ -176,7 +176,7 @@ export default function FarmerSaleScreen(): React.JSX.Element {
       >
         {/* Accepted confirmation */}
         {accepted && (
-          <Card style={S.resultCard}>
+          <Card style={[S.resultCard, { backgroundColor: c.greenTint, borderColor: c.gGreen }]}>
             <Text style={S.resultTitle}>{t(STR.saleCompleted)}</Text>
             <Text style={S.resultAmount}>Rs {formatRs(accepted.total_amount)}</Text>
             <Text style={S.resultSub}>Receipt {accepted.receipt_no}</Text>
@@ -188,8 +188,8 @@ export default function FarmerSaleScreen(): React.JSX.Element {
 
         {/* Refused confirmation */}
         {refused && (
-          <Card style={S.resultCard}>
-            <Text style={S.resultTitle}>{t(STR.offerRefused)}</Text>
+          <Card style={[S.resultCard, { backgroundColor: c.redTint, borderColor: c.gRed }]}>
+            <Text style={[S.resultTitle, { color: c.redText }]}>{t(STR.offerRefused)}</Text>
             <Text style={S.resultHint}>
               The manager has been informed. You can talk to your manager about the price.
             </Text>
@@ -208,12 +208,16 @@ export default function FarmerSaleScreen(): React.JSX.Element {
         {offer && (
           <>
             <Text style={S.offerHeading}>{t(STR.offerHeading)}</Text>
-            <Card style={S.offerCard}>
-              <OfferRow label={t(STR.milk)} value={`${offer.quantity_l} L`} />
+            <Card style={[S.offerCard, { backgroundColor: c.blueTint, borderColor: c.gBlue }]}>
+              <OfferRow label={t(STR.milk)} value={`${offer.quantity_l} L`} valueColor={c.blueText} />
               <View style={S.divider} />
-              <OfferRow label={t(STR.aiScore)} value={`${offer.freshness_score} / 100`} />
+              <OfferRow
+                label={t(STR.aiScore)}
+                value={`${offer.freshness_score} / 100`}
+                valueColor={offer.freshness_score >= 85 ? c.greenText : offer.freshness_score >= 70 ? c.blueText : c.yellowText}
+              />
               <View style={S.divider} />
-              <View style={S.priceBlock}>
+              <View style={[S.priceBlock, { backgroundColor: c.yellowTint, borderColor: c.gYellow }]}>
                 <Text style={S.priceLabel}>{t(STR.aiPriceL)}</Text>
                 <Text style={S.price}>Rs {formatRs(offer.price_per_l)}</Text>
                 <Text style={S.total}>Total Rs {formatRs(offer.total_amount)}</Text>
@@ -229,7 +233,7 @@ export default function FarmerSaleScreen(): React.JSX.Element {
               style={[S.hugeBtn, S.acceptBtn, deciding && S.btnDim]}
             >
               {deciding ? (
-                <ActivityIndicator color={c.background} />
+                <ActivityIndicator color={c.white} />
               ) : (
                 <Text style={S.hugeBtnText}>{t(STR.accept)}</Text>
               )}
@@ -252,7 +256,7 @@ const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.crea
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: 48 },
   list: { paddingBottom: 24 },
   resultCard: {
-    marginBottom: 12, alignItems: 'center', paddingVertical: 24,
+    marginBottom: 12, alignItems: 'center', paddingVertical: 24, borderWidth: 1,
     shadowColor: '#000', shadowOpacity: 0.06, shadowRadius: 8,
     shadowOffset: { width: 0, height: 2 }, elevation: 2,
   },
@@ -263,7 +267,7 @@ const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.crea
   },
   resultAmount: {
     fontSize: 40,
-    color: c.success,
+    color: c.greenText,
     fontFamily: 'BricolageGrotesque_800ExtraBold',
     marginTop: 8,
   },
@@ -287,7 +291,7 @@ const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.crea
     marginBottom: 12,
   },
   offerCard: {
-    marginBottom: 16, shadowColor: '#000', shadowOpacity: 0.05, shadowRadius: 6,
+    marginBottom: 16, borderWidth: 1, shadowColor: '#000', shadowOpacity: 0.05, shadowRadius: 6,
     shadowOffset: { width: 0, height: 2 }, elevation: 1,
   },
   row: {
@@ -300,16 +304,16 @@ const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.crea
   rowValue: { fontSize: 18, color: c.text, fontFamily: 'BricolageGrotesque_700Bold' },
   divider: { height: 1, backgroundColor: c.line, marginVertical: 4 },
   priceBlock: {
-    backgroundColor: c.background,
+    borderWidth: 1,
     borderRadius: 18,
     padding: 16,
     marginTop: 12,
     alignItems: 'center',
   },
-  priceLabel: { fontSize: 14, color: c.textMuted, fontFamily: 'BricolageGrotesque_400Regular' },
+  priceLabel: { fontSize: 14, color: c.yellowText, fontFamily: 'BricolageGrotesque_400Regular' },
   price: {
     fontSize: 52,
-    color: c.success,
+    color: c.yellowText,
     fontFamily: 'BricolageGrotesque_800ExtraBold',
     marginTop: 4,
   },
@@ -321,7 +325,7 @@ const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.crea
   },
   actionError: {
     fontSize: 14,
-    color: c.danger,
+    color: c.redText,
     fontFamily: 'BricolageGrotesque_600SemiBold',
     marginBottom: 12,
   },
@@ -332,13 +336,13 @@ const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.crea
     justifyContent: 'center',
     marginBottom: 12,
   },
-  acceptBtn: { backgroundColor: c.accent },
-  refuseBtn: { backgroundColor: c.surface, borderWidth: 2, borderColor: c.danger },
+  acceptBtn: { backgroundColor: c.fillGreen },
+  refuseBtn: { backgroundColor: c.fillRed },
   hugeBtnText: {
     fontSize: 24,
-    color: c.primaryDeep,
+    color: c.white,
     fontFamily: 'BricolageGrotesque_700Bold',
   },
-  refuseText: { color: c.danger },
+  refuseText: { color: c.white },
   btnDim: { opacity: 0.5 },
 });

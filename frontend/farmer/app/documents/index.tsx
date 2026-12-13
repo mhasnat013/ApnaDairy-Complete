@@ -29,10 +29,9 @@ import {
   uploadDocument,
 } from '../../src/services/documentsService';
 
-// LOCAL TOKEN — hoisted: shared c.white token now lives in src/theme/colors.ts;
-// as a shared `white` token: pure white text on coloured fills in BOTH
-// modes. (THEME 2026-12-09: the upload button is gold now, so its label
-// is c.primaryDeep, not white — white on amber is 2.1:1.)
+// GOOGLE THEME: blue progress card, document rows rotate blue/green/
+// yellow/red tints, upload = fillBlue + white label, re-upload = blue
+// outline + blueText. Done avatar green tint, todo yellow tint.
 
 // User-visible strings (English + Urdu) for this screen.
 const STR = {
@@ -163,10 +162,10 @@ export default function DocumentsScreen(): React.JSX.Element {
             <Text style={S.errorBannerText}>{uploadError}</Text>
           </View>
         ) : null}
-        <Card style={S.progressCard}>
+        <Card style={[S.progressCard, { backgroundColor: c.blueTint, borderColor: c.gBlue }]}>
           <View style={S.progressRow}>
             <View style={S.progressText}>
-              <Text style={S.progressLabel}>
+              <Text style={[S.progressLabel, { color: c.blueText }]}>
                 {uploadedCount} of {SLOTS.length} uploaded
               </Text>
               <Text style={S.progressHint}>
@@ -188,12 +187,14 @@ export default function DocumentsScreen(): React.JSX.Element {
             />
           </View>
         </Card>
-        {SLOTS.map(({ kind, labelKey, hintKey, mark }) => {
+        {SLOTS.map(({ kind, labelKey, hintKey, mark }, i) => {
           const doc = byKind.get(kind);
           const uploaded = Boolean(doc && doc.path);
           const isUploading = uploading === kind;
+          const rowTint = [c.blueTint, c.greenTint, c.yellowTint, c.redTint][i % 4];
+          const rowHue = [c.gBlue, c.gGreen, c.gYellow, c.gRed][i % 4];
           return (
-            <Card key={kind} style={S.row}>
+            <Card key={kind} style={[S.row, { backgroundColor: rowTint, borderColor: rowHue }]}>
               <View
                 style={[
                   S.avatar,
@@ -236,7 +237,7 @@ export default function DocumentsScreen(): React.JSX.Element {
           );
         })}
         {docs.length === 0 && (
-          <View style={S.emptyPanel}>
+          <View style={[S.emptyPanel, { backgroundColor: c.blueTint }]}>
             <EmptyState title={t(STR.noDocs)} message={t(STR.noDocsMsg)} />
           </View>
         )}
@@ -249,18 +250,18 @@ const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.crea
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: 48 },
   list: { paddingBottom: 24 },
   errorBanner: {
-    backgroundColor: c.dangerTint,
+    backgroundColor: c.redTint,
     borderRadius: 20,
     padding: 12,
     marginBottom: 12,
   },
   errorBannerText: {
     fontSize: 14,
-    color: c.danger,
+    color: c.redText,
     fontFamily: 'BricolageGrotesque_600SemiBold',
   },
   progressCard: {
-    marginBottom: 16, borderWidth: 1, borderColor: c.border,
+    marginBottom: 16, borderWidth: 1,
     shadowColor: '#000', shadowOpacity: 0.06, shadowRadius: 8,
     shadowOffset: { width: 0, height: 2 }, elevation: 2,
   },
@@ -273,7 +274,6 @@ const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.crea
   progressText: { flex: 1, marginRight: 12 },
   progressLabel: {
     fontSize: 20,
-    color: c.text,
     fontFamily: 'BricolageGrotesque_700Bold',
   },
   progressHint: {
@@ -285,20 +285,18 @@ const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.crea
   progressTrack: {
     height: 12,
     borderRadius: 6,
-    backgroundColor: c.line,
+    backgroundColor: c.band,
     overflow: 'hidden',
   },
-  progressFill: { height: 12, borderRadius: 6, backgroundColor: c.primary },
+  progressFill: { height: 12, borderRadius: 6, backgroundColor: c.fillBlue },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
     marginBottom: 12,
     paddingVertical: 16,
     borderWidth: 1,
-    borderColor: c.border,
   },
   emptyPanel: {
-    backgroundColor: c.surfaceAlt,
     borderWidth: 1,
     borderColor: c.border,
     borderRadius: 20,
@@ -312,15 +310,14 @@ const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.crea
     justifyContent: 'center',
     marginRight: 14,
   },
-  avatarDone: { backgroundColor: c.successTint },
-  avatarTodo: { backgroundColor: c.amberTint },
+  avatarDone: { backgroundColor: c.greenTint, borderWidth: 1, borderColor: c.gGreen },
+  avatarTodo: { backgroundColor: c.yellowTint, borderWidth: 1, borderColor: c.gYellow },
   avatarMark: {
     fontSize: 16,
     fontFamily: 'BricolageGrotesque_700Bold',
   },
-  avatarMarkDone: { color: c.success },
-  // v4 fix: amberDark on amberTint is 4.1:1; accentText is 6.6:1.
-  avatarMarkTodo: { color: c.accentText },
+  avatarMarkDone: { color: c.greenText },
+  avatarMarkTodo: { color: c.yellowText },
   rowText: { flex: 1, marginRight: 10 },
   label: {
     fontSize: 17,
@@ -335,7 +332,7 @@ const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.crea
   },
   badgeWrap: { marginTop: 8, alignItems: 'flex-start' },
   uploadBtn: {
-    backgroundColor: c.accent,
+    backgroundColor: c.fillBlue,
     borderRadius: 8,
     paddingHorizontal: 24,
     minHeight: 48,
@@ -343,18 +340,15 @@ const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.crea
     justifyContent: 'center',
   },
   uploadBtnRe: {
-    backgroundColor: c.surface,
+    backgroundColor: 'transparent',
     borderWidth: 1.5,
-    borderColor: c.accent,
+    borderColor: c.fillBlue,
   },
   uploadBtnText: {
-    color: c.primaryDeep,
+    color: c.white,
     fontSize: 15,
     fontFamily: 'BricolageGrotesque_700Bold',
   },
-  // c.success reads on the surface re-upload button in both modes
-  // (5.1:1 light / 5.9:1 dark); c.primary as text on the dark surface
-  // is ~2:1.
-  uploadBtnTextRe: { color: c.success },
+  uploadBtnTextRe: { color: c.blueText },
   uploadSlot: { width: 100 },
 });

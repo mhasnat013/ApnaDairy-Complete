@@ -100,7 +100,7 @@ export default function ComplaintsScreen() {
   if (loading) {
     return (
       <Screen title={t(STR.complaints)}>
-        <View style={S.center}><ActivityIndicator size="large" color={c.success} /></View>
+        <View style={S.center}><ActivityIndicator size="large" color={c.greenText} /></View>
       </Screen>
     );
   }
@@ -150,19 +150,19 @@ const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.crea
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: 48 },
   topButton: { marginBottom: 16 },
   success: {
-    backgroundColor: c.successTint,
+    backgroundColor: c.greenTint,
     borderRadius: 20,
     borderLeftWidth: 4,
-    borderLeftColor: c.success,
+    borderLeftColor: c.gGreen,
     paddingHorizontal: 16,
     paddingVertical: 14,
     marginBottom: 12,
   },
-  successText: { color: c.success, fontSize: 14, fontFamily: 'BricolageGrotesque_700Bold', textAlign: 'center' },
+  successText: { color: c.greenText, fontSize: 14, fontFamily: 'BricolageGrotesque_700Bold', textAlign: 'center' },
   list: { paddingBottom: 24 },
   emptyWrap: { flexGrow: 1, justifyContent: 'center' },
   emptyPanel: {
-    backgroundColor: c.surfaceAlt,
+    backgroundColor: c.redTint,
     borderWidth: 1,
     borderColor: c.border,
     borderRadius: 20,

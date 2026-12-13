@@ -25,6 +25,11 @@ import { useTheme } from '../../../src/theme/ThemeContext';
 import { useLanguage } from '../../../src/i18n/LanguageContext';
 import { ErrorPopup } from '../../../src/components/common/ErrorPopup';
 
+// Ink label on yellow fills (Google yellow #FBBC04) — same in both modes;
+// the palette contract has no ink token, so this local const is the label colour.
+const INK = '#202124';
+
+
 const STR = {
   title: { en: 'Rider', ur: 'رائیڈر' },
   subtitle: { en: 'Delivery information', ur: 'ڈیلیوری کی معلومات' },
@@ -135,7 +140,7 @@ export default function RiderScreen(): React.JSX.Element {
   if (loading) {
     return (
       <View style={{ flex: 1, backgroundColor: c.background, alignItems: 'center', justifyContent: 'center' }}>
-        <ActivityIndicator size="large" color={c.success} />
+        <ActivityIndicator size="large" color={c.greenText} />
       </View>
     );
   }
@@ -144,22 +149,22 @@ export default function RiderScreen(): React.JSX.Element {
     <ScrollView
       style={{ flex: 1, backgroundColor: c.background }}
       contentContainerStyle={{ padding: 16, paddingBottom: 32 }}
-      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={c.primary} />}
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={c.fillBlue} />}
     >
       <View style={[{ borderRadius: 20, padding: 20, marginBottom: 16, backgroundColor: c.primaryDeep }]}>
         <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 24, color: c.white }}>{t(STR.title)}</Text>
-        <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 13, color: c.chatTint, marginTop: 2 }}>
+        <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 13, color: c.white, marginTop: 2 }}>
           {t(STR.subtitle)}
         </Text>
         {order ? (
           <View
             style={{
-              alignSelf: 'flex-start', backgroundColor: c.crimson, borderRadius: 999,
+              alignSelf: 'flex-start', backgroundColor: c.fillYellow, borderRadius: 999,
               paddingHorizontal: 12, paddingVertical: 5, marginTop: 12,
             }}
           >
-            {/* THEME 2026-12-04: pill fill is the crimson token, now amber — dark label. */}
-            <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 12, color: c.primaryDeep }}>
+            {/* Status pill: yellow fill, ink label. */}
+            <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 12, color: INK }}>
               {statusLabel(order.status)}
             </Text>
           </View>
@@ -167,7 +172,7 @@ export default function RiderScreen(): React.JSX.Element {
       </View>
 
       {!order ? (
-        <View style={{ backgroundColor: c.surface, borderRadius: 20, padding: 24, alignItems: 'center', borderWidth: 1, borderColor: c.border, shadowColor: '#000', shadowOpacity: 0.06, shadowRadius: 8, shadowOffset: { width: 0, height: 2 }, elevation: 2 }}>
+        <View style={{ backgroundColor: c.yellowTint, borderRadius: 20, padding: 24, alignItems: 'center', borderWidth: 1, borderColor: c.border, shadowColor: '#000', shadowOpacity: 0.06, shadowRadius: 8, shadowOffset: { width: 0, height: 2 }, elevation: 2 }}>
           <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 17, color: c.text }}>
             {t(STR.noActive)}
           </Text>
@@ -179,7 +184,7 @@ export default function RiderScreen(): React.JSX.Element {
           </View>
         </View>
       ) : (
-        <View style={{ backgroundColor: c.surface, borderRadius: 20, padding: 20, borderWidth: 1, borderColor: c.border, shadowColor: '#000', shadowOpacity: 0.06, shadowRadius: 8, shadowOffset: { width: 0, height: 2 }, elevation: 2 }}>
+        <View style={{ backgroundColor: c.greenTint, borderRadius: 20, padding: 20, borderWidth: 1, borderColor: c.border, shadowColor: '#000', shadowOpacity: 0.06, shadowRadius: 8, shadowOffset: { width: 0, height: 2 }, elevation: 2 }}>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
             <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 15, color: c.text }}>
               Order #{order.order_number ?? order.id.slice(0, 8)}
@@ -198,7 +203,7 @@ export default function RiderScreen(): React.JSX.Element {
               <View style={{ flexDirection: 'row', alignItems: 'center' }}>
                 <View
                   style={{
-                    width: 56, height: 56, borderRadius: 28, backgroundColor: c.primary,
+                    width: 56, height: 56, borderRadius: 28, backgroundColor: c.fillBlue,
                     alignItems: 'center', justifyContent: 'center', marginRight: 14,
                   }}
                 >
@@ -225,11 +230,11 @@ export default function RiderScreen(): React.JSX.Element {
                 <TouchableOpacity
                   onPress={callRider}
                   style={{
-                    backgroundColor: c.accent, borderRadius: 8, marginTop: 16,
+                    backgroundColor: c.fillGreen, borderRadius: 8, marginTop: 16,
                     minHeight: 52, alignItems: 'center', justifyContent: 'center',
                   }}
                 >
-                  <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 16, color: c.primaryDeep }}>
+                  <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 16, color: c.white }}>
                     {t(STR.callRider)}
                   </Text>
                 </TouchableOpacity>
@@ -261,7 +266,7 @@ export default function RiderScreen(): React.JSX.Element {
             onPress={() => router.push('/(customer)/orders')}
             style={{ marginTop: 14, alignItems: 'center', minHeight: 44, justifyContent: 'center' }}
           >
-            <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 15, color: c.success }}>
+            <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 15, color: c.greenText }}>
               {t(STR.viewOrders)} →
             </Text>
           </TouchableOpacity>

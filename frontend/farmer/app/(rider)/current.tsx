@@ -50,6 +50,9 @@ import { clearSession } from '../../src/api/client';
 import { LiveMap } from '../../src/components/LiveMap';
 import { Logo } from '../../src/components/common/Logo';
 
+// Ink label on fillYellow fills (theme contract; no ink token exists).
+const ON_YELLOW = '#202124';
+
 const STR = {
   title: { en: 'Current ride', ur: 'موجودہ رائیڈ' },
   noRide: { en: 'No active ride', ur: 'کوئی جاری رائیڈ نہیں ہے' },
@@ -273,7 +276,7 @@ export default function RiderCurrentScreen(): React.JSX.Element {
   if (loading) {
     return (
       <View style={{ flex: 1, backgroundColor: c.background, alignItems: 'center', justifyContent: 'center' }}>
-        <ActivityIndicator size="large" color={c.primary} />
+        <ActivityIndicator size="large" color={c.blueText} />
       </View>
     );
   }
@@ -283,7 +286,7 @@ export default function RiderCurrentScreen(): React.JSX.Element {
       <ScrollView
         style={{ flex: 1, backgroundColor: c.background }}
         contentContainerStyle={{ padding: 16, paddingBottom: 32 }}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={c.primary} />}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={c.blueText} />}
       >
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
           <Logo size={40} />
@@ -305,12 +308,12 @@ export default function RiderCurrentScreen(): React.JSX.Element {
     <ScrollView
       style={{ flex: 1, backgroundColor: c.background }}
       contentContainerStyle={{ padding: 16, paddingBottom: 32 }}
-      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={c.primary} />}
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={c.blueText} />}
     >
       <ErrorPopup message={error} visible={!!error} onClose={() => setError(null)} />
       {notice ? (
-        <View style={{ backgroundColor: c.accentTint, borderRadius: 12, padding: 12, marginBottom: 12 }}>
-          <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 14, color: c.accentText }}>{notice}</Text>
+        <View style={{ backgroundColor: c.yellowTint, borderRadius: 12, padding: 12, marginBottom: 12 }}>
+          <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 14, color: c.yellowText }}>{notice}</Text>
         </View>
       ) : null}
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
@@ -347,9 +350,11 @@ export default function RiderCurrentScreen(): React.JSX.Element {
       ) : null}
 
       {/* Foodpanda-style timeline: accepted -> picked up -> on the way -> delivered. */}
-      <View testID="delivery-timeline" style={{ backgroundColor: c.surface, borderColor: c.border, borderWidth: 1, borderRadius: 20, padding: 16, marginTop: 12 }}>
+      <View testID="delivery-timeline" style={{ backgroundColor: c.blueTint, borderColor: c.gBlue, borderWidth: 1, borderRadius: 20, padding: 16, marginTop: 12 }}>
         {FLOW.map((step, i) => {
           const done = i <= stepIndex && ride.status !== 'cancelled';
+          const completed = (i < stepIndex || ride.status === 'delivered') && ride.status !== 'cancelled';
+          const current = i === stepIndex && ride.status !== 'cancelled' && ride.status !== 'delivered';
           const label =
             step === 'placed' ? t(STR.stepPlaced)
             : step === 'accepted' ? t(STR.stepAccepted)
@@ -361,12 +366,14 @@ export default function RiderCurrentScreen(): React.JSX.Element {
               <View
                 style={{
                   width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center',
-                  backgroundColor: done ? c.primary : c.border,
+                  backgroundColor: completed ? c.fillGreen : current ? c.yellowTint : c.surfaceAlt,
+                  borderWidth: current ? 3 : 1,
+                  borderColor: current ? c.gBlue : c.border,
                 }}
               >
-                <Ionicons name={done ? 'checkmark' : 'ellipse-outline'} size={16} color={c.surface} />
+                <Ionicons name={completed ? 'checkmark' : current ? 'ellipse' : 'ellipse-outline'} size={16} color={completed ? c.white : current ? c.blueText : c.textMuted} />
               </View>
-              <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 15, color: done ? c.text : c.textMuted, marginLeft: 12 }}>
+              <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 15, color: current ? c.blueText : done ? c.text : c.textMuted, marginLeft: 12 }}>
                 {label}
               </Text>
             </View>
@@ -381,12 +388,12 @@ export default function RiderCurrentScreen(): React.JSX.Element {
 
       {/* Live location status (automatic while the ride is active). */}
       {isActive ? (
-        <View style={{ backgroundColor: c.surface, borderColor: c.border, borderWidth: 1, borderRadius: 20, padding: 16, marginTop: 12 }}>
+        <View style={{ backgroundColor: c.greenTint, borderColor: c.gGreen, borderWidth: 1, borderRadius: 20, padding: 16, marginTop: 12 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center' }}>
             <View
               style={{
                 width: 10, height: 10, borderRadius: 5, marginRight: 10,
-                backgroundColor: liveState === 'sharing' ? c.primary : liveState === 'unavailable' ? c.crimson : c.textMuted,
+                backgroundColor: liveState === 'sharing' ? c.fillGreen : liveState === 'unavailable' ? c.fillRed : c.textMuted,
               }}
             />
             <Text style={{ flex: 1, fontFamily: 'BricolageGrotesque_400Regular', fontSize: 14, color: c.text }}>
@@ -399,9 +406,9 @@ export default function RiderCurrentScreen(): React.JSX.Element {
             {liveState === 'unavailable' && ride ? (
               <TouchableOpacity
                 onPress={() => startSharing(ride.id)}
-                style={{ paddingHorizontal: 12, paddingVertical: 6, borderRadius: 8, backgroundColor: c.accent }}
+                style={{ paddingHorizontal: 12, paddingVertical: 6, borderRadius: 8, backgroundColor: c.fillYellow }}
               >
-                <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 13, color: c.primaryDeep }}>{t(STR.tryAgain)}</Text>
+                <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 13, color: ON_YELLOW }}>{t(STR.tryAgain)}</Text>
               </TouchableOpacity>
             ) : null}
           </View>
@@ -414,7 +421,7 @@ export default function RiderCurrentScreen(): React.JSX.Element {
           above and the finished state below remain. A delivered ride
           opened from Performance/history shows the same finished state. */}
       {isActive ? (
-      <View style={{ backgroundColor: c.surface, borderColor: c.border, borderWidth: 1, borderRadius: 20, padding: 16, marginTop: 12 }}>
+      <View style={{ backgroundColor: c.yellowTint, borderColor: c.gYellow, borderWidth: 1, borderRadius: 20, padding: 16, marginTop: 12 }}>
         <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 17, color: c.text }}>
           Rs {ride.total_amount}
           {ride.payment_method === 'cod' ? ` · ${t(STR.cash)}` : ''}
@@ -450,7 +457,7 @@ export default function RiderCurrentScreen(): React.JSX.Element {
           </Text>
           {ride.customer_latitude != null && ride.customer_longitude != null ? (
             <TouchableOpacity onPress={openCustomerMaps} style={{ marginTop: 6, minHeight: 44, justifyContent: 'center' }}>
-              <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 15, color: c.accentText }}>
+              <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 15, color: c.blueText }}>
                 {ride.customer_latitude.toFixed(5)}, {ride.customer_longitude.toFixed(5)} · {t(STR.openMaps)} →
               </Text>
             </TouchableOpacity>
@@ -464,20 +471,20 @@ export default function RiderCurrentScreen(): React.JSX.Element {
           {ride.customer_phone ? (
             <TouchableOpacity
               onPress={() => Linking.openURL(`tel:${ride.customer_phone}`)}
-              style={{ flex: 1, height: 48, borderRadius: 8, backgroundColor: c.accent, alignItems: 'center', justifyContent: 'center' }}
+              style={{ flex: 1, height: 48, borderRadius: 8, backgroundColor: c.fillGreen, alignItems: 'center', justifyContent: 'center' }}
             >
-              <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 15, color: c.primaryDeep }}>{t(STR.callCustomer)}</Text>
+              <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 15, color: c.white }}>{t(STR.callCustomer)}</Text>
             </TouchableOpacity>
           ) : null}
           <TouchableOpacity
             onPress={() => router.push({ pathname: '/(rider)/chat', params: { rideId: ride.id } })}
-            style={{ flex: 1, height: 48, borderRadius: 8, backgroundColor: c.accent, alignItems: 'center', justifyContent: 'center' }}
+            style={{ flex: 1, height: 48, borderRadius: 8, backgroundColor: c.fillBlue, alignItems: 'center', justifyContent: 'center' }}
           >
-            <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 15, color: c.primaryDeep }}>{t(STR.chatCustomer)}</Text>
+            <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 15, color: c.white }}>{t(STR.chatCustomer)}</Text>
           </TouchableOpacity>
         </View>
         <TouchableOpacity onPress={openMaps} style={{ marginTop: 12, alignItems: 'center', paddingVertical: 6 }}>
-          <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 15, color: c.accentText }}>{t(STR.openMaps)} →</Text>
+          <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 15, color: c.blueText }}>{t(STR.openMaps)} →</Text>
         </TouchableOpacity>
       </View>
       ) : null}
@@ -490,7 +497,7 @@ export default function RiderCurrentScreen(): React.JSX.Element {
             <AppButton label={t(STR.onTheWay)} onPress={() => void advance('on_the_way')} loading={busy} />
           ) : showCode ? (
             <>
-              <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 15, color: c.text }}>
+              <Text style={{ alignSelf: 'flex-start', backgroundColor: c.yellowTint, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6, overflow: 'hidden', fontFamily: 'BricolageGrotesque_700Bold', fontSize: 15, color: c.yellowText }}>
                 {t(STR.deliveryCode)}
               </Text>
               <TextInput
@@ -502,9 +509,9 @@ export default function RiderCurrentScreen(): React.JSX.Element {
                 maxLength={4}
                 testID="delivery-code-input"
                 style={{
-                  backgroundColor: c.surface, borderColor: c.border, borderWidth: 1,
+                  backgroundColor: c.yellowTint, borderColor: c.gYellow, borderWidth: 2,
                   borderRadius: 20, paddingHorizontal: 16, height: 56,
-                  fontSize: 20, color: c.text, letterSpacing: 8,
+                  fontSize: 20, color: c.yellowText, letterSpacing: 8,
                   fontFamily: 'BricolageGrotesque_700Bold', textAlign: 'center',
                 }}
               />
@@ -518,7 +525,7 @@ export default function RiderCurrentScreen(): React.JSX.Element {
           )}
           {ride.status === 'accepted' ? (
             showCancel ? (
-              <View style={{ backgroundColor: c.surface, borderColor: c.border, borderWidth: 1, borderRadius: 20, padding: 16 }}>
+              <View style={{ backgroundColor: c.redTint, borderColor: c.gRed, borderWidth: 1, borderRadius: 20, padding: 16 }}>
                 <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 15, color: c.text }}>
                   {t(STR.cancelReason)}
                 </Text>
@@ -531,11 +538,11 @@ export default function RiderCurrentScreen(): React.JSX.Element {
                         onPress={() => setCancelReason(t(STR[key]))}
                         style={{
                           borderRadius: 8, paddingHorizontal: 14, paddingVertical: 10,
-                          borderWidth: 1, borderColor: selected ? c.accent : c.border,
-                          backgroundColor: selected ? c.accentTint : 'transparent',
+                          borderWidth: 1, borderColor: selected ? c.fillRed : c.border,
+                          backgroundColor: selected ? c.redTint : 'transparent',
                         }}
                       >
-                        <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 13, color: selected ? c.accentText : c.text }}>
+                        <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 13, color: selected ? c.redText : c.text }}>
                           {t(STR[key])}
                         </Text>
                       </TouchableOpacity>

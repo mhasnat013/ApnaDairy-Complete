@@ -8,11 +8,10 @@
 // The Order button opens direct checkout for the product; the card
 // itself opens the product.
 //
-// v4: each card carries an amber top accent (amber is the secondary
-// accent), a deeper shadow, and the Order button has depth — a
-// crimsonDeep bottom edge + shadow — while staying amber (v4 red->yellow,
-// 2026-12-04 UI feedback). The Order label and discount badge are DARK
-// on amber (c.primaryDeep, 6.0:1) — white on amber is 2.1:1. Stock,
+// Each tinted card carries a Google-yellow top accent and a deeper
+// shadow; the Order button is yellow with depth (crimsonDeep bottom
+// edge + shadow). The Order label and discount badge are DARK on
+// yellow (c.primaryDeep, 4.59:1) — white on yellow is 1.9:1. Stock,
 // expiry and freshness logic untouched.
 import React, { useEffect, useRef, useState } from 'react';
 import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -83,7 +82,7 @@ const makeStyles = (c: Palette) =>
       borderRadius: 20,
       padding: 12,
       borderWidth: 1, borderColor: c.border,
-      // v4: amber top accent + deeper shadow for depth.
+      // Google-yellow top accent + deeper shadow for depth.
       borderTopWidth: 3,
       borderTopColor: c.accent,
       shadowColor: '#000',
@@ -111,7 +110,7 @@ const makeStyles = (c: Palette) =>
       paddingHorizontal: 8,
       paddingVertical: 3,
     },
-    offText: { fontSize: 11, color: c.primaryDeep, fontFamily: 'BricolageGrotesque_700Bold' }, // dark on amber (6.0:1); white on amber is 2.1:1
+    offText: { fontSize: 11, color: c.primaryDeep, fontFamily: 'BricolageGrotesque_700Bold' }, // dark on yellow (4.59:1); white on yellow is 1.9:1
     name: {
       fontSize: 14,
       color: c.text,
@@ -151,7 +150,7 @@ const makeStyles = (c: Palette) =>
       alignItems: 'center',
       justifyContent: 'center',
       marginTop: 10,
-      // v4 depth: crimsonDeep bottom edge + shadow (disabled state keeps
+      // Depth: crimsonDeep bottom edge + shadow (disabled state keeps
       // the flat surfaceAlt look — no depth on a button that cannot act).
       borderBottomWidth: 3,
       borderBottomColor: c.crimsonDeep,
@@ -162,7 +161,7 @@ const makeStyles = (c: Palette) =>
       elevation: 3,
     },
     addButtonDisabled: { backgroundColor: c.surfaceAlt, borderBottomWidth: 0, shadowOpacity: 0, elevation: 0 },
-    addText: { fontSize: 14, color: c.primaryDeep, fontFamily: 'BricolageGrotesque_700Bold' }, // dark on amber (6.0:1); white on amber is 2.1:1
+    addText: { fontSize: 14, color: c.primaryDeep, fontFamily: 'BricolageGrotesque_700Bold' }, // dark on yellow (4.59:1); white on yellow is 1.9:1
     addTextDisabled: { color: c.textMuted },
   });
 

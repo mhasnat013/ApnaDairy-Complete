@@ -43,6 +43,9 @@ import { clearSession } from '../../src/api/client';
 import { LiveMap } from '../../src/components/LiveMap';
 import { Logo } from '../../src/components/common/Logo';
 
+// Ink label on fillYellow fills (theme contract; no ink token exists).
+const ON_YELLOW = '#202124';
+
 const STR = {
   title: { en: 'Rider Dashboard', ur: 'رائیڈر ڈیش بورڈ' },
   online: { en: 'Online', ur: 'آن لائن' },
@@ -81,22 +84,27 @@ function isConflict(e: unknown): boolean {
 
 function IncomingCard({
   item,
+  index,
   busy,
   onAccept,
   onDecline,
 }: {
   item: IncomingRequest;
+  index: number;
   busy: boolean;
   onAccept: () => void;
   onDecline: () => void;
 }): React.JSX.Element {
   const { colors: c } = useTheme();
   const { t } = useLanguage();
+  // Google-theme tint rotation across incoming request cards.
+  const cardTint = [c.blueTint, c.greenTint, c.yellowTint, c.redTint][index % 4];
+  const cardHue = [c.gBlue, c.gGreen, c.gYellow, c.gRed][index % 4];
   return (
     <View
       testID={`incoming-request-${item.order_id}`}
       style={{
-        backgroundColor: c.surface, borderColor: c.border, borderWidth: 1,
+        backgroundColor: cardTint, borderColor: cardHue, borderWidth: 1,
         borderRadius: 20, padding: 16, marginBottom: 12,
       }}
     >
@@ -105,8 +113,8 @@ function IncomingCard({
           {t(STR.order)}{item.order_number != null ? ` #${item.order_number}` : ''}
         </Text>
         {item.delivery_fee != null ? (
-          <View style={{ backgroundColor: c.accentTint, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4 }}>
-            <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 12, color: c.accentText }}>
+          <View style={{ backgroundColor: c.fillYellow, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4 }}>
+            <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 12, color: ON_YELLOW }}>
               Rs {item.delivery_fee} · {t(STR.deliveryFee)}
             </Text>
           </View>
@@ -166,12 +174,26 @@ function IncomingCard({
         </View>
       ) : null}
       <View style={{ flexDirection: 'row', gap: 12, marginTop: 14 }}>
-        <View style={{ flex: 1 }}>
-          <AppButton label={t(STR.accept)} variant="yellow" onPress={onAccept} loading={busy} />
-        </View>
-        <View style={{ flex: 1 }}>
-          <AppButton label={t(STR.decline)} variant="outline" onPress={onDecline} disabled={busy} />
-        </View>
+        <TouchableOpacity
+          onPress={onAccept}
+          disabled={busy}
+          accessibilityRole="button"
+          style={{ flex: 1, height: 52, borderRadius: 12, backgroundColor: c.fillGreen, alignItems: 'center', justifyContent: 'center', opacity: busy ? 0.6 : 1 }}
+        >
+          {busy ? (
+            <ActivityIndicator size="small" color={c.white} />
+          ) : (
+            <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 15, color: c.white }}>{t(STR.accept)}</Text>
+          )}
+        </TouchableOpacity>
+        <TouchableOpacity
+          onPress={onDecline}
+          disabled={busy}
+          accessibilityRole="button"
+          style={{ flex: 1, height: 52, borderRadius: 12, borderWidth: 2, borderColor: c.fillRed, alignItems: 'center', justifyContent: 'center', opacity: busy ? 0.6 : 1 }}
+        >
+          <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 15, color: c.redText }}>{t(STR.decline)}</Text>
+        </TouchableOpacity>
       </View>
     </View>
   );
@@ -297,7 +319,7 @@ export default function RiderHomeScreen(): React.JSX.Element {
   if (loading) {
     return (
       <View style={{ flex: 1, backgroundColor: c.background, alignItems: 'center', justifyContent: 'center' }}>
-        <ActivityIndicator size="large" color={c.primary} />
+        <ActivityIndicator size="large" color={c.blueText} />
       </View>
     );
   }
@@ -306,12 +328,12 @@ export default function RiderHomeScreen(): React.JSX.Element {
     <ScrollView
       style={{ flex: 1, backgroundColor: c.background }}
       contentContainerStyle={{ padding: 16, paddingBottom: 32 }}
-      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={c.primary} />}
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={c.blueText} />}
     >
       <ErrorPopup message={error} visible={!!error} onClose={() => setError(null)} />
       {notice ? (
-        <View style={{ backgroundColor: c.accentTint, borderRadius: 12, padding: 12, marginBottom: 12 }}>
-          <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 14, color: c.accentText }}>{notice}</Text>
+        <View style={{ backgroundColor: c.yellowTint, borderRadius: 12, padding: 12, marginBottom: 12 }}>
+          <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 14, color: c.yellowText }}>{notice}</Text>
         </View>
       ) : null}
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12, backgroundColor: c.band, borderWidth: 1, borderColor: c.border, borderRadius: 16, paddingHorizontal: 14, paddingVertical: 12 }}>
@@ -332,8 +354,8 @@ export default function RiderHomeScreen(): React.JSX.Element {
       </View>
 
       {!onboarded ? (
-        <View style={{ backgroundColor: c.surface, borderColor: c.border, borderWidth: 1, borderRadius: 20, padding: 16, marginTop: 12 }}>
-          <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 17, color: c.text }}>
+        <View style={{ backgroundColor: c.yellowTint, borderColor: c.gYellow, borderWidth: 1, borderRadius: 20, padding: 16, marginTop: 12 }}>
+          <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 17, color: c.yellowText }}>
             {t(STR.notVerified)}
           </Text>
           <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 14, color: c.textMuted, marginTop: 6 }}>
@@ -349,12 +371,13 @@ export default function RiderHomeScreen(): React.JSX.Element {
             testID="availability-toggle"
             style={{
               flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-              backgroundColor: c.surface, borderColor: c.border, borderWidth: 1,
+              backgroundColor: online ? c.greenTint : c.yellowTint,
+              borderColor: online ? c.gGreen : c.gYellow, borderWidth: 1,
               borderRadius: 20, padding: 16, marginTop: 12,
             }}
           >
             <View>
-              <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 17, color: c.text }}>
+              <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 17, color: online ? c.greenText : c.yellowText }}>
                 {online ? t(STR.online) : t(STR.offline)}
               </Text>
               <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 13, color: c.textMuted, marginTop: 2 }}>
@@ -365,8 +388,8 @@ export default function RiderHomeScreen(): React.JSX.Element {
               value={online}
               onValueChange={(v) => void onToggleOnline(v)}
               disabled={!verified || toggling}
-              trackColor={{ false: c.border, true: c.primary }}
-              thumbColor={c.surface}
+              trackColor={{ false: c.border, true: c.fillGreen }}
+              thumbColor={c.white}
             />
           </View>
           {!verified ? (
@@ -398,10 +421,11 @@ export default function RiderHomeScreen(): React.JSX.Element {
           {incoming.length === 0 ? (
             <EmptyState title={t(STR.noRequests)} message={t(STR.noRequestsBody)} />
           ) : (
-            incoming.map((req) => (
+            incoming.map((req, i) => (
               <IncomingCard
                 key={req.order_id}
                 item={req}
+                index={i}
                 busy={busyId === req.order_id}
                 onAccept={() => void onAccept(req.order_id)}
                 onDecline={() => void onDecline(req.order_id)}

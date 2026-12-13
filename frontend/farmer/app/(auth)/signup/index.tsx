@@ -70,9 +70,10 @@ const STR = {
  *  pre-selected. Tapping the already-selected card does nothing — the
  *  splash does not replay. */
 function RoleCard({
-  title, desc, selected, onPress,
+  title, desc, selected, onPress, tint, hue, titleColor,
 }: {
   title: string; desc: string; selected: boolean; onPress: () => void;
+  tint: string; hue: string; titleColor: string;
 }) {
   const { colors: c } = useTheme();
   const S = makeStyles(c);
@@ -80,9 +81,9 @@ function RoleCard({
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
-      style={[S.card, selected && S.cardSelected]}
+      style={[S.card, { backgroundColor: tint }, selected && { borderColor: hue }]}
     >
-      <Text style={S.cardTitle}>{title}</Text>
+      <Text style={[S.cardTitle, { color: titleColor }]}>{title}</Text>
       <Text style={S.cardDesc}>{desc}</Text>
     </Pressable>
   );
@@ -276,18 +277,21 @@ export default function SignupScreen() {
               <Text style={S.label}>{t(STR.whoAreYou)}</Text>
               <View style={S.list}>
                 <RoleCard
+                  tint={c.greenTint} hue={c.gGreen} titleColor={c.greenText}
                   title={t(STR.farmer)}
                   desc={t(STR.farmerDesc)}
                   selected={pickedRole === 'farmer'}
                   onPress={() => handleRolePick('farmer')}
                 />
                 <RoleCard
+                  tint={c.blueTint} hue={c.gBlue} titleColor={c.blueText}
                   title={t(STR.customer)}
                   desc={t(STR.customerDesc)}
                   selected={pickedRole === 'customer'}
                   onPress={() => handleRolePick('customer')}
                 />
                 <RoleCard
+                  tint={c.yellowTint} hue={c.gYellow} titleColor={c.yellowText}
                   title={t(STR.rider)}
                   desc={t(STR.riderDesc)}
                   selected={pickedRole === 'rider'}
@@ -370,32 +374,31 @@ const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.crea
   label: { fontSize: 15, fontWeight: '700', color: c.text, marginTop: 16, marginBottom: 8 },
   list: { marginTop: 8 },
   card: {
-    minHeight: 84, backgroundColor: c.surface, borderRadius: 20, padding: 16,
+    minHeight: 84, backgroundColor: c.blueTint, borderRadius: 20, padding: 16,
     marginTop: 12, borderWidth: 2, borderColor: c.line,
     justifyContent: 'center',
   },
-  cardSelected: { borderColor: c.crimson, backgroundColor: c.crimsonTint },
   cardTitle: { fontSize: 20, fontWeight: '700', color: c.text },
   cardDesc: { fontSize: 15, color: c.textMuted, marginTop: 4 },
-  hint: { marginTop: 12, borderLeftWidth: 4, borderLeftColor: c.accent },
+  hint: { marginTop: 12, borderLeftWidth: 4, borderLeftColor: c.gYellow, backgroundColor: c.yellowTint },
   hintText: { fontSize: 14, color: c.text, lineHeight: 20 },
   input: {
-    height: 56, backgroundColor: c.surface, borderRadius: 20, paddingHorizontal: 16,
+    height: 56, backgroundColor: c.input, borderRadius: 20, paddingHorizontal: 16,
     fontSize: 16, color: c.text, borderWidth: 1, borderColor: c.line,
   },
   termsRow: { flexDirection: 'row', alignItems: 'center', marginTop: 16 },
   checkbox: {
-    width: 26, height: 26, borderRadius: 8, borderWidth: 2, borderColor: c.primary,
+    width: 26, height: 26, borderRadius: 8, borderWidth: 2, borderColor: c.fillBlue,
     alignItems: 'center', justifyContent: 'center', marginRight: 10,
   },
-  checkboxOn: { backgroundColor: c.primary },
+  checkboxOn: { backgroundColor: c.fillBlue },
   check: { color: c.white, fontWeight: '700' },
   termsText: { fontSize: 14, color: c.text, flex: 1 },
-  error: { color: c.danger, fontSize: 14, marginTop: 12, fontWeight: '600' },
+  error: { color: c.redText, backgroundColor: c.redTint, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 10, overflow: 'hidden', fontSize: 14, marginTop: 12, fontWeight: '600' },
   gap: { marginTop: 12 },
   brand: { alignItems: 'center', marginTop: 8, marginBottom: 8 },
-  brandName: { fontSize: 30, fontFamily: 'BricolageGrotesque_700Bold', color: c.success, marginTop: 10 },
+  brandName: { fontSize: 30, fontFamily: 'BricolageGrotesque_700Bold', color: c.blueText, marginTop: 10 },
   brandTag: { fontSize: 14, color: c.textMuted, marginTop: 4 },
   linkRow: { alignItems: 'center', marginTop: 16, marginBottom: 24 },
-  link: { color: c.success, fontWeight: '700', fontSize: 15 },
+  link: { color: c.blueText, fontWeight: '700', fontSize: 15 },
 });

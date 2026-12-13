@@ -10,6 +10,9 @@ import { ErrorPopup } from '../../../src/components/common/ErrorPopup';
 import { AppButton } from '../../../src/components/common/AppButton';
 import { getRiderMe, type RiderMe } from '../../../src/services/riderService';
 
+// Ink label on fillYellow fills (theme contract; no ink token exists).
+const ON_YELLOW = '#202124';
+
 const STR = {
   title: { en: 'Verification status', ur: 'تصدیق کی حالت' },
   pending: { en: 'Not submitted yet', ur: 'ابھی جمع نہیں کروایا گیا' },
@@ -27,7 +30,7 @@ const STR = {
 };
 
 export default function RiderVerificationScreen(): React.JSX.Element {
-  const { colors: c, dark } = useTheme();
+  const { colors: c } = useTheme();
   const { t } = useLanguage();
   const [me, setMe] = useState<RiderMe | null>(null);
   const [loading, setLoading] = useState(true);
@@ -50,7 +53,7 @@ export default function RiderVerificationScreen(): React.JSX.Element {
   if (loading) {
     return (
       <View style={{ flex: 1, backgroundColor: c.background, alignItems: 'center', justifyContent: 'center' }}>
-        <ActivityIndicator size="large" color={c.primary} />
+        <ActivityIndicator size="large" color={c.blueText} />
       </View>
     );
   }
@@ -64,18 +67,17 @@ export default function RiderVerificationScreen(): React.JSX.Element {
     : status === 'submitted' ? t(STR.submittedBody)
     : status === 'rejected' ? t(STR.rejectedBody)
     : t(STR.pendingBody);
-  const chipBg = status === 'approved' ? c.primary : status === 'rejected' ? c.danger : c.accent;
-  // Chip label: white on the green fill, dark green on the amber fill,
-  // dark label on the light danger fill (white on it is 1.7:1 in dark mode).
-  const chipTextColor = status === 'approved' ? c.white
-    : status === 'rejected' ? (dark ? c.primaryDeep : c.white)
-    : c.primaryDeep;
+  const chipBg = status === 'approved' ? c.fillGreen : status === 'rejected' ? c.fillRed : c.fillYellow;
+  // Chip label: white on green/red fills, ink on the yellow fill.
+  const chipTextColor = status === 'approved' || status === 'rejected' ? c.white : ON_YELLOW;
+  const cardTint = status === 'approved' ? c.greenTint : status === 'rejected' ? c.redTint : c.yellowTint;
+  const cardHue = status === 'approved' ? c.gGreen : status === 'rejected' ? c.gRed : c.gYellow;
 
   return (
     <ScrollView style={{ flex: 1, backgroundColor: c.background }} contentContainerStyle={{ padding: 20, paddingBottom: 32 }}>
       <ErrorPopup message={error} visible={!!error} onClose={() => setError(null)} />
       <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 24, color: c.text }}>{t(STR.title)}</Text>
-      <View style={{ backgroundColor: c.surface, borderColor: c.border, borderWidth: 1, borderLeftWidth: 4, borderLeftColor: c.accent, borderRadius: 20, padding: 16, marginTop: 16 }}>
+      <View style={{ backgroundColor: cardTint, borderColor: c.border, borderWidth: 1, borderLeftWidth: 4, borderLeftColor: cardHue, borderRadius: 20, padding: 16, marginTop: 16 }}>
         <View style={{ alignSelf: 'flex-start', backgroundColor: chipBg, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 5 }}>
           <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 13, color: chipTextColor }}>{title}</Text>
         </View>

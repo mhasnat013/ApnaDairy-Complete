@@ -10,6 +10,11 @@ import { useTheme } from '../../../src/theme/ThemeContext';
 import { useLanguage } from '../../../src/i18n/LanguageContext';
 import { createComplaint } from '../../../src/services/engagementService';
 
+// Ink label on yellow fills (Google yellow #FBBC04) — same in both modes;
+// the palette contract has no ink token, so this local const is the label colour.
+const INK = '#202124';
+
+
 // User-visible strings (English + Urdu) for this screen.
 const STR = {
   newComplaint: { en: 'New complaint', ur: 'نئی شکایت' },
@@ -129,13 +134,13 @@ const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.crea
     minHeight: 48,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: c.surfaceAlt,
+    backgroundColor: c.redTint,
   },
-  chipActive: { borderColor: c.accent, backgroundColor: c.accent },
+  chipActive: { borderColor: c.gYellow, backgroundColor: c.fillYellow },
   chipText: { fontSize: 15, color: c.text, fontFamily: 'BricolageGrotesque_600SemiBold' },
-  chipTextActive: { color: c.primaryDeep, fontFamily: 'BricolageGrotesque_700Bold' },
+  chipTextActive: { color: INK, fontFamily: 'BricolageGrotesque_700Bold' },
   input: {
-    backgroundColor: c.surfaceAlt,
+    backgroundColor: c.yellowTint,
     borderRadius: 20,
     borderWidth: 1,
     borderColor: c.line,
@@ -145,6 +150,6 @@ const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.crea
     fontFamily: 'BricolageGrotesque_400Regular',
     minHeight: 140,
   },
-  fieldError: { color: c.danger, fontSize: 13, marginTop: 8, fontFamily: 'BricolageGrotesque_600SemiBold' },
+  fieldError: { color: c.redText, fontSize: 13, marginTop: 8, fontFamily: 'BricolageGrotesque_600SemiBold' },
   submit: { marginTop: 24 },
 });

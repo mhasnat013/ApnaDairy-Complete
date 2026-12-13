@@ -14,6 +14,11 @@ import {
 } from '../../../src/services/customer/accountService';
 import { clearSession } from '../../../src/api/client';
 
+// Ink label on yellow fills (Google yellow #FBBC04) — same in both modes;
+// the palette contract has no ink token, so this local const is the label colour.
+const INK = '#202124';
+
+
 const STR: Record<string, LangEntry> = {
   title: { en: 'Notifications', ur: 'اطلاعات' },
   unread: { en: 'unread', ur: 'ناخواندہ' },
@@ -79,7 +84,7 @@ export default function NotificationsScreen() {
       backgroundColor={c.background}
     >
       {loading ? (
-        <View style={styles.center}><ActivityIndicator size="large" color={c.success} /></View>
+        <View style={styles.center}><ActivityIndicator size="large" color={c.greenText} /></View>
       ) : (
         <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scroll}>
           {unread > 0 && (
@@ -89,7 +94,7 @@ export default function NotificationsScreen() {
           )}
           {items.map((n) => (
             <Pressable key={n.id} onPress={() => markRead(n)}>
-              <Card style={[styles.card, { backgroundColor: n.is_read ? c.surface : c.accentTint }, !n.is_read && styles.unreadCard]}>
+              <Card style={[styles.card, { backgroundColor: n.is_read ? c.blueTint : c.yellowTint }, !n.is_read && styles.unreadCard]}>
                 <View style={styles.row}>
                   {!n.is_read && <View style={styles.dot} />}
                   <View style={styles.info}>
@@ -116,14 +121,14 @@ function makeStyles(c: ReturnType<typeof useTheme>['colors']) {
   return StyleSheet.create({
     center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
     scroll: { paddingBottom: 32 },
-    // Mark-all-read: rectangular amber button, dark-green label (6.0:1
+    // Mark-all-read: rectangular yellow button, ink label (
     // both modes) — a real coloured button, not a bare text link.
-    markAll: { alignSelf: 'flex-end', marginBottom: 16, backgroundColor: c.accent, borderRadius: 8, paddingHorizontal: 16, paddingVertical: 10 },
-    markAllText: { fontSize: 14, fontWeight: '700', color: c.primaryDeep },
+    markAll: { alignSelf: 'flex-end', marginBottom: 16, backgroundColor: c.fillYellow, borderRadius: 8, paddingHorizontal: 16, paddingVertical: 10 },
+    markAllText: { fontSize: 14, fontWeight: '700', color: INK },
     card: { marginBottom: 16, borderWidth: 1, borderColor: c.border },
-    unreadCard: { borderWidth: 1.5, borderColor: c.accent },
+    unreadCard: { borderWidth: 1.5, borderColor: c.gYellow },
     row: { flexDirection: 'row', alignItems: 'flex-start' },
-    dot: { width: 10, height: 10, borderRadius: 5, backgroundColor: c.accent, marginTop: 6, marginRight: 10 },
+    dot: { width: 10, height: 10, borderRadius: 5, backgroundColor: c.gRed, marginTop: 6, marginRight: 10 },
     info: { flex: 1 },
     titleText: { fontSize: 16, color: c.text, fontFamily: 'BricolageGrotesque_600SemiBold' },
     titleUnread: { fontWeight: '700' },

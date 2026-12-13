@@ -47,11 +47,11 @@ import {
   type ManagerRequest,
 } from '../../../src/services/linkingService';
 
-// LOCAL TOKEN — hoisted: shared c.white token now lives in src/theme/colors.ts;
-// as a shared `white` token: pure white text on coloured fills in BOTH
-// modes. c.surface is white in light mode but deep green (#0f4d36) in dark
-// mode, so it cannot be used as text on a green fill.
-const WHITE = '#ffffff'; // == c.white (theme token) — module-level StyleSheet cannot call useTheme
+// GOOGLE THEME: manager cards yellow tint, linked green tint, pending
+// yellow tint, errors red tint; c.white only on the blue gradient hero.
+// Ink label for yellow fills (contract: ink on fillYellow, never white,
+// in BOTH modes — c.text flips light in dark mode, so it cannot be used).
+const INK = '#202124';
 
 // User-visible strings (English + Urdu) for this screen.
 const STR = {
@@ -273,9 +273,9 @@ export default function ManagersScreen() {
       showsVerticalScrollIndicator={false}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => load(true)} colors={[c.primary]} />}
     >
-      <Card style={S.linkedCard}>
+      <Card style={[S.linkedCard, { backgroundColor: c.greenTint, borderColor: c.gGreen }]}>
         <View style={S.rowBetween}>
-          <Text style={S.cardTitle}>{t(STR.yourManager)}</Text>
+          <Text style={[S.cardTitle, { color: c.greenText }]}>{t(STR.yourManager)}</Text>
           <StatusBadge status="ACCEPTED" label={t(STR.registered)} />
         </View>
         <Text style={S.bigName} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>{req.manager?.center_name ?? 'Area manager'}</Text>
@@ -285,7 +285,7 @@ export default function ManagersScreen() {
           <Text style={S.linkText}>{t(STR.viewAll)}</Text>
         </Pressable>
       </Card>
-      <Card style={S.noteCard}>
+      <Card style={[S.noteCard, { backgroundColor: c.yellowTint, borderColor: c.gYellow }]}>
         <Text style={S.noteText}>
           You sell your milk only to this manager. To change managers, please contact the SuperAdmin.
         </Text>
@@ -304,9 +304,9 @@ export default function ManagersScreen() {
       showsVerticalScrollIndicator={false}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => load(true)} colors={[c.primary]} />}
     >
-      <Card style={S.linkedCard}>
+      <Card style={[S.linkedCard, { backgroundColor: c.yellowTint, borderColor: c.gYellow }]}>
         <View style={S.rowBetween}>
-          <Text style={S.cardTitle}>{t(STR.requestPending)}</Text>
+          <Text style={[S.cardTitle, { color: c.yellowText }]}>{t(STR.requestPending)}</Text>
           <StatusBadge status="PENDING" label={t(STR.pending)} />
         </View>
         <Text style={S.bigName}>{req.manager?.center_name ?? 'Area manager'}</Text>
@@ -319,7 +319,7 @@ export default function ManagersScreen() {
         <AppButton label={t(STR.refreshStatus)} variant="outline" onPress={() => load(true)} loading={refreshing} />
         <View style={S.gap} />
         <Pressable onPress={cancelRequest} hitSlop={8} disabled={busy}>
-          <Text style={S.linkText}>{busy ? 'Cancelling…' : 'Withdraw this request'}</Text>
+          <Text style={[S.linkText, { color: c.redText }]}>{busy ? 'Cancelling…' : 'Withdraw this request'}</Text>
         </Pressable>
       </Card>
       <View style={S.spacer} />
@@ -333,7 +333,7 @@ export default function ManagersScreen() {
     const content = (
       <View style={S.pickInner}>
         {notice ? (
-          <Card style={S.noteCard}>
+          <Card style={[S.noteCard, { backgroundColor: c.redTint, borderColor: c.gRed }]}>
             <Text style={S.noteText}>{notice}</Text>
           </Card>
         ) : null}
@@ -358,7 +358,7 @@ export default function ManagersScreen() {
             <AppButton label={t(STR.retry)} variant="outline" onPress={() => void loadCities()} />
           </Card>
         ) : cities.length === 0 ? (
-          <View style={S.emptyPanel}>
+          <View style={[S.emptyPanel, { backgroundColor: c.yellowTint }]}>
             <EmptyState title={t(STR.noCities)} message={t(STR.checkLater)} />
           </View>
         ) : (
@@ -380,7 +380,7 @@ export default function ManagersScreen() {
             {loadingManagers ? (
               <ActivityIndicator size="large" color={c.success} />
             ) : managers.length === 0 ? (
-              <View style={S.emptyPanel}>
+              <View style={[S.emptyPanel, { backgroundColor: c.yellowTint }]}>
                 <EmptyState
                   title={`No managers in ${city}`}
                   message="Try another city."
@@ -388,7 +388,7 @@ export default function ManagersScreen() {
               </View>
             ) : (
               managers.map((m) => (
-                <Card key={m.id} style={S.managerCard}>
+                <Card key={m.id} style={[S.managerCard, { backgroundColor: c.yellowTint }]}>
                   <View style={S.managerTop}>
                     <View style={S.avatar}>
                       <Text style={S.avatarText}>{initials(m.manager_name)}</Text>
@@ -459,40 +459,36 @@ const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.crea
     elevation: 3, shadowColor: '#000', shadowOpacity: 0.12, shadowRadius: 8,
     shadowOffset: { width: 0, height: 2 },
   },
-  heroTitle: { fontSize: 28, color: WHITE, fontFamily: 'BricolageGrotesque_800ExtraBold' },
-  heroSub: { fontSize: 16, color: c.chatTint, fontFamily: 'BricolageGrotesque_400Regular', marginTop: 6 },
-  // c.success reads on the page background in both modes (4.9:1 light /
-  // 7.3:1 dark); c.primary as text on the deep-green background is 2.4:1
-  // in dark mode and must never be used.
-  linkText: { fontSize: 16, color: c.success, fontFamily: 'BricolageGrotesque_700Bold', textDecorationLine: 'underline' },
+  heroTitle: { fontSize: 28, color: c.white, fontFamily: 'BricolageGrotesque_800ExtraBold' },
+  heroSub: { fontSize: 16, color: c.white, fontFamily: 'BricolageGrotesque_400Regular', marginTop: 6 },
+  linkText: { fontSize: 16, color: c.blueText, fontFamily: 'BricolageGrotesque_700Bold', textDecorationLine: 'underline' },
   pickInner: { gap: 0 },
   linkedCard: { borderWidth: 1, borderColor: c.border },
   managerCard: {
-    marginBottom: 12, borderWidth: 1, borderColor: c.border,
+    marginBottom: 12, borderWidth: 1, borderColor: c.gYellow,
     shadowColor: '#000', shadowOpacity: 0.06, shadowRadius: 8,
     shadowOffset: { width: 0, height: 2 }, elevation: 2,
   },
   managerTop: { flexDirection: 'row', alignItems: 'center', gap: 14 },
   avatar: {
     width: 64, height: 64, borderRadius: 32,
-    backgroundColor: c.primary, alignItems: 'center', justifyContent: 'center',
+    backgroundColor: c.fillYellow, alignItems: 'center', justifyContent: 'center',
   },
-  avatarText: { color: WHITE, fontSize: 22, fontFamily: 'BricolageGrotesque_800ExtraBold' },
+  avatarText: { color: INK, fontSize: 22, fontFamily: 'BricolageGrotesque_800ExtraBold' },
   managerInfo: { flex: 1 },
   managerName: { fontSize: 19, color: c.text, fontFamily: 'BricolageGrotesque_700Bold' },
   gap: { height: 12 },
-  errorText: { fontSize: 14, color: c.danger, textAlign: 'center', marginBottom: 8, fontFamily: 'BricolageGrotesque_400Regular' },
-  errorCard: { backgroundColor: c.dangerTint, borderWidth: 1, borderColor: c.danger },
-  errorTitle: { fontSize: 16, color: c.text, fontFamily: 'BricolageGrotesque_700Bold' },
+  errorText: { fontSize: 14, color: c.redText, textAlign: 'center', marginBottom: 8, fontFamily: 'BricolageGrotesque_400Regular' },
+  errorCard: { backgroundColor: c.redTint, borderWidth: 1, borderColor: c.gRed },
+  errorTitle: { fontSize: 16, color: c.redText, fontFamily: 'BricolageGrotesque_700Bold' },
   errorMsg: { fontSize: 14, color: c.text, fontFamily: 'BricolageGrotesque_400Regular', marginTop: 6, lineHeight: 20 },
   emptyPanel: {
-    backgroundColor: c.surfaceAlt,
     borderWidth: 1,
     borderColor: c.border,
     borderRadius: 20,
     paddingVertical: 8,
   },
-  noteCard: { backgroundColor: c.amberTint, borderWidth: 1, borderColor: c.accent, marginTop: 12 },
+  noteCard: { borderWidth: 1, marginTop: 12 },
   noteText: { fontSize: 14, color: c.text, lineHeight: 22, fontFamily: 'BricolageGrotesque_400Regular' },
   spacer: { height: 24 },
 });

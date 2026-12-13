@@ -84,7 +84,7 @@ export default function MyDocumentsScreen() {
   if (loading) {
     return (
       <Screen title={t(STR.myDocuments)}>
-        <View style={S.center}><ActivityIndicator size="large" color={c.success} /></View>
+        <View style={S.center}><ActivityIndicator size="large" color={c.greenText} /></View>
       </Screen>
     );
   }
@@ -130,11 +130,11 @@ const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.crea
   },
   row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   label: { fontSize: 17, color: c.text, fontFamily: 'BricolageGrotesque_600SemiBold' },
-  hintCard: { backgroundColor: c.amberTint, borderWidth: 1, borderColor: c.border },
-  // v4 fix: amberDark on amberTint is 4.1:1; accentText is 6.6:1.
-  hint: { fontSize: 14, color: c.accentText, textAlign: 'center', fontFamily: 'BricolageGrotesque_400Regular' },
+  hintCard: { backgroundColor: c.yellowTint, borderWidth: 1, borderColor: c.border },
+  // yellowText on yellowTint pairing (contrast-verified).
+  hint: { fontSize: 14, color: c.yellowText, textAlign: 'center', fontFamily: 'BricolageGrotesque_400Regular' },
   emptyPanel: {
-    backgroundColor: c.surfaceAlt,
+    backgroundColor: c.yellowTint,
     borderWidth: 1,
     borderColor: c.border,
     borderRadius: 20,

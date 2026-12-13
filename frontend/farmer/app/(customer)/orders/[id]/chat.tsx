@@ -26,6 +26,11 @@ import {
 import { clearSession } from '../../../../src/api/client';
 import { trackOrder } from '../../../../src/services/customer/orderService';
 
+// Ink label on yellow fills (Google yellow #FBBC04) — same in both modes;
+// the palette contract has no ink token, so this local const is the label colour.
+const INK = '#202124';
+
+
 const STR = {
   title: { en: 'Rider chat', ur: 'رائیڈر سے بات چیت' },
   yourRider: { en: 'Your rider', ur: 'آپ کا رائیڈر' },
@@ -152,19 +157,19 @@ export default function RiderChatScreen() {
     return (
       <View style={[styles.bubbleRow, mine ? styles.mineRow : styles.theirsRow]}>
         {!mine ? (
-          <View style={[styles.avatar, { backgroundColor: role === 'manager' ? c.accent : c.primary }]}>
-            <Text style={[styles.avatarText, { color: role === 'manager' ? c.primaryDeep : c.white }]}>
+          <View style={[styles.avatar, { backgroundColor: role === 'manager' ? c.fillYellow : c.fillBlue }]}>
+            <Text style={[styles.avatarText, { color: role === 'manager' ? INK : c.white }]}>
               {role === 'manager' ? 'M' : (rider ?? 'R').charAt(0).toUpperCase()}
             </Text>
           </View>
         ) : null}
-        <View style={[styles.bubble, mine ? { backgroundColor: c.primary, borderBottomRightRadius: 4 } : { backgroundColor: c.surface, borderBottomLeftRadius: 4, borderWidth: 1, borderColor: c.border }]}>
-          <Text style={[styles.roleText, { color: mine ? c.chatTint : c.accentText }]}>{roleLabel}</Text>
+        <View style={[styles.bubble, mine ? { backgroundColor: c.fillBlue, borderBottomRightRadius: 4 } : { backgroundColor: c.greenTint, borderBottomLeftRadius: 4, borderWidth: 1, borderColor: c.border }]}>
+          <Text style={[styles.roleText, { color: mine ? c.white : c.yellowText }]}>{roleLabel}</Text>
           <Text style={[styles.msgText, { color: mine ? c.white : c.text }]}>
             {item.text}
           </Text>
           {item.created_at ? (
-            <Text style={[styles.time, { color: mine ? c.chatTint : c.textMuted }]}>
+            <Text style={[styles.time, { color: mine ? c.white : c.textMuted }]}>
               {new Date(item.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
             </Text>
           ) : null}
@@ -177,7 +182,7 @@ export default function RiderChatScreen() {
     return (
       <Screen title={t(STR.title)} backgroundColor={c.background}>
         <View style={styles.center}>
-          <ActivityIndicator size="large" color={c.success} />
+          <ActivityIndicator size="large" color={c.greenText} />
         </View>
       </Screen>
     );
@@ -213,8 +218,8 @@ export default function RiderChatScreen() {
         />
 
         {rider && !chatClosed ? (
-          <View style={[styles.headerCard, { backgroundColor: c.surfaceAlt, borderColor: c.border }]}>
-            <View style={[styles.headerAvatar, { backgroundColor: c.primary }]}>
+          <View style={[styles.headerCard, { backgroundColor: c.blueTint, borderColor: c.border }]}>
+            <View style={[styles.headerAvatar, { backgroundColor: c.fillBlue }]}>
               <Text style={[styles.headerAvatarText, { color: c.white }]}>{rider.charAt(0).toUpperCase()}</Text>
             </View>
             <View style={{ flex: 1 }}>
@@ -223,12 +228,12 @@ export default function RiderChatScreen() {
                 {orderId ? `Order #${orderId.slice(0, 8)}` : t(STR.yourRider)}
               </Text>
             </View>
-            <View style={[styles.liveDot, { backgroundColor: c.success }]} />
+            <View style={[styles.liveDot, { backgroundColor: c.fillGreen }]} />
           </View>
         ) : null}
 
         {chatClosed ? (
-          <View testID="chat-closed" style={[styles.center, { backgroundColor: c.surfaceAlt, borderWidth: 1, borderColor: c.border, borderRadius: 20, margin: 16 }]}>
+          <View testID="chat-closed" style={[styles.center, { backgroundColor: c.yellowTint, borderWidth: 1, borderColor: c.border, borderRadius: 20, margin: 16 }]}>
             <Text style={[styles.emptyText, { color: c.text, fontFamily: 'BricolageGrotesque_700Bold', fontSize: 16 }]}>
               {t(STR.chatClosed)}
             </Text>
@@ -246,7 +251,7 @@ export default function RiderChatScreen() {
               contentContainerStyle={styles.list}
               onContentSizeChange={() => listRef.current?.scrollToEnd({ animated: false })}
               ListEmptyComponent={
-                <View style={[styles.center, { backgroundColor: c.surfaceAlt, borderWidth: 1, borderColor: c.border, borderRadius: 20, margin: 16 }]}>
+                <View style={[styles.center, { backgroundColor: c.yellowTint, borderWidth: 1, borderColor: c.border, borderRadius: 20, margin: 16 }]}>
                   <Text style={[styles.emptyText, { color: c.textMuted }]}>
                     {t(STR.empty)}
                   </Text>
@@ -269,12 +274,12 @@ export default function RiderChatScreen() {
                 onPress={send}
                 disabled={sending || !draft.trim()}
                 // v3: Send is the primary action — red CTA (theme's red token).
-                style={[styles.sendBtn, { backgroundColor: c.crimson }, (!draft.trim() || sending) && styles.sendBtnDim]}
+                style={[styles.sendBtn, { backgroundColor: c.fillYellow }, (!draft.trim() || sending) && styles.sendBtnDim]}
               >
                 {sending ? (
-                  <ActivityIndicator size="small" color={c.primaryDeep} />
+                  <ActivityIndicator size="small" color={INK} />
                 ) : (
-                  <Text style={[styles.sendText, { color: c.primaryDeep }]}>{t(STR.send)}</Text>
+                  <Text style={[styles.sendText, { color: INK }]}>{t(STR.send)}</Text>
                 )}
               </Pressable>
             </View>

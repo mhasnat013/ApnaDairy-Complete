@@ -16,6 +16,11 @@ import {
 } from '../../../src/services/customer/accountService';
 import { clearSession } from '../../../src/api/client';
 
+// Ink label on yellow fills (Google yellow #FBBC04) — same in both modes;
+// the palette contract has no ink token, so this local const is the label colour.
+const INK = '#202124';
+
+
 const EMPTY: AddressForm = { label: '', recipient_name: '', phone: '', address_line: '', city: '', latitude: null, longitude: null, is_default: false };
 
 const STR: Record<string, LangEntry> = {
@@ -167,11 +172,11 @@ export default function AddressesScreen() {
     <Screen title={t(STR.title)} subtitle={t(STR.subtitle)} backgroundColor={c.background}>
       <ErrorPopup visible={!!error} message={error} onClose={() => setError(null)} />
       {loading ? (
-        <View style={styles.center}><ActivityIndicator size="large" color={c.success} /></View>
+        <View style={styles.center}><ActivityIndicator size="large" color={c.greenText} /></View>
       ) : (
         <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scroll}>
           {addresses.map((a) => (
-            <Card key={a.id} style={[styles.card, { backgroundColor: c.surface }, a.is_default && styles.defaultCard]}>
+            <Card key={a.id} style={[styles.card, { backgroundColor: c.blueTint }, a.is_default && styles.defaultCard]}>
               <View style={styles.row}>
                 <View style={styles.info}>
                   <View style={styles.labelRow}>
@@ -216,7 +221,7 @@ export default function AddressesScreen() {
 
       <Modal visible={modalVisible} animationType="slide" transparent>
         <View style={styles.overlay}>
-          <View style={[styles.sheet, { backgroundColor: c.surface }]}>
+          <View style={[styles.sheet, { backgroundColor: c.band }]}>
             <View style={styles.accentBar} />
             <Text style={styles.sheetTitle}>{editing ? t(STR.editAddress) : t(STR.newAddress)}</Text>
             {FIELD_KEYS.map((k) => (
@@ -243,7 +248,7 @@ export default function AddressesScreen() {
               <Switch
                 value={!!form.is_default}
                 onValueChange={(v) => set('is_default', v)}
-                trackColor={{ true: c.primary, false: c.border }}
+                trackColor={{ true: c.fillGreen, false: c.border }}
               />
             </View>
             <AppButton label={editing ? t(STR_COMMON.save) : t(STR_COMMON.add)} onPress={save} loading={saving} />
@@ -262,24 +267,24 @@ function makeStyles(c: ReturnType<typeof useTheme>['colors']) {
     center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
     scroll: { paddingBottom: 32 },
     card: { marginBottom: 16, borderWidth: 1, borderColor: c.border },
-    // Default address: amber left edge + amber Default pill.
-    defaultCard: { borderLeftWidth: 4, borderLeftColor: c.accent },
+    // Default address: blue left edge + yellow Default pill.
+    defaultCard: { borderLeftWidth: 4, borderLeftColor: c.gBlue },
     row: { flexDirection: 'row' },
     info: { flex: 1 },
     labelRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
     label: { fontSize: 16, color: c.text, fontFamily: 'BricolageGrotesque_700Bold' },
-    defaultPill: { backgroundColor: c.accent, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 3 },
-    defaultPillText: { fontSize: 12, fontWeight: '700', color: c.primaryDeep },
+    defaultPill: { backgroundColor: c.fillYellow, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 3 },
+    defaultPillText: { fontSize: 12, fontWeight: '700', color: INK },
     detail: { fontSize: 14, color: c.textMuted, marginTop: 4 },
     actions: { flexDirection: 'row', marginTop: 12, gap: 8 },
     actionBtn: { flex: 1 },
     empty: { textAlign: 'center', color: c.textMuted, marginVertical: 24, fontSize: 15 },
     overlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.4)', justifyContent: 'flex-end' },
     sheet: { borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 20, paddingBottom: 32, borderWidth: 1, borderBottomWidth: 0, borderColor: c.border },
-    accentBar: { backgroundColor: c.accent, borderRadius: 4, height: 8, width: 64, marginBottom: 12 },
+    accentBar: { backgroundColor: c.gBlue, borderRadius: 4, height: 8, width: 64, marginBottom: 12 },
     sheetTitle: { fontSize: 20, color: c.text, fontFamily: 'BricolageGrotesque_700Bold', marginBottom: 16 },
     input: {
-      backgroundColor: c.surfaceAlt, borderRadius: 16, padding: 14, marginBottom: 10,
+      backgroundColor: c.greenTint, borderRadius: 16, padding: 14, marginBottom: 10,
       fontSize: 16, color: c.text, borderWidth: 1, borderColor: c.border,
     },
     switchRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginVertical: 12 },

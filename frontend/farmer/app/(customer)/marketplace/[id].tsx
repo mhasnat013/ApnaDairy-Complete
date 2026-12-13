@@ -32,6 +32,8 @@ import { AiMilkReading } from '../../../src/components/customer/AiMilkReading';
 import { ShopBadge } from '../../../src/components/common/ShopBadge';
 import { productImageFor } from '../../../src/components/customer/productImages';
 
+
+
 const F = font.family;
 
 const STR = {
@@ -102,11 +104,11 @@ function Stepper({ qty, onChange, disabled, c }: { qty: number; onChange: (q: nu
         disabled={disabled}
         accessibilityLabel="Decrease quantity"
         style={{
-          width: 48, height: 48, borderRadius: 8, backgroundColor: c.accent,
+          width: 48, height: 48, borderRadius: 8, backgroundColor: c.fillBlue,
           alignItems: 'center', justifyContent: 'center',
         }}
       >
-        <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 22, color: c.primaryDeep }}>−</Text>
+        <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 22, color: c.white }}>−</Text>
       </TouchableOpacity>
       <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 20, color: c.text, marginHorizontal: 18, minWidth: 32, textAlign: 'center' }}>
         {qty}
@@ -116,12 +118,12 @@ function Stepper({ qty, onChange, disabled, c }: { qty: number; onChange: (q: nu
         disabled={disabled}
         accessibilityLabel="Increase quantity"
         style={{
-          width: 48, height: 48, borderRadius: 8, backgroundColor: c.crimson,
+          width: 48, height: 48, borderRadius: 8, backgroundColor: c.fillGreen,
           alignItems: 'center', justifyContent: 'center',
         }}
       >
-        <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 22, color: c.primaryDeep }}>+</Text>
-        {/* ^ dark label on the amber (+) button (6.0:1); white on amber is 2.1:1. */}
+        <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 22, color: c.white }}>+</Text>
+        {/* ^ white label on the green (+) button. */}
       </TouchableOpacity>
     </View>
   );
@@ -138,7 +140,7 @@ export default function ProductDetailScreen(): React.JSX.Element {
   const [comment, setComment] = useState('');
   const [wishlisted, setWishlisted] = useState(false);
 
-  // Freshness badge label: green = fresh, amber = use soon, red-ish = low.
+  // Freshness badge label: green = fresh, yellow = use soon, red = low.
   // An expired product (expiry date before today) shows "Expired", never
   // a negative "days remaining" label.
   const freshnessLabel = (days: number | null | undefined): string => {
@@ -216,7 +218,7 @@ export default function ProductDetailScreen(): React.JSX.Element {
             dismissable={false}
           />
         ) : (
-          <ActivityIndicator size="large" color={c.success} />
+          <ActivityIndicator size="large" color={c.greenText} />
         )}
       </View>
     );
@@ -229,19 +231,19 @@ export default function ProductDetailScreen(): React.JSX.Element {
     freshDays == null
       ? { bg: c.surfaceAlt, text: c.textMuted }
       : freshDays < 0
-        ? { bg: c.dangerTint, text: c.danger }
+        ? { bg: c.redTint, text: c.redText }
         : freshDays >= 7
-          ? { bg: c.successTint, text: c.success }
+          ? { bg: c.greenTint, text: c.greenText }
           : freshDays >= 2
-            ? { bg: c.amberTint, text: c.amberDark }
-            : { bg: c.dangerTint, text: c.danger };
+            ? { bg: c.yellowTint, text: c.yellowText }
+            : { bg: c.redTint, text: c.redText };
   const grade = freshnessKey(product);
   const gradeChip =
     grade === 'excellent'
-      ? { bg: c.successTint, text: c.success }
+      ? { bg: c.greenTint, text: c.greenText }
       : grade === 'good'
-        ? { bg: c.amberTint, text: c.amberDark }
-        : { bg: c.dangerTint, text: c.danger };
+        ? { bg: c.yellowTint, text: c.yellowText }
+        : { bg: c.redTint, text: c.redText };
   const outOfStock = isOutOfStock(product);
   // Expired products cannot be ordered from this screen; the
   // checkout gate rejects them server-side as well.
@@ -252,14 +254,14 @@ export default function ProductDetailScreen(): React.JSX.Element {
   return (
     <ScrollView style={{ flex: 1, backgroundColor: c.background }} contentContainerStyle={{ paddingBottom: 32, maxWidth: 1024, alignSelf: 'center', width: '100%' }}>
       {/* Distinct product photo + back + wishlist */}
-      <View style={{ height: 320, backgroundColor: c.surfaceAlt, alignItems: 'center', justifyContent: 'center', overflow: 'hidden', borderBottomLeftRadius: 24, borderBottomRightRadius: 24 }}>
+      <View style={{ height: 320, backgroundColor: c.blueTint, alignItems: 'center', justifyContent: 'center', overflow: 'hidden', borderBottomLeftRadius: 24, borderBottomRightRadius: 24 }}>
         <Image source={productImageFor(product)} style={{ width: '100%', height: '100%' }} resizeMode="cover" />
         <TouchableOpacity
           onPress={() => router.back()}
           accessibilityLabel="Back"
           style={{
             position: 'absolute', top: 52, left: 16,
-            width: 44, height: 44, borderRadius: 22, backgroundColor: c.card,
+            width: 44, height: 44, borderRadius: 22, backgroundColor: c.yellowTint,
             alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: c.border,
           }}
         >
@@ -270,15 +272,15 @@ export default function ProductDetailScreen(): React.JSX.Element {
           accessibilityLabel="Wishlist"
           style={{
             position: 'absolute', top: 52, right: 16,
-            width: 44, height: 44, borderRadius: 22, backgroundColor: c.card,
+            width: 44, height: 44, borderRadius: 22, backgroundColor: c.redTint,
             alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: c.border,
           }}
         >
           <View
             style={{
               width: 18, height: 18, borderRadius: 9,
-              backgroundColor: wishlisted ? c.accent : 'transparent',
-              borderWidth: 2, borderColor: wishlisted ? c.accent : c.textMuted,
+              backgroundColor: wishlisted ? c.gRed : 'transparent',
+              borderWidth: 2, borderColor: wishlisted ? c.gRed : c.textMuted,
             }}
           />
         </TouchableOpacity>
@@ -313,7 +315,7 @@ export default function ProductDetailScreen(): React.JSX.Element {
               hitSlop={6}
               style={{ flexShrink: 1 }}
             >
-              <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 14, color: c.success }} numberOfLines={1}>
+              <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 14, color: c.greenText }} numberOfLines={1}>
                 {product.manager.center_name}
                 {product.manager?.city ? ` • ${product.manager.city}` : ''}
                 {product.milk_type ? ` • ${product.milk_type}` : ''}
@@ -329,7 +331,7 @@ export default function ProductDetailScreen(): React.JSX.Element {
 
         {/* Price per litre first */}
         <View style={{ flexDirection: 'row', alignItems: 'baseline', marginTop: 12 }}>
-          <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 28, color: c.success }}>
+          <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 28, color: c.greenText }}>
             {formatRs(price)}
           </Text>
           {unitLabel ? (
@@ -340,9 +342,9 @@ export default function ProductDetailScreen(): React.JSX.Element {
               <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 14, color: c.textMuted, marginLeft: 10, textDecorationLine: 'line-through' }}>
                 {formatRs(product.price)}
               </Text>
-              <View style={{ backgroundColor: c.crimson, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 3, marginLeft: 8 }}>
-                {/* Dark label on the amber badge (6.0:1); white on amber is 2.1:1. */}
-                <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 12, color: c.primaryDeep }}>
+              <View style={{ backgroundColor: c.fillRed, borderRadius: 8, paddingHorizontal: 10, paddingVertical: 3, marginLeft: 8 }}>
+                {/* Deal badge: Google red fill, white label. */}
+                <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 12, color: c.white }}>
                   -{product.discount_pct}%
                 </Text>
               </View>
@@ -396,12 +398,12 @@ export default function ProductDetailScreen(): React.JSX.Element {
         </View>
 
         {/* Stock: milk availability comes from listed_l (available_qty). */}
-        <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 13, color: outOfStock ? c.danger : c.textMuted, marginTop: 10 }}>
+        <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 13, color: outOfStock ? c.redText : c.textMuted, marginTop: 10 }}>
           {availabilityText(product)}
         </Text>
 
         {/* Quantity + total */}
-        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 20, backgroundColor: c.surfaceAlt, borderWidth: 1, borderColor: c.border, borderRadius: 16, paddingHorizontal: 14, paddingVertical: 10 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 20, backgroundColor: c.greenTint, borderWidth: 1, borderColor: c.border, borderRadius: 16, paddingHorizontal: 14, paddingVertical: 10 }}>
           <Stepper qty={qty} onChange={setQty} disabled={buyDisabled} c={c} />
           <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 18, color: c.text }}>
             {formatRs((price ?? 0) * qty)}

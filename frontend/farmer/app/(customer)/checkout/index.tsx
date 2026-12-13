@@ -31,6 +31,11 @@ import type {
   Product,
 } from '../../../src/types/customerModels';
 
+// Ink label on yellow fills (Google yellow #FBBC04) — same in both modes;
+// the palette contract has no ink token, so this local const is the label colour.
+const INK = '#202124';
+
+
 const STR = {
   title: { en: 'Checkout', ur: 'چیک آؤٹ' },
   subtitle: { en: 'Review and place your order', ur: 'اپنا آرڈر دیکھیں اور مکمل کریں' },
@@ -472,7 +477,7 @@ export default function CheckoutScreen() {
     return (
       <Screen title={t(STR.title)} backgroundColor={c.background}>
         <View style={styles.center}>
-          <ActivityIndicator size="large" color={c.success} />
+          <ActivityIndicator size="large" color={c.greenText} />
         </View>
       </Screen>
     );
@@ -484,7 +489,7 @@ export default function CheckoutScreen() {
 
         <Text style={[styles.sectionTitle, { color: c.text }]}>{t(STR.address)}</Text>
         {addresses.length === 0 ? (
-          <Card>
+          <Card style={{ backgroundColor: c.blueTint }}>
             <Text style={[styles.muted, { color: c.textMuted }]}>{t(STR.noAddress)}</Text>
           </Card>
         ) : (
@@ -492,10 +497,10 @@ export default function CheckoutScreen() {
             const active = a.id === selectedAddress;
             return (
               <Pressable key={a.id} onPress={() => setSelectedAddress(a.id)}>
-                <Card style={[styles.addrCard, active && { borderWidth: 2, borderColor: c.primary }]}>
+                <Card style={[styles.addrCard, { backgroundColor: c.blueTint }, active && { borderWidth: 2, borderColor: c.fillBlue }]}>
                   <View style={styles.row}>
-                    <View style={[styles.radio, { borderColor: c.textMuted }, active && { borderColor: c.primary }]}>
-                      {active ? <View style={[styles.radioDot, { backgroundColor: c.primary }]} /> : null}
+                    <View style={[styles.radio, { borderColor: c.textMuted }, active && { borderColor: c.fillBlue }]}>
+                      {active ? <View style={[styles.radioDot, { backgroundColor: c.fillBlue }]} /> : null}
                     </View>
                     <View style={styles.flex}>
                       <Text style={[styles.addrLabel, { color: c.text }]}>
@@ -521,10 +526,10 @@ export default function CheckoutScreen() {
           const active = fulfilment === opt.value;
           return (
             <Pressable key={opt.value} onPress={() => setFulfilment(opt.value)}>
-              <Card style={[styles.addrCard, active && { borderWidth: 2, borderColor: c.primary }]}>
+              <Card style={[styles.addrCard, { backgroundColor: c.greenTint }, active && { borderWidth: 2, borderColor: c.fillBlue }]}>
                 <View style={styles.row}>
-                  <View style={[styles.radio, { borderColor: c.textMuted }, active && { borderColor: c.primary }]}>
-                    {active ? <View style={[styles.radioDot, { backgroundColor: c.primary }]} /> : null}
+                  <View style={[styles.radio, { borderColor: c.textMuted }, active && { borderColor: c.fillBlue }]}>
+                    {active ? <View style={[styles.radioDot, { backgroundColor: c.fillBlue }]} /> : null}
                   </View>
                   <View style={styles.flex}>
                     <Text style={[styles.addrLabel, { color: c.text }]}>{opt.label}</Text>
@@ -541,8 +546,8 @@ export default function CheckoutScreen() {
           const active = delivery === opt.value;
           const content = (
             <View style={styles.row}>
-              {/* THEME 2026-12-09: text on the deep-green selected card is
-                  c.white (white in BOTH modes); c.card is deep green in
+              {/* Text on the deep-blue selected card is c.white (white in
+                  BOTH modes); c.card is a tint in
                   dark mode and unreadable here. */}
               <View style={[styles.radio, { borderColor: active ? c.white : c.textMuted }, active && { borderColor: c.white }]}>
                 {active ? <View style={[styles.radioDot, { backgroundColor: c.white }]} /> : null}
@@ -558,13 +563,13 @@ export default function CheckoutScreen() {
               {active ? (
                 <View style={[styles.addrCard, styles.optActive, { backgroundColor: c.primaryDeep }]}>{content}</View>
               ) : (
-                <Card style={styles.addrCard}>{content}</Card>
+                <Card style={[styles.addrCard, { backgroundColor: c.greenTint }]}>{content}</Card>
               )}
             </Pressable>
           );
         })}
         {delivery === 'schedule' ? (
-          <Card>
+          <Card style={{ backgroundColor: c.yellowTint }}>
             <Text style={[styles.subLabel, { color: c.text }]}>{t(STR.date)}</Text>
             <View style={styles.chipRow}>
               {scheduleDates.map((d) => {
@@ -573,9 +578,9 @@ export default function CheckoutScreen() {
                   <Pressable
                     key={d.iso}
                     onPress={() => setScheduleDate(d.iso)}
-                    style={[styles.chip, { backgroundColor: c.surface, borderColor: c.border }, active && { backgroundColor: c.accent, borderColor: c.accent }]}
+                    style={[styles.chip, { backgroundColor: c.blueTint, borderColor: c.border }, active && { backgroundColor: c.fillYellow, borderColor: c.gYellow }]}
                   >
-                    <Text style={[styles.chipText, { color: c.text }, active && { color: c.primaryDeep }]}>{d.label}</Text>
+                    <Text style={[styles.chipText, { color: c.text }, active && { color: INK }]}>{d.label}</Text>
                   </Pressable>
                 );
               })}
@@ -588,9 +593,9 @@ export default function CheckoutScreen() {
                   <Pressable
                     key={slot}
                     onPress={() => setScheduleSlot(slot)}
-                    style={[styles.chip, { backgroundColor: c.surface, borderColor: c.border }, active && { backgroundColor: c.accent, borderColor: c.accent }]}
+                    style={[styles.chip, { backgroundColor: c.blueTint, borderColor: c.border }, active && { backgroundColor: c.fillYellow, borderColor: c.gYellow }]}
                   >
-                    <Text style={[styles.chipText, { color: c.text }, active && { color: c.primaryDeep }]}>{slot}</Text>
+                    <Text style={[styles.chipText, { color: c.text }, active && { color: INK }]}>{slot}</Text>
                   </Pressable>
                 );
               })}
@@ -603,10 +608,10 @@ export default function CheckoutScreen() {
           const active = payment === opt.value;
           return (
             <Pressable key={opt.value} onPress={() => setPayment(opt.value)}>
-              <Card style={[styles.addrCard, active && { borderWidth: 2, borderColor: c.primary }]}>
+              <Card style={[styles.addrCard, { backgroundColor: c.blueTint }, active && { borderWidth: 2, borderColor: c.fillBlue }]}>
                 <View style={styles.row}>
-                  <View style={[styles.radio, { borderColor: c.textMuted }, active && { borderColor: c.primary }]}>
-                    {active ? <View style={[styles.radioDot, { backgroundColor: c.primary }]} /> : null}
+                  <View style={[styles.radio, { borderColor: c.textMuted }, active && { borderColor: c.fillBlue }]}>
+                    {active ? <View style={[styles.radioDot, { backgroundColor: c.fillBlue }]} /> : null}
                   </View>
                   <View style={styles.flex}>
                     <Text style={[styles.addrLabel, { color: c.text }]}>{opt.label}</Text>
@@ -619,7 +624,7 @@ export default function CheckoutScreen() {
         })}
 
         {payment === 'bank_transfer' ? (
-          <Card>
+          <Card style={{ backgroundColor: c.redTint }}>
             <Text style={[styles.addrLabel, { color: c.text }]}>{t(STR.receiptTitle)}</Text>
             <Text style={[styles.muted, { color: c.textMuted }]}>{t(STR.receiptHint)}</Text>
             {receipt ? (
@@ -657,7 +662,7 @@ export default function CheckoutScreen() {
         ) : null}
 
         <Text style={[styles.sectionTitle, { color: c.text }]}>{t(STR.summary)}</Text>
-        <Card>
+        <Card style={{ backgroundColor: c.band }}>
           {direct ? (
             directProduct ? (
               <>
@@ -678,7 +683,7 @@ export default function CheckoutScreen() {
                 <View style={[styles.divider, { backgroundColor: c.line }]} />
                 <View style={styles.lineRow}>
                   <Text style={[styles.totalLabel, { color: c.text }]}>{t(STR.totalServer)}</Text>
-                  <Text style={[styles.totalAmount, { color: c.success }]}>
+                  <Text style={[styles.totalAmount, { color: c.greenText }]}>
                     Rs {(((directProduct.final_price ?? directProduct.price) ?? 0) * directQty).toFixed(2)}
                   </Text>
                 </View>
@@ -699,7 +704,7 @@ export default function CheckoutScreen() {
               <View style={[styles.divider, { backgroundColor: c.line }]} />
               <View style={styles.lineRow}>
                 <Text style={[styles.totalLabel, { color: c.text }]}>{t(STR.totalServer)}</Text>
-                <Text style={[styles.totalAmount, { color: c.success }]}>Rs {(cart?.total_amount ?? 0).toFixed(2)}</Text>
+                <Text style={[styles.totalAmount, { color: c.greenText }]}>Rs {(cart?.total_amount ?? 0).toFixed(2)}</Text>
               </View>
               <Text style={[styles.muted, { color: c.textMuted }]}>{t(STR.serverNote)}</Text>
             </>
@@ -763,6 +768,7 @@ const styles = StyleSheet.create({
   totalLabel: { fontSize: 16, fontFamily: 'BricolageGrotesque_700Bold' },
   totalAmount: { fontSize: 18, fontFamily: 'BricolageGrotesque_700Bold' },
   cta: { marginTop: 24 },
+  // neutral translucent overlay (module-level styles, no theme hook)
   receiptPreview: { width: '100%', height: 200, borderRadius: 12, marginTop: 12, backgroundColor: '#00000010' },
   receiptRow: { flexDirection: 'row', gap: 12, marginTop: 12 },
   receiptBtn: { flex: 1 },

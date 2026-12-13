@@ -33,6 +33,9 @@ import { submitOnboarding } from '../../../src/services/onboardingService';
 import { uploadDocument } from '../../../src/services/documentsService';
 
 // User-visible strings (English + Urdu) for this screen.
+// Ink label on fillYellow fills (theme contract; no ink token exists).
+const ON_YELLOW = '#202124';
+
 const STR = {
   title: { en: 'Farm information', ur: 'فارم کی معلومات' },
   subtitle: { en: 'Step 2 of 2 — farm details', ur: 'مرحلہ 2 از 2 — فارم کی تفصیلات' },
@@ -246,7 +249,7 @@ export default function FarmDetailsScreen(): React.JSX.Element {
             </View>
           ) : photoState === 'picking' || photoState === 'uploading' ? (
             <View style={S.photoBox}>
-              <ActivityIndicator color={c.success} size="large" />
+              <ActivityIndicator color={c.greenText} size="large" />
               <Text style={S.photoBusyText}>
                 {photoState === 'picking' ? 'Opening gallery...' : 'Uploading...'}
               </Text>
@@ -272,17 +275,17 @@ const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.crea
   scrollBody: { paddingBottom: 32, gap: 12 },
   stepWrap: { marginBottom: 4 },
   stepText: { fontSize: 15, color: c.textMuted, fontFamily: 'BricolageGrotesque_600SemiBold', marginBottom: 8 },
-  stepTextAccent: { color: c.success, fontFamily: 'BricolageGrotesque_700Bold' },
+  stepTextAccent: { color: c.greenText, fontFamily: 'BricolageGrotesque_700Bold' },
   stepBar: { flexDirection: 'row', gap: 8 },
   stepSegment: { flex: 1, height: 6, borderRadius: 3, backgroundColor: c.line },
-  stepSegmentDone: { backgroundColor: c.primary },
+  stepSegmentDone: { backgroundColor: c.fillGreen },
   card: { gap: 12 },
   cardTitle: { fontSize: 18, color: c.text, fontFamily: 'BricolageGrotesque_700Bold' },
   field: {},
   label: { fontSize: 15, color: c.text, marginBottom: 8, fontFamily: 'BricolageGrotesque_600SemiBold' },
   input: {
     height: 60,
-    backgroundColor: c.surface,
+    backgroundColor: c.input,
     borderRadius: 16,
     paddingHorizontal: 16,
     fontSize: 17,
@@ -295,7 +298,7 @@ const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.crea
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    backgroundColor: c.background,
+    backgroundColor: c.blueTint,
     borderRadius: 16,
     padding: 12,
     borderWidth: 1,
@@ -307,11 +310,11 @@ const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.crea
     width: 64,
     height: 64,
     borderRadius: 8,
-    backgroundColor: c.accent,
+    backgroundColor: c.fillYellow,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  stepperBtnText: { color: c.primaryDeep, fontSize: 32, fontFamily: 'BricolageGrotesque_700Bold', lineHeight: 36 },
+  stepperBtnText: { color: ON_YELLOW, fontSize: 32, fontFamily: 'BricolageGrotesque_700Bold', lineHeight: 36 },
   stepperValue: {
     fontSize: 28,
     color: c.text,
@@ -322,11 +325,11 @@ const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.crea
   },
   photoBox: {
     minHeight: 96,
-    backgroundColor: c.surface,
+    backgroundColor: c.input,
     borderRadius: 16,
     borderWidth: 2,
     borderStyle: 'dashed',
-    borderColor: c.accent,
+    borderColor: c.gYellow,
     alignItems: 'center',
     justifyContent: 'center',
     paddingVertical: 14,
@@ -334,14 +337,14 @@ const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.crea
   },
   photoBoxDone: {
     borderStyle: 'solid',
-    borderColor: c.success,
-    backgroundColor: c.successTint,
+    borderColor: c.fillGreen,
+    backgroundColor: c.greenTint,
   },
-  photoPlus: { fontSize: 32, color: c.success, fontFamily: 'BricolageGrotesque_700Bold', lineHeight: 36 },
-  photoLabel: { fontSize: 17, color: c.success, fontFamily: 'BricolageGrotesque_700Bold', marginTop: 2 },
+  photoPlus: { fontSize: 32, color: c.yellowText, fontFamily: 'BricolageGrotesque_700Bold', lineHeight: 36 },
+  photoLabel: { fontSize: 17, color: c.yellowText, fontFamily: 'BricolageGrotesque_700Bold', marginTop: 2 },
   photoHint: { fontSize: 13, color: c.textMuted, fontFamily: 'BricolageGrotesque_400Regular', marginTop: 2, textAlign: 'center' },
-  photoBusyText: { color: c.success, fontSize: 15, fontFamily: 'BricolageGrotesque_600SemiBold', marginTop: 8 },
-  photoDoneText: { color: c.success, fontSize: 16, fontFamily: 'BricolageGrotesque_700Bold' },
-  photoDoneSub: { color: c.success, fontSize: 13, fontFamily: 'BricolageGrotesque_400Regular', marginTop: 2 },
-  error: { color: c.danger, fontSize: 14, fontFamily: 'BricolageGrotesque_400Regular', textAlign: 'center' },
+  photoBusyText: { color: c.greenText, fontSize: 15, fontFamily: 'BricolageGrotesque_600SemiBold', marginTop: 8 },
+  photoDoneText: { color: c.greenText, fontSize: 16, fontFamily: 'BricolageGrotesque_700Bold' },
+  photoDoneSub: { color: c.greenText, fontSize: 13, fontFamily: 'BricolageGrotesque_400Regular', marginTop: 2 },
+  error: { color: c.redText, backgroundColor: c.redTint, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 10, overflow: 'hidden', fontSize: 14, fontFamily: 'BricolageGrotesque_400Regular', textAlign: 'center' },
 });

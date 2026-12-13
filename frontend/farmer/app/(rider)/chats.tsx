@@ -26,6 +26,9 @@ import {
 import { clearSession } from '../../src/api/client';
 import { Logo } from '../../src/components/common/Logo';
 
+// Ink label on fillYellow fills (theme contract; no ink token exists).
+const ON_YELLOW = '#202124';
+
 const STR = {
   title: { en: 'Chats', ur: 'چیٹس' },
   subtitle: { en: 'Your chats with customers and the area manager', ur: 'گاہکوں اور ایریا مینیجر کے ساتھ آپ کی چیٹس' },
@@ -40,30 +43,32 @@ function isUnauthorized(e: unknown): boolean {
   return e instanceof Error && /failed: 401\b/.test(e.message);
 }
 
-function ChatRow({ ride, active }: { ride: RiderRide; active: boolean }): React.JSX.Element {
+function ChatRow({ ride, active, index }: { ride: RiderRide; active: boolean; index: number }): React.JSX.Element {
   const { colors: c } = useTheme();
   const { t } = useLanguage();
   const when = ride.created_at ? new Date(ride.created_at) : null;
   // Rule 3 (2026-12-09): a completed ride's chat is closed — the row
   // says so; opening it shows the closed state, no saved messages.
   const closed = ride.status === 'delivered' || ride.status === 'cancelled';
+  const cardTint = [c.blueTint, c.greenTint, c.yellowTint, c.redTint][index % 4];
+  const avatarFill = [c.fillBlue, c.fillGreen, c.fillYellow, c.fillRed][index % 4];
   return (
     <TouchableOpacity
       testID={`chat-thread-${ride.id}`}
       onPress={() => router.push({ pathname: '/(rider)/chat', params: { rideId: ride.id } })}
       style={{
-        backgroundColor: c.surface, borderColor: c.border, borderWidth: 1,
+        backgroundColor: cardTint, borderColor: c.border, borderWidth: 1,
         borderRadius: 20, padding: 16, marginBottom: 12,
         flexDirection: 'row', alignItems: 'center',
       }}
     >
       <View
         style={{
-          width: 48, height: 48, borderRadius: 24, backgroundColor: c.primary,
+          width: 48, height: 48, borderRadius: 24, backgroundColor: avatarFill,
           alignItems: 'center', justifyContent: 'center', marginRight: 12,
         }}
       >
-        <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 20, color: c.surface }}>
+        <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 20, color: index % 4 === 2 ? ON_YELLOW : c.white }}>
           {(ride.customer_name ?? 'C').trim().charAt(0).toUpperCase() || 'C'}
         </Text>
       </View>
@@ -127,7 +132,7 @@ export default function RiderChatsScreen(): React.JSX.Element {
   if (loading) {
     return (
       <View style={{ flex: 1, backgroundColor: c.background, alignItems: 'center', justifyContent: 'center' }}>
-        <ActivityIndicator size="large" color={c.primary} />
+        <ActivityIndicator size="large" color={c.blueText} />
       </View>
     );
   }
@@ -136,7 +141,7 @@ export default function RiderChatsScreen(): React.JSX.Element {
     <ScrollView
       style={{ flex: 1, backgroundColor: c.background }}
       contentContainerStyle={{ padding: 16, paddingBottom: 32 }}
-      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={c.primary} />}
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={c.blueText} />}
     >
       <ErrorPopup message={error} visible={!!error} onClose={() => setError(null)} />
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
@@ -152,8 +157,8 @@ export default function RiderChatsScreen(): React.JSX.Element {
         {rides.length === 0 ? (
           <EmptyState title={t(STR.noChats)} message={t(STR.noChatsBody)} />
         ) : (
-          rides.map((ride) => (
-            <ChatRow key={ride.id} ride={ride} active={ride.id === activeId} />
+          rides.map((ride, i) => (
+            <ChatRow key={ride.id} ride={ride} active={ride.id === activeId} index={i} />
           ))
         )}
       </View>

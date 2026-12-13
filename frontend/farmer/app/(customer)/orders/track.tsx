@@ -165,7 +165,7 @@ export default function TrackOrderScreen() {
     return (
       <Screen title={t(STR.title)} backgroundColor={c.background}>
         <View style={styles.center}>
-          <ActivityIndicator size="large" color={c.success} />
+          <ActivityIndicator size="large" color={c.greenText} />
         </View>
       </Screen>
     );
@@ -213,15 +213,15 @@ export default function TrackOrderScreen() {
 
         <Text style={[styles.sectionTitle, { color: c.text }]}>{t(STR.rider)}</Text>
         {isDelivered ? (
-          <Card>
+          <Card style={{ backgroundColor: c.greenTint }}>
             <Text style={[styles.muted, { color: c.textMuted }]}>
               {t(STR.deliveredNote)}
             </Text>
           </Card>
         ) : rider ? (
-          <Card>
+          <Card style={{ backgroundColor: c.blueTint }}>
             <View style={styles.riderRow}>
-              <View style={[styles.avatar, { backgroundColor: c.primary }]}>
+              <View style={[styles.avatar, { backgroundColor: c.fillBlue }]}>
                 <Text style={[styles.avatarText, { color: c.white }]}>{riderInitial}</Text>
               </View>
               <View style={styles.flex}>
@@ -264,7 +264,7 @@ export default function TrackOrderScreen() {
             ) : null}
           </Card>
         ) : (
-          <Card>
+          <Card style={{ backgroundColor: c.yellowTint }}>
             <Text style={[styles.muted, { color: c.textMuted }]}>
               {delivery?.message ?? t(STR.noRider)}
             </Text>
@@ -303,7 +303,7 @@ export default function TrackOrderScreen() {
             with no data yet show "Not yet", never a fake time. The rider
             card above only renders when real rider data exists. */}
         <Text style={[styles.sectionTitle, { color: c.text }]}>{t(STR.journey)}</Text>
-        <Card>
+        <Card style={{ backgroundColor: c.blueTint }}>
           <DeliveryTimeline
             status={orderStatus}
             events={[...orderTimeline, ...(delivery?.events ?? [])]}
@@ -314,12 +314,12 @@ export default function TrackOrderScreen() {
         {delivery && (delivery.events ?? []).length > 0 ? (
           <>
             <Text style={[styles.sectionTitle, { color: c.text }]}>{t(STR.updates)}</Text>
-            <Card>
+            <Card style={{ backgroundColor: c.greenTint }}>
               {(delivery.events ?? []).map((ev, i) => {
                 const dateLabel = timelineDateLabel(ev);
                 return (
                   <View key={i} style={styles.timelineRow}>
-                    <View style={[styles.dot, { backgroundColor: c.accent }]} />
+                    <View style={[styles.dot, { backgroundColor: c.fillGreen, borderWidth: 2, borderColor: c.gYellow }]} />
                     <View style={styles.flex}>
                       <Text style={[styles.timelineMsg, { color: c.text }]}>{timelineLabel(ev)}</Text>
                       {dateLabel ? (
@@ -336,7 +336,7 @@ export default function TrackOrderScreen() {
         {orderStatus === 'delivered' && delivery?.delivery_id ? (
           <>
             <Text style={[styles.sectionTitle, { color: c.text }]}>{t(STR.rateDelivery)}</Text>
-            <Card>
+            <Card style={{ backgroundColor: c.redTint }}>
               <RateDelivery deliveryId={delivery.delivery_id} />
             </Card>
           </>
@@ -344,7 +344,7 @@ export default function TrackOrderScreen() {
 
         <Pressable onPress={() => void load()} style={styles.refresh}>
           {/* v3: refresh is the screen's primary action — red accent. */}
-          <Text style={[styles.refreshText, { color: c.accentText }]}>{t(STR.refresh)}</Text>
+          <Text style={[styles.refreshText, { color: c.yellowText }]}>{t(STR.refresh)}</Text>
         </Pressable>
       </ScrollView>
     </Screen>
@@ -375,7 +375,7 @@ const styles = StyleSheet.create({
   riderMeta: { fontSize: 14, marginTop: 4 },
   muted: { fontSize: 14, lineHeight: 20 },
   timelineRow: { flexDirection: 'row', marginBottom: 12 },
-  dot: { width: 10, height: 10, borderRadius: 5, marginTop: 5, marginRight: 12 },
+  dot: { width: 12, height: 12, borderRadius: 6, marginTop: 5, marginRight: 12 },
   timelineMsg: { fontSize: 14 },
   refresh: { marginTop: 20, alignItems: 'center', paddingVertical: 12 },
   refreshText: { fontSize: 15, fontFamily: 'BricolageGrotesque_700Bold' },

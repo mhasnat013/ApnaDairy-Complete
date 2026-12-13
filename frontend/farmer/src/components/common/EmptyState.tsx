@@ -1,5 +1,5 @@
 // EmptyState — designed empty-list message (v4).
-// Never a blank white page: a tinted, bordered panel with an amber icon
+// Never a blank white page: a tinted, bordered panel with a yellow icon
 // disc, title, message and an optional CTA button. Props are backward
 // compatible — existing callers pass title/message only.
 import React from 'react';
@@ -10,7 +10,7 @@ import { AppButton } from './AppButton';
 interface Props {
   title: string;
   message?: string;
-  /** Single-letter mark inside the amber disc (default "!"). No emoji. */
+  /** Single-letter mark inside the yellow disc (default "!"). No emoji. */
   mark?: string;
   /** Optional CTA below the message. */
   actionLabel?: string;

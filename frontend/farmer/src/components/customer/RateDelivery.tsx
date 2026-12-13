@@ -63,12 +63,13 @@ export function RateDelivery({ deliveryId }: { deliveryId: string }): React.JSX.
               borderWidth: 1, borderColor: c.accent,
             }}
           >
-            <Text style={{ fontSize: 20, color: n <= rating ? c.accentText : c.textMuted }}>★</Text>
+            {/* dark star on yellow fill (4.59:1); accentText fails in dark mode */}
+            <Text style={{ fontSize: 20, color: n <= rating ? c.primaryDeep : c.textMuted }}>★</Text>
           </TouchableOpacity>
         ))}
       </View>
       <View style={{ marginTop: 16 }}>
-        {/* v3: Submit is the primary action — red CTA (theme red). */}
+        {/* Submit uses the yellow deal CTA variant. */}
         <AppButton
           label={sending ? t(STR.submitting) : t(STR.submit)}
           variant="red"

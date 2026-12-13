@@ -15,8 +15,8 @@ import { getComplaint } from '../../../src/services/engagementService';
 
 // LOCAL TOKEN — hoisted: shared c.white token now lives in src/theme/colors.ts;
 // as a shared `white` token: pure white text on coloured fills in BOTH
-// modes. c.surface is white in light mode but deep green (#0f4d36) in dark
-// mode, so it cannot be used as text on a green dot.
+// modes. c.surface is a tint that flips light/dark, so it cannot be
+// used as text on a coloured dot.
 const WHITE = '#ffffff'; // == c.white (theme token) — module-level StyleSheet cannot call useTheme
 
 // User-visible strings (English + Urdu) for this screen.
@@ -106,7 +106,7 @@ export default function ComplaintDetailScreen() {
   if (loading) {
     return (
       <Screen title={t(STR.complaintDetails)}>
-        <View style={S.center}><ActivityIndicator size="large" color={c.success} /></View>
+        <View style={S.center}><ActivityIndicator size="large" color={c.greenText} /></View>
       </Screen>
     );
   }
@@ -168,13 +168,13 @@ const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.crea
     alignItems: 'center',
     justifyContent: 'center',
   },
-  dotDone: { backgroundColor: c.primary, borderWidth: 2, borderColor: c.accent },
-  dotActive: { backgroundColor: c.accent, borderWidth: 4, borderColor: c.amberTint },
+  dotDone: { backgroundColor: c.fillGreen, borderWidth: 2, borderColor: c.gYellow },
+  dotActive: { backgroundColor: c.fillYellow, borderWidth: 4, borderColor: c.yellowTint },
   dotCheck: { color: WHITE, fontSize: 15, fontFamily: 'BricolageGrotesque_700Bold' },
   stepLabel: { fontSize: 12, color: c.textMuted, marginTop: 8, fontFamily: 'BricolageGrotesque_600SemiBold' },
   stepLabelActive: { color: c.text, fontFamily: 'BricolageGrotesque_700Bold' },
   connector: { flex: 1, height: 3, borderRadius: 2, backgroundColor: c.line, marginTop: 13 },
-  connectorDone: { backgroundColor: c.primary },
-  replyCard: { borderWidth: 1, borderColor: c.border, borderLeftWidth: 4, borderLeftColor: c.accent },
+  connectorDone: { backgroundColor: c.fillGreen },
+  replyCard: { borderWidth: 1, borderColor: c.border, borderLeftWidth: 4, borderLeftColor: c.gRed },
   reply: { fontSize: 15, color: c.text, lineHeight: 23 },
 });

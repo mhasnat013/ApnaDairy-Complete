@@ -11,7 +11,7 @@
 import React from 'react';
 import { Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { colors } from '../../theme/colors';
+import { useTheme } from '../../theme/ThemeContext';
 
 interface Props {
   isVerified?: boolean | null;
@@ -22,6 +22,7 @@ interface Props {
 
 /** Verified tick + IoT pill for a shop / area manager. */
 export function ShopBadge({ isVerified, hasIot, size = 'small' }: Props): React.JSX.Element | null {
+  const { colors } = useTheme();
   if (!isVerified && !hasIot) return null;
   const iconSize = size === 'large' ? 20 : 15;
   return (
@@ -37,7 +38,7 @@ export function ShopBadge({ isVerified, hasIot, size = 'small' }: Props): React.
       {hasIot ? (
         <View
           style={{
-            backgroundColor: colors.forest,
+            backgroundColor: colors.fillGreen, // white IoT label 5.02:1
             borderRadius: 999,
             paddingHorizontal: size === 'large' ? 9 : 7,
             paddingVertical: size === 'large' ? 3 : 2,
@@ -48,7 +49,7 @@ export function ShopBadge({ isVerified, hasIot, size = 'small' }: Props): React.
             style={{
               fontFamily: 'BricolageGrotesque_700Bold',
               fontSize: size === 'large' ? 11 : 10,
-              color: colors.cream,
+              color: colors.white,
             }}
           >
             IoT

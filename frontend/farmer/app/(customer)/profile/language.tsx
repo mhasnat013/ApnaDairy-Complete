@@ -7,6 +7,11 @@ import { Card } from '../../../src/components/common/Card';
 import { useTheme } from '../../../src/theme/ThemeContext';
 import { useLanguage, type LangEntry, type Language } from '../../../src/i18n/LanguageContext';
 
+// Ink label on yellow fills (Google yellow #FBBC04) — same in both modes;
+// the palette contract has no ink token, so this local const is the label colour.
+const INK = '#202124';
+
+
 const STR: Record<string, LangEntry> = {
   title: { en: 'Language', ur: 'زبان' },
   subtitle: { en: 'App language', ur: 'ایپ کی زبان' },
@@ -31,7 +36,7 @@ export default function LanguageScreen() {
   return (
     <Screen title={t(STR.title)} subtitle={t(STR.subtitle)} backgroundColor={c.background}>
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scroll}>
-        <Card style={[styles.card, { backgroundColor: c.surface }]}>
+        <Card style={[styles.card, { backgroundColor: c.blueTint }]}>
           {OPTIONS.map((o, i) => {
             const selected = lang === o.lang;
             return (
@@ -70,15 +75,15 @@ function makeStyles(c: ReturnType<typeof useTheme>['colors']) {
       flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
       paddingVertical: 16, paddingHorizontal: 12, minHeight: 56,
     },
-    // Selected language: amber fill, dark-green text (6.0:1 both modes).
-    rowSelected: { backgroundColor: c.accent, borderRadius: 8 },
+    // Selected language: yellow fill, ink text (both modes).
+    rowSelected: { backgroundColor: c.fillYellow, borderRadius: 8 },
     divider: { borderBottomWidth: 1, borderBottomColor: c.border },
     label: { fontSize: 16, color: c.text, fontFamily: 'BricolageGrotesque_700Bold' },
-    labelSelected: { color: c.primaryDeep },
+    labelSelected: { color: INK },
     hint: { fontSize: 13, color: c.textMuted, marginTop: 2 },
-    hintSelected: { color: c.primaryDeep },
-    check: { fontSize: 22, color: c.primaryDeep, fontWeight: '700' },
-    noteBox: { backgroundColor: c.accentTint, borderWidth: 1, borderColor: c.border, borderRadius: 16, padding: 14, marginTop: 12 },
-    note: { fontSize: 14, color: c.accentText, lineHeight: 20 },
+    hintSelected: { color: INK },
+    check: { fontSize: 22, color: INK, fontWeight: '700' },
+    noteBox: { backgroundColor: c.yellowTint, borderWidth: 1, borderColor: c.border, borderRadius: 16, padding: 14, marginTop: 12 },
+    note: { fontSize: 14, color: c.yellowText, lineHeight: 20 },
   });
 }

@@ -106,7 +106,7 @@ function PhotoSlot({
         </View>
       ) : state === 'picking' || state === 'uploading' ? (
         <View style={S.photoBox}>
-          <ActivityIndicator color={c.success} size="large" />
+          <ActivityIndicator color={c.greenText} size="large" />
           <Text style={S.photoBusyText}>
             {state === 'picking' ? 'Opening gallery...' : 'Uploading...'}
           </Text>
@@ -225,7 +225,7 @@ export default function PersonalDetailsScreen(): React.JSX.Element {
     return (
       <Screen title={t(STR.title)}>
         <View style={S.center}>
-          <ActivityIndicator size="large" color={c.success} />
+          <ActivityIndicator size="large" color={c.greenText} />
         </View>
       </Screen>
     );
@@ -331,17 +331,17 @@ const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.crea
   scrollBody: { paddingBottom: 32, gap: 12 },
   stepWrap: { marginBottom: 4 },
   stepText: { fontSize: 15, color: c.textMuted, fontFamily: 'BricolageGrotesque_600SemiBold', marginBottom: 8 },
-  stepTextAccent: { color: c.success, fontFamily: 'BricolageGrotesque_700Bold' },
+  stepTextAccent: { color: c.greenText, fontFamily: 'BricolageGrotesque_700Bold' },
   stepBar: { flexDirection: 'row', gap: 8 },
   stepSegment: { flex: 1, height: 6, borderRadius: 3, backgroundColor: c.line },
-  stepSegmentDone: { backgroundColor: c.primary },
+  stepSegmentDone: { backgroundColor: c.fillGreen },
   card: { gap: 12 },
   cardTitle: { fontSize: 18, color: c.text, fontFamily: 'BricolageGrotesque_700Bold' },
   field: {},
   label: { fontSize: 15, color: c.text, marginBottom: 8, fontFamily: 'BricolageGrotesque_600SemiBold' },
   input: {
     height: 60,
-    backgroundColor: c.surface,
+    backgroundColor: c.input,
     borderRadius: 16,
     paddingHorizontal: 16,
     fontSize: 17,
@@ -350,17 +350,17 @@ const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.crea
     borderColor: c.line,
     fontFamily: 'BricolageGrotesque_400Regular',
   },
-  readonly: { backgroundColor: c.background, color: c.textMuted },
+  readonly: { backgroundColor: c.surfaceAlt, color: c.textMuted },
   helper: { fontSize: 13, color: c.textMuted, marginTop: 6, fontFamily: 'BricolageGrotesque_400Regular' },
   slot: {},
   slotLabel: { fontSize: 15, color: c.text, marginBottom: 8, fontFamily: 'BricolageGrotesque_600SemiBold' },
   photoBox: {
     minHeight: 96,
-    backgroundColor: c.surface,
+    backgroundColor: c.input,
     borderRadius: 16,
     borderWidth: 2,
     borderStyle: 'dashed',
-    borderColor: c.accent,
+    borderColor: c.gYellow,
     alignItems: 'center',
     justifyContent: 'center',
     paddingVertical: 14,
@@ -369,14 +369,14 @@ const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.crea
   },
   photoBoxDone: {
     borderStyle: 'solid',
-    borderColor: c.success,
-    backgroundColor: c.successTint,
+    borderColor: c.fillGreen,
+    backgroundColor: c.greenTint,
   },
-  photoPlus: { fontSize: 32, color: c.success, fontFamily: 'BricolageGrotesque_700Bold', lineHeight: 36 },
-  photoLabel: { fontSize: 17, color: c.success, fontFamily: 'BricolageGrotesque_700Bold', marginTop: 2 },
+  photoPlus: { fontSize: 32, color: c.yellowText, fontFamily: 'BricolageGrotesque_700Bold', lineHeight: 36 },
+  photoLabel: { fontSize: 17, color: c.yellowText, fontFamily: 'BricolageGrotesque_700Bold', marginTop: 2 },
   photoHint: { fontSize: 13, color: c.textMuted, fontFamily: 'BricolageGrotesque_400Regular', marginTop: 2, textAlign: 'center' },
-  photoBusyText: { color: c.success, fontSize: 15, fontFamily: 'BricolageGrotesque_600SemiBold', marginTop: 8 },
-  photoDoneText: { color: c.success, fontSize: 16, fontFamily: 'BricolageGrotesque_700Bold' },
-  photoDoneSub: { color: c.success, fontSize: 13, fontFamily: 'BricolageGrotesque_400Regular', marginTop: 2 },
-  error: { color: c.danger, fontSize: 14, fontFamily: 'BricolageGrotesque_400Regular', textAlign: 'center' },
+  photoBusyText: { color: c.greenText, fontSize: 15, fontFamily: 'BricolageGrotesque_600SemiBold', marginTop: 8 },
+  photoDoneText: { color: c.greenText, fontSize: 16, fontFamily: 'BricolageGrotesque_700Bold' },
+  photoDoneSub: { color: c.greenText, fontSize: 13, fontFamily: 'BricolageGrotesque_400Regular', marginTop: 2 },
+  error: { color: c.redText, backgroundColor: c.redTint, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 10, overflow: 'hidden', fontSize: 14, fontFamily: 'BricolageGrotesque_400Regular', textAlign: 'center' },
 });

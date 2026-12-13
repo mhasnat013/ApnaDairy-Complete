@@ -98,7 +98,7 @@ export default function RiderProfileScreen(): React.JSX.Element {
   }, []);
 
   const inputStyle = {
-    backgroundColor: c.surfaceAlt,
+    backgroundColor: c.input,
     borderColor: c.border,
     borderWidth: 1,
     borderRadius: 20,
@@ -112,21 +112,18 @@ export default function RiderProfileScreen(): React.JSX.Element {
   if (loading) {
     return (
       <View style={{ flex: 1, backgroundColor: c.background, alignItems: 'center', justifyContent: 'center' }}>
-        <ActivityIndicator size="large" color={c.primary} />
+        <ActivityIndicator size="large" color={c.blueText} />
       </View>
     );
   }
 
-  const row = (label: string, value: string, onPress: () => void) => (
+  const row = (label: string, value: string, tint: string, onPress: () => void) => (
     <TouchableOpacity
       onPress={onPress}
       style={{
         flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
-        // SECTION ROWS 2026-12-05 (mobile-issues fix): c.surface is pure
-        // white in light mode, so the rows read as white cards. c.band
-        // is the amber-sand section band (#f1e3b8, dark text 12.8:1) in
-        // light mode and lighter deep green in dark mode (white 8.6:1).
-        backgroundColor: c.band, borderColor: c.border, borderWidth: 1,
+        // Google theme: section rows rotate the four tints.
+        backgroundColor: tint, borderColor: c.border, borderWidth: 1,
         borderRadius: 20, padding: 16, marginTop: 12,
       }}
     >
@@ -143,34 +140,34 @@ export default function RiderProfileScreen(): React.JSX.Element {
   return (
     <ScrollView style={{ flex: 1, backgroundColor: c.background }} contentContainerStyle={{ padding: 16, paddingBottom: 112 }}>
       <ErrorPopup message={error} visible={!!error} onClose={() => setError(null)} />
-      {/* Deep-green identity band: white title + pale-green name on primaryDeep. */}
+      {/* Deep-blue identity band: white title + name on primaryDeep. */}
       <View style={{ backgroundColor: c.primaryDeep, borderRadius: 20, padding: 16, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
         <Logo size={44} />
         <View style={{ flex: 1 }}>
         <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 24, color: c.white }}>{t(STR.title)}</Text>
         {profile?.full_name ? (
-          <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 15, color: c.chatTint, marginTop: 4 }}>
+          <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 15, color: c.white, marginTop: 4 }}>
             {profile.full_name}
           </Text>
         ) : null}
         </View>
       </View>
       {notice ? (
-        <View style={{ backgroundColor: c.accentTint, borderRadius: 12, padding: 12, marginTop: 12 }}>
-          <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 14, color: c.accentText }}>{notice}</Text>
+        <View style={{ backgroundColor: c.greenTint, borderRadius: 12, padding: 12, marginTop: 12 }}>
+          <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 14, color: c.greenText }}>{notice}</Text>
         </View>
       ) : null}
 
-      <View style={{ alignSelf: 'flex-start', backgroundColor: c.amberTint, borderWidth: 1, borderColor: c.accent, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6, marginTop: 20 }}>
-        <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 15, color: c.accentText }}>{t(STR.contact)}</Text>
+      <View style={{ alignSelf: 'flex-start', backgroundColor: c.blueTint, borderWidth: 1, borderColor: c.gBlue, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6, marginTop: 20 }}>
+        <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 15, color: c.blueText }}>{t(STR.contact)}</Text>
       </View>
       <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 14, color: c.text, marginTop: 12, marginBottom: 8 }}>{t(STR.whatsapp)}</Text>
       <TextInput value={whatsapp} onChangeText={setWhatsapp} placeholder="03XXXXXXXXX" placeholderTextColor={c.textMuted} keyboardType="phone-pad" style={inputStyle} />
       <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 14, color: c.text, marginTop: 12, marginBottom: 8 }}>{t(STR.phone)}</Text>
       <TextInput value={phone} onChangeText={setPhone} placeholder="03XXXXXXXXX" placeholderTextColor={c.textMuted} keyboardType="phone-pad" style={inputStyle} />
 
-      <View style={{ alignSelf: 'flex-start', backgroundColor: c.amberTint, borderWidth: 1, borderColor: c.accent, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6, marginTop: 20 }}>
-        <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 15, color: c.accentText }}>{t(STR.bike)}</Text>
+      <View style={{ alignSelf: 'flex-start', backgroundColor: c.yellowTint, borderWidth: 1, borderColor: c.gYellow, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6, marginTop: 20 }}>
+        <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 15, color: c.yellowText }}>{t(STR.bike)}</Text>
       </View>
       <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 14, color: c.text, marginTop: 12, marginBottom: 8 }}>{t(STR.bikeModel)}</Text>
       <TextInput value={bikeModel} onChangeText={setBikeModel} placeholder={t(STR.bikeModel)} placeholderTextColor={c.textMuted} style={inputStyle} />
@@ -183,10 +180,10 @@ export default function RiderProfileScreen(): React.JSX.Element {
         <AppButton label={t(STR.save)} onPress={() => void save()} loading={saving} />
       </View>
 
-      {row(t(STR.documents), '', () => router.push('/(rider)/profile/documents'))}
-      {row(t(STR.verification), '', () => router.push('/(rider)/profile/verification'))}
-      {row(t(STR.language), lang === 'ur' ? t(STR.urdu) : t(STR.english), () => setLang(lang === 'ur' ? 'en' : 'ur'))}
-      {row(t(STR.darkMode), dark ? t(STR.on) : t(STR.off), () => toggleDark())}
+      {row(t(STR.documents), '', c.blueTint, () => router.push('/(rider)/profile/documents'))}
+      {row(t(STR.verification), '', c.greenTint, () => router.push('/(rider)/profile/verification'))}
+      {row(t(STR.language), lang === 'ur' ? t(STR.urdu) : t(STR.english), c.yellowTint, () => setLang(lang === 'ur' ? 'en' : 'ur'))}
+      {row(t(STR.darkMode), dark ? t(STR.on) : t(STR.off), c.redTint, () => toggleDark())}
 
       <View style={{ marginTop: 24 }}>
         <AppButton label={t(STR.logout)} variant="danger" onPress={() => void logout()} />

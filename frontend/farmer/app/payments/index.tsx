@@ -32,6 +32,11 @@ import {
   getSummary,
 } from '../../src/services/paymentService';
 
+// Ink label on yellow fills (Google yellow #FBBC04) — same in both modes;
+// the palette contract has no ink token, so this local const is the label colour.
+const INK = '#202124';
+
+
 // User-visible strings (English + Urdu) for this screen.
 const STR = {
   payments: { en: 'Payments', ur: 'ادائیگیاں' },
@@ -145,7 +150,7 @@ export default function FarmerPaymentsScreen(): React.JSX.Element {
     return (
       <Screen title={t(STR.payments)}>
         <View style={S.center}>
-          <ActivityIndicator size="large" color={c.success} />
+          <ActivityIndicator size="large" color={c.greenText} />
         </View>
       </Screen>
     );
@@ -171,7 +176,7 @@ export default function FarmerPaymentsScreen(): React.JSX.Element {
         showsVerticalScrollIndicator={false}
         contentContainerStyle={S.list}
         refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={c.primary} />
+          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={c.fillBlue} />
         }
       >
         {/* Summary cards on a sand band: total received + pending */}
@@ -226,7 +231,7 @@ const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.crea
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: 48 },
   list: { paddingBottom: 24 },
   summaryBand: {
-    backgroundColor: c.surfaceAlt,
+    backgroundColor: c.greenTint,
     borderWidth: 1,
     borderColor: c.border,
     borderRadius: 20,
@@ -241,18 +246,18 @@ const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.crea
     minHeight: 44,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: c.surfaceAlt,
+    backgroundColor: c.blueTint,
     borderWidth: 1,
     borderColor: c.line,
   },
-  chipActive: { backgroundColor: c.accent, borderColor: c.accent },
+  chipActive: { backgroundColor: c.fillYellow, borderColor: c.gYellow },
   chipText: { fontSize: 14, color: c.text, fontFamily: 'BricolageGrotesque_600SemiBold' },
-  chipTextActive: { color: c.primaryDeep }, // dark on the gold active chip (6.0:1)
+  chipTextActive: { color: INK }, // ink on the yellow active chip
   // is 1.9:1 in dark mode; white on primary is 5.1:1 in both modes.
   sectionBand: {
-    backgroundColor: c.surfaceAlt,
+    backgroundColor: c.yellowTint,
     borderLeftWidth: 4,
-    borderLeftColor: c.accent,
+    borderLeftColor: c.gBlue,
     borderRadius: 12,
     paddingHorizontal: 14,
     paddingVertical: 10,
@@ -265,7 +270,7 @@ const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.crea
     fontFamily: 'BricolageGrotesque_700Bold',
   },
   emptyPanel: {
-    backgroundColor: c.surfaceAlt,
+    backgroundColor: c.blueTint,
     borderWidth: 1,
     borderColor: c.border,
     borderRadius: 20,
@@ -278,5 +283,5 @@ const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.crea
   ref: { fontSize: 15, color: c.text, fontFamily: 'BricolageGrotesque_700Bold' },
   sub: { fontSize: 12, color: c.textMuted, fontFamily: 'BricolageGrotesque_400Regular', marginTop: 2 },
   meta: { fontSize: 13, color: c.textMuted, fontFamily: 'BricolageGrotesque_400Regular' },
-  amount: { fontSize: 20, color: c.success, fontFamily: 'BricolageGrotesque_800ExtraBold' },
+  amount: { fontSize: 20, color: c.greenText, fontFamily: 'BricolageGrotesque_800ExtraBold' },
 });

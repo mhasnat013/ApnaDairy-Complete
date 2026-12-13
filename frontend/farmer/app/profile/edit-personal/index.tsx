@@ -71,14 +71,14 @@ export default function EditPersonalScreen() {
   };
 
   if (loading) {
-    return <Screen title={t(STR.personalDetails)}><View style={S.center}><ActivityIndicator size="large" color={c.success} /></View></Screen>;
+    return <Screen title={t(STR.personalDetails)}><View style={S.center}><ActivityIndicator size="large" color={c.greenText} /></View></Screen>;
   }
 
   return (
     <Screen title={t(STR.personalDetails)} subtitle={t(STR.subtitle)}>
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={S.list}>
         <Card style={S.card}>
-          {/* Amber accent bar — the form card opens on the secondary colour. */}
+          {/* Colour accent bar — the form card opens on its hue. */}
           <View style={S.accentBar} />
           <View>
             <Text style={S.label}>{t(STR.fullName)}</Text>
@@ -118,10 +118,10 @@ const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.crea
   list: { paddingBottom: 32, gap: 16 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   card: { gap: 16, borderWidth: 1, borderColor: c.border },
-  accentBar: { backgroundColor: c.accent, borderRadius: 4, height: 8, width: 64 },
+  accentBar: { backgroundColor: c.gBlue, borderRadius: 4, height: 8, width: 64 },
   label: { fontSize: 15, color: c.text, marginBottom: 8, fontFamily: 'BricolageGrotesque_600SemiBold' },
   input: {
-    backgroundColor: c.surfaceAlt,
+    backgroundColor: c.blueTint,
     borderRadius: 20,
     paddingHorizontal: 16,
     height: 60,
@@ -132,6 +132,6 @@ const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.crea
     fontFamily: 'BricolageGrotesque_400Regular',
   },
   helper: { fontSize: 13, color: c.textMuted, marginTop: 6, fontFamily: 'BricolageGrotesque_400Regular' },
-  error: { color: c.danger, fontSize: 14, textAlign: 'center', fontFamily: 'BricolageGrotesque_400Regular' },
-  success: { color: c.success, fontSize: 14, textAlign: 'center', fontFamily: 'BricolageGrotesque_600SemiBold' },
+  error: { color: c.redText, fontSize: 14, textAlign: 'center', fontFamily: 'BricolageGrotesque_400Regular' },
+  success: { color: c.greenText, fontSize: 14, textAlign: 'center', fontFamily: 'BricolageGrotesque_600SemiBold' },
 });

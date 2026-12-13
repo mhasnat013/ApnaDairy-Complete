@@ -29,6 +29,11 @@ import {
   type PermanentRequest,
 } from '../../../src/services/customer/permanentService';
 
+// Ink label on yellow fills (Google yellow #FBBC04) — same in both modes;
+// the palette contract has no ink token, so this local const is the label colour.
+const INK = '#202124';
+
+
 const todayISO = () => new Date().toISOString().slice(0, 10);
 
 const fmtDate = (d?: string | null) => (d ? d.slice(0, 10) : '—');
@@ -129,7 +134,7 @@ export default function PermanentScreen() {
     if (loading) {
       return (
         <View style={styles.center}>
-          <ActivityIndicator size="large" color={c.success} />
+          <ActivityIndicator size="large" color={c.greenText} />
         </View>
       );
     }
@@ -151,11 +156,11 @@ export default function PermanentScreen() {
     if (status === 'none') {
       return (
         <>
-          <Card style={{ backgroundColor: c.surface }}>
+          <Card style={{ backgroundColor: c.blueTint }}>
             <Text style={styles.title}>{t(STR.becomeTitle)}</Text>
             <Text style={styles.body}>{t(STR.becomeBody)}</Text>
           </Card>
-          <Card style={{ backgroundColor: c.surface }}>
+          <Card style={{ backgroundColor: c.greenTint }}>
             <Text style={styles.label}>{t(STR.billingCycle)}</Text>
             <View style={styles.cycleRow}>
               {(['15', '30'] as Cycle[]).map((cy) => (
@@ -186,7 +191,7 @@ export default function PermanentScreen() {
     if (status === 'pending') {
       const r = req as PermanentRequest;
       return (
-        <Card style={{ backgroundColor: c.surface }}>
+        <Card style={{ backgroundColor: c.yellowTint }}>
           <StatusBadge status="PENDING" label="Pending approval" />
           <Text style={styles.title}>{t(STR.pendingTitle)}</Text>
           <Text style={styles.body}>
@@ -201,7 +206,7 @@ export default function PermanentScreen() {
     if (status === 'rejected') {
       const r = req as PermanentRequest;
       return (
-        <Card style={{ backgroundColor: c.surface }}>
+        <Card style={{ backgroundColor: c.redTint }}>
           <StatusBadge status="REJECTED" label="Rejected" />
           <Text style={styles.title}>{t(STR.rejectedTitle)}</Text>
           {r.rejection_reason ? <Text style={styles.body}>{t(STR.reason)}: {r.rejection_reason}</Text> : null}
@@ -219,7 +224,7 @@ export default function PermanentScreen() {
     const subscriptionTitle = status === 'approved' ? t(STR.approvedTitle) : status === 'cancelled' ? t(STR.cancelledTitle) : t(STR.pausedTitle);
     return (
       <>
-        <Card style={{ backgroundColor: c.surface }}>
+        <Card style={{ backgroundColor: c.blueTint }}>
           <StatusBadge status={badgeStatus} label={badgeLabel} />
           <Text style={styles.title}>{subscriptionTitle}</Text>
           <Text style={styles.body}>
@@ -239,7 +244,7 @@ export default function PermanentScreen() {
           ) : null}
         </Card>
 
-        <Card style={{ backgroundColor: c.surface }}>
+        <Card style={{ backgroundColor: c.greenTint }}>
           <Text style={styles.title}>{t(STR.monthlyLedger)}</Text>
           {ledger && (ledger.entries ?? []).length ? (
             (ledger.entries ?? []).map((e) => (
@@ -278,26 +283,26 @@ function makeStyles(c: ReturnType<typeof useTheme>['colors']) {
     body: { fontSize: 15, color: c.textMuted, lineHeight: 22, marginBottom: 8 },
     label: { fontSize: 14, fontWeight: '600', color: c.text, marginTop: 10, marginBottom: 6 },
     input: {
-      backgroundColor: c.surface, borderRadius: 16, paddingHorizontal: 14, height: 48,
+      backgroundColor: c.input, borderRadius: 16, paddingHorizontal: 14, height: 48,
       fontSize: 16, color: c.text, borderWidth: 1, borderColor: c.border,
     },
     cycleRow: { flexDirection: 'row', gap: 10 },
     cycleBtn: {
       flex: 1, borderRadius: 8, borderWidth: 2, borderColor: c.border,
-      paddingVertical: 12, alignItems: 'center', backgroundColor: c.surface,
+      paddingVertical: 12, alignItems: 'center', backgroundColor: c.yellowTint,
     },
-    cycleActive: { borderColor: c.accent, backgroundColor: c.accent },
+    cycleActive: { borderColor: c.gYellow, backgroundColor: c.fillYellow },
     cycleText: { fontSize: 16, fontWeight: '600', color: c.textMuted },
-    cycleTextActive: { color: c.primaryDeep },
+    cycleTextActive: { color: INK },
     balanceRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 8, paddingTop: 12, borderTopWidth: 1, borderTopColor: c.border },
     balanceLabel: { fontSize: 15, color: c.textMuted },
-    balanceValue: { fontSize: 22, color: c.success, fontFamily: 'BricolageGrotesque_700Bold' },
-    balanceDue: { color: c.danger },
+    balanceValue: { fontSize: 22, color: c.greenText, fontFamily: 'BricolageGrotesque_700Bold' },
+    balanceDue: { color: c.redText },
     entryRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: c.border },
     entryInfo: { flex: 1 },
     entryType: { fontSize: 15, fontWeight: '600', color: c.text },
     entryDate: { fontSize: 13, color: c.textMuted, marginTop: 2 },
     entryAmount: { fontSize: 16, fontWeight: '700', color: c.text },
-    entryPaid: { color: c.success },
+    entryPaid: { color: c.greenText },
   });
 }

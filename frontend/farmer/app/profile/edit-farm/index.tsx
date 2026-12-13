@@ -13,7 +13,7 @@ import { ErrorPopup } from '../../../src/components/common/ErrorPopup';
 import { getProfile, updateFarm } from '../../../src/services/farmerService';
 
 // Worker D: the shared c.white token (src/theme/colors.ts) is used via
-// makeStyles(c) instead of a local hex constant — c.surface is deep green
+// makeStyles(c) instead of a local hex constant — c.surface is a tint
 // in dark mode and cannot be used as text on the primary stepper button.
 
 // User-visible strings (English + Urdu) for this screen.
@@ -80,14 +80,14 @@ export default function EditFarmScreen() {
   };
 
   if (loading) {
-    return <Screen title={t(STR.farmDetails)}><View style={S.center}><ActivityIndicator size="large" color={c.success} /></View></Screen>;
+    return <Screen title={t(STR.farmDetails)}><View style={S.center}><ActivityIndicator size="large" color={c.greenText} /></View></Screen>;
   }
 
   return (
     <Screen title={t(STR.farmDetails)} subtitle={t(STR.subtitle)}>
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={S.list}>
         <Card style={S.card}>
-          {/* Amber accent bar — the form card opens on the secondary colour. */}
+          {/* Colour accent bar — the form card opens on its hue. */}
           <View style={S.accentBar} />
           <View>
             <Text style={S.label}>{t(STR.farmName)}</Text>
@@ -157,10 +157,10 @@ const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.crea
   list: { paddingBottom: 32, gap: 16 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   card: { gap: 16, borderWidth: 1, borderColor: c.border },
-  accentBar: { backgroundColor: c.accent, borderRadius: 4, height: 8, width: 64 },
+  accentBar: { backgroundColor: c.gGreen, borderRadius: 4, height: 8, width: 64 },
   label: { fontSize: 15, color: c.text, marginBottom: 8, fontFamily: 'BricolageGrotesque_600SemiBold' },
   input: {
-    backgroundColor: c.surfaceAlt,
+    backgroundColor: c.greenTint,
     borderRadius: 20,
     paddingHorizontal: 16,
     height: 60,
@@ -185,12 +185,12 @@ const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.crea
     width: 60,
     height: 60,
     borderRadius: 30,
-    backgroundColor: c.primary,
+    backgroundColor: c.fillBlue,
     alignItems: 'center',
     justifyContent: 'center',
   },
   stepText: { color: c.white, fontSize: 30, fontFamily: 'BricolageGrotesque_700Bold', lineHeight: 34 },
   stepValue: { fontSize: 30, color: c.text, fontFamily: 'BricolageGrotesque_700Bold', minWidth: 64, textAlign: 'center' },
-  error: { color: c.danger, fontSize: 14, textAlign: 'center', fontFamily: 'BricolageGrotesque_400Regular' },
-  success: { color: c.success, fontSize: 14, textAlign: 'center', fontFamily: 'BricolageGrotesque_600SemiBold' },
+  error: { color: c.redText, fontSize: 14, textAlign: 'center', fontFamily: 'BricolageGrotesque_400Regular' },
+  success: { color: c.greenText, fontSize: 14, textAlign: 'center', fontFamily: 'BricolageGrotesque_600SemiBold' },
 });

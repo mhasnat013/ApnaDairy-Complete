@@ -59,7 +59,7 @@ export function RideCard({
           </View>
         ) : (
           <View style={{ backgroundColor: c.crimson, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4 }}>
-            {/* THEME 2026-12-04: chip fill is the crimson token, now amber — dark label. */}
+            {/* THEME 2026-12-04: chip fill is the crimson token (Google yellow) — dark label. */}
             <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 12, color: c.primaryDeep }}>
               {item.payment_method === 'cod' || !item.payment_method ? t(STR.cod) : item.payment_method}
             </Text>
@@ -83,7 +83,7 @@ export function RideCard({
           {item.distance_km != null ? `${item.distance_km} km` : ''}
         </Text>
       ) : null}
-      {/* Theme: rectangular gold button (AppButton, radius 8) — never pill. */}
+      {/* Theme: rectangular AppButton (radius 8) — never pill. */}
       <View style={{ marginTop: 14 }}>
         <AppButton label={t(actionLabel === 'accept' ? STR.accept : STR.open)} onPress={onAction} />
       </View>

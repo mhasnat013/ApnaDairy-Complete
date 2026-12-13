@@ -515,7 +515,7 @@ export default function AuthCallbackScreen() {
   return (
     <Screen title={t(STR.title)} subtitle={t(STR.subtitle)}>
       <View style={S.center}>
-        <ActivityIndicator size="large" color={c.success} />
+        <ActivityIndicator size="large" color={c.greenText} />
         <Text style={S.message}>{message}</Text>
       </View>
     </Screen>

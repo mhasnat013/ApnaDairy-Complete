@@ -38,13 +38,9 @@ import { useGradient } from '../../../src/theme/gradient';
 import { useLanguage } from '../../../src/i18n/LanguageContext';
 import { ErrorPopup } from '../../../src/components/common/ErrorPopup';
 
-// LOCAL TOKEN — hoisted: shared c.white token now lives in src/theme/colors.ts;
-// as a shared `white` token: pure white text on coloured fills in BOTH
-// modes. c.surface is white in light mode but deep green (#0f4d36) in dark
-// mode, so it cannot be used as text on a green/amber fill (dark-mode
-// contrast would be ~2:1). Everything below that sits on a coloured fill
-// uses WHITE; text on a tint uses c.text / c.success / c.accentText.
-const WHITE = '#ffffff'; // == c.white (theme token) — module-level StyleSheet cannot call useTheme
+// GOOGLE THEME: tinted cards (blue/green/yellow/red rotation), pure Google
+// hues only as chips/borders, coloured text via *Text tokens on tints,
+// c.white only on coloured fills (gradient hero). No white cards.
 
 // User-visible strings (English + Urdu) for this screen.
 const STR = {
@@ -72,27 +68,28 @@ function formatRs(value: number | null | undefined): string {
   return `Rs ${(value ?? 0).toLocaleString('en-PK')}`;
 }
 
-// Local colorful stat card: colored background, big number.
-// `darkText` is for light fills (amber): dark-green text on amber is 6.0:1;
-// white text on amber would be ~2.5:1 and must never be used.
+// Local stat card: tinted background, pure-hue header chip, big number in
+// the matching *Text token (never white text on a pure hue / tint).
 function ColoredStatCard({
   label,
   value,
   sublines,
   backgroundColor,
-  darkText = false,
+  textColor,
+  chipColor,
 }: {
   label: string;
   value: string;
   sublines: string[];
   backgroundColor: string;
-  darkText?: boolean;
+  textColor: string;
+  chipColor: string;
 }): React.JSX.Element {
   const { colors: c } = useTheme();
   const S = makeStyles(c);
-  const textColor = darkText ? c.primaryDeep : WHITE;
   return (
-    <View style={[S.statCard, { backgroundColor }]}>
+    <View style={[S.statCard, { backgroundColor, borderColor: chipColor }]}>
+      <View style={[S.statChip, { backgroundColor: chipColor }]} />
       <Text style={[S.statLabel, { color: textColor }]}>{label}</Text>
       <Text style={[S.statValue, { color: textColor }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>{value}</Text>
       {sublines.map((line) => (
@@ -211,8 +208,7 @@ export default function FarmerHomeScreen(): React.JSX.Element {
         onRetry={onRefresh}
       />
 
-      {/* Greeting on a forest gradient band — the screen opens on colour,
-          never on bare cream. White text on the gradient is 5.1:1+. */}
+      {/* Greeting on the blue gradient hero — white text on gradient blue. */}
       <View style={[S.hero, gradient]}>
         <Text style={S.hello}>{t(STR.hello)}</Text>
         <Text style={S.name}>{farmerName || 'Farmer'}</Text>
@@ -234,13 +230,17 @@ export default function FarmerHomeScreen(): React.JSX.Element {
             label={t(STR.totalMilk)}
             value={`${stats.total_milk_l} L`}
             sublines={['all time', `${stats.total_sales} sales`]}
-            backgroundColor={c.primary}
+            backgroundColor={c.blueTint}
+            textColor={c.blueText}
+            chipColor={c.gBlue}
           />
           <ColoredStatCard
             label={t(STR.todaySale)}
             value={`${stats.today_milk_l} L`}
             sublines={['today']}
-            backgroundColor={c.gradientStart}
+            backgroundColor={c.greenTint}
+            textColor={c.greenText}
+            chipColor={c.gGreen}
           />
         </View>
         <View style={S.row}>
@@ -248,43 +248,46 @@ export default function FarmerHomeScreen(): React.JSX.Element {
             label={t(STR.totalRevenue)}
             value={formatRs(stats.total_revenue)}
             sublines={['all sales']}
-            backgroundColor={c.accent}
-            darkText
+            backgroundColor={c.yellowTint}
+            textColor={c.yellowText}
+            chipColor={c.gYellow}
           />
           <ColoredStatCard
             label={t(STR.moneyEarned)}
             value={formatRs(stats.money_earned)}
             sublines={['received', `pending ${formatRs(pendingRs)}`]}
-            backgroundColor={c.primaryDeep}
+            backgroundColor={c.greenTint}
+            textColor={c.greenText}
+            chipColor={c.gGreen}
           />
         </View>
       </View>
 
-      {/* Quick actions — tinted tiles, not plain white: amber / sand /
-          green-tint / sand, each with a visible border. */}
+      {/* Quick actions — Google tint rotation: green sale / yellow offers /
+          blue payments / red documents, pure-hue top edge, *Text labels. */}
       <Text style={S.sectionTitle}>{t(STR.quickActions)}</Text>
       <View style={S.quickGrid}>
         {(
           [
-            { key: 'startSale', route: '/sales', bg: c.amberTint },
-            { key: 'myOffers', route: '/milk/offers', bg: c.successTint },
-            { key: 'payments', route: '/payments', bg: c.surfaceAlt },
-            { key: 'documents', route: '/documents', bg: c.surfaceAlt },
-          ] as Array<{ key: 'startSale' | 'myOffers' | 'payments' | 'documents'; route: string; bg: string }>
+            { key: 'startSale', route: '/sales', bg: c.greenTint, fg: c.greenText, edge: c.gGreen },
+            { key: 'myOffers', route: '/milk/offers', bg: c.yellowTint, fg: c.yellowText, edge: c.gYellow },
+            { key: 'payments', route: '/payments', bg: c.blueTint, fg: c.blueText, edge: c.gBlue },
+            { key: 'documents', route: '/documents', bg: c.redTint, fg: c.redText, edge: c.gRed },
+          ] as Array<{ key: 'startSale' | 'myOffers' | 'payments' | 'documents'; route: string; bg: string; fg: string; edge: string }>
         ).map((a) => (
           <Pressable
             key={a.key}
-            style={[S.quickCard, { backgroundColor: a.bg }]}
+            style={[S.quickCard, { backgroundColor: a.bg, borderTopColor: a.edge }]}
             onPress={() => router.push(a.route as never)}
           >
-            <Text style={S.quickLabel}>{t(STR[a.key])}</Text>
+            <Text style={[S.quickLabel, { color: a.fg }]}>{t(STR[a.key])}</Text>
           </Pressable>
         ))}
       </View>
 
       {/* Registered manager card with a clear Call button */}
       {manager ? (
-        <Card style={S.managerCard}>
+        <Card style={[S.managerCard, { backgroundColor: c.yellowTint }]}>
           <View style={S.managerAccent} />
           <Text style={S.managerLabel}>{t(STR.registeredManager)}</Text>
           <Text style={S.managerShop}>{manager.shopName}</Text>
@@ -295,14 +298,15 @@ export default function FarmerHomeScreen(): React.JSX.Element {
           </View>
         </Card>
       ) : (
-        <Card style={S.managerCard}>
-          <Text style={S.noManagerText}>
+        <Card style={[S.managerCard, { backgroundColor: c.redTint, borderColor: c.gRed }]}>
+          <Text style={[S.noManagerText, { color: c.redText }]}>
             No manager assigned yet — please contact the SuperAdmin.
           </Text>
         </Card>
       )}
 
-      {/* Full-width AMBER button at the very end: pick a manager */}
+      {/* Full-width yellow deal button at the very end: pick a manager
+          (AppButton yellow = fillYellow + ink label). */}
       <View style={S.selectWrap}>
         <AppButton label={t(STR.selectManager)} onPress={goToManagers} variant="yellow" />
       </View>
@@ -319,51 +323,48 @@ const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.crea
     borderRadius: 24, paddingHorizontal: 20, paddingVertical: 18, marginBottom: 16,
     elevation: 3, shadowColor: '#000', shadowOpacity: 0.12, shadowRadius: 8,
     shadowOffset: { width: 0, height: 2 },
-    // THEME 2026-12-09: light translucent gold border around the section card.
-    borderWidth: 1, borderColor: c.sectionBorder,
+    borderWidth: 1, borderColor: c.gBlue,
   },
-  hello: { fontSize: 14, color: c.chatTint, fontFamily: 'BricolageGrotesque_400Regular' },
-  name: { fontSize: 28, color: WHITE, fontFamily: 'BricolageGrotesque_700Bold', marginTop: 2 },
+  hello: { fontSize: 14, color: c.white, fontFamily: 'BricolageGrotesque_400Regular' },
+  name: { fontSize: 28, color: c.white, fontFamily: 'BricolageGrotesque_700Bold', marginTop: 2 },
   verifyBanner: {
-    backgroundColor: c.amberTint,
+    backgroundColor: c.yellowTint,
     borderWidth: 1,
-    borderColor: c.accent,
+    borderColor: c.gYellow,
     borderRadius: 20,
     padding: 18,
     marginBottom: 16,
   },
   verifyText: { fontSize: 14, color: c.text, fontFamily: 'BricolageGrotesque_600SemiBold', lineHeight: 22 },
   errorBanner: {
-    backgroundColor: c.dangerTint,
+    backgroundColor: c.redTint,
     borderRadius: 20,
     padding: 18,
     marginBottom: 16,
   },
-  errorText: { fontSize: 14, color: c.text, fontFamily: 'BricolageGrotesque_600SemiBold', marginBottom: 12 },
+  errorText: { fontSize: 14, color: c.redText, fontFamily: 'BricolageGrotesque_600SemiBold', marginBottom: 12 },
   grid: { marginHorizontal: -6 },
   row: { flexDirection: 'row', gap: 12, marginBottom: 12 },
   statCard: { flex: 1, margin: 6, borderRadius: 24, padding: 20, elevation: 3,
-    borderWidth: 1, borderColor: c.sectionBorder,
+    borderWidth: 1,
     shadowColor: '#000', shadowOpacity: 0.12, shadowRadius: 8, shadowOffset: { width: 0, height: 2 } },
-  statLabel: { fontSize: 13, color: WHITE, fontFamily: 'BricolageGrotesque_400Regular' },
+  statChip: { height: 8, width: 48, borderRadius: 4, marginBottom: 12 },
+  statLabel: { fontSize: 13, fontFamily: 'BricolageGrotesque_600SemiBold' },
   statValue: {
     fontSize: 32,
-    color: WHITE,
     fontFamily: 'BricolageGrotesque_800ExtraBold',
     marginTop: 6,
   },
-  statSub: { fontSize: 12, color: WHITE, fontFamily: 'BricolageGrotesque_400Regular', marginTop: 4 },
-  managerCard: { marginTop: 16, borderWidth: 1, borderColor: c.sectionBorder },
+  statSub: { fontSize: 12, fontFamily: 'BricolageGrotesque_400Regular', marginTop: 4 },
+  managerCard: { marginTop: 16, borderWidth: 1, borderColor: c.gYellow },
   managerAccent: {
-    backgroundColor: c.accent,
+    backgroundColor: c.gYellow,
     borderRadius: 4,
     height: 8,
     width: 64,
     marginBottom: 12,
   },
-  // c.success reads on surface in both modes (5.1:1 light / 5.9:1 dark);
-  // c.primary as text on the dark card is ~2:1 and must never be used.
-  managerLabel: { fontSize: 13, color: c.success, fontFamily: 'BricolageGrotesque_600SemiBold' },
+  managerLabel: { fontSize: 13, color: c.yellowText, fontFamily: 'BricolageGrotesque_600SemiBold' },
   managerShop: { fontSize: 22, color: c.text, fontFamily: 'BricolageGrotesque_700Bold', marginTop: 6 },
   managerLine: { fontSize: 16, color: c.textMuted, fontFamily: 'BricolageGrotesque_400Regular', marginTop: 4 },
   callWrap: { marginTop: 16 },
@@ -372,9 +373,9 @@ const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.crea
   sectionTitle: { fontSize: 18, color: c.text, fontFamily: 'BricolageGrotesque_700Bold', marginTop: 20, marginBottom: 12 },
   quickGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
   quickCard: {
-    flexBasis: '47%', flexGrow: 1, backgroundColor: c.surface, borderRadius: 20,
-    borderWidth: 1, borderColor: c.sectionBorder, paddingVertical: 18, paddingHorizontal: 16,
+    flexBasis: '47%', flexGrow: 1, borderRadius: 20,
+    borderWidth: 1, borderColor: c.border, borderTopWidth: 4, paddingVertical: 18, paddingHorizontal: 16,
     alignItems: 'center', justifyContent: 'center',
   },
-  quickLabel: { fontSize: 15, color: c.text, fontFamily: 'BricolageGrotesque_700Bold', textAlign: 'center' },
+  quickLabel: { fontSize: 15, fontFamily: 'BricolageGrotesque_700Bold', textAlign: 'center' },
 });

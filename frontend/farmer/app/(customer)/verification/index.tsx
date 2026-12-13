@@ -29,6 +29,11 @@ import {
   type VerificationStatus,
 } from '../../../src/services/customer/verificationService';
 
+// Ink label on yellow fills (Google yellow #FBBC04) — same in both modes;
+// the palette contract has no ink token, so this local const is the label colour.
+const INK = '#202124';
+
+
 const STR = {
   verification: { en: 'Verification', ur: 'تصدیق' },
   cnicFront: { en: 'CNIC — front side', ur: 'شناختی کارڈ — سامنے والا حصہ' },
@@ -123,13 +128,13 @@ const makeStyles = (c: Palette) =>
       fontSize: 16, color: c.text, borderWidth: 1, borderColor: c.border,
     },
     multiline: { height: 84, textAlignVertical: 'top', paddingTop: 12 },
-    error: { color: c.danger, fontSize: 14, textAlign: 'center', marginVertical: 4 },
+    error: { color: c.redText, fontSize: 14, textAlign: 'center', marginVertical: 4 },
     docRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: c.line },
     docInfo: { flex: 1 },
     docLabel: { fontSize: 15, fontWeight: '600', color: c.text },
-    docOk: { fontSize: 13, color: c.success, marginTop: 2 },
-    pickBtn: { backgroundColor: c.accent, borderRadius: 8, paddingHorizontal: 18, paddingVertical: 10 },
-    pickText: { color: c.primaryDeep, fontSize: 14, fontWeight: '700' },
+    docOk: { fontSize: 13, color: c.greenText, marginTop: 2 },
+    pickBtn: { backgroundColor: c.fillYellow, borderRadius: 8, paddingHorizontal: 18, paddingVertical: 10 },
+    pickText: { color: INK, fontSize: 14, fontWeight: '700' },
     dim: { opacity: 0.5 },
   });
 
@@ -233,7 +238,7 @@ export default function VerificationScreen() {
     if (loading) {
       return (
         <View style={styles.center}>
-          <ActivityIndicator size="large" color={c.success} />
+          <ActivityIndicator size="large" color={c.greenText} />
         </View>
       );
     }
@@ -255,7 +260,7 @@ export default function VerificationScreen() {
 
     if (s === 'approved') {
       return (
-        <Card>
+        <Card style={{ backgroundColor: c.blueTint }}>
           <StatusBadge status="APPROVED" label={t(STR.verified)} />
           <Text style={styles.title}>{t(STR.accountVerified)}</Text>
           <Text style={styles.body}>
@@ -268,7 +273,7 @@ export default function VerificationScreen() {
 
     if (s === 'rejected') {
       return (
-        <Card>
+        <Card style={{ backgroundColor: c.greenTint }}>
           <StatusBadge status="REJECTED" label={t(STR.rejected)} />
           <Text style={styles.title}>{t(STR.verificationRejected)}</Text>
           {status.rejection_reason ? (
@@ -290,7 +295,7 @@ export default function VerificationScreen() {
     // the old code fell through to the form in that case.
     if (status.submitted_at || s === 'submitted' || s === 'in_review') {
       return (
-        <Card>
+        <Card style={{ backgroundColor: c.yellowTint }}>
           <StatusBadge status="PENDING" label={t(STR.pending)} />
           <Text style={styles.title}>{t(STR.underReview)}</Text>
           <Text style={styles.body}>
@@ -304,14 +309,14 @@ export default function VerificationScreen() {
     // No submission yet — show the form.
     return (
       <>
-        <Card>
+        <Card style={{ backgroundColor: c.redTint }}>
           <Text style={styles.title}>{t(STR.verifyAccount)}</Text>
           <Text style={styles.body}>
             {t(STR.verifyIntro)}
           </Text>
         </Card>
 
-        <Card>
+        <Card style={{ backgroundColor: c.blueTint }}>
           <Text style={styles.label}>{t(STR.fullName)}</Text>
           <TextInput style={styles.input} value={fullName} onChangeText={setFullName}
             placeholder="Muhammad Ali" placeholderTextColor={c.textMuted} />
@@ -323,7 +328,7 @@ export default function VerificationScreen() {
             placeholder="House, street, area, city" placeholderTextColor={c.textMuted} multiline />
         </Card>
 
-        <Card>
+        <Card style={{ backgroundColor: c.greenTint }}>
           <Text style={styles.title}>{t(STR.documents)}</Text>
           {DOCS.map((d) => {
             const st = docs[d.key];
@@ -341,7 +346,7 @@ export default function VerificationScreen() {
                   onPress={() => void pickAndUpload(d.key)}
                 >
                   {st.uploading ? (
-                    <ActivityIndicator size="small" color={c.surface} />
+                    <ActivityIndicator size="small" color={c.white} />
                   ) : (
                     <Text style={styles.pickText}>{st.path ? t(STR.change) : t(STR.upload)}</Text>
                   )}

@@ -35,7 +35,15 @@ SplashScreen.preventAutoHideAsync().catch(() => {});
 /** Status bar follows the active theme (must sit inside ThemeProvider). */
 function ThemedStatusBar() {
   const { dark } = useTheme();
+  // expo-status-bar v57 has no backgroundColor prop; ThemedShell paints
+  // the theme background behind it.
   return <StatusBar style={dark ? 'light' : 'dark'} />;
+}
+
+/** App shell on the theme background (inside ThemeProvider). */
+function ThemedShell({ children }: { children: React.ReactNode }) {
+  const { colors: c } = useTheme();
+  return <View style={{ flex: 1, backgroundColor: c.background }}>{children}</View>;
 }
 
 /** Registers the invalid-token handler once the router is ready. */
@@ -145,8 +153,12 @@ export default function RootLayout() {
             live inside the "(tabs)" group. The floating AI-chat button renders
             once here, next to the Stack, so it floats above every app screen
             (it hides itself on pre-app screens and on any chat screen). */}
-            <View style={{ flex: 1 }}>
-              <Stack screenOptions={{ headerShown: false }}>
+            <ThemedShell>
+              <Stack
+                screenOptions={{
+                  headerShown: false,
+                }}
+              >
                 <Stack.Screen name="index" />
                 <Stack.Screen name="(auth)" />
                 <Stack.Screen name="(tabs)" />
@@ -159,7 +171,7 @@ export default function RootLayout() {
                 <Stack.Screen name="complaints" />
               </Stack>
               <FloatingChatButton />
-            </View>
+            </ThemedShell>
           </>
         )}
       </LanguageProvider>

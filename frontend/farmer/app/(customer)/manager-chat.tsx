@@ -29,6 +29,11 @@ import {
 } from '../../src/services/customer/chatService';
 import { clearSession } from '../../src/api/client';
 
+// Ink label on yellow fills (Google yellow #FBBC04) — same in both modes;
+// the palette contract has no ink token, so this local const is the label colour.
+const INK = '#202124';
+
+
 const STR = {
   title: { en: 'Chat with manager', ur: 'مینجر سے بات چیت' },
   manager: { en: 'Area manager', ur: 'ایریا مینیجر' },
@@ -139,16 +144,16 @@ export default function ManagerChatScreen(): React.JSX.Element {
           style={[
             styles.bubble,
             mine
-              ? { backgroundColor: c.primary, borderBottomRightRadius: 4 }
-              : { backgroundColor: c.surface, borderBottomLeftRadius: 4, borderWidth: 1, borderColor: c.border },
+              ? { backgroundColor: c.fillBlue, borderBottomRightRadius: 4 }
+              : { backgroundColor: c.greenTint, borderBottomLeftRadius: 4, borderWidth: 1, borderColor: c.border },
           ]}
         >
-          <Text style={[styles.role, { color: mine ? c.chatTint : c.accentText }]}>
+          <Text style={[styles.role, { color: mine ? c.white : c.yellowText }]}>
             {roleLabel(role)}
           </Text>
           <Text style={[styles.msgText, { color: mine ? c.white : c.text }]}>{item.text}</Text>
           {item.created_at ? (
-            <Text style={[styles.time, { color: mine ? c.chatTint : c.textMuted }]}>
+            <Text style={[styles.time, { color: mine ? c.white : c.textMuted }]}>
               {new Date(item.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
             </Text>
           ) : null}
@@ -161,7 +166,7 @@ export default function ManagerChatScreen(): React.JSX.Element {
     return (
       <Screen title={t(STR.title)} backgroundColor={c.background}>
         <View style={styles.center}>
-          <ActivityIndicator size="large" color={c.success} />
+          <ActivityIndicator size="large" color={c.greenText} />
         </View>
       </Screen>
     );
@@ -180,7 +185,7 @@ export default function ManagerChatScreen(): React.JSX.Element {
       >
         <ErrorPopup visible={!!error} message={error} onClose={() => setError(null)} />
         {unavailable && messages.length === 0 ? (
-          <View testID="manager-chat-unavailable" style={[styles.center, { backgroundColor: c.surfaceAlt, borderWidth: 1, borderColor: c.border, borderRadius: 20, margin: 16 }]}>
+          <View testID="manager-chat-unavailable" style={[styles.center, { backgroundColor: c.yellowTint, borderWidth: 1, borderColor: c.border, borderRadius: 20, margin: 16 }]}>
             <Text style={[styles.emptyTitle, { color: c.text }]}>{t(STR.unavailable)}</Text>
             <Text style={[styles.emptyText, { color: c.textMuted, marginTop: 8 }]}>
               {t(STR.unavailableBody)}
@@ -199,7 +204,7 @@ export default function ManagerChatScreen(): React.JSX.Element {
               contentContainerStyle={styles.list}
               onContentSizeChange={() => listRef.current?.scrollToEnd({ animated: false })}
               ListEmptyComponent={
-                <View style={[styles.center, { backgroundColor: c.surfaceAlt, borderWidth: 1, borderColor: c.border, borderRadius: 20, margin: 16 }]}>
+                <View style={[styles.center, { backgroundColor: c.yellowTint, borderWidth: 1, borderColor: c.border, borderRadius: 20, margin: 16 }]}>
                   <Text style={[styles.emptyText, { color: c.textMuted }]}>{t(STR.empty)}</Text>
                 </View>
               }
@@ -219,12 +224,12 @@ export default function ManagerChatScreen(): React.JSX.Element {
                 onPress={() => void send()}
                 disabled={sending || !draft.trim()}
                 accessibilityRole="button"
-                style={[styles.sendBtn, { backgroundColor: c.crimson }, (!draft.trim() || sending) && styles.sendBtnDim]}
+                style={[styles.sendBtn, { backgroundColor: c.fillYellow }, (!draft.trim() || sending) && styles.sendBtnDim]}
               >
                 {sending ? (
-                  <ActivityIndicator size="small" color={c.primaryDeep} />
+                  <ActivityIndicator size="small" color={INK} />
                 ) : (
-                  <Text style={[styles.sendText, { color: c.primaryDeep }]}>{t(STR.send)}</Text>
+                  <Text style={[styles.sendText, { color: INK }]}>{t(STR.send)}</Text>
                 )}
               </Pressable>
             </View>
@@ -256,7 +261,7 @@ const styles = StyleSheet.create({
     flex: 1, borderWidth: 1, borderRadius: 24,
     paddingHorizontal: 16, paddingVertical: 10, fontSize: 15, maxHeight: 100,
   },
-  // Rectangular gold send button (radius 8), dark label on amber.
+  // Rectangular yellow send button (radius 8), ink label.
   sendBtn: {
     borderRadius: 8, paddingHorizontal: 18, paddingVertical: 10,
     marginLeft: 8, justifyContent: 'center', minHeight: 44,

@@ -50,12 +50,12 @@ function isUnauthorized(e: unknown): boolean {
   return e instanceof Error && /failed: 401\b/.test(e.message);
 }
 
-function StatCard({ label, value, color }: { label: string; value: string; color: string }) {
+function StatCard({ label, value, color, tint }: { label: string; value: string; color: string; tint: string }) {
   const { colors: c } = useTheme();
   return (
     <View
       style={{
-        flex: 1, backgroundColor: c.surface, borderColor: c.border, borderWidth: 1,
+        flex: 1, backgroundColor: tint, borderColor: c.border, borderWidth: 1,
         borderRadius: 20, padding: 14, alignItems: 'center',
       }}
     >
@@ -101,7 +101,7 @@ export default function RiderPerformanceScreen(): React.JSX.Element {
   if (loading) {
     return (
       <View style={{ flex: 1, backgroundColor: c.background, alignItems: 'center', justifyContent: 'center' }}>
-        <ActivityIndicator size="large" color={c.primary} />
+        <ActivityIndicator size="large" color={c.blueText} />
       </View>
     );
   }
@@ -133,7 +133,7 @@ export default function RiderPerformanceScreen(): React.JSX.Element {
     <ScrollView
       style={{ flex: 1, backgroundColor: c.background }}
       contentContainerStyle={{ padding: 16, paddingBottom: 32 }}
-      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={c.primary} />}
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={c.blueText} />}
     >
       <ErrorPopup message={error} visible={!!error} onClose={() => setError(null)} />
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
@@ -147,19 +147,19 @@ export default function RiderPerformanceScreen(): React.JSX.Element {
       </Text>
 
       <View style={{ flexDirection: 'row', gap: 12, marginTop: 16 }}>
-        <StatCard label={t(STR.delivered)} value={String(perf?.delivered_count ?? 0)} color={c.primary} />
-        <StatCard label={t(STR.active)} value={String(perf?.active_count ?? 0)} color={c.accentText} />
+        <StatCard label={t(STR.delivered)} value={String(perf?.delivered_count ?? 0)} color={c.greenText} tint={c.greenTint} />
+        <StatCard label={t(STR.active)} value={String(perf?.active_count ?? 0)} color={c.yellowText} tint={c.yellowTint} />
       </View>
       <View style={{ flexDirection: 'row', gap: 12, marginTop: 12 }}>
-        <StatCard label={t(STR.cancelled)} value={String(perf?.cancelled_count ?? 0)} color={c.danger} />
-        <StatCard label={t(STR.available)} value={String(perf?.available_count ?? 0)} color={c.text} />
+        <StatCard label={t(STR.cancelled)} value={String(perf?.cancelled_count ?? 0)} color={c.redText} tint={c.redTint} />
+        <StatCard label={t(STR.available)} value={String(perf?.available_count ?? 0)} color={c.blueText} tint={c.blueTint} />
       </View>
 
-      <View style={{ backgroundColor: c.surface, borderColor: c.border, borderWidth: 1, borderRadius: 20, padding: 16, marginTop: 12 }}>
+      <View style={{ backgroundColor: c.blueTint, borderColor: c.gBlue, borderWidth: 1, borderRadius: 20, padding: 16, marginTop: 12 }}>
         <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 13, color: c.textMuted }}>
           {t(STR.orderValue)}
         </Text>
-        <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 24, color: c.text, marginTop: 4 }}>
+        <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 24, color: c.blueText, marginTop: 4 }}>
           Rs {perf?.delivered_order_value ?? 0}
         </Text>
         <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 13, color: c.textMuted, marginTop: 4 }}>
@@ -167,8 +167,8 @@ export default function RiderPerformanceScreen(): React.JSX.Element {
         </Text>
       </View>
 
-      <View style={{ backgroundColor: c.surface, borderColor: c.border, borderWidth: 1, borderRadius: 20, padding: 16, marginTop: 12 }}>
-        <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 16, color: c.text }}>
+      <View style={{ backgroundColor: c.greenTint, borderColor: c.gGreen, borderWidth: 1, borderRadius: 20, padding: 16, marginTop: 12 }}>
+        <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 16, color: c.greenText }}>
           {t(STR.earnings)}
         </Text>
         {deliveredWithFee.length === 0 ? (
@@ -178,9 +178,9 @@ export default function RiderPerformanceScreen(): React.JSX.Element {
         ) : (
           <>
             <View style={{ flexDirection: 'row', gap: 12, marginTop: 12 }}>
-              <StatCard label={t(STR.today)} value={`Rs ${earningsToday}`} color={c.primary} />
-              <StatCard label={t(STR.last7)} value={`Rs ${earningsWeek}`} color={c.accentText} />
-              <StatCard label={t(STR.total)} value={`Rs ${earningsTotal}`} color={c.text} />
+              <StatCard label={t(STR.today)} value={`Rs ${earningsToday}`} color={c.blueText} tint={c.blueTint} />
+              <StatCard label={t(STR.last7)} value={`Rs ${earningsWeek}`} color={c.yellowText} tint={c.yellowTint} />
+              <StatCard label={t(STR.total)} value={`Rs ${earningsTotal}`} color={c.greenText} tint={c.background} />
             </View>
             <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 13, color: c.textMuted, marginTop: 8 }}>
               {t(STR.earningsNote)}

@@ -87,13 +87,13 @@ export default function ComplaintDetailScreen() {
   return (
     <Screen title={t(STR.title)} subtitle={complaint?.subject || ''} backgroundColor={c.background}>
       {loading ? (
-        <View style={styles.center}><ActivityIndicator size="large" color={c.success} /></View>
+        <View style={styles.center}><ActivityIndicator size="large" color={c.greenText} /></View>
       ) : !complaint ? (
         <View style={styles.center}><Text style={styles.empty}>{t(STR.notFound)}</Text></View>
       ) : (
         <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
           <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scroll}>
-            <Card style={[styles.card, { backgroundColor: c.surface }]}>
+            <Card style={[styles.card, { backgroundColor: c.redTint }]}>
               <Text style={styles.subject}>{complaint.subject}</Text>
               <Text style={styles.meta}>
                 {complaint.category} • {(complaint.status ?? '').replace('_', ' ')}
@@ -145,20 +145,20 @@ function makeStyles(c: ReturnType<typeof useTheme>['colors']) {
     desc: { fontSize: 15, color: c.text, marginTop: 10, lineHeight: 22 },
     section: { fontSize: 18, color: c.text, fontFamily: 'BricolageGrotesque_700Bold', marginTop: 16, marginBottom: 12 },
     bubble: { borderRadius: 20, padding: 12, marginBottom: 8, maxWidth: '85%' },
-    mine: { backgroundColor: c.primary, alignSelf: 'flex-end' },
-    theirs: { backgroundColor: c.surface, alignSelf: 'flex-start', borderWidth: 1, borderColor: c.border },
+    mine: { backgroundColor: c.fillBlue, alignSelf: 'flex-end' },
+    theirs: { backgroundColor: c.greenTint, alignSelf: 'flex-start', borderWidth: 1, borderColor: c.border },
     bubbleSender: { fontSize: 12, fontWeight: '700', marginBottom: 4 },
-    // Sender label: white on the green own-bubble, dark amber on the
-    // surface reply bubble (raw amber reads 2.1:1 on light cards).
+    // Sender label: white on the blue own-bubble, yellowText on the
+    // tinted reply bubble.
     mineSender: { color: c.white },
-    theirsSender: { color: c.accentText },
+    theirsSender: { color: c.yellowText },
     bubbleText: { fontSize: 15 },
     mineText: { color: c.white },
     theirsText: { color: c.text },
     empty: { textAlign: 'center', color: c.textMuted, marginVertical: 16, fontSize: 15 },
     composer: { paddingVertical: 12 },
     input: {
-      backgroundColor: c.surfaceAlt, borderRadius: 16, padding: 14, marginBottom: 12,
+      backgroundColor: c.yellowTint, borderRadius: 16, padding: 14, marginBottom: 12,
       fontSize: 16, color: c.text, borderWidth: 1, borderColor: c.border, minHeight: 48,
     },
   });

@@ -39,18 +39,18 @@ export default function CheckoutSuccessScreen() {
   return (
     <Screen title={t(STR.title)} backgroundColor={c.background}>
       <View style={styles.wrap}>
-        <Card style={styles.card}>
-          <View style={[styles.check, { backgroundColor: c.success }]}>
+        <Card style={[styles.card, { backgroundColor: c.greenTint }]}>
+          <View style={[styles.check, { backgroundColor: c.fillGreen }]}>
             <Text style={[styles.checkMark, { color: c.white }]}>✓</Text>
           </View>
-          <Text style={[styles.heading, { color: c.success }]}>{t(STR.heading)}</Text>
+          <Text style={[styles.heading, { color: c.greenText }]}>{t(STR.heading)}</Text>
           <Text style={[styles.body, { color: c.text }]}>
             {hasSummary
               ? `${countRaw} ${t(STR.bodyWithSummary)} ${totalRaw.toFixed(2)}.`
               : t(STR.bodyFallback)}
           </Text>
           {hasOrderNumber ? (
-            <View style={[styles.idBox, { backgroundColor: c.surfaceAlt, borderWidth: 1, borderColor: c.border }]}>
+            <View style={[styles.idBox, { backgroundColor: c.greenTint, borderWidth: 1, borderColor: c.border }]}>
               <Text style={[styles.idLabel, { color: c.textMuted }]}>{t(STR.orderNumber)}</Text>
               <Text style={[styles.idValue, { color: c.text }]} selectable>Order #{orderNumberRaw}</Text>
             </View>
