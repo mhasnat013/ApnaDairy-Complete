@@ -1,0 +1,112 @@
+// One chat thread (order 3-way chat, or a customer <-> manager direct
+// thread). Polls while open, sends as the manager, and is honest about
+// every empty state: not connected, load failed, no messages yet, closed.
+// Role labels come from the backend message (Customer / Rider / Manager);
+// the manager's own messages sit on the right in deep green, the rest on
+// the left — same bubble pattern as support tickets.
+import { useEffect, useRef, useState } from 'react'
+import { staffApiConfigured } from '../lib/chat'
+import { dateTime } from '../lib/format'
+import Alert from './Alert'
+import Icon from './Icon'
+
+const ROLE_TONE = {
+  Customer: 'bg-cream-2 text-muted',
+  Rider: 'bg-haldi-soft text-amber',
+  Manager: 'bg-mint-soft text-forest',
+  ApnaDairy: 'bg-haldi text-forest-deep',
+}
+
+// load: () => Promise<{ messages, closed }>   send: (text) => Promise<same|void>
+// closed + closedText: parent forces the closed state (e.g. order delivered)
+// without loading anything — the thread is closed and empty by rule.
+export default function ChatPanel({ load, send, closed = false, closedText, emptyText = 'No messages yet. Write the first one below.', pollMs = 15000, heightClass = 'max-h-[380px]' }) {
+  const [messages, setMessages] = useState(null)
+  const [backendClosed, setBackendClosed] = useState(false)
+  const [error, setError] = useState('')
+  const [text, setText] = useState('')
+  const [sending, setSending] = useState(false)
+  const endRef = useRef(null)
+  const loadRef = useRef(load)
+  useEffect(() => { loadRef.current = load }, [load])
+
+  const isClosed = closed || backendClosed
+
+  useEffect(() => {
+    if (closed || !staffApiConfigured) return undefined
+    let alive = true
+    const tick = async () => {
+      try {
+        const r = await loadRef.current()
+        if (!alive) return
+        setMessages(r.messages ?? []); setBackendClosed(Boolean(r.closed)); setError('')
+      } catch (e) { if (alive) setError(e.message) }
+    }
+    tick()
+    const t = setInterval(tick, pollMs)
+    return () => { alive = false; clearInterval(t) }
+  }, [closed, pollMs])
+
+  useEffect(() => { endRef.current?.scrollIntoView({ block: 'nearest' }) }, [messages?.length])
+
+  const submit = async (e) => {
+    e.preventDefault()
+    const body = text.trim()
+    if (!body || sending) return
+    setSending(true)
+    try {
+      const r = await send(body)
+      setText('')
+      if (r?.messages?.length) { setMessages(r.messages); setBackendClosed(Boolean(r.closed)) }
+      else {
+        const fresh = await loadRef.current()
+        setMessages(fresh.messages ?? []); setBackendClosed(Boolean(fresh.closed))
+      }
+      setError('')
+    } catch (err) { setError(err.message) }
+    setSending(false)
+  }
+
+  if (closed) {
+    return <p className="rounded-2xl bg-cream px-4 py-3 text-[13.5px] text-muted">{closedText ?? 'This chat is closed.'}</p>
+  }
+  if (!staffApiConfigured) {
+    return <p className="rounded-2xl bg-cream px-4 py-3 text-[13.5px] text-muted">Chat is not connected yet — the customer API address or the staff key is not set on the web admin. Messages will appear here once it is.</p>
+  }
+
+  return (
+    <div className="grid gap-3">
+      <Alert>{error}</Alert>
+      <ol className={`flex flex-col gap-3 overflow-y-auto pr-1 ${heightClass}`} aria-label="Messages">
+        {messages === null && !error && <li className="skeleton h-16 rounded-[18px]" aria-hidden />}
+        {messages !== null && messages.length === 0 && (
+          <li className="rounded-2xl border border-dashed border-line px-4 py-6 text-center text-[13.5px] text-muted">{emptyText}</li>
+        )}
+        {(messages ?? []).map((m) => (
+          <li key={m.id} className={`flex max-w-[88%] flex-col gap-1 sm:max-w-[78%] ${m.mine ? 'items-end self-end' : 'items-start'}`}>
+            <p className="flex items-center gap-1.5 px-1 text-[12.5px] text-muted">
+              <span className={`rounded-full px-1.5 py-px text-[10.5px] font-bold ${ROLE_TONE[m.roleLabel] ?? 'bg-cream-2 text-muted'}`}>{m.mine ? 'You · Manager' : m.roleLabel}</span>
+              {!m.mine && m.name && <span className="font-semibold text-ink/80">{m.name}</span>}
+              {m.createdAt && <span className="num">{dateTime(m.createdAt)}</span>}
+            </p>
+            <p className={`whitespace-pre-wrap break-words rounded-[18px] px-4 py-3 text-[14.5px] leading-relaxed ${m.mine ? 'rounded-br-md bg-forest text-cream' : 'rounded-bl-md bg-cream-2 text-ink'}`}>{m.body}</p>
+          </li>
+        ))}
+        <li ref={endRef} aria-hidden />
+      </ol>
+      {isClosed ? (
+        <p className="rounded-2xl bg-cream px-4 py-3 text-[13.5px] text-muted">{closedText ?? 'This chat is closed. No new messages can be sent.'}</p>
+      ) : (
+        <form onSubmit={submit} className="flex items-end gap-2">
+          <label className="sr-only" htmlFor="chat-input">Write a message</label>
+          <textarea id="chat-input" className="input min-h-[44px] flex-1" rows={1} maxLength={1000}
+            placeholder="Write as the shop manager…" value={text} onChange={(e) => setText(e.target.value)}
+            onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); submit(e) } }} />
+          <button type="submit" className="btn-haldi shrink-0" style={{ borderRadius: 10 }} disabled={sending || !text.trim()}>
+            <Icon name="chat" size={16} />{sending ? 'Sending…' : 'Send'}
+          </button>
+        </form>
+      )}
+    </div>
+  )
+}

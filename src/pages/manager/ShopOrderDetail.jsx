@@ -1,6 +1,6 @@
 // One shop order, in full: customer, items, Foodpanda-style timeline, payment
 // (method + bank-transfer receipt screenshot), live rider position and the
-// manager's next step. Payment and rider data only show when the order
+// manager's next step, the live map and the 3-way order chat. Payment and rider data only show when the order
 // carries them — the web shop_orders row has no payment columns yet (see
 // supabase/46, staged, not applied), and no rider or ride id until the
 // mirror carries one, so neither is faked: the rider section reads the live
@@ -23,7 +23,11 @@ import Icon from '../../components/Icon'
 import EmptyState from '../../components/EmptyState'
 import DeliverySheet from '../../components/DeliverySheet'
 import ShopOrderTimeline from '../../components/ShopOrderTimeline'
+import LiveMap from '../../components/LiveMap'
+import ChatPanel from '../../components/ChatPanel'
+import { fetchOrderChat, sendOrderChat } from '../../lib/chat'
 
+const point = (lat, lng, label) => (lat != null && lng != null && Number.isFinite(Number(lat)) && Number.isFinite(Number(lng)) ? { lat: Number(lat), lng: Number(lng), label } : null)
 const qtyText = (i) => `${Number(i.quantity)} ${i.unit === 'litre' ? 'L' : i.unit === 'kg' || Number(i.quantity) === 1 ? i.unit : `${i.unit}s`}`
 const paymentTone = (m) => (m === 'bank_transfer' || m === 'test_card' || m === 'card' ? 'blue' : 'grey')
 
@@ -113,6 +117,21 @@ export default function ShopOrderDetail() {
             <h2 className="text-[15px] font-semibold">Delivery progress</h2>
             <div className="mt-4"><ShopOrderTimeline order={o} /></div>
           </section>
+
+          <section className="panel">
+            <h2 className="text-[15px] font-semibold">Order chat</h2>
+            <p className="mt-1 text-[13px] text-muted">You, {o.customer_name} and the rider in one thread while this order is being delivered.</p>
+            <div className="mt-4">
+              <ChatPanel
+                closed={o.status === 'delivered' || o.status === 'cancelled'}
+                closedText={o.status === 'delivered'
+                  ? 'Delivered — this chat closed with the delivery and its messages were cleared.'
+                  : 'This order was cancelled, so its chat is closed.'}
+                emptyText="No messages yet. Say hello to the customer and rider here."
+                load={() => fetchOrderChat(o.id)}
+                send={(text) => sendOrderChat(o.id, text)} />
+            </div>
+          </section>
         </div>
 
         <div className="grid gap-4">
@@ -146,7 +165,7 @@ export default function ShopOrderDetail() {
             {!method && <p className="mt-3 text-[13.5px] text-muted">This order does not carry payment details yet. They appear here once the order records how it was paid.</p>}
           </section>
 
-          <RiderSection order={o} />
+          <RiderSection order={o} center={center} />
 
           {(next || (o.status !== 'out_for_delivery' && o.status !== 'delivered' && o.status !== 'cancelled')) && (
             <section className="panel">
@@ -186,7 +205,7 @@ export default function ShopOrderDetail() {
 // live position, no rider phone. Gated on the order/ride status (not a
 // timer), and on the null rider fields the backend returns for completed
 // rides. Polling stops once the ride reports delivered.
-function RiderSection({ order: o }) {
+function RiderSection({ order: o, center }) {
   const rideId = o.ride_id ?? null
   const [live, setLive] = useState(null)
   const [error, setError] = useState('')
@@ -214,8 +233,8 @@ function RiderSection({ order: o }) {
   // fulfilment, only when the mirror carries it (it does not yet): delivery
   // or pickup, distance and fee are shown, never invented.
   const fulfil = o.fulfilment_type ?? o.delivery_type ?? null
-  const distance = o.distance_km ?? null
-  const fee = o.delivery_fee ?? null
+  const distance = o.distance_km ?? live?.distanceKm ?? null
+  const fee = o.delivery_fee ?? live?.deliveryFee ?? null
   const hasFulfil = fulfil || distance != null || fee != null
 
   const riderName = live?.riderName ?? o.rider_name ?? null
@@ -256,6 +275,14 @@ function RiderSection({ order: o }) {
                 <p className="mt-3 text-[13.5px] text-muted">Rider not assigned yet.</p>
               )}
               {error && <p className="mt-3 text-[13.5px] text-danger">{error}</p>}
+              {!error && (
+                <div className="mt-3">
+                  <LiveMap height={260}
+                    shop={point(center?.latitude ?? live?.shopLatitude, center?.longitude ?? live?.shopLongitude, center?.center_name ? `Shop · ${center.center_name}` : 'Shop')}
+                    customer={point(o.customer_latitude ?? o.delivery_latitude ?? live?.customerLatitude, o.customer_longitude ?? o.delivery_longitude ?? live?.customerLongitude, `Customer · ${o.customer_name}`)}
+                    rider={point(live?.latitude, live?.longitude, riderName ? `Rider · ${riderName}` : 'Rider')} />
+                </div>
+              )}
               {!error && live?.latitude != null && live?.longitude != null && (
                 <div className="mt-3">
                   <p className="text-[12px] text-muted">Live position</p>

@@ -5,7 +5,7 @@ import { useUi } from '../../context/UiContext'
 import { useLoad } from '../../lib/useLoad'
 import {
   myCenter, milkListings, myPublicListings, myPublicShop, shopProfile, saveShopProfile, shopPhotos, uploadShopPhoto, deleteShopPhoto,
-  setCoverPhoto, photoUrl, myReviews, runMilkExpiry, dateTimeShort, milkDay, myBulkReviews, myPublicProducts, replyReview, createListing, saveListing, myMilkShelf, stockGrade, milkCost, platformSettings, milkLabel, gradeLabel, spoilageBand,
+  setCoverPhoto, photoUrl, saveShopLocation, myReviews, runMilkExpiry, dateTimeShort, milkDay, myBulkReviews, myPublicProducts, replyReview, createListing, saveListing, myMilkShelf, stockGrade, milkCost, platformSettings, milkLabel, gradeLabel, spoilageBand,
 } from '../../lib/center'
 import { rs, litres, date, relative } from '../../lib/format'
 import PageHeader from '../../components/PageHeader'
@@ -19,6 +19,7 @@ import { HillsStrip } from '../../components/Farm'
 import { qtyText, perUnit } from '../../lib/b2b'
 import { phoneError, numberError, firstError, prettyPhone } from '../../lib/validate'
 import ProductImage from '../../components/ProductImage'
+import LiveMap from '../../components/LiveMap'
 import { STAGES, stageNow, priceAt } from '../../lib/pricing'
 
 const TYPES = ['buffalo', 'cow', 'mixed']
@@ -472,7 +473,75 @@ function Profile({ data, reload }) {
         <p className="mt-4 text-[12.5px] text-muted">Your shop name, city and address come from registration. <Link to="/manager/support?new=1" className="font-semibold text-forest hover:underline">Ask support</Link> to change them.</p>
         <button className="btn-primary mt-4" onClick={save} disabled={busy}>{busy ? 'Saving…' : 'Save profile'}</button>
       </Card>
+
+      <ShopLocation key={`${data?.center?.latitude ?? ''},${data?.center?.longitude ?? ''}`} data={data} reload={reload} />
     </div>
+  )
+}
+
+// ---------- shop location ----------
+// The shop pin riders and customers navigate to (area_managers latitude /
+// longitude, already shown by the public_shops view). Set it from this
+// device's GPS while standing in the shop, or type coordinates by hand.
+// Saving needs supabase/48_shop_location.sql; until it runs, the save
+// fails honestly and nothing pretends to be stored.
+function ShopLocation({ data, reload }) {
+  const { toast } = useUi()
+  const center = data?.center
+  const [lat, setLat] = useState(center?.latitude ?? '')
+  const [lng, setLng] = useState(center?.longitude ?? '')
+  const [busy, setBusy] = useState(false)
+  const [locating, setLocating] = useState(false)
+  const saved = center?.latitude != null && center?.longitude != null
+
+  const useMyLocation = () => {
+    if (!navigator.geolocation) return toast('This browser cannot share its location. Type the coordinates by hand instead.', 'error')
+    setLocating(true)
+    navigator.geolocation.getCurrentPosition(
+      (pos) => { setLat(pos.coords.latitude.toFixed(6)); setLng(pos.coords.longitude.toFixed(6)); setLocating(false); toast('Location found — check the pin, then save.') },
+      () => { setLocating(false); toast('Location was not shared. Allow location for this site, or type the coordinates by hand.', 'error') },
+      { enableHighAccuracy: true, timeout: 15000 },
+    )
+  }
+
+  const save = async () => {
+    const la = Number(lat), lo = Number(lng)
+    if (lat === '' || lng === '' || !Number.isFinite(la) || !Number.isFinite(lo)) return toast('Enter both latitude and longitude, or use your current location.', 'error')
+    if (la < -90 || la > 90) return toast('Latitude must be between -90 and 90.', 'error')
+    if (lo < -180 || lo > 180) return toast('Longitude must be between -180 and 180.', 'error')
+    setBusy(true)
+    try { await saveShopLocation(center.id, la, lo); toast('Shop location saved. Riders and customers now see this pin.'); await reload() }
+    catch (e) { toast(e.message, 'error') }
+    setBusy(false)
+  }
+
+  const pinLat = Number(lat), pinLng = Number(lng)
+  const showPin = lat !== '' && lng !== '' && Number.isFinite(pinLat) && Number.isFinite(pinLng)
+    && pinLat >= -90 && pinLat <= 90 && pinLng >= -180 && pinLng <= 180
+
+  return (
+    <Card title="Shop location" subtitle={saved ? 'Your shop pin is set. Riders start from here and customers see how far you are.' : 'No shop pin yet — riders and customers cannot see where the shop is until you set it.'}>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <div className="field"><label htmlFor="shop-lat">Latitude</label>
+          <input id="shop-lat" className="input num" inputMode="decimal" placeholder="e.g. 33.7294" value={lat} onChange={(e) => setLat(e.target.value)} /></div>
+        <div className="field"><label htmlFor="shop-lng">Longitude</label>
+          <input id="shop-lng" className="input num" inputMode="decimal" placeholder="e.g. 73.0931" value={lng} onChange={(e) => setLng(e.target.value)} /></div>
+      </div>
+      {showPin && (
+        <div className="mt-4">
+          <LiveMap height={220} shop={{ lat: pinLat, lng: pinLng, label: center?.center_name ? `Shop · ${center.center_name}` : 'Shop' }} />
+        </div>
+      )}
+      <div className="mt-4 flex flex-wrap gap-2">
+        <button type="button" className="btn-haldi" style={{ borderRadius: 10 }} onClick={useMyLocation} disabled={locating || busy}>
+          <Icon name="store" size={16} />{locating ? 'Finding you…' : 'Use my current location'}
+        </button>
+        <button type="button" className="btn-primary" style={{ borderRadius: 10 }} onClick={save} disabled={busy || locating}>
+          {busy ? 'Saving…' : 'Save shop location'}
+        </button>
+      </div>
+      <p className="mt-3 text-[12.5px] text-muted">Stand in the shop and tap “Use my current location” for the truest pin. The map above previews the pin before you save.</p>
+    </Card>
   )
 }
 

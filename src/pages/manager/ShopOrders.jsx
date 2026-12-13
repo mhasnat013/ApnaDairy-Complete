@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { useLoad } from '../../lib/useLoad'
 import { useAuth } from '../../context/AuthContext'
 import { useUi } from '../../context/UiContext'
@@ -7,7 +7,7 @@ import {
   activeOrders, pastOrders, myCenter, myFirstDay, updateShopOrder, todayKey,
   orderStatusLabel, orderTone, nextOrderStep, timeOf, categoryLabel, paymentMethodLabel,
 } from '../../lib/center'
-import { rs, date, relative } from '../../lib/format'
+import { rs, date, cap } from '../../lib/format'
 import PageHeader from '../../components/PageHeader'
 import Segmented from '../../components/Segmented'
 import Badge from '../../components/Badge'
@@ -18,7 +18,25 @@ import EmptyState from '../../components/EmptyState'
 import { SkeletonRows } from '../../components/Skeleton'
 import DeliverySheet from '../../components/DeliverySheet'
 
-const COLUMNS = ['pending', 'preparing', 'out_for_delivery']
+// All open orders on one board, in delivery order. The mirror's order
+// status has three steps (pending / preparing / out_for_delivery); when
+// the mirror carries ride_status, a picked-up ride gets its own column
+// between preparing and on the way. Until then that column is honestly
+// empty and out-for-delivery orders sit under "On the way".
+const COLUMNS = [
+  { key: 'pending', label: 'New · placed', tone: 'amber' },
+  { key: 'preparing', label: 'Preparing', tone: 'blue' },
+  { key: 'picked_up', label: 'Picked up', tone: 'blue' },
+  { key: 'on_the_way', label: 'On the way', tone: 'blue' },
+]
+const stageOf = (o) => (o.ride_status === 'picked_up' ? 'picked_up' : o.status === 'out_for_delivery' ? 'on_the_way' : o.status)
+const fulfilOf = (o) => o.fulfilment_type ?? o.delivery_type ?? (o.channel === 'app' ? null : 'pickup')
+const needsRider = (o) => o.channel === 'app' && !o.ride_id && !o.rider_name
+  && (o.status === 'out_for_delivery' || fulfilOf(o) === 'delivery')
+const ageText = (o, now) => {
+  const mins = Math.max(0, Math.floor((now - new Date(o.created_at).getTime()) / 60000))
+  return mins < 60 ? `${mins} min` : `${Math.floor(mins / 60)}h ${mins % 60}m`
+}
 const qtyText = (i) => `${Number(i.quantity)} ${i.unit === 'litre' ? 'L' : i.unit === 'kg' || Number(i.quantity) === 1 ? i.unit : `${i.unit}s`}`
 
 export default function ShopOrders() {
@@ -90,6 +108,9 @@ export default function ShopOrders() {
 }
 
 function Board({ data, loading, reload, category, newIds }) {
+  const navigate = useNavigate()
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => { const t = setInterval(() => setNow(Date.now()), 30000); return () => clearInterval(t) }, [])
   const { toast, confirm } = useUi()
   const { profile } = useAuth()
   const { data: center } = useLoad(() => myCenter(profile.id), [profile.id])
@@ -109,48 +130,80 @@ function Board({ data, loading, reload, category, newIds }) {
   if (!loading && data?.length === 0) {
     return <div className="panel"><EmptyState title="No open orders">New orders from the customer app appear here.</EmptyState></div>
   }
+  const open = data ?? []
+  const attention = open.filter((o) => newIds?.includes(o.id) || needsRider(o)).length
   return (
     <div className="grid gap-4">
+      {!loading && open.length > 0 && (
+        <div className="grid grid-cols-3 gap-3">
+          {[['Open orders', open.length], ['Needs attention', attention], ['On the way', open.filter((o) => stageOf(o) === 'on_the_way' || stageOf(o) === 'picked_up').length]].map(([k, v]) => (
+            <div key={k} className={`rounded-[18px] border px-4 py-3 ${k === 'Needs attention' && v > 0 ? 'border-haldi bg-haldi-soft' : 'border-line bg-surface'}`}>
+              <p className="text-[12.5px] text-muted">{k}</p>
+              <p className="display num mt-0.5 text-[20px] text-forest-deep sm:text-[22px]">{v}</p>
+            </div>
+          ))}
+        </div>
+      )}
       <DeliverySheet key={delivering?.id ?? 'closed'} order={delivering} kind="shop" demo={center?.is_demo}
         title={delivering ? `Deliver to ${delivering.customer_name}` : ''} subtitle={delivering ? `${rs(delivering.total_amount)} · ${delivering.delivery_address ?? ''}` : ''}
         submit={(code) => updateShopOrder(delivering.id, 'delivered', code)}
         onClose={() => setDelivering(null)} onDone={() => { toast(`${delivering.customer_name}: delivered.`); reload() }} />
+      <div className="grid items-start gap-4 md:grid-cols-2 xl:grid-cols-4">
       {COLUMNS.map((col) => {
-        const list = (data ?? []).filter((o) => o.status === col).filter((o) => category === 'all' || o.items.some((i) => i.category === category))
+        const list = (data ?? []).filter((o) => stageOf(o) === col.key).filter((o) => category === 'all' || o.items.some((i) => i.category === category))
         return (
-          <section key={col} className="rounded-[22px] bg-cream-2/70 p-3">
+          <section key={col.key} className="rounded-[22px] bg-cream-2/70 p-3">
             <header className="flex items-center justify-between px-2 pb-3 pt-1">
-              <h2 className="flex items-center gap-2 text-[15px] font-semibold"><Badge tone={orderTone[col]}>{orderStatusLabel[col]}</Badge></h2>
+              <h2 className="flex items-center gap-2 text-[15px] font-semibold"><Badge tone={col.tone}>{col.label}</Badge></h2>
               <span className="num text-[13px] font-semibold text-muted">{list.length}</span>
             </header>
-            <div className="grid gap-3 sm:grid-cols-2">
+            <div className="grid gap-3">
               {loading && <div className="skeleton h-40 rounded-[18px]" />}
               {!loading && list.length === 0 && <p className="rounded-[18px] border border-dashed border-line px-4 py-6 text-center text-[13.5px] text-muted">Nothing here</p>}
-              {list.map((o) => (
-                <article key={o.id} className={`animate-rise rounded-[18px] border bg-surface p-4 shadow-[0_8px_20px_-18px_rgb(30_43_34/.6)] ${busy === o.id ? 'pointer-events-none opacity-50' : ''} ${newIds?.includes(o.id) ? 'border-haldi ring-1 ring-haldi' : 'border-line'}`}>
+              {list.map((o) => {
+                const isNew = newIds?.includes(o.id)
+                const noRider = needsRider(o)
+                const fulfil = fulfilOf(o)
+                return (
+                <article key={o.id} onClick={() => navigate(`/manager/orders/${o.id}`)} title="Open order"
+                  className={`animate-rise cursor-pointer rounded-[18px] border bg-surface p-4 shadow-[0_8px_20px_-18px_rgb(30_43_34/.6)] ${busy === o.id ? 'pointer-events-none opacity-50' : ''} ${isNew || noRider ? 'border-haldi ring-1 ring-haldi' : 'border-line'}`}>
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
                       <p className="truncate font-semibold">{o.customer_name}</p>
-                      <p className="text-[12.5px] text-muted">{timeOf(o.created_at)} · {relative(o.created_at)}</p>
+                      <p className="num text-[12.5px] text-muted">{timeOf(o.created_at)} · waiting {ageText(o, now)}</p>
                     </div>
                     <p className="num shrink-0 font-bold">{rs(o.total_amount)}</p>
                   </div>
+                  {(isNew || noRider) && (
+                    <p className="mt-2 flex flex-wrap gap-1.5">
+                      {isNew && <Badge tone="amber">New order</Badge>}
+                      {noRider && <Badge tone="red">Needs a rider</Badge>}
+                    </p>
+                  )}
                   <ul className="mt-3 grid gap-1 text-[13.5px]">
                     {o.items.map((i) => <li key={i.id} className="flex justify-between gap-2"><span className="truncate">{i.name}</span><span className="num shrink-0 text-muted">{qtyText(i)}</span></li>)}
                   </ul>
                   {o.delivery_address && <p className="mt-3 flex items-start gap-1.5 text-[12.5px] text-muted"><Icon name="truck" size={14} className="mt-0.5 shrink-0" />{o.delivery_address}</p>}
+                  <dl className="mt-3 grid grid-cols-2 gap-x-3 gap-y-1.5 border-t border-line pt-3 text-[12.5px]">
+                    <div><dt className="text-muted">Fulfilment</dt><dd className="font-semibold capitalize">{fulfil ?? '—'}</dd></div>
+                    <div><dt className="text-muted">Distance · fee</dt><dd className="num font-semibold">{o.distance_km != null ? `${Number(o.distance_km)} km` : '—'} · {o.delivery_fee != null ? rs(o.delivery_fee) : '—'}</dd></div>
+                    <div><dt className="text-muted">Rider</dt><dd className="truncate font-semibold">{o.rider_name ?? (o.ride_id ? 'Assigned' : '—')}</dd></div>
+                    <div><dt className="text-muted">Live step</dt><dd className="font-semibold">{o.ride_status ? cap(o.ride_status) : orderStatusLabel[o.status]}</dd></div>
+                  </dl>
                   {o.payment_method && <p className="mt-2 text-[12.5px] text-muted">{paymentMethodLabel(o.payment_method)}</p>}
-                  <div className="mt-4 flex gap-2">
+                  <div className="mt-4 flex gap-2" onClick={(e) => e.stopPropagation()}>
                     <button className="btn-primary btn-sm flex-1" onClick={() => move(o, nextOrderStep[o.status][0])}>{nextOrderStep[o.status][1]}</button>
                     {o.status !== 'out_for_delivery' && <button className="btn-ghost btn-sm text-danger" onClick={() => move(o, 'cancelled')}>Cancel</button>}
                   </div>
-                  <Link to={`/manager/orders/${o.id}`} className="mt-3 block text-[13px] font-semibold text-forest hover:underline">View details →</Link>
+                  <Link to={`/manager/orders/${o.id}`} onClick={(e) => e.stopPropagation()} className="mt-3 block text-[13px] font-semibold text-forest hover:underline">View details, live map &amp; chat →</Link>
                 </article>
-              ))}
+                )
+              })}
             </div>
           </section>
         )
       })}
+      </div>
     </div>
   )
 }

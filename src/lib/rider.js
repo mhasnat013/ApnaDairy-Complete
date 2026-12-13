@@ -18,6 +18,28 @@ const rawApi = (import.meta.env.VITE_CUSTOMER_API_URL ?? '').trim()
 export const RIDER_API_URL = rawApi.replace(/\/$/, '')
 const STAFF_API_KEY = (import.meta.env.VITE_STAFF_API_KEY ?? '').trim()
 export const riderApiConfigured = RIDER_API_URL.length > 0 && STAFF_API_KEY.length > 0
+export const staffApiConfigured = riderApiConfigured
+
+// Shared staff call to the customer API (live ride, order chat, direct
+// chat — src/lib/chat.js). Never sends an empty staff key: when the env
+// is missing it throws before any request, and callers show the honest
+// "not connected" state.
+export async function staffFetch(path, { method = 'GET', body } = {}) {
+  if (!riderApiConfigured) throw new Error('Not connected yet (VITE_CUSTOMER_API_URL or VITE_STAFF_API_KEY is not set on the web admin).')
+  const res = await fetch(`${RIDER_API_URL}${path}`, {
+    method,
+    headers: { 'X-Staff-Key': STAFF_API_KEY, ...(body ? { 'Content-Type': 'application/json' } : {}) },
+    ...(body ? { body: JSON.stringify(body) } : {}),
+  })
+  if (!res.ok) {
+    let detail = ''
+    try { detail = (await res.json())?.detail ?? '' } catch { /* plain error body */ }
+    if (Array.isArray(detail)) detail = detail.map((d) => d?.msg ?? '').filter(Boolean).join('; ')
+    throw new Error(detail || `Request failed (HTTP ${res.status}).`)
+  }
+  if (res.status === 204) return null
+  try { return await res.json() } catch { return null }
+}
 
 // The live endpoint's response shape is the backend worker's call; read it
 // defensively (nested `live` object or flat lat/lng, rider object or flat
@@ -36,22 +58,22 @@ export function normalizeRideLive(body) {
     riderPhone: rider.phone ?? body.rider_phone ?? null,
     latitude: num(lat),
     longitude: num(lng),
+    // shop / customer pins + distance and fee, when the payload carries
+    // them (order payloads carry distance_km + delivery_fee); null until
+    // then, so the map simply shows fewer pins — never invented ones.
+    shopLatitude: num(body.shop_latitude ?? body.shop?.latitude),
+    shopLongitude: num(body.shop_longitude ?? body.shop?.longitude),
+    customerLatitude: num(body.customer_latitude ?? body.delivery_latitude ?? body.customer?.latitude),
+    customerLongitude: num(body.customer_longitude ?? body.delivery_longitude ?? body.customer?.longitude),
+    distanceKm: num(body.distance_km),
+    deliveryFee: num(body.delivery_fee),
     updatedAt: body.live_updated_at ?? body.updated_at ?? body.location_updated_at ?? null,
     message: body.message ?? null,
   }
 }
 
 export async function fetchRideLive(rideId) {
-  if (!riderApiConfigured) throw new Error('Live tracking is not connected yet (VITE_CUSTOMER_API_URL or VITE_STAFF_API_KEY is not set).')
-  const res = await fetch(`${RIDER_API_URL}/api/v1/rider/rides/${encodeURIComponent(rideId)}/live`, {
-    headers: { 'X-Staff-Key': STAFF_API_KEY },
-  })
-  if (!res.ok) {
-    let detail = ''
-    try { detail = (await res.json())?.detail ?? '' } catch { /* plain error body */ }
-    throw new Error(detail || `Live position unavailable (HTTP ${res.status}).`)
-  }
-  return normalizeRideLive(await res.json())
+  return normalizeRideLive(await staffFetch(`/api/v1/rider/rides/${encodeURIComponent(rideId)}/live`))
 }
 
 // ---------- riders (web mirror — supabase/47_riders.sql, staged) ----------

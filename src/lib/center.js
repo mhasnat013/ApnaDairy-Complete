@@ -240,6 +240,18 @@ export const saveShopProfile = async (centerId, p) => must(await supabase.from('
   delivery_radius_km: p.delivery_radius_km === '' || p.delivery_radius_km == null ? null : Number(p.delivery_radius_km),
   updated_at: new Date().toISOString(),
 }))
+// Shop pin on the map (area_managers.latitude/longitude — columns since
+// supabase/01, already read by the public_shops view). Writing needs the
+// owner update policy in supabase/48_shop_location.sql; until that runs,
+// row-level security returns no row and this says so honestly instead of
+// pretending the pin saved.
+export async function saveShopLocation(centerId, latitude, longitude) {
+  const { data, error } = await supabase.from('area_managers')
+    .update({ latitude, longitude }).eq('id', centerId).select('id, latitude, longitude')
+  if (error) throw error
+  if (!data?.length) throw new Error('The shop location could not be saved yet — the database update for shop locations (supabase/48) has not been applied. Your pin was not saved.')
+  return data[0]
+}
 export const shopPhotos = async () => must(await supabase.from('shop_photos').select('*').eq('area_manager_id', await mySellerId()).order('sort').order('created_at'))
 export const photoUrl = (path) => supabase.storage.from('shop-photos').getPublicUrl(path).data.publicUrl
 export async function uploadShopPhoto(centerId, file, sort = 0) {

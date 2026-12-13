@@ -1,0 +1,89 @@
+// Customer <-> manager direct chats (outside any single order — order
+// threads live on the order page). Thread list on the left, the open
+// thread on the right; on a phone the thread takes the screen with a
+// back link. Data comes from the customer API with the staff key
+// (src/lib/chat.js); until that env is set, the page says so honestly.
+import { Link, useParams } from 'react-router-dom'
+import { useLoad } from '../../lib/useLoad'
+import { listDirectThreads, fetchDirectChat, sendDirectChat, staffApiConfigured } from '../../lib/chat'
+import { relative } from '../../lib/format'
+import PageHeader from '../../components/PageHeader'
+import Badge from '../../components/Badge'
+import Alert from '../../components/Alert'
+import Icon from '../../components/Icon'
+import EmptyState from '../../components/EmptyState'
+import ChatPanel from '../../components/ChatPanel'
+
+export default function ManagerChats() {
+  const { threadId } = useParams()
+  const threads = useLoad(() => (staffApiConfigured ? listDirectThreads() : Promise.resolve([])), [])
+  const rows = threads.data ?? []
+  const open = rows.find((t) => String(t.id) === String(threadId)) ?? null
+
+  return (
+    <>
+      <PageHeader title="Customer chats" description="Direct messages between customers and your shop. Chat about a live order stays on that order's page, with the rider in the thread." />
+      <Alert>{threads.error}</Alert>
+      {!staffApiConfigured ? (
+        <div className="panel">
+          <EmptyState title="Chat is not connected yet">
+            The customer API address or the staff key is not set on the web admin. Customer chats appear here once it is — nothing is faked in the meantime.
+          </EmptyState>
+        </div>
+      ) : (
+        <div className="grid items-start gap-4 lg:grid-cols-[340px_1fr]">
+          <section className={`panel overflow-hidden ${threadId ? 'hidden lg:block' : ''}`} aria-label="Chat threads">
+            {threads.loading && <div className="grid gap-3 p-4">{[1, 2, 3].map((t) => <div key={t} className="skeleton h-16 rounded-[16px]" />)}</div>}
+            {!threads.loading && rows.length === 0 && !threads.error && (
+              <EmptyState title="No customer chats yet">When a customer messages your shop directly, the thread appears here.</EmptyState>
+            )}
+            <ul className="divide-y divide-line">
+              {rows.map((t) => (
+                <li key={t.id}>
+                  <Link to={`/manager/chats/${t.id}`}
+                    className={`block px-4 py-3.5 transition-colors hover:bg-cream ${String(t.id) === String(threadId) ? 'bg-haldi-soft/60' : ''}`}>
+                    <span className="flex items-center justify-between gap-2">
+                      <span className="truncate font-semibold">{t.customerName}</span>
+                      {t.unread > 0 && <Badge tone="amber">{t.unread} new</Badge>}
+                    </span>
+                    <span className="mt-0.5 flex items-center justify-between gap-2 text-[13px] text-muted">
+                      <span className="truncate">{t.lastMessage || 'No messages yet'}</span>
+                      {t.lastAt && <span className="num shrink-0 text-[12px]">{relative(t.lastAt)}</span>}
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </section>
+
+          <section className={`panel p-4 sm:p-5 ${threadId ? '' : 'hidden lg:block'}`} aria-label="Open chat">
+            {!threadId ? (
+              <EmptyState title="Pick a chat">Choose a customer on the left to read and reply.</EmptyState>
+            ) : (
+              <>
+                <div className="mb-4 flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <Link to="/manager/chats" className="text-[13px] font-semibold text-forest hover:underline lg:hidden">← All chats</Link>
+                    <h2 className="display truncate text-[19px] text-forest-deep">{open?.customerName ?? 'Customer chat'}</h2>
+                    {open?.customerPhone && (
+                      <a href={`tel:${open.customerPhone}`} className="num text-[13px] font-semibold text-forest hover:underline">{open.customerPhone}</a>
+                    )}
+                  </div>
+                  {open?.orderId && (
+                    <Link to={`/manager/orders/${open.orderId}`} className="btn-secondary btn-sm shrink-0">
+                      <Icon name="cart" size={15} />Open order
+                    </Link>
+                  )}
+                </div>
+                <ChatPanel key={threadId} heightClass="max-h-[52svh]"
+                  emptyText="No messages in this thread yet. Write the first one below."
+                  load={() => fetchDirectChat(threadId)}
+                  send={async (text) => { const r = await sendDirectChat(threadId, text); threads.reload(); return r }} />
+              </>
+            )}
+          </section>
+        </div>
+      )}
+    </>
+  )
+}
