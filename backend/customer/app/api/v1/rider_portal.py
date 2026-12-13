@@ -248,7 +248,12 @@ def ride_messages(ride_id: str, rider: dict = Depends(get_current_rider)):
     row = rider_portal_service._get_ride(profile["id"], ride_id)
     if row is None:
         raise HTTPException(status_code=404, detail="Ride not found.")
-    delivery = rider_service.get_delivery_by_id(row.get("delivery_id") or "")
+    try:
+        delivery = rider_service.get_delivery_by_id(row.get("delivery_id") or "")
+    except Exception as exc:  # noqa: BLE001 - clean detail, never raw DB error
+        raise HTTPException(
+            status_code=503, detail="Chat could not be loaded. Try again."
+        ) from exc
     messages = delivery.get("messages") if delivery else None
     normalized = []
     for m in messages if isinstance(messages, list) else []:
@@ -286,6 +291,10 @@ def send_ride_message(
                 detail="This chat is closed. The order was delivered.",
             )
         raise
+    except Exception as exc:  # noqa: BLE001 - clean detail, never raw DB error
+        raise HTTPException(
+            status_code=503, detail="Message could not be sent. Try again."
+        ) from exc
     if messages is None:
         raise HTTPException(status_code=404, detail="Delivery not found.")
     normalized = []
