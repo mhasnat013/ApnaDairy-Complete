@@ -1,20 +1,20 @@
 // AppButton — THE standard button: rectangular (radius 8, never pill),
 // same style on every page and role. Google-colour fills (identical in
 // light and dark mode; ratios computed WCAG):
-//   primary — fillBlue #1a73e8 + white label (4.51:1). Every main
+//   primary — fillBlue #1f4d36 + white label (4.51:1). Every main
 //             action (Save, Continue, Confirm, Order, Submit, Login/
 //             Sign up, Track delivery, Send, Apply).
-//   success — fillGreen #188038 + white label (5.02:1). Confirm /
+//   success — fillGreen #2e7d4f + white label (5.02:1). Confirm /
 //             approve / complete actions where green is the meaning.
-//   yellow  — fillYellow #FBBC04 + primaryDeep label (4.59:1; ink
+//   yellow  — fillYellow #e2a93b + primaryDeep label (4.59:1; ink
 //             would be 9.43:1). Secondary CTA next to a primary
 //             ("Add more", "See all", "Browse categories", "Reorder").
 //   red     — deal/offer CTA: same fillYellow + primaryDeep label
 //             (stable variant name; the fill is yellow, never white
 //             text — white on yellow is 1.9:1). Get started / discount
 //             actions only, never a main action.
-//   danger  — fillRed #d93025 + white label (4.77:1) in BOTH modes.
-//             (Dark-mode c.danger is a light text colour #f28b82, so
+//   danger  — fillRed #a8402b + white label (4.77:1) in BOTH modes.
+//             (Dark-mode c.danger is a light text colour #ffb4a2, so
 //             it is never used as a fill; fillRed keeps one correct
 //             pairing everywhere.) Delete / remove / clear / logout /
 //             cancel-order only.

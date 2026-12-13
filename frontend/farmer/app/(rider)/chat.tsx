@@ -30,7 +30,7 @@ import {
 import { clearSession } from '../../src/api/client';
 
 // Ink label on fillYellow fills (theme contract; no ink token exists).
-const ON_YELLOW = '#202124';
+const ON_YELLOW = '#14231a';
 
 const STR = {
   title: { en: 'Customer chat', ur: 'گاہک سے بات چیت' },

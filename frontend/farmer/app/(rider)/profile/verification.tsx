@@ -11,7 +11,7 @@ import { AppButton } from '../../../src/components/common/AppButton';
 import { getRiderMe, type RiderMe } from '../../../src/services/riderService';
 
 // Ink label on fillYellow fills (theme contract; no ink token exists).
-const ON_YELLOW = '#202124';
+const ON_YELLOW = '#14231a';
 
 const STR = {
   title: { en: 'Verification status', ur: 'تصدیق کی حالت' },

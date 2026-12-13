@@ -126,7 +126,7 @@ export function ErrorPopup({
           <View style={styles.actions}>
             <AppButton label={primaryLabel} onPress={primaryAction} />
             {onRetry && dismissable ? (
-              // THEME 2026-12-09: Dismiss is a real outlined blue button,
+              // THEME 2026-12-09: Dismiss is a real outlined gold button,
               // never a plain text link.
               <View style={styles.dismissWrap}>
                 <AppButton label={t(STR.dismiss)} variant="outline" onPress={onClose} />

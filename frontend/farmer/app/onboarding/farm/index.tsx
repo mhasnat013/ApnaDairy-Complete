@@ -34,7 +34,7 @@ import { uploadDocument } from '../../../src/services/documentsService';
 
 // User-visible strings (English + Urdu) for this screen.
 // Ink label on fillYellow fills (theme contract; no ink token exists).
-const ON_YELLOW = '#202124';
+const ON_YELLOW = '#14231a';
 
 const STR = {
   title: { en: 'Farm information', ur: 'فارم کی معلومات' },

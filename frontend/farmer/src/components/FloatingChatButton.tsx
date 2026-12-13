@@ -59,7 +59,7 @@ export function FloatingChatButton() {
         accessibilityLabel="Open AI assistant"
         accessibilityRole="button"
         onPress={() => router.push('/chat')}
-        style={[styles.button, { backgroundColor: c.fillBlue, borderColor: c.gYellow }]}
+        style={[styles.button, { backgroundColor: c.primary, borderColor: c.accent }]}
       >
         <Image
           source={require('../../assets/ai-cow.png')}

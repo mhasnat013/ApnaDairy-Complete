@@ -28,7 +28,7 @@ import {
 // current stage fillYellow + ink centre, status cards yellow pending /
 // green verified / red rejected tints.
 // Ink centre for the yellow stage dot (ink on yellow in both modes).
-const INK = '#202124';
+const INK = '#14231a';
 
 // User-visible strings (English + Urdu) for this screen.
 const STR = {

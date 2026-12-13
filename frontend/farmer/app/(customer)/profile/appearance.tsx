@@ -27,9 +27,9 @@ export default function AppearanceScreen() {
   return (
     <Screen title={t(STR.title)} subtitle={t(STR.subtitle)} backgroundColor={colors.background}>
         <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scroll}>
-          <Card style={[styles.card, { borderWidth: 1, borderColor: colors.border, backgroundColor: colors.blueTint }]}>
-            {/* Google-yellow accent bar — the settings card opens on colour. */}
-            <View style={{ backgroundColor: colors.gYellow, borderRadius: 4, height: 8, width: 64, marginBottom: 12 }} />
+          <Card style={[styles.card, { borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface }]}>
+            {/* Amber accent bar — the settings card opens on the secondary colour. */}
+            <View style={{ backgroundColor: colors.accent, borderRadius: 4, height: 8, width: 64, marginBottom: 12 }} />
             <View style={styles.row}>
               <View style={styles.info}>
                 <Text style={[styles.label, { color: colors.text }]}>{t(STR_COMMON.darkMode)}</Text>
@@ -40,13 +40,13 @@ export default function AppearanceScreen() {
               <Switch
                 value={dark}
                 onValueChange={setDark}
-                trackColor={{ false: colors.border, true: colors.fillGreen }}
+                trackColor={{ false: colors.border, true: colors.primary }}
                 thumbColor={colors.white}
               />
             </View>
           </Card>
-          <View style={[styles.noteBox, { backgroundColor: colors.yellowTint, borderColor: colors.border }]}>
-            <Text style={[styles.note, { color: colors.yellowText }]}>
+          <View style={[styles.noteBox, { backgroundColor: colors.accentTint, borderColor: colors.border }]}>
+            <Text style={[styles.note, { color: colors.accentText }]}>
               {t(STR.note)}
             </Text>
           </View>

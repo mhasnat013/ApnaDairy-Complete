@@ -6,7 +6,7 @@
 //
 // The badge is deep blue with white text (7.85:1; a yellow badge would
 // vanish on the yellow banner), ALL banner text is primaryDeep
-// (4.59:1 on #FBBC04) — white on yellow is 1.9:1 and must never be
+// (4.59:1 on #e2a93b) — white on yellow is 1.9:1 and must never be
 // used — and the CTA is a fillBlue button with a white label (4.51:1),
 // never a plain white pill.
 import React from 'react';

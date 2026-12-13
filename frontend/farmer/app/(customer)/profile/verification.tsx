@@ -17,9 +17,9 @@ import type { UploadFile } from '../../../src/api/b2cClient';
 import { pickImage } from '../../../src/utils/imagePicker';
 import { clearSession } from '../../../src/api/client';
 
-// Ink label on yellow fills (Google yellow #FBBC04) — same in both modes;
+// Ink label on yellow fills (Google yellow #e2a93b) — same in both modes;
 // the palette contract has no ink token, so this local const is the label colour.
-const INK = '#202124';
+const INK = '#14231a';
 
 
 const STR: Record<string, LangEntry> = {

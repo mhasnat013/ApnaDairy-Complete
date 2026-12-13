@@ -64,7 +64,7 @@ function makeStyles(c: ReturnType<typeof useTheme>['colors'], size: number) {
       alignItems: 'center', justifyContent: 'center',
     },
     // Text on filled brand colour follows the AppButton convention:
-    // white on primary, primaryDeep on yellow.
+    // surface on primary, primaryDeep on accent.
     plus: { color: c.white, fontSize: size * 0.45, fontWeight: '700' },
     busy: {
       position: 'absolute', top: 0, left: 0, width: size, height: size, borderRadius: size / 2,
@@ -75,7 +75,7 @@ function makeStyles(c: ReturnType<typeof useTheme>['colors'], size: number) {
       backgroundColor: c.crimson, alignItems: 'center', justifyContent: 'center',
       borderWidth: 2, borderColor: c.surface,
     },
-    // THEME 2026-12-04: badge fill is the crimson token (Google yellow) — dark label.
+    // THEME 2026-12-04: badge fill is the crimson token, now amber — dark label.
     badgeText: { color: c.primaryDeep, fontSize: 12, fontWeight: '700' },
   });
 }

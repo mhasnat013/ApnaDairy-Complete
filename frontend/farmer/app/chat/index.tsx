@@ -26,7 +26,7 @@ import { askAssistant } from '../../src/services/customer/chatService';
 import { clearSession } from '../../src/api/client';
 
 // Ink label on fillYellow fills (theme contract; no ink token exists).
-const ON_YELLOW = '#202124';
+const ON_YELLOW = '#14231a';
 
 const STR = {
   title: { en: 'AI Assistant', ur: 'اے آئی اسسٹنٹ' },

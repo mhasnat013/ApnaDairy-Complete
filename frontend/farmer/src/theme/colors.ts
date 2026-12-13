@@ -1,35 +1,11 @@
-// ApnaDairy theme — single source of truth. Token names are stable — do
-// not rename. Never hardcode hex in screens.
+// ApnaDairy theme — single source of truth. Hex values synced to the official
+// landing page (https://apnadairy-psi.vercel.app/, CSS vars --color-*).
+// Token names are stable — do not rename. Never hardcode hex in screens.
 //
-// GOOGLE-COLOUR RETEME (2026-12-13): the forest/amber system is retired.
-// The palette is built from the four Google logo hues — blue #4285F4,
-// red #EA4335, yellow #FBBC04, green #34A853 — over tinted surfaces
-// (NO plain white cards: card/surface/input are blue/green tints in
-// light mode, deep navy in dark mode). Pure Google hues FAIL white-text
-// contrast (blue 3.6:1, red 3.9:1, yellow 1.9:1, green 3.1:1), so:
-//   - gBlue/gRed/gYellow/gGreen are for icons, accents and large
-//     elements ONLY — never white text on them;
-//   - text-bearing fills use Google's darker shades: fillBlue #1a73e8
-//     (white 4.51:1), fillGreen #188038 (white 5.02:1), fillRed
-//     #d93025 (white 4.77:1), fillYellow #FBBC04 with an INK #202124
-//     label (9.43:1; primaryDeep #174ea6 is 4.59:1 and also passes);
-//   - text on tints uses the *Text tokens (blueText/greenText/redText/
-//     yellowText), chips pair a *Tint background with its *Text colour.
-// Legacy token names keep their roles with new values: crimson/accent
-// are Google yellow (labels on them are DARK — ink or primaryDeep,
-// never white), splashGreen is deep Google blue #174ea6 (white text
-// 7.85:1), primary is fillBlue. In dark mode success/danger/accentText
-// are LIGHT colours for text on dark surfaces — a fill made from them
-// needs a DARK label; AppButton danger instead uses fillRed + white
-// in both modes (4.77:1).
-// chatTint is the timestamp colour on a blue chat bubble: it passes
-// only on a deep bubble — #d3e3fd on primaryDeep #174ea6 is 6.04:1
-// (light) and #aecbfa on #174ea6 is 4.75:1 (dark); on primary
-// #1a73e8 it FAILS (3.47:1 / 2.73:1), so chat bubbles must use
-// primaryDeep, not primary, as their fill.
-// Two palettes share one key set (`Palette`); `colors` keeps the legacy
-// token names and always equals the light theme, so existing importers
-// keep working unchanged.
+// Two palettes share one key set (`Palette`): `lightPalette` is the boosted
+// -contrast light theme, `darkPalette` is deep-green dark mode (v4). `colors`
+// keeps the legacy token names and always equals the light theme, so
+// existing importers keep working unchanged.
 export interface Palette {
   background: string;
   surface: string;
@@ -41,12 +17,16 @@ export interface Palette {
   primaryDeep: string;
   accent: string;
   accentText: string;
-  // crimson = Google-yellow deal/CTA accent (stable name, yellow value).
-  // White text on a crimson fill is 1.9:1 — labels must be DARK (ink
-  // #202124 9.43:1, or primaryDeep #174ea6 4.59:1). crimsonDeep =
-  // deeper yellow #f9ab00 (gradient end / pressed fill; primaryDeep on
-  // it is only 4.05:1 — ink on it is 8.32:1). crimsonTint = pale
-  // yellow tint for discount badges. splashGreen = deep-blue splash bg.
+  // v4 — the red accent is GONE (2026-12-04 UI feedback: red -> yellow).
+  // crimson = amber CTA/discount accent (Get started, discount banner,
+  // Add more). The token NAME is stable so every existing c.crimson
+  // usage flips to amber in one change — but the VALUE is now amber,
+  // so white text on a crimson fill FAILS (2.1:1): any label on a
+  // crimson fill must be DARK (c.primaryDeep #173a28, 6.0:1 on amber;
+  // c.accentText #6b4a00 is only 3.8:1 on amber — NOT enough for text).
+  // crimsonDeep = darker amber (gradient end / pressed state, fill only).
+  // crimsonTint = pale amber tint for discount badges (see pairing note
+  // on each palette). splashGreen = deep green splash background.
   crimson: string;
   crimsonDeep: string;
   crimsonTint: string;
@@ -65,25 +45,33 @@ export interface Palette {
   gradientEnd: string;
   card: string;
   input: string;
-  /** Tinted section band behind headers/totals: blue tint (light) /
-   *  raised navy (dark); body text passes well above 4.5:1 on both. */
+  /** Tinted section band — alternating sand (light) / lighter deep-green
+   *  (dark) strip behind headers, totals and section bands. Text #14231a
+   *  on light band is 12.8:1; white text on dark band is 8.6:1; accentText
+   *  on light band is 6.3:1 (all computed WCAG ratios). */
   band: string;
-  /** Translucent Google-blue border around Home section cards. */
+  /** Light translucent gold border around Home section cards (theme
+   *  consistency 2026-12-09): amber at 45% opacity in light mode,
+   *  light amber at 45% in dark mode — visible on cream and on deep
+   *  green without shouting. */
   sectionBorder: string;
-  /** Pure white, SAME in both palettes — the ONLY safe white for text
-   *  on coloured fills (blue/green/red fills, deep-blue heroes/bubbles).
-   *  TRAP: c.surface / c.card are tints (light) / navy (dark), so text
-   *  written with them on a coloured fill fails — use c.white there.
-   *  Never a card background: cards use the tinted c.card token. */
+  /** Pure white, SAME in both palettes — the ONLY safe white for text on
+   *  coloured fills (gradient heroes, forest chat bubbles, amber chips,
+   *  amber crimson-token fills). TRAP: c.surface is white in light mode but deep
+   *  green #0f4d36 in dark mode, so text written with c.surface /
+   *  c.background / c.primary on a coloured fill fails at ~2:1 in dark
+   *  mode — always use c.white there. Module-level StyleSheet.create
+   *  blocks cannot call the theme hook; they keep a local
+   *  const WHITE = '#ffffff' which equals this token by definition. */
   white: string;
-  // Google logo hues (same both modes): icons/accents/large elements
-  // only, NEVER white text on them (3.6/3.9/1.9/3.1:1).
+  // Google-retheme token names (2026-12-13) kept for compatibility after
+  // the colour revert to the original forest/amber palette — values are
+  // original-palette equivalents: gBlue=forest, gRed=danger, gYellow=
+  // amber, gGreen=success; tints/text/fills map the same way.
   gBlue: string;
   gRed: string;
   gYellow: string;
   gGreen: string;
-  // Per-hue tints (chip/badge backgrounds) + text colours readable on
-  // the matching tint and on card/background.
   blueTint: string;
   greenTint: string;
   yellowTint: string;
@@ -92,167 +80,157 @@ export interface Palette {
   greenText: string;
   redText: string;
   yellowText: string;
-  // Text-bearing fills (same both modes): white labels on
-  // blue/green/red (4.51/5.02/4.77:1), INK #202124 on yellow (9.43:1).
   fillBlue: string;
   fillGreen: string;
   fillRed: string;
   fillYellow: string;
 }
 
-/** Light theme — Google hues over blue/green tints, no white cards.
- *  Ink on background 14.48:1; textMuted >=5.78:1 on every light tint;
- *  white on primary 4.51:1, on primaryDeep 7.85:1; dark labels on
- *  yellow fills only. */
+/** Light theme — boosted contrast (the old look was dull/washed-out). */
 export const lightPalette: Palette = {
-  background: '#eef3fe',
-  surface: '#dbe7fd',
-  surfaceAlt: '#e6f4ea',
-  text: '#202124',
-  textMuted: '#4d5156',
-  border: '#b6cdf5',
-  primary: '#1a73e8',
-  primaryDeep: '#174ea6',
-  accent: '#FBBC04',
-  accentText: '#854d00',
-  crimson: '#FBBC04',
-  crimsonDeep: '#f9ab00',
-  crimsonTint: '#feefc3',
-  splashGreen: '#174ea6',
-  success: '#137333',
-  danger: '#a50e0e',
-  dangerTint: '#fad2cf',
-  successTint: '#ceead6',
-  accentTint: '#feefc3',
-  amberTint: '#feefc3',
-  amberDark: '#854d00',
-  chatTint: '#d3e3fd',
-  line: '#b6cdf5',
-  verifiedBlue: '#1a73e8',
-  gradientStart: '#1a73e8',
-  gradientEnd: '#174ea6',
-  card: '#dbe7fd',
-  input: '#e8f0fe',
-  band: '#d3e3fd',
-  sectionBorder: 'rgba(66,133,244,0.45)',
-  white: '#ffffff',
-  gBlue: '#4285F4',
-  gRed: '#EA4335',
-  gYellow: '#FBBC04',
-  gGreen: '#34A853',
-  blueTint: '#dbe7fd',
-  greenTint: '#ceead6',
-  yellowTint: '#feefc3',
-  redTint: '#fad2cf',
-  blueText: '#1558b0',
-  greenText: '#137333',
-  redText: '#a50e0e',
-  yellowText: '#854d00',
-  fillBlue: '#1a73e8',
-  fillGreen: '#188038',
-  fillRed: '#d93025',
-  fillYellow: '#FBBC04',
+  background: '#fdf6e3', // warm sand-tinted page background (v4: visibly tinted, not near-white)
+  surface: '#ffffff', // pure-white cards / surfaces
+  surfaceAlt: '#f7f1e3', // cream alt surface (old page background)
+  text: '#14231a', // near-black primary text (15.1:1 on background)
+  textMuted: '#4d5a50', // secondary text (6.7:1 on background)
+  border: '#d8cdb2', // visible borders / dividers
+  primary: '#1f4d36', // brand forest, buttons
+  primaryDeep: '#173a28', // dark brand green: logo mark, overlays
+  accent: '#e2a93b', // amber accent, badges, warnings — v4 SECONDARY in both palettes (as text use accentText; raw amber on cream is 2.1:1)
+  accentText: '#6b4a00', // dark amber, readable on light (7.9:1)
+  // v4 (2026-12-04 UI feedback) — red is GONE, the accent is amber.
+  // crimson/crimsonDeep/crimsonTint keep their STABLE token names but
+  // now hold amber values, so every c.crimson usage flips in one change.
+  // White text on a crimson (amber) fill is 2.1:1 — NEVER use it; labels
+  // on amber fills are c.primaryDeep #173a28 (6.0:1). Text ON a white
+  // pill over amber uses c.primaryDeep too (12.6:1); c.accentText is
+  // 3.8:1 on amber and must not label an amber fill.
+  crimson: '#e2a93b', // amber CTA/discount accent; DARK text on fill only (primaryDeep 6.0:1, white 2.1:1)
+  crimsonDeep: '#9a6511', // darker amber, gradient end / pressed fill; white text on fill 5.0:1
+  crimsonTint: '#f8e7bf', // pale amber tint for discount badges; primaryDeep text on it 10.3:1
+  splashGreen: '#055634', // deep green splash background; white text on it 8.8:1
+  success: '#2e7d4f',
+  danger: '#a8402b',
+  dangerTint: '#f7dcd4', // light tint for danger chips / banners
+  successTint: '#dcefe3', // light tint for success chips / badges
+  accentTint: '#f8e7bf', // light tint for amber chips
+  amberTint: '#f8e7bf',
+  amberDark: '#9a6511', // dark amber for text on light tints
+  chatTint: '#cfe3d4', // pale green for timestamps on forest chat bubbles
+  line: '#d8cdb2',
+  verifiedBlue: '#1D9BF0', // verified blue tick (ShopBadge)
+  gradientStart: '#2e7d4f', // gradient start: green gradient cards
+  gradientEnd: '#173a28', // gradient end: green gradient cards
+  card: '#ffffff',
+  input: '#ffffff',
+  band: '#f1e3b8', // amber-sand section band (light)
+  sectionBorder: 'rgba(226, 169, 59, 0.45)', // light translucent gold border (Home section cards)
+  white: '#ffffff', // text on coloured fills (see Palette.white)
+  gBlue: '#1f4d36', gRed: '#a8402b', gYellow: '#e2a93b', gGreen: '#2e7d4f',
+  blueTint: '#dcefe3', greenTint: '#dcefe3', yellowTint: '#f8e7bf', redTint: '#f7dcd4',
+  blueText: '#1f4d36', greenText: '#2e7d4f', redText: '#a8402b', yellowText: '#6b4a00',
+  fillBlue: '#1f4d36', fillGreen: '#2e7d4f', fillRed: '#a8402b', fillYellow: '#e2a93b',
 };
 
-/** Dark theme — deep navy surfaces, same Google hues. Text #e8eaed
- *  >=11.64:1 on dark surfaces, textMuted >=7.76:1, light accent/
- *  success/danger/blue text >=6.70:1 on the dark card. Fills unchanged
- *  from light, so buttons read identically in both modes; success/
- *  danger here are LIGHT text colours, not fills. Yellow fills still
- *  take DARK labels — never white. */
+/** Dark theme — DEEP GREEN whole-app (v4). The v2/v3 true-black dark mode
+ *  is wrong per the user: dark mode must be deep green from the video-green
+ *  family (#055634 splash green), NEVER pure black. Body text is pure white
+ *  / #c9d8cf on #0a3d2b (12.2:1 / 8.3:1), well above the 4.5:1 minimum.
+ *  Contrast (all computed, WCAG): white text on background 12.2:1, on
+ *  surface 9.8:1, on surfaceAlt 8.0:1; textMuted on background 8.3:1, on
+ *  surface 6.7:1, on surfaceAlt 5.4:1; amber accent as TEXT on background
+ *  5.8:1, on surface 4.7:1; amber accentText on background 7.8:1, on
+ *  surface 6.3:1, on surfaceAlt 5.1:1; success #7ddba8 on background 7.3:1,
+ *  on surface 5.9:1, on surfaceAlt 4.8:1, on successTint 8.1:1; danger
+ *  #ffb4a2 on background 7.2:1, on surface 5.8:1, on surfaceAlt 4.7:1, on
+ *  dangerTint 9.1:1; white text on a primary fill 5.1:1; dark (#173a28)
+ *  text on an amber (crimson-token) fill 6.0:1 — white on amber is
+ *  2.1:1 and must never be used.
+ *  RULE: crimson TEXT does NOT read on deep green — in dark mode the
+ *  crimson token is AMBER (v4 red->yellow), and amber text on deep green
+ *  reads fine (accent #e2a93b on background is 5.8:1), but WHITE text on
+ *  a crimson (amber) fill is 2.1:1 and must never be used — labels on
+ *  amber fills are DARK (#173a28, 6.0:1) in both palettes.
+ *  Success/danger were brightened one step from v3
+ *  (#4caf7d -> #7ddba8, #e57373 -> #ffb4a2): the v3 values were 4.5:1 /
+ *  3.6:1 (success) and 4.1:1 / 3.3:1 (danger) on background / surface and
+ *  failed on cards; the v4 values pass on background, surface and
+ *  surfaceAlt. AppButton danger in dark mode pairs the light danger fill
+ *  with DARK label text (#3d1a15 on #ffb4a2, 9.1:1) — white on that fill
+ *  would be 1.7:1 (see AppButton.tsx). */
 export const darkPalette: Palette = {
-  background: '#0d1526',
-  surface: '#16213a',
-  surfaceAlt: '#1d2b4a',
-  text: '#e8eaed',
-  textMuted: '#bdc1c6',
-  border: '#33507e',
-  primary: '#1a73e8',
-  primaryDeep: '#174ea6',
-  accent: '#FBBC04',
-  accentText: '#fdd663',
-  crimson: '#FBBC04',
-  crimsonDeep: '#f9ab00',
-  crimsonTint: '#33290a',
-  splashGreen: '#174ea6',
-  success: '#81c995',
-  danger: '#f28b82',
-  dangerTint: '#3a1d1a',
-  successTint: '#17301f',
-  accentTint: '#33290a',
-  amberTint: '#33290a',
-  amberDark: '#fdd663',
-  chatTint: '#aecbfa',
-  line: '#33507e',
-  verifiedBlue: '#8ab4f8',
-  gradientStart: '#3367d6',
-  gradientEnd: '#174ea6',
-  card: '#16213a',
-  input: '#1d2b4a',
-  band: '#1d2b4a',
-  sectionBorder: 'rgba(138,180,248,0.45)',
-  white: '#ffffff',
-  gBlue: '#4285F4',
-  gRed: '#EA4335',
-  gYellow: '#FBBC04',
-  gGreen: '#34A853',
-  blueTint: '#1a2b4d',
-  greenTint: '#17301f',
-  yellowTint: '#33290a',
-  redTint: '#3a1d1a',
-  blueText: '#8ab4f8',
-  greenText: '#81c995',
-  redText: '#f28b82',
-  yellowText: '#fdd663',
-  fillBlue: '#1a73e8',
-  fillGreen: '#188038',
-  fillRed: '#d93025',
-  fillYellow: '#FBBC04',
+  background: '#0a3d2b', // deep green page background (darker sibling of splashGreen #055634)
+  surface: '#0f4d36', // deep-green cards / surfaces (white text 9.8:1)
+  surfaceAlt: '#145c40', // lighter deep-green alt surface / inputs (white text 8.0:1)
+  text: '#ffffff', // 12.2:1 on background
+  textMuted: '#c9d8cf', // pale green-grey secondary text (8.3:1 on background)
+  border: '#357a5c', // muted green borders / dividers, visible on deep green
+  primary: '#2e7d4f', // UNCHANGED (forest family); white text on fill 5.1:1 — never as text on green
+  primaryDeep: '#173a28', // UNCHANGED; dark label text on amber fills (6.0:1)
+  accent: '#e2a93b', // amber secondary — UNCHANGED; as text 5.8:1 on bg / 4.7:1 on surface
+  accentText: '#f5c95c', // light amber text (7.8:1 on background)
+  // v4 (2026-12-04 UI feedback) — red is GONE, the accent is amber in
+  // dark mode too. crimson keeps its STABLE token name with an amber
+  // value; white text on a crimson (amber) fill is 2.1:1 — labels on
+  // amber fills are DARK (#173a28, 6.0:1) in both palettes.
+  crimson: '#e2a93b', // amber CTA/discount accent (was #d93842 red); DARK text on fill only
+  crimsonDeep: '#9a6511', // darker amber, fill/gradient end only; white text on fill 5.0:1
+  crimsonTint: '#3a2f10', // dark amber tint for discount badges; pair with accentText (8.4:1) or WHITE text (13.2:1)
+  splashGreen: '#055634', // splash screens stay deep green in dark mode (brand moment, not page bg); white text 8.8:1
+  success: '#7ddba8', // v4 brightened (see header); 7.3:1 on background
+  danger: '#ffb4a2', // v4 brightened (see header); 7.2:1 on background
+  dangerTint: '#3d1a15', // also the dark label colour on light danger fills (AppButton danger)
+  successTint: '#123524',
+  accentTint: '#3a2f10', // amber chips; accentText on it 8.4:1, white text 13.2:1
+  amberTint: '#3a2f10',
+  amberDark: '#f5c95c',
+  chatTint: '#eef7f0', // v4 brightened from #cfe3d4 (was 3.8:1 on dark forest bubbles); 4.6:1 on #2e7d4f
+  line: '#357a5c', // same as border
+  verifiedBlue: '#1D9BF0',
+  gradientStart: '#2e7d4f',
+  gradientEnd: '#173a28',
+  card: '#0f4d36',
+  input: '#145c40',
+  band: '#11573d', // lighter deep-green section band (dark)
+  sectionBorder: 'rgba(245, 201, 92, 0.45)', // light translucent gold border (Home section cards)
+  white: '#ffffff', // text on coloured fills — same value as light (see Palette.white)
+  gBlue: '#7ddba8', gRed: '#ffb4a2', gYellow: '#e2a93b', gGreen: '#7ddba8',
+  blueTint: '#123524', greenTint: '#123524', yellowTint: '#3a2f10', redTint: '#3d1a15',
+  blueText: '#7ddba8', greenText: '#7ddba8', redText: '#ffb4a2', yellowText: '#f5c95c',
+  fillBlue: '#1f4d36', fillGreen: '#2e7d4f', fillRed: '#a8402b', fillYellow: '#e2a93b',
 };
 
-/** Legacy token names — always the LIGHT palette values. Key names are
- *  historical (cream/forest/amber now hold Google values); prefer
- *  useTheme() tokens in new code. */
+/** Legacy token names — always the LIGHT palette. Values boosted for
+ *  contrast where the light palette differs from the old tokens
+ *  (cream, ivory, ink, sage, line); everything else unchanged. */
 export const colors = {
-  cream: '#eef3fe',
-  ivory: '#dbe7fd',
-  forest: '#1a73e8',
-  forestDeep: '#174ea6',
-  amber: '#FBBC04',
-  crimson: '#FBBC04',
-  crimsonDeep: '#f9ab00',
-  crimsonTint: '#feefc3',
-  splashGreen: '#174ea6',
-  ink: '#202124',
-  sage: '#4d5156',
-  success: '#137333',
-  danger: '#a50e0e',
-  dangerTint: '#fad2cf',
-  successTint: '#ceead6',
-  amberTint: '#feefc3',
-  amberDark: '#854d00',
-  chatTint: '#d3e3fd',
-  line: '#b6cdf5',
-  verifiedBlue: '#1a73e8',
-  gradientStart: '#1a73e8',
-  gradientEnd: '#174ea6',
-  band: '#d3e3fd',
-  sectionBorder: 'rgba(66,133,244,0.45)',
-  white: '#ffffff',
-  gBlue: '#4285F4',
-  gRed: '#EA4335',
-  gYellow: '#FBBC04',
-  gGreen: '#34A853',
-  blueTint: '#dbe7fd',
-  greenTint: '#ceead6',
-  yellowTint: '#feefc3',
-  redTint: '#fad2cf',
-  blueText: '#1558b0',
-  greenText: '#137333',
-  redText: '#a50e0e',
-  yellowText: '#854d00',
-  fillBlue: '#1a73e8',
-  fillGreen: '#188038',
-  fillRed: '#d93025',
-  fillYellow: '#FBBC04',
+  cream: '#fdf6e3', // page background (sand-tinted, v4)
+  ivory: '#ffffff', // cards / surfaces
+  forest: '#1f4d36', // brand primary, buttons
+  forestDeep: '#173a28', // dark brand green: logo mark, overlays
+  amber: '#e2a93b', // accent, badges, warnings
+  crimson: '#e2a93b', // amber CTA/discount accent (light value; v4 red->yellow)
+  crimsonDeep: '#9a6511', // darker amber, fill / gradient end (light value)
+  crimsonTint: '#f8e7bf', // pale amber tint for discount badges (light value)
+  splashGreen: '#055634', // v3 deep green splash background
+  ink: '#14231a', // primary text
+  sage: '#4d5a50', // secondary text
+  success: '#2e7d4f',
+  danger: '#a8402b',
+  dangerTint: '#f7dcd4',
+  successTint: '#dcefe3',
+  amberTint: '#f8e7bf',
+  amberDark: '#9a6511',
+  chatTint: '#cfe3d4',
+  line: '#d8cdb2', // dividers
+  verifiedBlue: '#1D9BF0',
+  gradientStart: '#2e7d4f',
+  gradientEnd: '#173a28',
+  band: '#f1e3b8', // amber-sand section band (light value)
+  sectionBorder: 'rgba(226, 169, 59, 0.45)', // light translucent gold border (light value)
+  white: '#ffffff', // text on coloured fills (light value; same in dark)
+  gBlue: '#1f4d36', gRed: '#a8402b', gYellow: '#e2a93b', gGreen: '#2e7d4f',
+  blueTint: '#dcefe3', greenTint: '#dcefe3', yellowTint: '#f8e7bf', redTint: '#f7dcd4',
+  blueText: '#1f4d36', greenText: '#2e7d4f', redText: '#a8402b', yellowText: '#6b4a00',
+  fillBlue: '#1f4d36', fillGreen: '#2e7d4f', fillRed: '#a8402b', fillYellow: '#e2a93b',
 };

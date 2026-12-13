@@ -41,7 +41,7 @@ export default function RiderTabsLayout() {
       screenOptions={{
         headerShown: false,
         tabBarStyle: {
-          backgroundColor: c.blueTint,
+          backgroundColor: c.surface,
           borderTopColor: c.border,
           borderTopWidth: 1,
           height: 64,
@@ -51,7 +51,7 @@ export default function RiderTabsLayout() {
           shadowOpacity: 0.08,
           shadowRadius: 8,
         },
-        tabBarActiveTintColor: c.blueText,
+        tabBarActiveTintColor: c.primary,
         tabBarInactiveTintColor: c.textMuted,
         tabBarLabelStyle: {
           fontFamily: 'BricolageGrotesque_600SemiBold',

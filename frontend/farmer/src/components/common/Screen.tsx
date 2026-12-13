@@ -38,7 +38,7 @@ export function Screen({ title, subtitle, backgroundColor, children }: Props) {
 
 const styles = StyleSheet.create({
   safe: { flex: 1 },
-  // v4: tinted header band (green-tint alt surface + bottom border) so the
+  // v4: tinted header band (cream alt surface + bottom border) so the
   // page title never floats on bare page background.
   header: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 20, paddingTop: 12, paddingBottom: 12, borderBottomWidth: 1 },
   logo: { alignSelf: 'center' },

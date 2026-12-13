@@ -1,5 +1,5 @@
 // RiderSplash — rider welcome/verification splash in the v3 SplashScreen style
-// (deep-blue bg, big Google-yellow circle top-right, white headline/body, yellow CTA).
+// (deep-green bg, big crimson circle top-right, white headline/body, red CTA).
 // The shared src/components/SplashScreen.tsx hardcodes the cow art, so this
 // small twin takes its picture as a prop instead. If the splash worker adds
 // an `image` prop to the shared component, delete this file and use that one.
@@ -105,7 +105,7 @@ const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.crea
     height: 56, borderRadius: 999, backgroundColor: c.crimson,
     alignItems: 'center', justifyContent: 'center', paddingHorizontal: 24,
   },
-  // Button fill is the crimson token (Google yellow) — dark label
-  // c.primaryDeep 4.59:1 (white on yellow is 1.9:1).
+  // THEME 2026-12-04: button fill is the crimson token, now amber — dark
+  // label (white on amber is 2.1:1).
   buttonText: { fontSize: 17, fontFamily: 'BricolageGrotesque_700Bold', color: c.primaryDeep },
 });

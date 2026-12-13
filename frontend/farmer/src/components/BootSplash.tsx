@@ -1,7 +1,7 @@
 // BOOT SPLASH (2026-12-04; cream restyle reverted 2026-12-13 on
 // Hasnat's order — splash keeps the in-app Google colour scheme):
 // 1-second cold-start splash on the deep-blue splash background
-// (c.splashGreen #174ea6, same in light and dark). The bottle logo
+// (c.splashGreen #173a28, same in light and dark). The bottle logo
 // (assets/boot-bottle.png — the gold-cap bottle WITH "Apna Dairy"
 // written on it, same artwork as the app icon/favicon, transparent
 // background) flies in from below and fades in, with a white loading

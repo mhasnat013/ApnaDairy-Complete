@@ -43,7 +43,7 @@ export function RiderLiveLine({ latitude, longitude, updatedAt }: {
         onPress={openMaps}
         style={{ marginTop: 6, minHeight: 44, justifyContent: 'center' }}
       >
-        {/* v4: secondary action link — yellow-brown text. */}
+        {/* v4: secondary action link — amber, not red (red is CTA/discount/danger only). */}
         <Text style={{ fontSize: 15, color: c.amberDark, fontFamily: 'BricolageGrotesque_700Bold' }}>
           {t(STR.openMaps)}
         </Text>

@@ -57,7 +57,7 @@ const BOTTLE = require('../../assets/boot-bottle.png');
 /** Fixed white for the splash's headline/body/button text (brand surface). */
 const SPLASH_WHITE = '#ffffff';
 /** Google yellow for the eyebrow label on deep blue (4.59:1). */
-const EYEBROW_YELLOW = '#FBBC04';
+const EYEBROW_YELLOW = '#e2a93b';
 
 /** One art key per splash screen. The ART map below lists every image in
  *  assets/ — a key with no file falls back to the v3 cow so the bundle

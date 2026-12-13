@@ -18,7 +18,7 @@ import { useTheme } from '../../src/theme/ThemeContext';
 /** The app's logo lockup (bottle WITH "Apna Dairy" written on it). */
 const LOCKUP = require('../../assets/boot-bottle.png');
 // Ink label on fillYellow fills (theme contract; no ink token exists).
-const ON_YELLOW = '#202124';
+const ON_YELLOW = '#14231a';
 
 
 export type CategoryRole = 'customer' | 'farmer' | 'rider';

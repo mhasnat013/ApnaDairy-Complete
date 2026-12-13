@@ -1,5 +1,7 @@
-// Tinted surface card (never plain white), 20px radius, 1px theme
-// border so it reads against the tinted page background.
+// Surface card, 20px radius.
+// v4 CONTRAST FIX (root cause): the card previously had NO border, so a
+// white card vanished on the near-white page. Every Card now carries a
+// 1px theme border — one fix here heals every screen that uses Card.
 import React from 'react';
 import { View, StyleSheet, StyleProp, ViewStyle } from 'react-native';
 import { useTheme } from '../../theme/ThemeContext';

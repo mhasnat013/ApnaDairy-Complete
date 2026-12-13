@@ -75,7 +75,7 @@ export default function ChangePasswordScreen() {
     <Screen title={t(STR.title)} subtitle={t(STR.subtitle)}>
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={S.list}>
         <Card style={S.card}>
-          {/* Colour accent bar — the form card opens on its hue. */}
+          {/* Amber accent bar — the form card opens on the secondary colour. */}
           <View style={S.accentBar} />
           <View>
             <Text style={S.label}>{t(STR.currentPw)}</Text>
@@ -128,10 +128,10 @@ export default function ChangePasswordScreen() {
 const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.create({
   list: { paddingBottom: 32, gap: 16 },
   card: { gap: 16, borderWidth: 1, borderColor: c.border },
-  accentBar: { backgroundColor: c.gRed, borderRadius: 4, height: 8, width: 64 },
+  accentBar: { backgroundColor: c.accent, borderRadius: 4, height: 8, width: 64 },
   label: { fontSize: 15, color: c.text, marginBottom: 8, fontFamily: 'BricolageGrotesque_600SemiBold' },
   input: {
-    backgroundColor: c.blueTint,
+    backgroundColor: c.surfaceAlt,
     borderRadius: 20,
     paddingHorizontal: 16,
     height: 60,
@@ -142,6 +142,6 @@ const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.crea
     fontFamily: 'BricolageGrotesque_400Regular',
   },
   helper: { fontSize: 13, color: c.textMuted, marginTop: 6, fontFamily: 'BricolageGrotesque_400Regular' },
-  error: { color: c.redText, fontSize: 14, textAlign: 'center', fontFamily: 'BricolageGrotesque_400Regular' },
-  success: { color: c.greenText, fontSize: 14, textAlign: 'center', fontFamily: 'BricolageGrotesque_600SemiBold' },
+  error: { color: c.danger, fontSize: 14, textAlign: 'center', fontFamily: 'BricolageGrotesque_400Regular' },
+  success: { color: c.success, fontSize: 14, textAlign: 'center', fontFamily: 'BricolageGrotesque_600SemiBold' },
 });

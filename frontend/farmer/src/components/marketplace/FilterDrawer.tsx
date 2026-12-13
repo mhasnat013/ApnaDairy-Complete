@@ -157,8 +157,8 @@ export function FilterDrawer({ visible, onClose, initial, onApply, onClear }: {
                     borderRadius: 16, paddingVertical: 10, paddingHorizontal: 10, marginBottom: 4,
                   }}
                 >
-                  <CategoryIcon category={cat.value || 'all'} name={null} size={22} color={active ? c.blueText : c.textMuted} />
-                  <Text style={{ flex: 1, fontFamily: 'BricolageGrotesque_600SemiBold', fontSize: 15, color: active ? c.blueText : c.text }}>
+                  <CategoryIcon category={cat.value || 'all'} name={null} size={22} color={active ? c.primary : c.textMuted} />
+                  <Text style={{ flex: 1, fontFamily: 'BricolageGrotesque_600SemiBold', fontSize: 15, color: active ? c.primary : c.text }}>
                     {t(STR[cat.labelKey])}
                   </Text>
                   {active ? <Ionicons name="checkmark" size={20} color={c.success} /> : null}
@@ -214,7 +214,7 @@ export function FilterDrawer({ visible, onClose, initial, onApply, onClear }: {
                     borderRadius: 16, paddingVertical: 12, paddingHorizontal: 10, marginBottom: 4,
                   }}
                 >
-                  <Text style={{ fontFamily: 'BricolageGrotesque_600SemiBold', fontSize: 15, color: active ? c.blueText : c.text }}>
+                  <Text style={{ fontFamily: 'BricolageGrotesque_600SemiBold', fontSize: 15, color: active ? c.primary : c.text }}>
                     {t(STR[s.labelKey])}
                   </Text>
                   {active ? <Ionicons name="checkmark" size={20} color={c.success} /> : null}

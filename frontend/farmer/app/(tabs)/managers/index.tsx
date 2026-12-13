@@ -51,7 +51,7 @@ import {
 // yellow tint, errors red tint; c.white only on the blue gradient hero.
 // Ink label for yellow fills (contract: ink on fillYellow, never white,
 // in BOTH modes — c.text flips light in dark mode, so it cannot be used).
-const INK = '#202124';
+const INK = '#14231a';
 
 // User-visible strings (English + Urdu) for this screen.
 const STR = {

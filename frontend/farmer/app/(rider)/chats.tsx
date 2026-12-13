@@ -27,7 +27,7 @@ import { clearSession } from '../../src/api/client';
 import { Logo } from '../../src/components/common/Logo';
 
 // Ink label on fillYellow fills (theme contract; no ink token exists).
-const ON_YELLOW = '#202124';
+const ON_YELLOW = '#14231a';
 
 const STR = {
   title: { en: 'Chats', ur: 'چیٹس' },

@@ -86,11 +86,11 @@ export default function SecurityScreen() {
   return (
     <Screen title={t(STR.title)} subtitle={t(STR.subtitle)} backgroundColor={c.background}>
       {loading ? (
-        <View style={styles.center}><ActivityIndicator size="large" color={c.greenText} /></View>
+        <View style={styles.center}><ActivityIndicator size="large" color={c.success} /></View>
       ) : (
         <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scroll}>
-          <Card style={[styles.card, { backgroundColor: c.blueTint }]}>
-            {/* Colour accent bar — the card opens on its hue. */}
+          <Card style={[styles.card, { backgroundColor: c.surface }]}>
+            {/* Amber accent bar — the card opens on the secondary colour. */}
             <View style={styles.accentBar} />
             <Pressable style={styles.row} onPress={() => router.push(changePasswordRoute as never)}>
               <View style={styles.info}>
@@ -101,7 +101,7 @@ export default function SecurityScreen() {
             </Pressable>
           </Card>
 
-          <Card style={[styles.card, { backgroundColor: c.greenTint }]}>
+          <Card style={[styles.card, { backgroundColor: c.surface }]}>
             <View style={[styles.row, styles.divider]}>
               <Text style={styles.label}>{t(STR.verificationStatus)}</Text>
               <Text style={styles.value}>{statusEntry ? t(statusEntry) : (status || '—')}</Text>
@@ -112,7 +112,7 @@ export default function SecurityScreen() {
             </View>
           </Card>
 
-          <Card style={[styles.card, { backgroundColor: c.yellowTint }]}>
+          <Card style={[styles.card, { backgroundColor: c.surface }]}>
             <View style={styles.row}>
               <Text style={styles.label}>{t(STR.loginProtection)}</Text>
               <Text style={styles.value}>{t(STR.passwordProtected)}</Text>
@@ -138,7 +138,7 @@ function makeStyles(c: ReturnType<typeof useTheme>['colors']) {
       shadowColor: '#000', shadowOpacity: 0.05, shadowRadius: 6,
       shadowOffset: { width: 0, height: 2 }, elevation: 1,
     },
-    accentBar: { backgroundColor: c.gGreen, borderRadius: 4, height: 8, width: 64, marginBottom: 4 },
+    accentBar: { backgroundColor: c.accent, borderRadius: 4, height: 8, width: 64, marginBottom: 4 },
     row: {
       flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
       paddingVertical: 16, minHeight: 56,
@@ -148,8 +148,8 @@ function makeStyles(c: ReturnType<typeof useTheme>['colors']) {
     label: { fontSize: 16, color: c.text, fontFamily: 'BricolageGrotesque_700Bold' },
     hint: { fontSize: 13, color: c.textMuted, marginTop: 2 },
     value: { fontSize: 14, color: c.textMuted, textTransform: 'capitalize', textAlign: 'right', flexShrink: 1 },
-    chevron: { fontSize: 24, color: c.greenText },
-    noteBox: { backgroundColor: c.yellowTint, borderWidth: 1, borderColor: c.border, borderRadius: 16, padding: 14, marginTop: 12 },
-    note: { fontSize: 14, color: c.yellowText, lineHeight: 20 },
+    chevron: { fontSize: 24, color: c.success },
+    noteBox: { backgroundColor: c.accentTint, borderWidth: 1, borderColor: c.border, borderRadius: 16, padding: 14, marginTop: 12 },
+    note: { fontSize: 14, color: c.accentText, lineHeight: 20 },
   });
 }

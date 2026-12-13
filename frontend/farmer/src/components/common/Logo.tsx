@@ -1,6 +1,7 @@
 // Logo - the official ApnaDairy brand lockup: the milk bottle WITH
 // "Apna Dairy" written on it (assets/boot-bottle.png, transparent
-// 1024x1024, square 1:1 — the same artwork as the app icon/favicon).
+// 1024x1024, square 1:1). NEVER assets/logo.png — that file is a 1x1
+// transparent placeholder and renders nothing.
 // `size` is the rendered height (= width, the artwork is square).
 // Use on wide surfaces too — the lockup is a square bottle, so it fits
 // headers, auth screens and empty states alike (see IconMark, the same

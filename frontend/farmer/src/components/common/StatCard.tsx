@@ -23,7 +23,7 @@ export function StatCard({ label, value, caption }: { label: string; value: stri
 const styles = StyleSheet.create({
   card: { flex: 1, margin: 6 },
   label: { fontSize: 13 },
-  // blueText on card: 5.52:1 light / 7.59:1 dark (primary #1a73e8 on
+  // blueText on card: 5.52:1 light / 7.59:1 dark (primary #1f4d36 on
   // the tinted card would be only ~3.5:1).
   value: { fontSize: 30, fontFamily: 'BricolageGrotesque_800ExtraBold', marginTop: 6 },
   caption: { fontSize: 12, marginTop: 4 },

@@ -44,7 +44,7 @@ import { LiveMap } from '../../src/components/LiveMap';
 import { Logo } from '../../src/components/common/Logo';
 
 // Ink label on fillYellow fills (theme contract; no ink token exists).
-const ON_YELLOW = '#202124';
+const ON_YELLOW = '#14231a';
 
 const STR = {
   title: { en: 'Rider Dashboard', ur: 'رائیڈر ڈیش بورڈ' },

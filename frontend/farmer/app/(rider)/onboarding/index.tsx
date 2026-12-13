@@ -48,7 +48,7 @@ export default function RiderOnboardingNumbers() {
   };
 
   const inputStyle = {
-    backgroundColor: c.input,
+    backgroundColor: c.surface,
     borderColor: c.border,
     borderWidth: 1,
     borderRadius: 20,

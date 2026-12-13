@@ -9,19 +9,19 @@ type Palette = ReturnType<typeof useTheme>['colors'];
 
 type Tone = { bg: string; fg: string };
 
-// Tone colors are built from the theme palette at call time (Google
-// tints + matching text colours, both modes), never hardcoded.
+// Tone colors are built from the theme palette at call time (dark = true
+// black background, light = bright forest + amber), never hardcoded.
 export function statusColors(status: string, c: Palette): Tone {
   const s = typeof status === 'string' ? status : '';
   switch (statusTone(s)) {
     case 'warning':
       return { bg: c.amberTint, fg: c.amberDark };
     case 'accepted':
-      return { bg: c.blueTint, fg: c.blueText }; // chatTint+primary fails (3.47:1 light / 2.73:1 dark)
+      return { bg: c.chatTint, fg: c.primary };
     case 'preparing':
       return { bg: c.surfaceAlt, fg: c.text };
     case 'info':
-      return { bg: c.surfaceAlt, fg: c.blueText }; // verifiedBlue on surfaceAlt is 3.97:1 in light mode
+      return { bg: c.surfaceAlt, fg: c.verifiedBlue };
     case 'success':
       return { bg: c.successTint, fg: c.success };
     case 'danger':
@@ -163,9 +163,10 @@ const TIMELINE_STR = {
  *  `liveUpdatedAt` = the rider's latest live-location stamp, when the
  *  caller has one. Cancelled/rejected orders show every step pending
  *  with a journey-ended note.
- *  Google colours: completed steps are a BLUE dot (white check
- *  4.51:1) with a YELLOW ring, the current step is YELLOW, upcoming
- *  steps are muted. The check is c.white (white in both modes). */
+ *  THEME 2026-12-09 — deep green + amber, zero pink: completed steps
+ *  are a GREEN dot with an AMBER ring, the current step is AMBER,
+ *  upcoming steps are muted. The check is c.white (white in both
+ *  modes); c.card is deep green in dark mode and unreadable on green. */
 export function DeliveryTimeline({ status, events, liveUpdatedAt }: {
   status: string;
   events?: TimelineEvent[];

@@ -10,9 +10,9 @@ import { useTheme } from '../../../src/theme/ThemeContext';
 import { useLanguage } from '../../../src/i18n/LanguageContext';
 import { createComplaint } from '../../../src/services/engagementService';
 
-// Ink label on yellow fills (Google yellow #FBBC04) — same in both modes;
+// Ink label on yellow fills (Google yellow #e2a93b) — same in both modes;
 // the palette contract has no ink token, so this local const is the label colour.
-const INK = '#202124';
+const INK = '#14231a';
 
 
 // User-visible strings (English + Urdu) for this screen.

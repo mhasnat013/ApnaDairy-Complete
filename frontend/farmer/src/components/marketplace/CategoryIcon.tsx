@@ -27,5 +27,5 @@ export function CategoryIcon({ category, name, size = 28, color }: {
   color?: string;
 }): React.JSX.Element {
   const { colors: c } = useTheme();
-  return <Ionicons name={iconFor(category, name) as any} size={size} color={color ?? c.blueText} />;
+  return <Ionicons name={iconFor(category, name) as any} size={size} color={color ?? c.primary} />;
 }
