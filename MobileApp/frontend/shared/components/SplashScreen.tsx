@@ -27,7 +27,6 @@ import { useLanguage } from '@shared/i18n/LanguageContext';
 import { BubbleWordmark, GlossDots, TAGLINE } from '@shared/components/BubbleWordmark';
 import { ZigzagDivider } from '@shared/components/common/ZigzagDivider';
 import { FadeSlideIn } from '@shared/components/common/Animated';
-import { GoldenSilkWaves } from '@shared/components/common/GoldenSilkWaves';
 
 const BOTTLE = require('../../assets/boot-bottle.png');
 // Side product pair rotates per story slide (variety fix: the same
@@ -173,7 +172,7 @@ export function SplashScreen({
           key={shownArt}
           source={ART[shownArt] ?? ART.cow}
           style={[S.art, !artLoaded && S.artHidden]}
-          resizeMode={shownArt === 'welcome' ? 'cover' : 'contain'}
+          resizeMode="contain"
           accessibilityLabel={artLabel ?? 'Illustration'}
           onLoad={() => { if (shownArtRef.current === shownArt) setLoadedArt(shownArt); }}
           onError={() => {
@@ -190,7 +189,6 @@ export function SplashScreen({
           Contrast: white headline / pale-mint body on splashGreen
           (8.8:1 light, 11.8:1 dark); amber CTA keeps dark label. */}
       <View style={S.panel}>
-      <GoldenSilkWaves />
       <View style={S.zigzag}>
         <ZigzagDivider color={c.background} accent={c.secondary} />
       </View>
