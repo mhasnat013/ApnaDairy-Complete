@@ -3,7 +3,11 @@ const tones = {
   amber: 'bg-haldi-soft text-amber ring-[#efd59a]',
   red: 'bg-[#f8e2dc] text-danger ring-[#efc6bb]',
   grey: 'bg-cream-2 text-muted ring-line',
-  blue: 'bg-[#e3edf0] text-[#2b5866] ring-[#cadde2]',
+  blue: 'bg-[#e8f0fe] text-[#174ea6] ring-[#aecbfa]',
+  gblue: 'gloss gloss-blue ring-transparent',
+  gred: 'gloss gloss-red ring-transparent',
+  gyellow: 'gloss gloss-yellow ring-transparent',
+  ggreen: 'gloss gloss-green ring-transparent',
 }
 
 export const statusTone = {

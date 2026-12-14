@@ -8,20 +8,24 @@ export function StatRow({ children, cols = 4 }) {
 // value can be a number (animated) or text; format applies to numbers
 export default function StatCard({ label, value, note, format, tone = 'plain', icon }) {
   const tones = {
-    plain: 'bg-surface border-line',
-    green: 'bg-forest text-cream border-forest',
-    haldi: 'bg-haldi-soft border-[#efd59a]',
+    plain: 'bg-surface border-line g-edge',
+    green: 'gloss gloss-forest border-forest',
+    haldi: 'gloss gloss-yellow border-[#efd59a]',
+    blue: 'gloss gloss-blue border-transparent',
+    red: 'gloss gloss-red border-transparent',
+    ggreen: 'gloss gloss-green border-transparent',
   }
+  const darkText = tone === 'haldi'
   return (
     <div className={`animate-rise rounded-[20px] border px-5 py-4 ${tones[tone]}`}>
       <div className="flex items-start justify-between gap-2">
-        <p className={`text-[13px] font-medium ${tone === 'green' ? 'text-cream/75' : 'text-muted'}`}>{label}</p>
+        <p className={`text-[13px] font-medium ${tone === 'plain' || darkText ? 'text-muted' : 'text-white/80'}`}>{label}</p>
         {icon}
       </div>
       <p className="display num mt-2 text-[32px]">
         {typeof value === 'number' ? <CountUp value={value} format={format} /> : (value ?? '—')}
       </p>
-      {note && <p className={`mt-0.5 text-[12.5px] ${tone === 'green' ? 'text-cream/70' : 'text-muted'}`}>{note}</p>}
+      {note && <p className={`mt-0.5 text-[12.5px] ${tone === 'plain' || darkText ? 'text-muted' : 'text-white/75'}`}>{note}</p>}
     </div>
   )
 }

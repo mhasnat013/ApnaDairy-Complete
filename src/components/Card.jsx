@@ -18,7 +18,7 @@ export default function Card({ title, subtitle, action, children, className = ''
 
 export function Kpi({ label, value, note, icon, children, accent = false }) {
   return (
-    <div className={`animate-rise flex min-w-0 flex-col rounded-[20px] border p-4 sm:p-5 ${accent ? 'border-forest bg-forest text-cream' : 'border-line bg-surface'}`}>
+    <div className={`animate-rise flex min-w-0 flex-col rounded-[20px] border p-4 sm:p-5 ${accent ? 'gloss gloss-forest border-forest' : 'border-line bg-surface g-edge'}`}>
       <div className="flex items-center justify-between gap-2">
         <p className={`text-[13px] font-medium ${accent ? 'text-cream/75' : 'text-muted'}`}>{label}</p>
         {icon && <span className={`grid h-8 w-8 place-items-center rounded-full ${accent ? 'bg-cream/10 text-haldi' : 'bg-cream-2 text-forest'}`}>{icon}</span>}

@@ -9,23 +9,25 @@ import { staffApiConfigured } from '../lib/chat'
 import { dateTime } from '../lib/format'
 import Alert from './Alert'
 import Icon from './Icon'
+import { usePortal } from '../lib/portal'
 
 const ROLE_TONE = {
-  Customer: 'bg-cream-2 text-muted',
-  Rider: 'bg-haldi-soft text-amber',
-  Manager: 'bg-mint-soft text-forest',
-  ApnaDairy: 'bg-haldi text-forest-deep',
+  Customer: 'gloss gloss-blue',
+  Rider: 'gloss gloss-yellow',
+  Manager: 'gloss gloss-green',
+  ApnaDairy: 'gloss gloss-red',
 }
 
 // load: () => Promise<{ messages, closed }>   send: (text) => Promise<same|void>
 // closed + closedText: parent forces the closed state (e.g. order delivered)
 // without loading anything — the thread is closed and empty by rule.
-export default function ChatPanel({ load, send, closed = false, closedText, emptyText = 'No messages yet. Write the first one below.', pollMs = 15000, heightClass = 'max-h-[380px]' }) {
+export default function ChatPanel({ load, send, closed = false, closedText, emptyText = 'No messages yet. Write the first one below.', pollMs = 5000, heightClass = 'max-h-[380px]' }) {
   const [messages, setMessages] = useState(null)
   const [backendClosed, setBackendClosed] = useState(false)
   const [error, setError] = useState('')
   const [text, setText] = useState('')
   const [sending, setSending] = useState(false)
+  const { t } = usePortal()
   const endRef = useRef(null)
   const loadRef = useRef(load)
   useEffect(() => { loadRef.current = load }, [load])
@@ -39,7 +41,7 @@ export default function ChatPanel({ load, send, closed = false, closedText, empt
       try {
         const r = await loadRef.current()
         if (!alive) return
-        setMessages(r.messages ?? []); setBackendClosed(Boolean(r.closed)); setError('')
+        setBackendClosed(Boolean(r.closed)); setMessages(r.closed ? [] : (r.messages ?? [])); setError('')
       } catch (e) { if (alive) setError(e.message) }
     }
     tick()
@@ -57,10 +59,11 @@ export default function ChatPanel({ load, send, closed = false, closedText, empt
     try {
       const r = await send(body)
       setText('')
-      if (r?.messages?.length) { setMessages(r.messages); setBackendClosed(Boolean(r.closed)) }
+      if (r?.closed) { setMessages([]); setBackendClosed(true) }
+      else if (r?.messages?.length) { setMessages(r.messages); setBackendClosed(false) }
       else {
         const fresh = await loadRef.current()
-        setMessages(fresh.messages ?? []); setBackendClosed(Boolean(fresh.closed))
+        setBackendClosed(Boolean(fresh.closed)); setMessages(fresh.closed ? [] : (fresh.messages ?? []))
       }
       setError('')
     } catch (err) { setError(err.message) }
@@ -85,25 +88,25 @@ export default function ChatPanel({ load, send, closed = false, closedText, empt
         {(messages ?? []).map((m) => (
           <li key={m.id} className={`flex max-w-[88%] flex-col gap-1 sm:max-w-[78%] ${m.mine ? 'items-end self-end' : 'items-start'}`}>
             <p className="flex items-center gap-1.5 px-1 text-[12.5px] text-muted">
-              <span className={`rounded-full px-1.5 py-px text-[10.5px] font-bold ${ROLE_TONE[m.roleLabel] ?? 'bg-cream-2 text-muted'}`}>{m.mine ? 'You · Manager' : m.roleLabel}</span>
+              <span className={`rounded-full px-1.5 py-px text-[10.5px] font-bold ${ROLE_TONE[m.roleLabel] ?? 'bg-cream-2 text-muted'}`}>{t(m.mine ? 'You · Manager' : m.roleLabel)}</span>
               {!m.mine && m.name && <span className="font-semibold text-ink/80">{m.name}</span>}
               {m.createdAt && <span className="num">{dateTime(m.createdAt)}</span>}
             </p>
-            <p className={`whitespace-pre-wrap break-words rounded-[18px] px-4 py-3 text-[14.5px] leading-relaxed ${m.mine ? 'rounded-br-md bg-forest text-cream' : 'rounded-bl-md bg-cream-2 text-ink'}`}>{m.body}</p>
+            <p className={`whitespace-pre-wrap break-words rounded-[18px] px-4 py-3 text-[14.5px] leading-relaxed ${m.mine ? 'gloss gloss-forest rounded-br-md' : 'rounded-bl-md bg-cream-2 text-ink'}`}>{m.body}</p>
           </li>
         ))}
         <li ref={endRef} aria-hidden />
       </ol>
       {isClosed ? (
-        <p className="rounded-2xl bg-cream px-4 py-3 text-[13.5px] text-muted">{closedText ?? 'This chat is closed. No new messages can be sent.'}</p>
+        <p className="rounded-2xl bg-cream px-4 py-3 text-[13.5px] text-muted">{closedText ?? t('This chat is closed. No new messages can be sent.')}</p>
       ) : (
         <form onSubmit={submit} className="flex items-end gap-2">
-          <label className="sr-only" htmlFor="chat-input">Write a message</label>
+          <label className="sr-only" htmlFor="chat-input">{t('Write a message')}</label>
           <textarea id="chat-input" className="input min-h-[44px] flex-1" rows={1} maxLength={1000}
-            placeholder="Write as the shop manager…" value={text} onChange={(e) => setText(e.target.value)}
+            placeholder={t('Write as the shop manager…')} value={text} onChange={(e) => setText(e.target.value)}
             onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); submit(e) } }} />
           <button type="submit" className="btn-haldi shrink-0" style={{ borderRadius: 10 }} disabled={sending || !text.trim()}>
-            <Icon name="chat" size={16} />{sending ? 'Sending…' : 'Send'}
+            <Icon name="chat" size={16} />{t(sending ? 'Sending…' : 'Send')}
           </button>
         </form>
       )}

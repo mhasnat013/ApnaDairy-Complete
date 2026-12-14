@@ -35,7 +35,7 @@ export default function AdminHome() {
 
   return (
     <>
-      <WelcomeBanner name={profile.full_name.split(' ')[0]}
+      <WelcomeBanner image="/media/dairy-facility.webp" name={profile.full_name.split(' ')[0]}
         line={s ? [s.pending ? `${s.pending} ${s.pending === 1 ? 'account is' : 'accounts are'} waiting for you.` : '',
           s.payments ? `${s.payments} ${s.payments === 1 ? 'payment' : 'payments'} to confirm.` : ''].filter(Boolean).join(' ') || 'Everyone is approved and no payment is waiting. All clear.' : ' '}>
         <Link to="/admin/approvals" className="btn-haldi">Review approvals</Link>
@@ -45,15 +45,26 @@ export default function AdminHome() {
       {error && <div className="mt-4"><Alert>{error}</Alert></div>}
       <StatRow>
         <StatCard label="Waiting for approval" value={s?.pending} note="centers and businesses" tone="haldi" />
-        <StatCard label="Verified centers" value={s?.am} note="area managers" />
-        <StatCard label="Verified businesses" value={s?.bb} note="bulk buyers" />
-        <StatCard label="Registered users" value={s?.users} note="all roles" />
+        <StatCard label="Verified centers" value={s?.am} note="area managers" tone="blue" />
+        <StatCard label="Verified businesses" value={s?.bb} note="bulk buyers" tone="ggreen" />
+        <StatCard label="Registered users" value={s?.users} note="all roles" tone="red" />
       </StatRow>
       <div className="mt-4">
         <StatRow cols={3}>
-          <StatCard label="Bulk requests open" value={s?.open} note="taking bids now" />
+          <StatCard label="Bulk requests open" value={s?.open} note="taking bids now" tone="blue" />
           <StatCard label="Bulk sales" value={s?.value} format={(n) => rs(Math.round(n))} note="delivered orders" tone="green" />
         </StatRow>
+      </div>
+      <div className="mt-4 grid gap-4 sm:grid-cols-3">
+        {[['/admin/approvals', '/media/farmer-hero.webp', 'Approvals', 'Centers, businesses, farmers, customers and riders waiting for a decision.'],
+          ['/admin/iot-devices', '/media/ai-quality-monitoring.webp', 'IoT devices', 'Milk-testing devices, readings and calibration health.'],
+          ['/admin/analytics', '/media/cold-chain-delivery.webp', 'Analytics', 'Sales, orders and delivery performance across ApnaDairy.']].map(([to, img, title, body]) => (
+          <Link key={to} to={to} className="panel gloss group overflow-hidden">
+            <img src={img} alt="" className="h-32 w-full object-cover transition-transform group-hover:scale-[1.03]" />
+            <span className="block p-4"><span className="display block text-[18px] text-forest-deep">{title}</span>
+            <span className="mt-1 block text-[13.5px] text-muted">{body}</span></span>
+          </Link>
+        ))}
       </div>
     </>
   )

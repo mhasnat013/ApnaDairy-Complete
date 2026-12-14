@@ -10,9 +10,11 @@ import Logo from '../components/Logo'
 import Icon from '../components/Icon'
 import Loader from '../components/Loader'
 import NotificationBell from '../components/NotificationBell'
+import { usePortal } from '../lib/portal'
 
 export default function DashboardLayout() {
   const { profile, signOut } = useAuth()
+  const { theme, lang, toggleTheme, toggleLang, t } = usePortal()
   const [open, setOpen] = useState(false)
   // area managers are milk centers or byproduct sellers; each gets its own menu
   const { data: center } = useLoad(() => (profile.role === 'area_manager' ? myCenter(profile.id).catch(() => null) : Promise.resolve(null)), [profile.id, profile.role])
@@ -33,13 +35,13 @@ export default function DashboardLayout() {
           <NavLink key={i.to} to={i.to} end={i.end} onClick={() => setOpen(false)}
             className={({ isActive }) =>
               `group flex items-center gap-3 rounded-full px-4 py-2.5 text-[14.5px] transition-all ${
-                isActive ? 'bg-cream font-semibold text-forest-deep shadow-[0_6px_16px_-10px_rgb(0_0_0/.6)]' : 'text-cream/75 hover:bg-cream/10 hover:text-cream'}`}>
+                isActive ? 'gloss bg-cream font-semibold text-forest-deep shadow-[inset_0_3px_0_#e2a93b,0_6px_16px_-10px_rgb(0_0_0/.6)]' : 'text-cream/75 hover:bg-cream/10 hover:text-cream'}`}>
             {({ isActive }) => (
               <>
                 <span className={`grid h-7 w-7 place-items-center rounded-full transition-colors ${isActive ? 'bg-haldi text-forest-deep' : 'bg-cream/5 group-hover:bg-cream/10'}`}>
                   <Icon name={i.icon} size={15} />
                 </span>
-                <span className="flex-1">{i.label}</span>
+                <span className="flex-1">{t(i.label)}</span>
                 {i.support && waiting > 0 && <span className="num grid h-5 min-w-5 place-items-center rounded-full bg-haldi px-1.5 text-[11.5px] font-bold text-forest-deep" aria-label={`${waiting} waiting`}>{waiting}</span>}
               </>
             )}
@@ -47,24 +49,29 @@ export default function DashboardLayout() {
         ))}
         {later.length > 0 && (
           <div className="pt-7">
-            <p className="px-4 pb-2 text-[12.5px] text-cream/45">Coming soon</p>
+            <p className="px-4 pb-2 text-[12.5px] text-cream/45">{t('Coming soon')}</p>
             {later.map((i) => (
               <div key={i.to} className="flex items-center gap-3 px-4 py-2 text-[14px] text-cream/40">
-                <span className="grid h-7 w-7 place-items-center"><Icon name={i.icon} size={15} /></span>{i.label}
+                <span className="grid h-7 w-7 place-items-center"><Icon name={i.icon} size={15} /></span>{t(i.label)}
               </div>
             ))}
           </div>
         )}
       </nav>
-      <div className="m-3 flex items-center gap-3 rounded-2xl bg-cream/5 p-3">
+      <div className="mx-3 mb-2 flex items-center gap-2">
+        <button onClick={toggleTheme} className="btn-on-dark btn-sm flex-1" aria-label={t(theme === 'dark' ? 'Light mode' : 'Dark mode')}>{theme === 'dark' ? '☀ ' + t('Light mode') : '☾ ' + t('Dark mode')}</button>
+        <button onClick={toggleLang} className="btn-on-dark btn-sm flex-1" aria-label="English / اردو">{lang === 'ur' ? 'English' : 'اردو'}</button>
+        <span className="g-dots" aria-hidden><i /><i /><i /><i /></span>
+      </div>
+      <div className="m-3 mt-0 flex items-center gap-3 rounded-2xl bg-cream/5 p-3">
         <NavLink to={`${base}/account`} onClick={() => setOpen(false)} className="flex min-w-0 flex-1 items-center gap-3 rounded-xl transition-colors hover:bg-cream/5" title="My account">
           <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-haldi text-[14px] font-bold text-forest-deep">{initials}</span>
           <span className="min-w-0 flex-1">
             <span className="block truncate text-[14px] font-semibold">{profile.full_name}</span>
-            <span className="block truncate text-[12.5px] text-cream/60">{key === 'byproduct' ? 'Dairy seller' : roleLabel[profile.role]} · My account</span>
+            <span className="block truncate text-[12.5px] text-cream/60">{key === 'byproduct' ? 'Dairy seller' : roleLabel[profile.role]} · {t('My account')}</span>
           </span>
         </NavLink>
-        <button onClick={signOut} className="rounded-full p-2 text-cream/60 transition-colors hover:bg-cream/10 hover:text-cream" aria-label="Sign out" title="Sign out">
+        <button onClick={signOut} className="rounded-full p-2 text-cream/60 transition-colors hover:bg-cream/10 hover:text-cream" aria-label={t('Sign out')} title={t('Sign out')}>
           <Icon name="logout" size={17} />
         </button>
       </div>

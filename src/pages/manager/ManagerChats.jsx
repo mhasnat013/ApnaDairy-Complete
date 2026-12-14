@@ -13,16 +13,44 @@ import Alert from '../../components/Alert'
 import Icon from '../../components/Icon'
 import EmptyState from '../../components/EmptyState'
 import ChatPanel from '../../components/ChatPanel'
+import { activeOrders, orderStatusLabel, orderTone } from '../../lib/center'
+import { usePortal } from '../../lib/portal'
 
 export default function ManagerChats() {
   const { threadId } = useParams()
+  const { t } = usePortal()
+  const live = useLoad(() => activeOrders().catch(() => []), [])
   const threads = useLoad(() => (staffApiConfigured ? listDirectThreads() : Promise.resolve([])), [])
   const rows = threads.data ?? []
   const open = rows.find((t) => String(t.id) === String(threadId)) ?? null
 
   return (
     <>
-      <PageHeader title="Customer chats" description="Direct messages between customers and your shop. Chat about a live order stays on that order's page, with the rider in the thread." />
+      <PageHeader title={t('Customer chats')} description="Direct messages between customers and your shop, plus the three-way chat on every live order." />
+      <section className="panel gloss mb-4 overflow-hidden" aria-label={t('Live order chats')}>
+        <div className="flex flex-wrap items-center gap-4 p-4 sm:p-5">
+          <img src="/media/cold-chain-delivery.webp" alt="" className="h-16 w-24 shrink-0 rounded-2xl object-cover" />
+          <div className="min-w-0 flex-1">
+            <h2 className="display flex items-center gap-2 text-[19px] text-forest-deep"><span className="g-dots" aria-hidden><i /><i /><i /><i /></span>{t('Live order chats')}</h2>
+            <p className="mt-0.5 text-[13.5px] text-muted">{t('You, the customer and the rider in one thread while the order is being delivered. It closes and its messages are cleared on delivery or cancellation.')}</p>
+          </div>
+        </div>
+        {(live.data ?? []).length === 0 ? (
+          <p className="border-t border-line px-5 py-4 text-[13.5px] text-muted"><b>{t('No live order chats')}.</b> {t('When an order is being prepared or delivered, its three-way chat appears here.')}</p>
+        ) : (
+          <ul className="divide-y divide-line border-t border-line">
+            {(live.data ?? []).map((o) => (
+              <li key={o.id} className="flex flex-wrap items-center gap-3 px-5 py-3.5">
+                <span className="min-w-0 flex-1"><span className="block truncate font-semibold">{o.customer_name}</span>
+                <span className="block truncate text-[13px] text-muted">{o.delivery_address ?? ''}</span></span>
+                <Badge tone={orderTone[o.status]}>{orderStatusLabel[o.status]}</Badge>
+                <Link to={`/manager/orders/${o.id}`} className="btn-haldi btn-sm"><Icon name="chat" size={15} />{t('Open order chat')}</Link>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+      <h2 className="display mb-3 text-[19px] text-forest-deep">{t('Direct customer chats')}</h2>
       <Alert>{threads.error}</Alert>
       {!staffApiConfigured ? (
         <div className="panel">

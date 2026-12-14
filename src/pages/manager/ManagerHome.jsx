@@ -39,7 +39,7 @@ export default function ManagerHome() {
 
   return (
     <>
-      <WelcomeBanner name={profile.full_name.split(' ')[0]} line={c ? c.center_name : ' '}>
+      <WelcomeBanner image="/media/farm-collection.webp" name={profile.full_name.split(' ')[0]} line={c ? c.center_name : ' '}>
         <Link to="/manager/collection/new" className="btn-haldi"><Icon name="drop" size={17} />Record milk</Link>
         <Link to="/manager/orders" className="btn-on-dark"><Icon name="cart" size={17} />Shop orders</Link>
       </WelcomeBanner>

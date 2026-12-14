@@ -51,7 +51,7 @@ const messageList = (body) => {
 
 // closed flag, when the backend sends one ({closed: true} / status)
 export const threadClosed = (body) =>
-  Boolean(body && !Array.isArray(body) && (body.closed === true || body.status === 'closed' || body.is_open === false))
+  Boolean(body && !Array.isArray(body) && (body.closed === true || body.chat_closed === true || body.status === 'closed' || body.is_open === false))
 
 export async function fetchOrderChat(orderId) {
   const body = await staffFetch(`/api/v1/staff/orders/${encodeURIComponent(orderId)}/chat`)

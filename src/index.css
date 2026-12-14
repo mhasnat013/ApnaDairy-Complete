@@ -318,3 +318,47 @@ html { scroll-behavior: smooth; scroll-padding-top: 68px; }
   .jb { height: 40px; gap: 8px; padding: 0 4px 0 14px; font-size: 13.5px; }
   .jb-badge { width: 32px; height: 32px; }
 }
+
+/* ---- Manager / SuperAdmin redesign (2026-12-14) ----
+   Forest #1f4d36 + amber #e2a93b stay the brand. Google blue/red/
+   yellow/green are supporting gloss only: chips, badges, card tops,
+   tab dots — never the page background. Dark theme swaps the tokens
+   so every existing panel/table/input stays readable. */
+@theme {
+  --color-g-blue: #4285f4; --color-g-red: #ea4335;
+  --color-g-yellow: #fbbc04; --color-g-green: #34a853;
+}
+:root[data-theme="dark"] {
+  --color-cream: #101a13; --color-cream-2: #1b2a20; --color-surface: #16241b;
+  --color-line: #2c4234; --color-ink: #eef4ea; --color-muted: #a9bda9;
+  --color-forest: #7fc79b; --color-forest-2: #93d6ae; --color-forest-deep: #0c2a1b;
+  --color-mint: #2c5c40; --color-mint-soft: #1e3a2a; --color-haldi-soft: #4a3a14;
+  --color-amber: #f0c160; --color-danger: #ff9d8a;
+}
+:root[data-theme="dark"] body { background: var(--color-cream); color: var(--color-ink); }
+:root[data-theme="dark"] .input { background: #0e1a12; color: var(--color-ink); }
+:root[data-theme="dark"] .btn-secondary, :root[data-theme="dark"] .btn-danger { background: var(--color-surface); }
+:root[data-theme="dark"] .table tbody tr:hover td { background: #1b2a20; }
+:root[data-theme="dark"] .panel { box-shadow: inset 0 1px 0 rgb(255 255 255 / .06), 0 14px 34px -24px rgb(0 0 0 / .8); }
+:root[data-theme="dark"] .text-forest-deep { color: #cdeeda; }
+:root[data-theme="dark"] .bg-forest { background-color: #1f4d36; }
+:root[data-theme="dark"] .bg-forest-deep { background-color: #0c2a1b; }
+
+/* gloss: light from the top, soft shade below, thin Google top edge */
+.gloss { position: relative; overflow: hidden; }
+.gloss::before { content: ''; position: absolute; inset: 0 0 auto; height: 55%; pointer-events: none;
+  background: linear-gradient(180deg, rgb(255 255 255 / .22), rgb(255 255 255 / 0)); }
+.gloss-blue { background: linear-gradient(160deg, #5b9bff, #2b6fe0); color: #fff; }
+.gloss-red { background: linear-gradient(160deg, #ff7a6b, #d63a2c); color: #fff; }
+.gloss-yellow { background: linear-gradient(160deg, #ffd24d, #e2a93b); color: #173a28; }
+.gloss-green { background: linear-gradient(160deg, #4cc46f, #1f7a44); color: #fff; }
+.gloss-forest { background: linear-gradient(160deg, #2a6347, #173a28); color: #f7f1e3; }
+.g-edge { box-shadow: inset 0 3px 0 var(--edge, #e2a93b), inset 0 1px 0 rgb(255 255 255 / .35), 0 12px 28px -20px rgb(23 58 40 / .55); }
+.g-dots { display: inline-flex; gap: 4px; }
+.g-dots i { width: 8px; height: 8px; border-radius: 999px; display: block; }
+.g-dots i:nth-child(1) { background: #4285f4; } .g-dots i:nth-child(2) { background: #ea4335; }
+.g-dots i:nth-child(3) { background: #fbbc04; } .g-dots i:nth-child(4) { background: #34a853; }
+.panel { background-image: linear-gradient(180deg, rgb(255 255 255 / .35), rgb(255 255 255 / 0) 42%); }
+:root[data-theme="dark"] .panel { background-image: linear-gradient(180deg, rgb(255 255 255 / .05), rgb(255 255 255 / 0) 42%); }
+.btn-primary, .btn-haldi { background-image: linear-gradient(180deg, rgb(255 255 255 / .18), rgb(0 0 0 / .06)); }
+[dir="rtl"] .table th, [dir="rtl"] .table td { text-align: right; }

@@ -6,6 +6,7 @@ import { UiProvider } from './context/UiContext'
 import ProtectedRoute from './components/ProtectedRoute'
 import ModuleSoon from './components/ModuleSoon'
 import DashboardLayout from './layouts/DashboardLayout'
+import { PortalProvider } from './lib/portal'
 
 import Login from './pages/auth/Login'
 import Signup from './pages/auth/Signup'
@@ -63,6 +64,7 @@ import MilkOnly from './components/MilkOnly'
 export default function App() {
   return (
     <AuthProvider>
+      <PortalProvider>
       <UiProvider>
       <BrowserRouter>
         <Suspense fallback={<Loader />}>
@@ -153,6 +155,7 @@ export default function App() {
         </Suspense>
       </BrowserRouter>
       </UiProvider>
+      </PortalProvider>
     </AuthProvider>
   )
 }
