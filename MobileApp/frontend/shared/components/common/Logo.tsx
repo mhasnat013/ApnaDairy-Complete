@@ -9,7 +9,7 @@
 import React from 'react';
 import { Image, ImageStyle, StyleProp } from 'react-native';
 
-const logo = require('@/assets/boot-bottle.png');
+const logo = require('../../../assets/boot-bottle.png');
 
 interface Props {
   size?: number;

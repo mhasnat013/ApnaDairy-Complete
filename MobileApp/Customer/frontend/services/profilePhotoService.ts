@@ -19,6 +19,7 @@
 // in place the PATCH below fails and the photo is not persisted (the
 // uploaded file itself is still in storage).
 import { getSupabaseClient } from '@shared/api/client';
+import * as FileSystem from 'expo-file-system/legacy';
 import { b2cPatch } from '@shared/api/b2cClient';
 
 export const CUSTOMER_AVATAR_BUCKET = 'customer-avatars';
@@ -32,11 +33,20 @@ export async function uploadCustomerPhoto(
   compressedLocalUri: string,
 ): Promise<string> {
   const supabase = getSupabaseClient();
-  const blob = await (await fetch(compressedLocalUri)).blob();
+  // FIX 2026-12-14: fetch(uri).blob() on Android returns type
+  // 'text/plain', and Supabase storage rejects it ("mime type text/plain
+  // is not supported") despite the contentType option. Read the file as
+  // base64 and upload raw bytes with an explicit image/jpeg content type.
+  const base64 = await FileSystem.readAsStringAsync(compressedLocalUri, {
+    encoding: FileSystem.EncodingType.Base64,
+  });
+  const binary = atob(base64);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i);
   const path = `${customerId}/${Date.now()}.jpg`;
   const { error } = await supabase.storage
     .from(CUSTOMER_AVATAR_BUCKET)
-    .upload(path, blob, { contentType: 'image/jpeg', upsert: true });
+    .upload(path, bytes, { contentType: 'image/jpeg', upsert: true });
   if (error) throw new Error(error.message || 'Photo upload failed. Please try again.');
   const { data } = supabase.storage.from(CUSTOMER_AVATAR_BUCKET).getPublicUrl(path);
   const publicUrl = data.publicUrl;

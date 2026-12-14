@@ -146,9 +146,12 @@ export default function OrdersScreen() {
   // checkout, or cancel), not just on mount.
   useFocusEffect(
     useCallback(() => {
-      setLoading(true);
+      // FIX 2026-12-14: only show the full-screen spinner on first load.
+      // Refocus reloads keep the already-loaded list visible instead of
+      // blanking it behind a spinner while counts stay on screen.
+      setLoading((prev) => prev && allOrders.length === 0);
       void load();
-    }, [load]),
+    }, [load, allOrders.length]),
   );
 
   const onRefresh = useCallback(() => {

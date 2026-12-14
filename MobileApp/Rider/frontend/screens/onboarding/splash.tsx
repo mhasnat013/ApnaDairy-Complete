@@ -7,8 +7,8 @@ import { useRouter } from 'expo-router';
 import { useLanguage } from '@shared/i18n/LanguageContext';
 import { RiderSplash } from '@rider/components/RiderSplash';
 
-const welcomeArt = require('@/assets/splash-rider-welcome.png');
-const verifyArt = require('@/assets/splash-rider-verify.png');
+const welcomeArt = require('../../../../frontend/assets/splash-rider-welcome.png');
+const verifyArt = require('../../../../frontend/assets/splash-rider-verify.png');
 
 const STR = {
   skip: { en: 'Skip', ur: 'چھوڑیں' },

@@ -23,7 +23,7 @@ import {
 } from 'react-native';
 import { useTheme } from '@shared/theme/ThemeContext';
 
-const BOTTLE = require('@/assets/boot-bottle.png');
+const BOTTLE = require('../../assets/boot-bottle.png');
 
 /** 1-second boot splash: bottle flies in + loading indicator. */
 export function BootSplash(): React.JSX.Element {

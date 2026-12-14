@@ -12,15 +12,15 @@ type ProductLike = {
 };
 
 const IMAGES = {
-  mixedMilk: require('@/assets/products/mixed-milk.png'),
-  cowMilk: require('@/assets/products/cow-milk.png'),
-  buffaloMilk: require('@/assets/products/buffalo-milk.png'),
-  desiGhee: require('@/assets/products/desi-ghee.png'),
-  cheese: require('@/assets/products/cheese.png'),
-  butter: require('@/assets/products/butter.png'),
-  yogurt: require('@/assets/products/yogurt.png'),
-  cream: require('@/assets/products/cream.png'),
-  lassi: require('@/assets/products/lassi.png'),
+  mixedMilk: require('../../../frontend/assets/products/mixed-milk.png'),
+  cowMilk: require('../../../frontend/assets/products/cow-milk.png'),
+  buffaloMilk: require('../../../frontend/assets/products/buffalo-milk.png'),
+  desiGhee: require('../../../frontend/assets/products/desi-ghee.png'),
+  cheese: require('../../../frontend/assets/products/cheese.png'),
+  butter: require('../../../frontend/assets/products/butter.png'),
+  yogurt: require('../../../frontend/assets/products/yogurt.png'),
+  cream: require('../../../frontend/assets/products/cream.png'),
+  lassi: require('../../../frontend/assets/products/lassi.png'),
 } as const;
 
 /** Category-keyed pictures for the Categories tab circles (DB enum values). */

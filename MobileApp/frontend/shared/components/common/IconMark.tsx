@@ -7,7 +7,7 @@
 import React from 'react';
 import { Image } from 'react-native';
 
-const icon = require('@/assets/boot-bottle.png');
+const icon = require('../../../assets/boot-bottle.png');
 
 interface Props {
   size?: number;

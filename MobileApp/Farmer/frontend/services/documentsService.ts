@@ -58,7 +58,7 @@ export async function uploadDocument(
     } catch {
       throw new Error('Could not read the selected photo. Please try again.');
     }
-    form.append('file', blob, fileName ?? `${kind}.jpg`);
+    form.append('file', new Blob([blob], { type: 'image/jpeg' }), fileName ?? `${kind}.jpg`);
   } else {
     form.append('file', {
       uri: uploadUri,

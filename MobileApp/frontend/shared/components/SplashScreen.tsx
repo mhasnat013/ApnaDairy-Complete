@@ -52,7 +52,7 @@ import { useTheme } from '@shared/theme/ThemeContext';
 /** The bottle lockup (THEME 2026-12-09): the bottle WITH "Apna Dairy"
  *  written on it is the logo on every splash screen — the top row
  *  carries it at top-left, next to Skip. */
-const BOTTLE = require('@/assets/boot-bottle.png');
+const BOTTLE = require('../../assets/boot-bottle.png');
 
 /** Fixed white for the splash's headline/body/button text (brand surface). */
 const SPLASH_WHITE = '#ffffff';
@@ -79,19 +79,19 @@ export type SplashArtKey =
 
 // Static requires (Metro needs literal paths — no dynamic require).
 const ART: Record<string, number> = {
-  cow: require('@/assets/splash-cow.png'),
-  'customer-1': require('@/assets/splash-customer-1.png'),
-  'customer-2': require('@/assets/splash-customer-2.png'),
-  'farmer-1': require('@/assets/splash-farmer-1.png'),
-  'farmer-2': require('@/assets/splash-farmer-2.png'),
-  'customer-3': require('@/assets/splash-customer-3.png'),
-  'customer-4': require('@/assets/splash-customer-4.png'),
-  'farmer-3': require('@/assets/splash-farmer-3.png'),
-  'farmer-4': require('@/assets/splash-farmer-4.png'),
-  'rider-welcome': require('@/assets/splash-rider-welcome.png'),
-  'rider-verify': require('@/assets/splash-rider-verify.png'),
-  'rider-earn': require('@/assets/splash-rider-earn.png'),
-  'rider-chat': require('@/assets/splash-rider-chat.png'),
+  cow: require('../../assets/splash-cow.png'),
+  'customer-1': require('../../assets/splash-customer-1.png'),
+  'customer-2': require('../../assets/splash-customer-2.png'),
+  'farmer-1': require('../../assets/splash-farmer-1.png'),
+  'farmer-2': require('../../assets/splash-farmer-2.png'),
+  'customer-3': require('../../assets/splash-customer-3.png'),
+  'customer-4': require('../../assets/splash-customer-4.png'),
+  'farmer-3': require('../../assets/splash-farmer-3.png'),
+  'farmer-4': require('../../assets/splash-farmer-4.png'),
+  'rider-welcome': require('../../assets/splash-rider-welcome.png'),
+  'rider-verify': require('../../assets/splash-rider-verify.png'),
+  'rider-earn': require('../../assets/splash-rider-earn.png'),
+  'rider-chat': require('../../assets/splash-rider-chat.png'),
 };
 
 /** Preload a splash image so the next screen never shows blank green.
