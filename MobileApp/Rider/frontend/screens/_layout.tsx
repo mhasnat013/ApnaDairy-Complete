@@ -45,7 +45,7 @@ export default function RiderTabsLayout() {
     <Tabs
       screenOptions={{
         headerShown: false,
-        animation: 'shift',
+        animation: 'none',
         // Safe-area aware (see customer layout): no Android nav overlap,
         // screen bottom buttons clear of the bar.
         sceneStyle: { paddingBottom: TAB_SCENE_BOTTOM_PADDING },

@@ -111,7 +111,7 @@ export default function FarmerStoryScreen({ onDone }: { onDone?: () => void }) {
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={S.body}>
         {/* Big picture + info card overlay + gloss + dots */}
         <View style={S.pictureWrap}>
-          <AppImage source={ART[i]} style={S.picture} resizeMode="contain" accessibilityLabel={t(slide.title)} />
+          <AppImage source={ART[i]} style={S.picture} resizeMode="cover" accessibilityLabel={t(slide.title)} />
           <View style={[S.gloss, { backgroundColor: c.gloss }]} />
           <View style={[S.dotsTop, { backgroundColor: c.primaryDeep }]}>
             {[c.gBlue, c.gRed, c.gYellow, c.gGreen].map((d) => (
@@ -189,7 +189,7 @@ const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.crea
   panel: { backgroundColor: c.background, paddingHorizontal: 20, paddingBottom: 8, overflow: 'hidden' },
   zigzag: { marginTop: -18, marginHorizontal: -20 },
   // Square (1600x1600) art shown FULL: contain + matching aspect, never cropped.
-  picture: { width: '100%', aspectRatio: 1 },
+  picture: { width: '100%', aspectRatio: 1.15 },
   gloss: { position: 'absolute', top: 0, left: 0, right: 0, height: '40%', borderBottomLeftRadius: 80, borderBottomRightRadius: 80 },
   // Badge dots sit INSIDE the picture, top-left on a forest pill —
   // never clipped by the rounded top-right corner, readable on any art.

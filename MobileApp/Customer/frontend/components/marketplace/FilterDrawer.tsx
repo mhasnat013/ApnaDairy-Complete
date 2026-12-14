@@ -154,7 +154,7 @@ export function FilterDrawer({ visible, onClose, initial, onApply, onClear }: {
                   onPress={() => setCategory(cat.value)}
                   style={{
                     flexDirection: 'row', alignItems: 'center', gap: 10,
-                    backgroundColor: active ? c.accentTint : 'transparent',
+                    backgroundColor: active ? c.accentTint : c.surfaceAlt, borderWidth: 1, borderColor: c.border,
                     borderRadius: 16, paddingVertical: 10, paddingHorizontal: 10, marginBottom: 4,
                   }}
                 >
@@ -211,7 +211,7 @@ export function FilterDrawer({ visible, onClose, initial, onApply, onClear }: {
                   onPress={() => setSort(s.key)}
                   style={{
                     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-                    backgroundColor: active ? c.accentTint : 'transparent',
+                    backgroundColor: active ? c.accentTint : c.surfaceAlt, borderWidth: 1, borderColor: c.border,
                     borderRadius: 16, paddingVertical: 12, paddingHorizontal: 10, marginBottom: 4,
                   }}
                 >

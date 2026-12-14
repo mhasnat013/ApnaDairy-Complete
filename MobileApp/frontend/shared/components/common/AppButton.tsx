@@ -1,10 +1,8 @@
 // AppButton — THE standard button (redesign 2026-12-14): forest primary,
 // amber secondary, Google blue/red/yellow/green supporting roles.
 // Rectangular radius 10, gloss top highlight, pressed state darkens.
-import React, { useRef } from 'react';
-import { Pressable, Text, StyleSheet, ActivityIndicator, View, Animated } from 'react-native';
-import { useReducedMotion } from '@shared/components/common/Animated';
-const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
+import React from 'react';
+import { Pressable, Text, StyleSheet, ActivityIndicator, View } from 'react-native';
 import { useTheme } from '@shared/theme/ThemeContext';
 
 interface Props {
@@ -27,48 +25,41 @@ export function AppButton({ label, onPress, variant = 'primary', size = 'md', lo
     yellow: { bg: c.secondary, fg: c.onSecondary },
     red: { bg: '#c93a3a', fg: '#ffffff', border: '#f0b3ad' },
     // Daraz-style commerce actions (Hasnat): each action own gloss colour.
-    order: { bg: '#f85606', fg: '#ffffff', border: '#ffb38a' },
+    order: { bg: '#ea580c', fg: '#ffffff', border: '#9a3412' },
     cart: { bg: '#c93a3a', fg: '#ffffff', border: '#f0b3ad' },
     checkout: { bg: '#1f4d36', fg: '#ffffff', border: '#e2a93b' },
     pay: { bg: '#1a56c4', fg: '#ffffff', border: '#9db9ec' },
-    continue: { bg: '#c93a3a', fg: '#ffffff', border: '#f0b3ad' },
+    continue: { bg: '#b91c1c', fg: '#ffffff', border: '#7f1d1d' },
     warning: { bg: c.warning, fg: c.primaryDeep },
     info: { bg: c.fillBlue, fg: c.white },
     success: { bg: c.fillGreen, fg: c.white },
     error: { bg: c.fillRed, fg: c.white },
     danger: { bg: c.fillRed, fg: c.white },
-    outline: { bg: c.surface, fg: c.accentText, border: c.secondary }, // dark-safe: primary on deep-green surface failed contrast
+    outline: { bg: '#ffffff', fg: '#1f2937', border: '#6b7280' },
   };
   const v = fills[variant] ?? fills.primary;
-  const reduced = useReducedMotion();
-  const pressScale = useRef(new Animated.Value(1)).current;
-  const springTo = (to: number) => { if (!reduced) Animated.spring(pressScale, { toValue: to, friction: 6, tension: 220, useNativeDriver: false }).start(); };
   return (
-    <AnimatedPressable
+    <Pressable
       onPress={onPress}
-      onPressIn={() => springTo(0.96)}
-      onPressOut={() => springTo(1)}
       disabled={isDisabled}
       accessibilityRole="button"
       accessibilityState={{ disabled: !!isDisabled, busy: !!loading }}
       style={({ pressed }) => [
         styles.base,
         size === 'sm' && styles.small,
-        { backgroundColor: v.bg, borderColor: v.border ?? 'transparent', borderWidth: v.border ? 2 : 0, shadowColor: v.bg },
+        { backgroundColor: v.bg, borderColor: v.border ?? v.bg, borderWidth: 2, shadowColor: v.bg },
         variant !== 'outline' && styles.depth,
         pressed && styles.pressed,
         isDisabled && styles.dim,
-        { transform: [{ scale: pressScale }] },
       ]}
     >
-      <View pointerEvents="none" style={[styles.gloss, { backgroundColor: c.gloss }]} />
       {loading ? <ActivityIndicator color={v.fg} /> : (
         <View style={styles.row}>
           {leftIcon}
           <Text style={[styles.text, size === 'sm' && styles.textSmall, { color: v.fg }]}>{text}</Text>
         </View>
       )}
-    </AnimatedPressable>
+    </Pressable>
   );
 }
 

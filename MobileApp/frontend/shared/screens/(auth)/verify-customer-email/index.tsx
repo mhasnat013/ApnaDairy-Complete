@@ -234,7 +234,7 @@ export default function VerifyCustomerEmailScreen() {
 
       <Text style={S.divider}>{t(STR.divider)}</Text>
       <View style={S.gap}>
-        <AppButton label={t(STR.sendLink)} variant="outline" onPress={handleSendLink} loading={linkSending} />
+        <AppButton label={t(STR.sendLink)} variant="continue" onPress={handleSendLink} loading={linkSending} />
       </View>
       {linkSent ? (
         <Text style={S.notice}>{t(STR.linkSentInfo)}</Text>

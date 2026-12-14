@@ -33,7 +33,7 @@ export function AppImage({
       style={style as ImageProps['style']}
       contentFit={resizeMode === 'stretch' ? 'fill' : resizeMode === 'center' ? 'none' : resizeMode}
       cachePolicy="memory-disk"
-      transition={150}
+      transition={0}
       accessibilityLabel={accessibilityLabel}
       onLoad={onLoad}
       onError={onError}

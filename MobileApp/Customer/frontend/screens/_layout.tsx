@@ -46,7 +46,7 @@ export default function CustomerTabsLayout() {
     <Tabs
       screenOptions={{
         headerShown: false,
-        animation: 'shift',
+        animation: 'none',
         // Safe-area aware: height includes the Android nav inset so the
         // system bar never overlaps labels; scene padding keeps screen
         // bottom buttons clear of the tab bar.

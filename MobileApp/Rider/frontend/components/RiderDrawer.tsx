@@ -78,7 +78,7 @@ export function RiderDrawer({ visible, onClose }: { visible: boolean; onClose: (
       style={({ pressed }) => ({
         flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', gap: 16,
         paddingHorizontal: 20, paddingVertical: 16,
-        backgroundColor: pressed ? c.surfaceAlt : 'transparent',
+        backgroundColor: c.surfaceAlt,
       })}
     >
       <Ionicons name={icon} size={26} color={c.primary} />

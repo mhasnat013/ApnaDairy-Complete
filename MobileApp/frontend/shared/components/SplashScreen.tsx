@@ -172,7 +172,7 @@ export function SplashScreen({
           key={shownArt}
           source={ART[shownArt] ?? ART.cow}
           style={[S.art, !artLoaded && S.artHidden]}
-          resizeMode="contain"
+          resizeMode="cover"
           accessibilityLabel={artLabel ?? 'Illustration'}
           onLoad={() => { if (shownArtRef.current === shownArt) setLoadedArt(shownArt); }}
           onError={() => {
@@ -335,7 +335,7 @@ const makeStyles = (c: Palette, width: number, height: number, topInset: number,
     // Full-bleed picture band; square art shown whole (contain) on a
     // rotating tint, zigzag panel edge bites into its bottom.
     artWrap: {
-      alignSelf: 'stretch', height: artSize,
+      alignSelf: 'stretch', width: '100%', aspectRatio: 1.15,
       overflow: 'hidden', backgroundColor: c.surfaceAlt,
     },
     panel: { flex: 1, backgroundColor: c.background, overflow: 'hidden' },

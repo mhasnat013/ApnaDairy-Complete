@@ -20,7 +20,7 @@ export function GoogleG({ size = 22 }: { size?: number }) {
       style={{ 
         width: disc, height: disc, borderRadius: disc / 2,
         backgroundColor: c.white, borderWidth: 1, borderColor: c.sectionBorder,
-        alignItems: 'center', justifyContent: 'center',
+        alignItems: 'center', justifyContent: 'center', direction: 'ltr', transform: [{ scaleX: 1 }, { scaleY: 1 }],
         shadowColor: c.shadow, shadowOpacity: 0.15, shadowRadius: 4,
         shadowOffset: { width: 0, height: 2 }, elevation: 2,
       }}

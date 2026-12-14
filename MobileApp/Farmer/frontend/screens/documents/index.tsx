@@ -342,7 +342,7 @@ const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.crea
     justifyContent: 'center',
   },
   uploadBtnRe: {
-    backgroundColor: 'transparent',
+    backgroundColor: c.card,
     borderWidth: 1.5,
     borderColor: c.fillBlue,
   },
