@@ -26,6 +26,7 @@ import { useTheme } from '@shared/theme/ThemeContext';
 import { useLanguage } from '@shared/i18n/LanguageContext';
 import { BubbleWordmark, GlossDots, TAGLINE } from '@shared/components/BubbleWordmark';
 import { ZigzagDivider } from '@shared/components/common/ZigzagDivider';
+import { FadeSlideIn } from '@shared/components/common/Animated';
 
 const BOTTLE = require('../../assets/boot-bottle.png');
 // Side product pair rotates per story slide (variety fix: the same
@@ -129,7 +130,7 @@ export function SplashScreen({
   const artTint = cardColours[Math.abs(dotIndex ?? 0) % cardColours.length].tint;
 
   return (
-    <View style={S.root}>
+    <FadeSlideIn key={`${art}-${dotIndex ?? 0}`} style={S.root}>
       {/* Forest header: bottle + bubble ApnaDairy | role pill ... Skip, tagline row below */}
       <View style={S.header}>
         <View pointerEvents="none" style={S.gloss} />
@@ -269,7 +270,7 @@ export function SplashScreen({
         ) : null}
       </View>
       </View>
-    </View>
+    </FadeSlideIn>
   );
 }
 

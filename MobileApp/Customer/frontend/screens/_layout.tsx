@@ -18,6 +18,7 @@ import React from 'react';
 import { Tabs } from 'expo-router';
 import { ColorValue } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { AnimatedTabIcon } from '@shared/components/common/Animated';
 import { useTheme } from '@shared/theme/ThemeContext';
 import { useLanguage } from '@shared/i18n/LanguageContext';
 import { font } from '@shared/theme/theme';
@@ -26,11 +27,13 @@ import { useTabBarMetrics, TAB_SCENE_BOTTOM_PADDING } from '@shared/utils/tabBar
 function makeIcon(iconName: string, iconNameOutline: string) {
   return function TabBarIcon({ color, focused }: { color: ColorValue; focused: boolean }) {
     return (
+      <AnimatedTabIcon focused={focused}>
       <Ionicons
         name={focused ? (iconName as any) : (iconNameOutline as any)}
         size={25}
         color={color}
       />
+      </AnimatedTabIcon>
     );
   };
 }
@@ -43,6 +46,7 @@ export default function CustomerTabsLayout() {
     <Tabs
       screenOptions={{
         headerShown: false,
+        animation: 'shift',
         // Safe-area aware: height includes the Android nav inset so the
         // system bar never overlaps labels; scene padding keeps screen
         // bottom buttons clear of the tab bar.

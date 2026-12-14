@@ -43,7 +43,7 @@ export default function Index() {
 
   // 1-second boot splash on every cold start.
   useEffect(() => {
-    const t = setTimeout(() => setBootDone(true), 1000);
+    const t = setTimeout(() => setBootDone(true), 1900);
     return () => clearTimeout(t);
   }, []);
 

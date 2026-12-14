@@ -10,6 +10,7 @@ import React from 'react';
 import { Tabs } from 'expo-router';
 import { ColorValue } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { AnimatedTabIcon } from '@shared/components/common/Animated';
 import { useTheme } from '@shared/theme/ThemeContext';
 import { useLanguage } from '@shared/i18n/LanguageContext';
 import { STR_COMMON } from '@shared/i18n/common';
@@ -25,11 +26,13 @@ const STR = {
 function makeIcon(iconName: string, iconNameOutline: string) {
   return function TabBarIcon({ color, focused }: { color: ColorValue; focused: boolean }) {
     return (
+      <AnimatedTabIcon focused={focused}>
       <Ionicons
         name={focused ? (iconName as any) : (iconNameOutline as any)}
         size={25}
         color={color}
       />
+      </AnimatedTabIcon>
     );
   };
 }
@@ -42,6 +45,7 @@ export default function RiderTabsLayout() {
     <Tabs
       screenOptions={{
         headerShown: false,
+        animation: 'shift',
         // Safe-area aware (see customer layout): no Android nav overlap,
         // screen bottom buttons clear of the bar.
         sceneStyle: { paddingBottom: TAB_SCENE_BOTTOM_PADDING },

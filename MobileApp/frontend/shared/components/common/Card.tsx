@@ -3,6 +3,7 @@
 import React from 'react';
 import { View, StyleSheet, StyleProp, ViewStyle } from 'react-native';
 import { useTheme } from '@shared/theme/ThemeContext';
+import { FadeSlideIn } from '@shared/components/common/Animated';
 
 export function Card({ children, style, accent }: {
   children: React.ReactNode;
@@ -12,10 +13,12 @@ export function Card({ children, style, accent }: {
   const { colors: c } = useTheme();
   const edge = accent ? { primary: c.primary, secondary: c.secondary, info: c.info, success: c.gGreen, warning: c.warning, error: c.error }[accent] : undefined;
   return (
+    <FadeSlideIn>
     <View style={[styles.card, { backgroundColor: c.card, borderColor: c.sectionBorder, shadowColor: c.shadow },
       edge ? { borderTopWidth: 4, borderTopColor: edge } : null, style]}>
       {children}
     </View>
+    </FadeSlideIn>
   );
 }
 const styles = StyleSheet.create({

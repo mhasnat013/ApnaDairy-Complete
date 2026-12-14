@@ -1,8 +1,10 @@
 // AppButton — THE standard button (redesign 2026-12-14): forest primary,
 // amber secondary, Google blue/red/yellow/green supporting roles.
 // Rectangular radius 10, gloss top highlight, pressed state darkens.
-import React from 'react';
-import { Pressable, Text, StyleSheet, ActivityIndicator, View } from 'react-native';
+import React, { useRef } from 'react';
+import { Pressable, Text, StyleSheet, ActivityIndicator, View, Animated } from 'react-native';
+import { useReducedMotion } from '@shared/components/common/Animated';
+const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 import { useTheme } from '@shared/theme/ThemeContext';
 
 interface Props {
@@ -32,9 +34,14 @@ export function AppButton({ label, onPress, variant = 'primary', size = 'md', lo
     outline: { bg: c.surface, fg: c.accentText, border: c.secondary }, // dark-safe: primary on deep-green surface failed contrast
   };
   const v = fills[variant] ?? fills.primary;
+  const reduced = useReducedMotion();
+  const pressScale = useRef(new Animated.Value(1)).current;
+  const springTo = (to: number) => { if (!reduced) Animated.spring(pressScale, { toValue: to, friction: 6, tension: 220, useNativeDriver: false }).start(); };
   return (
-    <Pressable
+    <AnimatedPressable
       onPress={onPress}
+      onPressIn={() => springTo(0.96)}
+      onPressOut={() => springTo(1)}
       disabled={isDisabled}
       accessibilityRole="button"
       accessibilityState={{ disabled: !!isDisabled, busy: !!loading }}
@@ -45,6 +52,7 @@ export function AppButton({ label, onPress, variant = 'primary', size = 'md', lo
         variant !== 'outline' && styles.depth,
         pressed && styles.pressed,
         isDisabled && styles.dim,
+        { transform: [{ scale: pressScale }] },
       ]}
     >
       <View pointerEvents="none" style={[styles.gloss, { backgroundColor: c.gloss }]} />
@@ -54,7 +62,7 @@ export function AppButton({ label, onPress, variant = 'primary', size = 'md', lo
           <Text style={[styles.text, size === 'sm' && styles.textSmall, { color: v.fg }]}>{text}</Text>
         </View>
       )}
-    </Pressable>
+    </AnimatedPressable>
   );
 }
 
@@ -63,7 +71,7 @@ const styles = StyleSheet.create({
   small: { height: 40, paddingHorizontal: 14 },
   gloss: { position: 'absolute', top: 0, left: 0, right: 0, height: '18%' },
   depth: { shadowOffset: { width: 0, height: 3 }, shadowOpacity: 0.28, shadowRadius: 6, elevation: 4 },
-  pressed: { opacity: 0.82, transform: [{ scale: 0.99 }] },
+  pressed: { opacity: 0.88 },
   dim: { opacity: 0.5 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   text: { fontSize: 17, fontFamily: 'BricolageGrotesque_700Bold' },

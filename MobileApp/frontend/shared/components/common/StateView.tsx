@@ -1,6 +1,7 @@
 // StateView — one honest loading/empty/error/success panel for all roles.
 import React from 'react';
 import { View, Text, StyleSheet, ActivityIndicator } from 'react-native';
+import { Pulse } from '@shared/components/common/Animated';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '@shared/theme/ThemeContext';
 import { useLanguage } from '@shared/i18n/LanguageContext';
@@ -26,7 +27,7 @@ export function StateView({ kind, title, message, actionLabel, onAction }: {
     <View style={[styles.wrap, { backgroundColor: c.card, borderColor: c.sectionBorder, shadowColor: c.shadow }]}>
       <View style={[styles.disc, { backgroundColor: meta.bg }]}>
         {kind === 'loading'
-          ? <ActivityIndicator color={c.greenText} />
+          ? <Pulse><ActivityIndicator color={c.greenText} size="large" /></Pulse>
           : <Ionicons name={meta.icon as never} size={30} color={meta.fg} />}
       </View>
       <Text style={[styles.title, { color: c.text }]}>{title ?? (kind === 'loading' ? t(STR.loading) : '')}</Text>

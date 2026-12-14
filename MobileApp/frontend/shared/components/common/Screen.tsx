@@ -8,6 +8,7 @@ import { useTheme } from '@shared/theme/ThemeContext';
 import { useLanguage } from '@shared/i18n/LanguageContext';
 import { Logo } from '@shared/components/common/Logo';
 import { BackButton } from '@shared/components/common/BackButton';
+import { FadeSlideIn } from '@shared/components/common/Animated';
 
 interface Props { title?: string; subtitle?: string; backgroundColor?: string; hideBack?: boolean; backFallback?: string; children: React.ReactNode; }
 
@@ -37,7 +38,7 @@ export function Screen({ title, subtitle, backgroundColor, hideBack, backFallbac
           </View>
         </View>
       ) : null}
-      <View style={styles.body}>{children}</View>
+      <FadeSlideIn style={styles.body}>{children}</FadeSlideIn>
     </SafeAreaView>
   );
 }

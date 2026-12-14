@@ -18,6 +18,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '@shared/theme/ThemeContext';
 import { useLanguage } from '@shared/i18n/LanguageContext';
 import { AppImage } from '@shared/components/common/AppImage';
+import { FadeSlideIn, Pulse } from '@shared/components/common/Animated';
 const HERO = require('../../../frontend/assets/card-buffalo-farm.png');
 const STR = {
   titleToday: { en: 'Fresh milk,\ntested today', ur: 'تازہ دودھ،\nآج جانچا ہوا' },
@@ -75,6 +76,7 @@ export function HomeHeroCard({ testedToday, onShopPress }: { testedToday: number
   const count = Number.isFinite(testedToday) && testedToday > 0 ? Math.floor(testedToday) : 0;
   const badges = [{ icon: 'wifi-outline', label: t(STR.iot) }, { icon: 'shield-checkmark-outline', label: t(STR.hygienic) }, { icon: 'leaf-outline', label: t(STR.farmFresh) }] as const;
   return (
+    <FadeSlideIn>
     <Pressable accessibilityRole="button" onPress={onShopPress} style={({ pressed }) => [s.card, pressed && { opacity: 0.92 }]}>
       <View style={s.glossTop} />
       <View style={s.glossBand} />
@@ -87,13 +89,14 @@ export function HomeHeroCard({ testedToday, onShopPress }: { testedToday: number
           {badges.map(b => (<View key={b.label} style={s.badge}><Ionicons name={b.icon} size={16} color="#ffd166" /><Text style={s.badgeText}>{b.label}</Text></View>))}
         </View>
       </View>
-      <View style={s.stamp} accessibilityLabel={`IoT ${t(STR.stampBrand)} ${t(STR.stampLine)}`}>
+      <Pulse style={{ position: 'absolute', right: 10, bottom: 10 }}><View style={[s.stamp, { position: 'relative', right: 0, bottom: 0 }]} accessibilityLabel={`IoT ${t(STR.stampBrand)} ${t(STR.stampLine)}`}>
         <View style={s.stampInner}>
           <Text style={s.stampIot}>IoT</Text>
           <Text style={s.stampBrand}>{t(STR.stampBrand)}</Text>
           <Text style={s.stampLine}>{t(STR.stampLine)}</Text>
         </View>
-      </View>
+      </View></Pulse>
     </Pressable>
+    </FadeSlideIn>
   );
 }
