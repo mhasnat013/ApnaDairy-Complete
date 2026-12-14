@@ -26,6 +26,7 @@ import { Redirect } from 'expo-router';
 import { getSession } from '@shared/api/client';
 import { getMe } from '@shared/services/authService';
 import { BootSplash } from '@shared/components/BootSplash';
+import { isWelcomeSeen } from '@shared/utils/welcomeSeen';
 
 type EntryTarget =
   | '/(auth)/login'
@@ -33,7 +34,8 @@ type EntryTarget =
   | '/verification'
   | '/(tabs)/home'
   | '/(customer)/home'
-  | '/(rider)/home';
+  | '/(rider)/home'
+  | '/welcome';
 
 export default function Index() {
   const [target, setTarget] = useState<EntryTarget | null>(null);
@@ -48,9 +50,14 @@ export default function Index() {
   useEffect(() => {
     let alive = true;
     (async () => {
-      // Logged out: direct login (2026-12-14 — Skip/story removed).
+      // Logged out: splash -> first story -> role's 4 story screens ->
+      // login/signup, ONE TIME only (seen flag set on finish/skip).
+      // Returning logged-out users go straight to login.
       let next: EntryTarget = '/(auth)/login';
       const sess = await getSession().catch(() => null);
+      if (!sess && !(await isWelcomeSeen().catch(() => true))) {
+        next = '/welcome';
+      }
       if (sess) {
         // REDESIGN v4: route by the saved session role. The farmer
         // getMe() below validates against the WEB project, so a

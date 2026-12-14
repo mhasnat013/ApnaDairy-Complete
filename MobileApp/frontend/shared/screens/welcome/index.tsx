@@ -35,6 +35,7 @@ import { useTheme } from '@shared/theme/ThemeContext';
 const STR = {
   skip: { en: 'Skip', ur: 'چھوڑیں' },
   next: { en: 'Next', ur: 'اگلا' },
+  continue: { en: 'Continue', ur: 'جاری رکھیں' },
   getStarted: { en: 'Get started', ur: 'شروع کریں' },
   welcomeH: { en: 'Welcome to ApnaDairy', ur: 'اپنا ڈیری میں خوش آمدید' },
   welcomeB: {
@@ -249,6 +250,9 @@ export default function Welcome() {
   const [step, setStep] = useState(0);
   // Role picked on the first-install category screen (no role param).
   const [pickedRole, setPickedRole] = useState<Role | null>(null);
+  // First story screen (generic welcome) shown before role pick;
+  // Continue -> category selector -> that role's 4 story screens.
+  const [introDone, setIntroDone] = useState(false);
   // The role whose story is showing: URL param wins over the category pick.
   const effectiveRole: Role | null = role ?? pickedRole;
   // First-install flag: null until loaded. The category screen shows only
@@ -338,6 +342,25 @@ export default function Welcome() {
     );
   }
 
+  // First story screen: generic welcome, Continue goes to role pick.
+  if (!effectiveRole && !introDone) {
+    return (
+      <SplashScreen
+        art="cow"
+        artLabel={STR.welcomeH.en}
+        headline={t(STR.welcomeH)}
+        body={t(STR.welcomeB)}
+        chips={STR.chips.map((chip) => t(chip))}
+        buttonLabel={t(STR.continue)}
+        onButton={() => setIntroDone(true)}
+        dotIndex={0}
+        dotTotal={5}
+        skipLabel={t(STR.skip)}
+        onSkip={() => finish(null)}
+      />
+    );
+  }
+
   // No role yet + story unseen (first install): category selector.
   // (Seen users were redirected above — no generic welcome replay.)
   if (!effectiveRole) {
@@ -386,8 +409,8 @@ export default function Welcome() {
             : finish(effectiveRole)
           : setStep(step + 1)
       }
-      dotIndex={step}
-      dotTotal={screens.length}
+      dotIndex={step + 1}
+      dotTotal={screens.length + 1}
       skipLabel={t(STR.skip)}
       onSkip={() => finish(null)}
     />
