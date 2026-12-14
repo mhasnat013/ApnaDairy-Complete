@@ -41,11 +41,7 @@ export default function Index() {
   const [target, setTarget] = useState<EntryTarget | null>(null);
   const [bootDone, setBootDone] = useState(false);
 
-  // 1-second boot splash on every cold start.
-  useEffect(() => {
-    const t = setTimeout(() => setBootDone(true), 1900);
-    return () => clearTimeout(t);
-  }, []);
+  // Single splash timer lives in ApnaDairySplash (onFinish below).
 
   useEffect(() => {
     let alive = true;
@@ -97,7 +93,7 @@ export default function Index() {
 
   // Boot splash until the 1s is up AND the target is known.
   if (!bootDone || !target) {
-    return <BootSplash />;
+    return <BootSplash onFinish={() => setBootDone(true)} />;
   }
   return <Redirect href={target} />;
 }
