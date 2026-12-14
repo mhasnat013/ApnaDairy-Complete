@@ -7,7 +7,8 @@
 // headers, auth screens and empty states alike (see IconMark, the same
 // artwork at small sizes for square frames).
 import React from 'react';
-import { Image, ImageStyle, StyleProp } from 'react-native';
+import { AppImage } from './AppImage';
+import { ImageStyle, StyleProp } from 'react-native';
 
 const logo = require('../../../assets/boot-bottle.png');
 
@@ -19,7 +20,7 @@ interface Props {
 /** Brand lockup (square bottle, 1:1). Defaults to 40px. */
 export function Logo({ size = 40, style }: Props) {
   return (
-    <Image
+    <AppImage
       source={logo}
       resizeMode="contain"
       style={[{ width: size, height: size, maxWidth: '100%', alignSelf: 'center' }, style]}

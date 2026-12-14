@@ -1,6 +1,7 @@
 // Order detail: items, totals, payment status, timeline, cancel / reorder / track.
 import React, { useCallback, useEffect, useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, ActivityIndicator, Alert, Image } from 'react-native';
+import { AppImage } from '@shared/components/common/AppImage';
+import { View, Text, StyleSheet, ScrollView, ActivityIndicator, Alert } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Screen } from '@shared/components/common/Screen';
 import { Card } from '@shared/components/common/Card';
@@ -324,7 +325,7 @@ export default function OrderDetailScreen() {
           <>
             <Text style={[styles.sectionTitle, { color: c.text }]}>{t(STR.paymentReceipt)}</Text>
             <Card style={{ backgroundColor: c.blueTint }}>
-              <Image
+              <AppImage
                 source={{ uri: receiptUrl }}
                 style={styles.receiptImage}
                 resizeMode="contain"

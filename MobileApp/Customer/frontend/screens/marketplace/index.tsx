@@ -10,10 +10,10 @@
 // A milk product with 0 available stays visible with an out-of-stock
 // state, it is never hidden.
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { AppImage } from '@shared/components/common/AppImage';
 import {
   ActivityIndicator,
   FlatList,
-  Image,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -251,7 +251,7 @@ function ProductRow({ item, onPress, onShopPress }: { item: Product; onPress: ()
         }}
       >
         {picture ? (
-          <Image
+          <AppImage
             source={typeof picture === 'string' ? { uri: picture } : picture}
             style={{ width: '100%', height: '100%' }}
             resizeMode="cover"
@@ -525,7 +525,7 @@ export default function MarketplaceScreen(): React.JSX.Element {
                   }}
                 >
                   {picture ? (
-                    <Image source={picture} style={{ width: '100%', height: '100%' }} resizeMode="cover" />
+                    <AppImage source={picture} style={{ width: '100%', height: '100%' }} resizeMode="cover" />
                   ) : (
                     <Ionicons name="grid" size={24} color={active ? c.white : c.greenText} />
                   )}

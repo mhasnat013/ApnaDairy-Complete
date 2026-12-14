@@ -12,11 +12,11 @@
 // useNativeDriver: false — the JS driver works everywhere; the animation
 // is 700ms and the parent hides this screen after ~1s.
 import React, { useEffect, useRef } from 'react';
+import { AppImage } from '@shared/components/common/AppImage';
 import {
   ActivityIndicator,
   Animated,
   Easing,
-  Image,
   StyleSheet,
   View,
   useWindowDimensions,
@@ -54,7 +54,7 @@ export function BootSplash(): React.JSX.Element {
           },
         ]}
       >
-        <Image
+        <AppImage
           source={BOTTLE}
           style={{ width: size, height: size }}
           resizeMode="contain"

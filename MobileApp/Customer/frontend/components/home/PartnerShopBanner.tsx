@@ -1,5 +1,5 @@
 // PartnerShopBanner — Home branding/marketing strip: an ad-style,
-// auto-scrolling (left-to-right) carousel of REAL partner manager/shops.
+// auto-scrolling (right-to-left, manually swipeable) carousel of REAL partner manager/shops.
 //
 // Data honesty: every card comes from existing backend payloads only —
 // the home feed's nearby_managers plus the manager embedded on each
@@ -9,8 +9,8 @@
 // product in the catalogue (max discount_pct); otherwise the pill shows
 // the shop's real product count, or its type/city line carries the card.
 // No invented shops, offers, ratings or distances.
-import React, { useEffect, useRef, useState } from 'react';
-import { Animated, Pressable, StyleSheet, Text, View } from 'react-native';
+import React, { useEffect, useRef } from 'react';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useTheme } from '@shared/theme/ThemeContext';
 import { useLanguage } from '@shared/i18n/LanguageContext';
 import { Logo } from '@shared/components/common/Logo';
@@ -57,7 +57,6 @@ const makeStyles = (c: Palette) =>
       fontFamily: 'BricolageGrotesque_400Regular',
       marginTop: 2,
     },
-    viewport: { overflow: 'hidden' },
     track: { flexDirection: 'row', paddingHorizontal: 20, gap: CARD_GAP },
     card: {
       width: CARD_WIDTH,
@@ -100,30 +99,36 @@ const makeStyles = (c: Palette) =>
     view: { fontSize: 12, fontFamily: 'BricolageGrotesque_700Bold', marginTop: 8 },
   });
 
-/** Auto-scrolling partner-shop banner carousel (left-to-right marquee).
- *  Pauses while a card is pressed; tapping opens that shop. */
+/** Partner-shop banner carousel: auto-scrolls right-to-left (cards move
+ *  leftwards, new shops enter from the right) AND the user can swipe it
+ *  manually left/right. Auto-scroll pauses on touch/drag and resumes
+ *  after a short idle delay. Tapping a card opens that shop. */
 export function PartnerShopBanner({ shops, onPress }: Props) {
   const { colors: c } = useTheme();
   const { t, lang } = useLanguage();
   const s = makeStyles(c);
   const list = Array.isArray(shops) ? shops.filter((x) => x?.manager?.id) : [];
 
-  // Repeat a short shop list so one marquee set is always wider than the
-  // screen, then render the set twice for a seamless wrap.
+  // Repeat a short shop list so one set is always wider than the screen,
+  // then render the set twice for a seamless wrap in both directions.
   const set: PartnerShop[] = [];
   if (list.length) {
     while (set.length < 4) set.push(...list);
   }
   const setWidth = set.length * (CARD_WIDTH + CARD_GAP);
 
-  const translateX = useRef(new Animated.Value(-setWidth)).current;
-  const offsetRef = useRef(-setWidth);
-  const pausedRef = useRef(false);
-  const [, setTick] = useState(0);
+  const scrollRef = useRef<ScrollView>(null);
+  const offsetRef = useRef(setWidth);
+  const pausedUntilRef = useRef(0);
+  const draggingRef = useRef(false);
+
+  // Start at the second copy so manual swipe left also has room.
+  useEffect(() => {
+    offsetRef.current = setWidth;
+    scrollRef.current?.scrollTo({ x: setWidth, animated: false });
+  }, [setWidth]);
 
   useEffect(() => {
-    offsetRef.current = -setWidth;
-    translateX.setValue(-setWidth);
     if (!setWidth) return;
     let raf = 0;
     let last = Date.now();
@@ -131,17 +136,21 @@ export function PartnerShopBanner({ shops, onPress }: Props) {
       const now = Date.now();
       const dt = now - last;
       last = now;
-      if (!pausedRef.current) {
-        // Left-to-right: the track moves rightwards, wrapping by one set.
+      if (!draggingRef.current && now >= pausedUntilRef.current) {
+        // Right-to-left: offset grows, cards move left, wrap by one set.
         offsetRef.current += dt * SPEED_PX_PER_MS;
-        if (offsetRef.current >= 0) offsetRef.current -= setWidth;
-        translateX.setValue(offsetRef.current);
+        if (offsetRef.current >= setWidth * 2) offsetRef.current -= setWidth;
+        scrollRef.current?.scrollTo({ x: offsetRef.current, animated: false });
       }
       raf = requestAnimationFrame(step);
     };
     raf = requestAnimationFrame(step);
     return () => cancelAnimationFrame(raf);
-  }, [setWidth, translateX]);
+  }, [setWidth]);
+
+  const pause = (ms: number) => {
+    pausedUntilRef.current = Date.now() + ms;
+  };
 
   if (!list.length) return null;
 
@@ -175,13 +184,8 @@ export function PartnerShopBanner({ shops, onPress }: Props) {
       <Pressable
         key={key}
         onPress={() => onPress(m)}
-        onPressIn={() => {
-          pausedRef.current = true;
-          setTick((n) => n + 1);
-        }}
-        onPressOut={() => {
-          pausedRef.current = false;
-        }}
+        onPressIn={() => pause(4000)}
+        onPressOut={() => pause(2500)}
         style={({ pressed }) => [s.card, cardStyle[variant], pressed && { opacity: 0.85 }]}
       >
         <View style={s.logoDisc}>
@@ -214,12 +218,39 @@ export function PartnerShopBanner({ shops, onPress }: Props) {
         <Text style={s.title}>{t(STR.title)}</Text>
         <Text style={s.subtitle}>{t(STR.subtitle)}</Text>
       </View>
-      <View style={s.viewport}>
-        <Animated.View style={[s.track, { transform: [{ translateX }] }]}>
+      <ScrollView
+        ref={scrollRef}
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        scrollEventThrottle={16}
+        onScroll={(e) => {
+          const x = e.nativeEvent.contentOffset.x;
+          offsetRef.current = x;
+          // Seamless wrap while swiping either direction.
+          if (x >= setWidth * 2) {
+            offsetRef.current = x - setWidth;
+            scrollRef.current?.scrollTo({ x: offsetRef.current, animated: false });
+          } else if (x <= 0) {
+            offsetRef.current = x + setWidth;
+            scrollRef.current?.scrollTo({ x: offsetRef.current, animated: false });
+          }
+        }}
+        onScrollBeginDrag={() => {
+          draggingRef.current = true;
+        }}
+        onScrollEndDrag={() => {
+          draggingRef.current = false;
+          pause(2500);
+        }}
+        onMomentumScrollEnd={() => pause(2500)}
+        onTouchStart={() => pause(4000)}
+      >
+        <View style={s.track}>
           {set.map((shop, i) => renderCard(shop, `a-${shop.manager.id}-${i}`, i))}
           {set.map((shop, i) => renderCard(shop, `b-${shop.manager.id}-${i}`, i))}
-        </Animated.View>
-      </View>
+          {set.map((shop, i) => renderCard(shop, `c-${shop.manager.id}-${i}`, i))}
+        </View>
+      </ScrollView>
     </View>
   );
 }

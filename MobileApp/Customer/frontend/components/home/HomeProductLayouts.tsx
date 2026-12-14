@@ -8,7 +8,8 @@
 // category letter), honest out-of-stock/expired states, Order opens
 // direct checkout via the caller's onOrder.
 import React from 'react';
-import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { AppImage } from '@shared/components/common/AppImage';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useTheme } from '@shared/theme/ThemeContext';
 import { useLanguage } from '@shared/i18n/LanguageContext';
 import { AiMilkReading } from '@customer/components/AiMilkReading';
@@ -69,7 +70,7 @@ const makeStyles = (c: Palette) =>
       shadowOffset: { width: 0, height: 3 },
       elevation: 3,
     },
-    tileThumb: { height: 84, borderRadius: 12, overflow: 'hidden', marginBottom: 8 },
+    tileThumb: { height: 104, borderRadius: 12, overflow: 'hidden', marginBottom: 8 },
     // Vertical list rows
     list: { paddingHorizontal: 20, paddingVertical: 4, gap: 10 },
     rowCard: {
@@ -86,7 +87,7 @@ const makeStyles = (c: Palette) =>
       shadowOffset: { width: 0, height: 2 },
       elevation: 2,
     },
-    rowThumb: { width: 72, height: 72, borderRadius: 12, overflow: 'hidden' },
+    rowThumb: { width: 80, height: 80, borderRadius: 12, overflow: 'hidden' },
     thumbImage: { width: '100%', height: '100%' },
     offBadge: {
       position: 'absolute',
@@ -249,7 +250,7 @@ export function HomeProductGrid({ products, onPress, onOrder }: Props) {
             style={({ pressed }) => [pressed && { opacity: 0.7 }]}
           >
             <View style={s.tileThumb}>
-              <Image source={productImageFor(p)} style={s.thumbImage} resizeMode="cover" />
+              <AppImage source={productImageFor(p)} style={s.thumbImage} resizeMode="cover" />
               {discountBadge(p, s)}
             </View>
             <CardBody product={p} s={s} />
@@ -278,7 +279,7 @@ export function HomeProductList({ products, onPress, onOrder }: Props) {
             style={({ pressed }) => [pressed && { opacity: 0.7 }]}
           >
             <View style={s.rowThumb}>
-              <Image source={productImageFor(p)} style={s.thumbImage} resizeMode="cover" />
+              <AppImage source={productImageFor(p)} style={s.thumbImage} resizeMode="cover" />
               {discountBadge(p, s)}
             </View>
           </Pressable>

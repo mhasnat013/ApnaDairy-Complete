@@ -5,7 +5,8 @@
 // src/utils/imageCompression.ts (max 500 KB) — never re-implemented here.
 // Permission denial and picker cancel resolve to nothing: no crash, no popup.
 import React, { useState } from 'react';
-import { ActivityIndicator, Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { AppImage } from '@shared/components/common/AppImage';
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useTheme } from '@shared/theme/ThemeContext';
 import { pickImage } from '@shared/utils/imagePicker';
 import { compressImage } from '@shared/utils/imageCompression';
@@ -36,7 +37,7 @@ export function ProfilePhotoPicker({ photoUri, onPicked, size = 72 }: Props) {
   return (
     <Pressable style={styles.circle} onPress={pick} accessibilityLabel="Change profile photo">
       {photoUri ? (
-        <Image source={{ uri: photoUri }} style={styles.image} />
+        <AppImage source={{ uri: photoUri }} style={styles.image} />
       ) : (
         <View style={styles.placeholder}>
           <Text style={styles.plus}>+</Text>

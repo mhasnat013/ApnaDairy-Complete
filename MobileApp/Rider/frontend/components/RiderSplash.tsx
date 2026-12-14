@@ -6,7 +6,8 @@
 // Images (splash worker owns them — referenced here, NOT created here):
 //   assets/splash-rider-welcome.png, assets/splash-rider-verify.png
 import React from 'react';
-import { Image, ImageSourcePropType, Pressable, StyleSheet, Text, View } from 'react-native';
+import { AppImage } from '@shared/components/common/AppImage';
+import { ImageSourcePropType, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useTheme } from '@shared/theme/ThemeContext';
 
 const SPLASH_WHITE = '#ffffff';
@@ -52,7 +53,7 @@ export function RiderSplash({
         <View style={S.topPad} />
       )}
       <View style={S.artWrap}>
-        <Image source={image} style={S.art} resizeMode="contain" accessibilityLabel={imageLabel} />
+        <AppImage source={image} style={S.art} resizeMode="contain" accessibilityLabel={imageLabel} />
       </View>
       <View style={S.copy}>
         <Text style={S.headline}>{headline}</Text>

@@ -25,12 +25,13 @@
           "isAndroidBackgroundLocationEnabled": false,
           "isIosBackgroundLocationEnabled": false
         }
-      ]
+      ],
+      "expo-image"
     ],
     "scheme": "apnadairy",
     "slug": "apnadairy",
     "userInterfaceStyle": "light",
-    "version": "1.0.3",
+    "version": "1.0.4",
     "icon": "./assets/icon.png",
     "android": {
       "adaptiveIcon": {
@@ -38,7 +39,7 @@
         "backgroundColor": "#f7f1e3"
       },
       "package": "com.hasnatfakhar.apnadairy",
-      "versionCode": 4
+      "versionCode": 5
     },
     "web": {
       "favicon": "./assets/favicon.png"

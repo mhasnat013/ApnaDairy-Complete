@@ -21,6 +21,7 @@
 // the title. Fetch, section definitions, stock rule, expiry gate,
 // navigation and ErrorPopup behaviour are unchanged from v3.
 import React, { useCallback, useEffect, useState } from 'react';
+import { AppImage } from '@shared/components/common/AppImage';
 import {
   View,
   Text,
@@ -29,8 +30,7 @@ import {
   ScrollView,
   RefreshControl,
   SafeAreaView,
-  Image,
-} from 'react-native';
+  } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '@shared/theme/ThemeContext';
@@ -443,7 +443,7 @@ export default function CustomerHomeSectionScreen() {
                   <View key={id} style={s.card}>
                     <View style={s.row}>
                       <Pressable style={s.thumb} onPress={() => openProduct(p.id)}>
-                        <Image source={picture} style={s.thumbImage} resizeMode="cover" />
+                        <AppImage source={picture} style={s.thumbImage} resizeMode="cover" />
                       </Pressable>
                       <Pressable style={s.info} onPress={() => openProduct(p.id)}>
                         <Text style={s.name} numberOfLines={2}>

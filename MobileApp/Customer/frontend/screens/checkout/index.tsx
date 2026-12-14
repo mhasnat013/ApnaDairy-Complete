@@ -1,6 +1,7 @@
 // Customer checkout: address selector, payment method, server-priced summary.
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, Pressable, ActivityIndicator, Image } from 'react-native';
+import { AppImage } from '@shared/components/common/AppImage';
+import { View, Text, StyleSheet, ScrollView, Pressable, ActivityIndicator } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Screen } from '@shared/components/common/Screen';
 import { Card } from '@shared/components/common/Card';
@@ -658,7 +659,7 @@ export default function CheckoutScreen() {
             <Text style={[styles.muted, { color: c.textMuted }]}>{t(STR.receiptHint)}</Text>
             {receipt ? (
               <>
-                <Image source={{ uri: receipt.uri }} style={styles.receiptPreview} resizeMode="contain" />
+                <AppImage source={{ uri: receipt.uri }} style={styles.receiptPreview} resizeMode="contain" />
                 <View style={styles.receiptRow}>
                   <View style={styles.receiptBtn}>
                     <AppButton

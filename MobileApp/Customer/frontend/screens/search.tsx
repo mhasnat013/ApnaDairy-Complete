@@ -1,9 +1,9 @@
 // Customer global search — products + managers, with recent searches.
 // Route: /customer/search (pushed from home header search bar).
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { AppImage } from '@shared/components/common/AppImage';
 import {
-  View, Text, FlatList, Pressable, StyleSheet, ActivityIndicator, Keyboard, Image,
-} from 'react-native';
+  View, Text, FlatList, Pressable, StyleSheet, ActivityIndicator, Keyboard, } from 'react-native';
 import { router } from 'expo-router';
 import * as SecureStore from 'expo-secure-store';
 import { useTheme } from '@shared/theme/ThemeContext';
@@ -200,7 +200,7 @@ export default function CustomerSearch() {
             renderItem={({ item }) => (
               <Pressable onPress={() => openProduct(item)} style={styles.row}>
                 <View style={styles.thumb}>
-                  <Image source={productImageFor(item)} style={styles.thumbImage} resizeMode="cover" />
+                  <AppImage source={productImageFor(item)} style={styles.thumbImage} resizeMode="cover" />
                 </View>
                 <View style={styles.col}>
                   <Text style={styles.name} numberOfLines={1}>{item.name ?? t(STR.product)}</Text>

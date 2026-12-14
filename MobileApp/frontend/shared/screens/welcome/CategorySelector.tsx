@@ -11,7 +11,8 @@
 // absorbing leftover height, so the screen feels designed, not empty.
 // Cards are role-tinted (blue/green/yellow) with hue icon circles; every pressable has the neutral opacity press state.
 import React from 'react';
-import { Image, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { AppImage } from '@shared/components/common/AppImage';
+import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '@shared/theme/ThemeContext';
 
@@ -71,7 +72,7 @@ export function CategorySelector({
       </View>
 
       <View style={S.hero}>
-        <Image
+        <AppImage
           source={LOCKUP}
           style={S.lockup}
           resizeMode="contain"

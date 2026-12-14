@@ -8,7 +8,8 @@
 // can never sit on top of a chat input / Send button. Opens the top-level
 // /chat route — no role's tab bar.
 import React from 'react';
-import { Image, Pressable, StyleSheet, View } from 'react-native';
+import { AppImage } from '@shared/components/common/AppImage';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { useRouter, useSegments } from 'expo-router';
 import { useTheme } from '@shared/theme/ThemeContext';
 import { useTabBarMetrics } from '@shared/utils/tabBar';
@@ -61,7 +62,7 @@ export function FloatingChatButton() {
         onPress={() => router.push('/chat')}
         style={[styles.button, { backgroundColor: c.primary, borderColor: c.accent }]}
       >
-        <Image
+        <AppImage
           source={require('../../assets/ai-cow.png')}
           style={styles.cowImage}
           accessibilityIgnoresInvertColors

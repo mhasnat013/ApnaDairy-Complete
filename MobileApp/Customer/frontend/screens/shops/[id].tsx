@@ -9,10 +9,10 @@
 // Route: /(customer)/shops/[id], declared hidden in
 // app/(customer)/_layout.tsx like marketplace/[id].
 import React, { useCallback, useEffect, useState } from 'react';
+import { AppImage } from '@shared/components/common/AppImage';
 import {
   ActivityIndicator,
   FlatList,
-  Image,
   RefreshControl,
   Text,
   TouchableOpacity,
@@ -244,7 +244,7 @@ function ShopProductRow({ item, onPress }: { item: Product; onPress: () => void 
           alignItems: 'center', justifyContent: 'center', overflow: 'hidden', marginRight: 12,
         }}
       >
-        <Image source={productImageFor(item)} style={{ width: '100%', height: '100%' }} resizeMode="cover" />
+        <AppImage source={productImageFor(item)} style={{ width: '100%', height: '100%' }} resizeMode="cover" />
       </View>
       <View style={{ flex: 1 }}>
         <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 15, color: c.text }} numberOfLines={1}>

@@ -241,12 +241,12 @@ const makeStyles = (c: Palette) =>
     // top border in its own identity (overrides below / inline per
     // category) — no two neighbouring sections look alike.
     section: {
-      marginTop: 12,
-      marginHorizontal: 12,
+      marginTop: 16,
+      marginHorizontal: 16,
       borderWidth: 1,
       borderColor: c.border,
       borderTopWidth: 5,
-      borderRadius: 16,
+      borderRadius: 20,
       backgroundColor: c.surface,
       paddingBottom: 12,
       overflow: 'hidden',
@@ -260,9 +260,9 @@ const makeStyles = (c: Palette) =>
     categoryBand: {
       backgroundColor: c.band,
       borderRadius: 24,
-      marginHorizontal: 12,
-      marginTop: 12,
-      paddingBottom: 12,
+      marginHorizontal: 16,
+      marginTop: 16,
+      paddingBottom: 16,
       borderWidth: 1,
       borderColor: c.border,
     },

@@ -9,9 +9,9 @@
 // Data: GET /marketplace/products/{id},
 // POST/DELETE /marketplace/wishlist/.
 import React, { useCallback, useEffect, useState } from 'react';
+import { AppImage } from '@shared/components/common/AppImage';
 import {
   ActivityIndicator,
-  Image,
   ScrollView,
   Text,
   TextInput,
@@ -255,7 +255,7 @@ export default function ProductDetailScreen(): React.JSX.Element {
     <ScrollView style={{ flex: 1, backgroundColor: c.background }} contentContainerStyle={{ paddingBottom: 32, maxWidth: 1024, alignSelf: 'center', width: '100%' }}>
       {/* Distinct product photo + back + wishlist */}
       <View style={{ height: 320, backgroundColor: c.blueTint, alignItems: 'center', justifyContent: 'center', overflow: 'hidden', borderBottomLeftRadius: 24, borderBottomRightRadius: 24 }}>
-        <Image source={productImageFor(product)} style={{ width: '100%', height: '100%' }} resizeMode="cover" />
+        <AppImage source={productImageFor(product)} style={{ width: '100%', height: '100%' }} resizeMode="cover" />
         <TouchableOpacity
           onPress={() => router.back()}
           accessibilityLabel="Back"

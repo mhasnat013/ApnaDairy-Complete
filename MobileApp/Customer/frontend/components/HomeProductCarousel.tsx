@@ -15,7 +15,8 @@
 // on amber (c.primaryDeep, 6.0:1) — white on amber is 2.1:1. Stock,
 // expiry and freshness logic untouched.
 import React, { useEffect, useRef, useState } from 'react';
-import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { AppImage } from '@shared/components/common/AppImage';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useTheme } from '@shared/theme/ThemeContext';
 import { useLanguage } from '@shared/i18n/LanguageContext';
 import { AiMilkReading } from '@customer/components/AiMilkReading';
@@ -93,7 +94,7 @@ const makeStyles = (c: Palette) =>
       elevation: 4,
     },
     thumb: {
-      height: 110,
+      height: 124,
       borderRadius: 14,
       backgroundColor: c.surfaceAlt,
       alignItems: 'center',
@@ -236,7 +237,7 @@ export function HomeProductCarousel({ products, onPress, onOrder }: Props) {
               style={({ pressed }) => [pressed && { opacity: 0.7 }]}
             >
               <View style={s.thumb}>
-                <Image source={picture} style={s.thumbImage} resizeMode="cover" />
+                <AppImage source={picture} style={s.thumbImage} resizeMode="cover" />
                 {hasDiscount ? (
                   <View style={s.offBadge}>
                     <Text style={s.offText}>-{p.discount_pct}%</Text>

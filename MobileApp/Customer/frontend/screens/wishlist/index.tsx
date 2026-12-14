@@ -2,6 +2,7 @@
 // Route: app/customer/wishlist/index.tsx (linked from Profile menu;
 // becomes a tab automatically if the tab worker adds it to _layout).
 import React, { useCallback, useState } from 'react';
+import { AppImage } from '@shared/components/common/AppImage';
 import {
   View,
   Text,
@@ -10,8 +11,7 @@ import {
   StyleSheet,
   ActivityIndicator,
   RefreshControl,
-  Image,
-} from 'react-native';
+  } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useTheme } from '@shared/theme/ThemeContext';
 import { useLanguage } from '@shared/i18n/LanguageContext';
@@ -168,7 +168,7 @@ export default function WishlistScreen() {
         <View style={styles.row}>
           {p ? (
             <View style={styles.thumb}>
-              <Image source={productImageFor(p)} style={styles.thumbImage} resizeMode="cover" />
+              <AppImage source={productImageFor(p)} style={styles.thumbImage} resizeMode="cover" />
             </View>
           ) : null}
           <Pressable

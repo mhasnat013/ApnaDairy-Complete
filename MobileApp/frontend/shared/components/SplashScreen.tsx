@@ -37,6 +37,7 @@
 // `artLoaded` is derived from it. A 3s safety timeout shows the image
 // anyway so it can NEVER spin forever; onError falls back to the cow.
 import React, { useEffect, useState } from 'react';
+import { AppImage } from '@shared/components/common/AppImage';
 import {
   ActivityIndicator,
   Image,
@@ -190,7 +191,7 @@ export function SplashScreen({
           screen (the art is the story picture, not the logo); Skip stays
           top-right when present. */}
       <View style={S.topRow}>
-        <Image
+        <AppImage
           source={BOTTLE}
           style={S.topLogo}
           resizeMode="contain"
@@ -217,7 +218,7 @@ export function SplashScreen({
         {!artLoaded ? (
           <ActivityIndicator size="large" color={SPLASH_WHITE} style={S.artSpinner} />
         ) : null}
-        <Image
+        <AppImage
           key={shownArt}
           source={ART[shownArt] ?? ART.cow}
           style={[S.art, !artLoaded && S.artHidden]}
