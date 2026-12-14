@@ -12,6 +12,11 @@
 // - Also removed a hook misuse: toCityNames() called useTheme() inside a
 //   plain function for a variable it never used.
 // Logic, routes, service calls unchanged (same endpoints, same payloads).
+// CITY SEARCH: the horizontal city-chips row is replaced by a search bar —
+// type to filter the city list, tap a result to load that city's managers
+// below (same pickCity/request logic). The auto-selected city (profile
+// city, else first city with managers) still loads by default and shows
+// as the selected-city row under the search bar.
 // Managers — the farmer links with exactly ONE area manager (v2 flow).
 // Pick a city -> browse that city's area managers -> send a registration
 // request to ONE manager -> the manager accepts -> the farmer then sells
@@ -19,20 +24,20 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  Keyboard,
   Pressable,
   RefreshControl,
   ScrollView,
   StyleSheet,
   Text,
+  TextInput,
   View,
 } from 'react-native';
 import { Screen } from '@shared/components/common/Screen';
 import { PictureImage, pickPhoto } from '@shared/components/common/PictureImage';
 import { getFarmerStats } from '@farmer/services/dashboardService';
 import { getMe } from '@shared/services/authService';
-import { Chip } from '@shared/components/common/Chip';
 import { Ionicons } from '@expo/vector-icons';
-import { ScrollView as HScroll } from 'react-native';
 import { Card } from '@shared/components/common/Card';
 import { AppButton } from '@shared/components/common/AppButton';
 import { StatusBadge } from '@shared/components/common/StatusBadge';
@@ -69,7 +74,18 @@ const STR = {
   requestPending: { en: 'Request pending', ur: 'درخواست زیر التوا' },
   chooseManager: { en: 'Choose your manager', ur: 'اپنا مینیجر منتخب کریں' },
   chooseSub: { en: 'Pick your city, then send a request to one area manager.', ur: 'اپنا شہر منتخب کریں، پھر ایک ایریا مینیجر کو درخواست بھیجیں۔' },
-  step1: { en: '1. Choose your city', ur: '۱۔ اپنا شہر منتخب کریں' },
+  step1: { en: '1. Search your city', ur: '۱۔ اپنا شہر تلاش کریں' },
+  searchCityPlaceholder: { en: 'Search your city…', ur: 'اپنا شہر تلاش کریں…' },
+  searchHint: { en: 'Type your city name to see its managers.', ur: 'اپنے شہر کا نام لکھیں تاکہ اس کے مینیجر دیکھ سکیں۔' },
+  selectedCity: { en: 'Selected city', ur: 'منتخب شہر' },
+  changeCity: { en: 'Change', ur: 'بدلیں' },
+  clearSearch: { en: 'Clear search', ur: 'تلاش صاف کریں' },
+  closeCityList: { en: 'Close city list', ur: 'شہروں کی فہرست بند کریں' },
+  noCityMatch: { en: 'No city found for "{query}"', ur: '"{query}" کے لیے کوئی شہر نہیں ملا' },
+  checkSpelling: { en: 'Check the spelling, or clear the search to see all cities.', ur: 'ہجے چیک کریں، یا تمام شہر دیکھنے کے لیے تلاش صاف کریں۔' },
+  managerCountOne: { en: '1 manager', ur: '1 مینیجر' },
+  managersCount: { en: '{count} managers', ur: '{count} مینیجر' },
+  noManagersYet: { en: 'No managers yet', ur: 'ابھی کوئی مینیجر نہیں' },
   step2: { en: '2. Send a request to one manager', ur: '۲۔ ایک مینیجر کو درخواست بھیجیں' },
   sendRequest: { en: 'Send request', ur: 'درخواست بھیجیں' },
   refreshStatus: { en: 'Refresh status', ur: 'اسٹیٹس تازہ کریں' },
@@ -100,12 +116,6 @@ function initials(name: string | null | undefined): string {
   return (first + last).toUpperCase();
 }
 
-/** City button label: the real manager count rides with the name, so the
- *  farmer picks a city that actually has managers. */
-function cityLabel(ci: CityInfo): string {
-  return ci.manager_count > 0 ? `${ci.city} (${ci.manager_count})` : ci.city;
-}
-
 /** Managers tab screen. */
 export default function ManagersScreen() {
   const { colors: c } = useTheme();
@@ -129,6 +139,14 @@ export default function ManagersScreen() {
   // list on purpose ("View all managers"), show the pick journey as an
   // overlay on top of the linked view. Does not change the actual phase.
   const [browsing, setBrowsing] = useState(false);
+  // City search: the typed query, whether the filtered results list is
+  // open, and focus (amber border). Results open on focus/typing and
+  // close when a city is tapped — never on blur, so a tap on a result
+  // row is never lost to the list unmounting first.
+  const [cityQuery, setCityQuery] = useState('');
+  const [showCityResults, setShowCityResults] = useState(false);
+  const [citySearchFocused, setCitySearchFocused] = useState(false);
+  const cityInputRef = useRef<TextInput>(null);
   const pickCityRef = useRef<(c: string) => Promise<void>>(async () => {});
 
   // Load the city list on its own: a failure sets citiesError (the pick
@@ -140,7 +158,7 @@ export default function ManagersScreen() {
       const list = await getCities();
       setCities(list);
       // Auto-select: farmer's profile city first, else first city that
-      // actually has managers. Farmer can change it with the chips.
+      // actually has managers. Farmer can change it via the search bar.
       let preferred: string | null = null;
       try { preferred = (await getMe()).farmer_profile?.city ?? null; } catch { /* profile optional */ }
       const auto = list.find((x) => preferred && x.city.toLowerCase() === preferred.toLowerCase())
@@ -164,6 +182,8 @@ export default function ManagersScreen() {
     setError(null);
     setNotice(null);
     setBrowsing(false);
+    setCityQuery('');
+    setShowCityResults(false);
     const citiesPromise = loadCities();
     let req: ManagerRequest | null = null;
     let reqFailed = false;
@@ -231,6 +251,8 @@ export default function ManagersScreen() {
     setBrowsing(true);
     setCity(null);
     setManagers([]);
+    setCityQuery('');
+    setShowCityResults(false);
     setError(null);
     await loadCities();
   }, [loadCities]);
@@ -238,6 +260,8 @@ export default function ManagersScreen() {
   // Load the area managers for the chosen city.
   const pickCity = useCallback(async (c: string) => {
     setCity(c);
+    setCityQuery('');
+    setShowCityResults(false);
     setError(null);
     setLoadingManagers(true);
     try {
@@ -277,6 +301,8 @@ export default function ManagersScreen() {
       setRequest(null);
       setCity(null);
       setManagers([]);
+      setCityQuery('');
+      setShowCityResults(false);
       setPhase('pick');
       await loadCities();
     } catch (e) {
@@ -290,6 +316,7 @@ export default function ManagersScreen() {
   const renderLinked = (req: ManagerRequest) => (
     <ScrollView
       showsVerticalScrollIndicator={false}
+      keyboardShouldPersistTaps="handled"
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => load(true)} colors={[c.primary]} />}
     >
       <Card style={[S.linkedCard, { backgroundColor: c.greenTint, borderColor: c.gGreen }]}>
@@ -351,6 +378,41 @@ export default function ManagersScreen() {
   // When `nested` is true (linked farmer tapped "View all managers"), the
   // journey renders inline inside the linked ScrollView with a back link.
   const renderPick = (nested = false) => {
+    // Filtered city results: substring match on the typed query (empty
+    // query = every city, so tapping the bar browses the full list);
+    // cities starting with the query rank first, backend order otherwise.
+    const query = cityQuery.trim().toLowerCase();
+    const filteredCities = (query
+      ? cities.filter((ci) => ci.city.toLowerCase().includes(query))
+      : [...cities]
+    ).sort((a, b) => {
+      if (!query) return 0;
+      const rank = (ci: CityInfo) => (ci.city.toLowerCase().startsWith(query) ? 0 : 1);
+      return rank(a) - rank(b);
+    });
+    const selectedCityInfo = cities.find((ci) => ci.city === city) ?? null;
+    // Real manager count rides with the city name, so the farmer picks a
+    // city that actually has managers.
+    const countText = (n: number) => (n === 0
+      ? t(STR.noManagersYet)
+      : n === 1
+        ? t(STR.managerCountOne)
+        : t(STR.managersCount).replace('{count}', String(n)));
+    const clearCitySearch = () => {
+      setCityQuery('');
+      setShowCityResults(true);
+      cityInputRef.current?.focus();
+    };
+    const chooseCity = (name: string) => {
+      Keyboard.dismiss();
+      void pickCity(name);
+    };
+    // Enter/search key: an exact city match wins, else a single result.
+    const submitCitySearch = () => {
+      const exact = filteredCities.find((ci) => ci.city.toLowerCase() === query);
+      const target = exact ?? (filteredCities.length === 1 ? filteredCities[0] : null);
+      if (target) chooseCity(target.city);
+    };
     const content = (
       <View style={S.pickInner}>
         {notice ? (
@@ -364,7 +426,7 @@ export default function ManagersScreen() {
             <Text style={S.heroSub}>{t(STR.chooseSub)}</Text>
           </View>
         ) : (
-          <Pressable onPress={() => { setBrowsing(false); setCity(null); setManagers([]); }} hitSlop={8}>
+          <Pressable onPress={() => { setBrowsing(false); setCity(null); setManagers([]); setCityQuery(''); setShowCityResults(false); }} hitSlop={8}>
             <Text style={S.linkText}>{t(STR.backToManager)}</Text>
           </Pressable>
         )}
@@ -383,16 +445,105 @@ export default function ManagersScreen() {
             <EmptyState title={t(STR.noCities)} message={t(STR.checkLater)} />
           </View>
         ) : (
-          <HScroll horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={S.cityChips}>
-            {cities.map((ci) => (
-              <Chip key={ci.city} label={cityLabel(ci)} selected={city === ci.city} onPress={() => pickCity(ci.city)} />
-            ))}
-          </HScroll>
+          <>
+            <View style={[S.searchBar, { borderColor: citySearchFocused ? c.accent : c.primary }]}>
+              <Ionicons name="search-outline" size={20} color={c.primary} />
+              <TextInput
+                ref={cityInputRef}
+                value={cityQuery}
+                onChangeText={(text) => { setCityQuery(text); setShowCityResults(true); }}
+                onFocus={() => { setCitySearchFocused(true); setShowCityResults(true); }}
+                onBlur={() => setCitySearchFocused(false)}
+                onSubmitEditing={submitCitySearch}
+                placeholder={t(STR.searchCityPlaceholder)}
+                placeholderTextColor={c.textMuted}
+                returnKeyType="search"
+                autoCorrect={false}
+                autoCapitalize="words"
+                accessibilityLabel={t(STR.searchCityPlaceholder)}
+                style={S.searchInput}
+              />
+              {cityQuery ? (
+                <Pressable onPress={clearCitySearch} hitSlop={8} accessibilityRole="button" accessibilityLabel={t(STR.clearSearch)}>
+                  <Ionicons name="close-circle" size={22} color={c.textMuted} />
+                </Pressable>
+              ) : showCityResults ? (
+                <Pressable onPress={() => setShowCityResults(false)} hitSlop={8} accessibilityRole="button" accessibilityLabel={t(STR.closeCityList)}>
+                  <Ionicons name="chevron-up" size={22} color={c.textMuted} />
+                </Pressable>
+              ) : null}
+            </View>
+            {showCityResults ? (
+              filteredCities.length === 0 ? (
+                <View style={[S.emptyPanel, S.cityResultsEmpty, { backgroundColor: c.yellowTint }]}>
+                  <EmptyState
+                    title={t(STR.noCityMatch).replace('{query}', cityQuery.trim())}
+                    message={t(STR.checkSpelling)}
+                    actionLabel={t(STR.clearSearch)}
+                    onAction={clearCitySearch}
+                  />
+                </View>
+              ) : (
+                <View style={S.cityResults}>
+                  <ScrollView
+                    nestedScrollEnabled
+                    keyboardShouldPersistTaps="handled"
+                    showsVerticalScrollIndicator={false}
+                    style={S.cityResultsScroll}
+                  >
+                    {filteredCities.map((ci, i) => {
+                      const selected = city === ci.city;
+                      return (
+                        <Pressable
+                          key={ci.city}
+                          onPress={() => chooseCity(ci.city)}
+                          accessibilityRole="button"
+                          accessibilityState={{ selected }}
+                          accessibilityLabel={`${ci.city}, ${countText(ci.manager_count)}`}
+                          style={({ pressed }) => [
+                            S.cityRow,
+                            i > 0 && S.cityRowDivider,
+                            selected && { backgroundColor: c.greenTint },
+                            pressed && { opacity: 0.8 },
+                          ]}
+                        >
+                          <Ionicons name="location-outline" size={20} color={selected ? c.greenText : c.primary} />
+                          <View style={S.cityRowInfo}>
+                            <Text style={S.cityRowName}>{ci.city}</Text>
+                            <Text style={S.cityRowCount}>{countText(ci.manager_count)}</Text>
+                          </View>
+                          {selected ? <Ionicons name="checkmark-circle" size={22} color={c.greenText} /> : null}
+                        </Pressable>
+                      );
+                    })}
+                  </ScrollView>
+                </View>
+              )
+            ) : city ? (
+              <Pressable
+                onPress={() => { setShowCityResults(true); cityInputRef.current?.focus(); }}
+                accessibilityRole="button"
+                accessibilityLabel={`${t(STR.selectedCity)}: ${city}${selectedCityInfo ? `, ${countText(selectedCityInfo.manager_count)}` : ''}. ${t(STR.changeCity)}`}
+                style={({ pressed }) => [S.selectedCityRow, pressed && { opacity: 0.8 }]}
+              >
+                <Ionicons name="checkmark-circle" size={22} color={c.greenText} />
+                <View style={S.cityRowInfo}>
+                  <Text style={S.selectedCityLabel}>{t(STR.selectedCity)}</Text>
+                  <Text style={S.cityRowName}>
+                    {city}{selectedCityInfo ? <Text style={S.cityRowCount}>{`  ·  ${countText(selectedCityInfo.manager_count)}`}</Text> : null}
+                  </Text>
+                </View>
+                <Text style={S.changeText}>{t(STR.changeCity)}</Text>
+              </Pressable>
+            ) : (
+              <Text style={S.searchHint}>{t(STR.searchHint)}</Text>
+            )}
+          </>
         )}
 
         {city ? (
           <>
-            <Text style={S.sectionTitle}>{t(STR.step2)}</Text>
+            <Text style={S.sectionTitle}>{`${t(STR.step2)} · ${city}`}</Text>
             {loadingManagers ? (
               <ActivityIndicator size="large" color={c.success} />
             ) : managers.length === 0 ? (
@@ -441,6 +592,7 @@ export default function ManagersScreen() {
     return (
       <ScrollView
         showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => load(true)} colors={[c.primary]} />}
         contentContainerStyle={S.list}
       >
@@ -476,8 +628,43 @@ const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.crea
   bigName: { fontSize: 24, color: c.text, fontFamily: 'BricolageGrotesque_700Bold', marginTop: 4 },
   sub: { fontSize: 14, color: c.textMuted, fontFamily: 'BricolageGrotesque_400Regular', marginTop: 4 },
   sectionTitle: { fontSize: 18, color: c.text, fontFamily: 'BricolageGrotesque_700Bold', marginTop: 16, marginBottom: 12 },
-  cityList: { gap: 12 },
-  cityChips: { gap: 8, paddingVertical: 4 },
+  // City search bar: same forest-outline pill as Customer Home search;
+  // border turns amber while focused (inline override). c.input/c.text
+  // flip with dark mode.
+  searchBar: {
+    flexDirection: 'row', alignItems: 'center', gap: 10,
+    backgroundColor: c.input, borderRadius: 999, borderWidth: 1.5,
+    borderColor: c.primary, minHeight: 52, paddingHorizontal: 16,
+  },
+  searchInput: {
+    flex: 1, fontSize: 16, color: c.text, paddingVertical: 10,
+    fontFamily: 'BricolageGrotesque_400Regular',
+  },
+  searchHint: {
+    fontSize: 14, color: c.textMuted, marginTop: 10,
+    fontFamily: 'BricolageGrotesque_400Regular',
+  },
+  cityResults: {
+    marginTop: 10, borderWidth: 1, borderColor: c.border, borderRadius: 20,
+    backgroundColor: c.card, overflow: 'hidden',
+  },
+  cityResultsScroll: { maxHeight: 320 },
+  cityResultsEmpty: { marginTop: 10 },
+  cityRow: {
+    flexDirection: 'row', alignItems: 'center', gap: 12,
+    paddingHorizontal: 16, paddingVertical: 12,
+  },
+  cityRowDivider: { borderTopWidth: 1, borderTopColor: c.border },
+  cityRowInfo: { flex: 1 },
+  cityRowName: { fontSize: 16, color: c.text, fontFamily: 'BricolageGrotesque_700Bold' },
+  cityRowCount: { fontSize: 13, color: c.textMuted, fontFamily: 'BricolageGrotesque_400Regular', marginTop: 2 },
+  selectedCityRow: {
+    flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 10,
+    backgroundColor: c.greenTint, borderWidth: 1, borderColor: c.gGreen,
+    borderRadius: 20, paddingHorizontal: 16, paddingVertical: 12,
+  },
+  selectedCityLabel: { fontSize: 12, color: c.textMuted, fontFamily: 'BricolageGrotesque_400Regular' },
+  changeText: { fontSize: 15, color: c.blueText, fontFamily: 'BricolageGrotesque_700Bold', textDecorationLine: 'underline' },
   heroBand: {
     borderRadius: 24, paddingHorizontal: 20, paddingVertical: 18, marginTop: 8,
     elevation: 3, shadowColor: '#000', shadowOpacity: 0.12, shadowRadius: 8,

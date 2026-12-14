@@ -62,10 +62,16 @@ const makeStyles = (c: Palette) =>
       fontFamily: 'BricolageGrotesque_400Regular',
       marginTop: 2,
     },
-    track: { flexDirection: 'row', paddingHorizontal: 20, gap: CARD_GAP },
+    // paddingVertical: the horizontal ScrollView clips its content box,
+    // so without it the cards' top/bottom border + shadow were cut off.
+    track: { flexDirection: 'row', paddingHorizontal: 20, paddingVertical: 8, gap: CARD_GAP },
     card: {
       width: CARD_WIDTH, borderRadius: 18, flexDirection: 'row', overflow: 'hidden',
-      backgroundColor: c.card, borderWidth: 1, borderColor: c.sectionBorder,
+      backgroundColor: c.card,
+      // Proper brand-green border on ALL four sides (was: 1px translucent
+      // gold + a thick coloured top edge only, so the border looked
+      // partial/clipped in screenshots).
+      borderWidth: 2, borderColor: c.primary,
       shadowColor: '#000', shadowOpacity: 0.12, shadowRadius: 10,
       shadowOffset: { width: 0, height: 4 }, elevation: 4,
     },
@@ -73,7 +79,12 @@ const makeStyles = (c: Palette) =>
     cardForest: { backgroundColor: c.primary, borderColor: c.primaryDeep },
     cardAmber: { backgroundColor: c.accent, borderColor: c.crimsonDeep },
     cardCream: { backgroundColor: c.card, borderColor: c.sectionBorder },
-    shopPicture: { width: 118, alignSelf: 'stretch', minHeight: 104 },
+    // Left corners rounded to the card's inner radius (18 - 2 border) so
+    // the picture never paints square over the green border's left edge.
+    shopPicture: {
+      width: 118, alignSelf: 'stretch', minHeight: 104,
+      borderTopLeftRadius: 16, borderBottomLeftRadius: 16,
+    },
     logoDisc: {
       width: 64,
       height: 64,
@@ -153,7 +164,10 @@ export function PartnerShopBanner({ shops, onPress }: Props) {
 
   if (!list.length) return null;
 
-  const cardStyle = CARD_COLOURS.map((col) => ({ borderTopWidth: 4, borderTopColor: col.accent }));
+  // Uniform full green border on every variant — no top-only accent edge
+  // (that read as a partial/clipped border). CARD_COLOURS still drives
+  // the variant count/rotation below.
+  const cardStyle = CARD_COLOURS.map(() => ({ borderWidth: 2, borderColor: c.primary }));
   // Text/pill colours per card variant, contrast-checked pairings:
   // white on forest, primaryDeep on amber, forest/ink on cream.
   const ink = CARD_COLOURS.map((col) => ({
