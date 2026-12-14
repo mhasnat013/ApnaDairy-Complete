@@ -12,8 +12,10 @@ import { ErrorPopup } from '@shared/components/common/ErrorPopup';
 import { pickImage } from '@shared/utils/imagePicker';
 import type { UploadFile } from '@shared/api/b2cClient';
 import {
+  createAddress,
   listAddresses,
 } from '@customer/services/addressService';
+import { getMyProfile } from '@customer/services/authService';
 import { getCart } from '@customer/services/cartService';
 import { getProduct } from '@customer/services/marketplaceService';
 import { checkout, getDeliveryQuote, type DeliveryQuote } from '@customer/services/checkoutService';
@@ -59,6 +61,8 @@ const STR = {
   feeQuoting: { en: 'Calculating delivery fee…', ur: 'ڈیلیوری فیس حساب ہو رہی ہے…' },
   locationNeeded: { en: 'Your location is needed to calculate the delivery fee.', ur: 'ڈیلیوری فیس کے حساب کے لیے آپ کی لوکیشن درکار ہے۔' },
   useMyLocation: { en: 'Use my current location', ur: 'میری موجودہ لوکیشن استعمال کریں' },
+  deliverCurrent: { en: 'Deliver to my current location', ur: 'میری موجودہ لوکیشن پر ڈیلیور کریں' },
+  currentLocation: { en: 'Current location', ur: 'موجودہ لوکیشن' },
   locationDenied: { en: 'Location permission was not given, so the fee cannot be calculated. The area manager will confirm the fee.', ur: 'لوکیشن کی اجازت نہیں ملی، اس لیے فیس حساب نہیں ہو سکتی۔ ایریا مینیجر فیس کی تصدیق کرے گا۔' },
   locationBlocked: { en: 'Location is blocked for this app. Open Settings to allow it, or the area manager will confirm the fee.', ur: 'اس ایپ کے لیے لوکیشن بند ہے۔ اجازت کے لیے سیٹنگز کھولیں، ورنہ ایریا مینیجر فیس کی تصدیق کرے گا۔' },
   locationServicesOff: { en: 'Device location (GPS) is off, so the fee cannot be calculated. Turn it on, or the area manager will confirm the fee.', ur: 'ڈیوائس لوکیشن (GPS) بند ہے، اس لیے فیس حساب نہیں ہو سکتی۔ اسے آن کریں، ورنہ ایریا مینیجر فیس کی تصدیق کرے گا۔' },
@@ -216,6 +220,45 @@ export default function CheckoutScreen() {
       setLocationState(res.reason);
     }
   }, []);
+
+  // Order to live/current location (2026-12-14): capture GPS, save it
+  // as a "Current location" address (counts in the 4 saved cap), select
+  // it — rider destination pin + fee quote then use real coordinates.
+  const [savingCurrent, setSavingCurrent] = useState(false);
+  const deliverToCurrentLocation = useCallback(async () => {
+    setSavingCurrent(true);
+    try {
+      const res = await getCustomerCoordinates();
+      if (!res.ok) {
+        setLocationState(res.reason);
+        return;
+      }
+      setDeviceCoords(res.coords);
+      const profile = await getMyProfile().catch(() => null);
+      const template = addresses[0];
+      const name =
+        [profile?.first_name, profile?.last_name].filter(Boolean).join(' ') ||
+        template?.recipient_name ||
+        'Customer';
+      const created = await createAddress({
+        label: 'Current location',
+        recipient_name: name,
+        phone: profile?.phone ?? template?.phone ?? '',
+        address_line: `Current location (${res.coords.latitude.toFixed(5)}, ${res.coords.longitude.toFixed(5)})`,
+        city: template?.city ?? 'Islamabad',
+        latitude: res.coords.latitude,
+        longitude: res.coords.longitude,
+        is_default: false,
+      });
+      setAddresses((prev) => [created, ...prev]);
+      setSelectedAddress(created.id);
+      setFulfilment('delivery');
+    } catch (e) {
+      setPlaceError(e instanceof Error ? e.message : 'Could not save your current location. Please try again.');
+    } finally {
+      setSavingCurrent(false);
+    }
+  }, [addresses]);
 
   // Delivery selected + no saved coordinates: ask for the current
   // position once (the button below retries after a denial).
@@ -550,6 +593,15 @@ export default function CheckoutScreen() {
             );
           })
         )}
+
+        <View style={{ marginTop: 4, marginBottom: 8 }}>
+          <AppButton
+            label={t(STR.deliverCurrent)}
+            variant="outline"
+            loading={savingCurrent}
+            onPress={() => void deliverToCurrentLocation()}
+          />
+        </View>
 
         <Text style={[styles.sectionTitle, { color: c.text }]}>{t(STR.fulfilment)}</Text>
         {FULFILMENT_OPTIONS.map((opt) => {

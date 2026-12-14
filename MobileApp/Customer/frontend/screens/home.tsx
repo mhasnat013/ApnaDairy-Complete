@@ -40,6 +40,7 @@ import {
 } from 'react-native';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
+import { cardColour } from '@shared/theme/colors';
 import { useTheme } from '@shared/theme/ThemeContext';
 import { useLanguage } from '@shared/i18n/LanguageContext';
 import { shouldRefetch } from '@shared/utils/focusCache';
@@ -409,17 +410,6 @@ export default function CustomerHomeScreen() {
     (p) => isLowerGrade(p) && (!p.id || (!freshRailIds.has(p.id) && !valueIds.has(p.id))),
   );
   const discountIds = new Set(discountOffers.map((p) => p.id).filter(Boolean));
-  const usedIds = new Set([...freshRailIds, ...valueIds, ...discountIds]);
-  const categorySections: Array<{ key: string; products: Product[] }> = CATEGORY_ORDER.map(
-    (key) => ({
-      key,
-      products: pool.filter(
-        (p) =>
-          (p.category ?? '').trim().toLowerCase() === key &&
-          (!p.id || !usedIds.has(p.id)),
-      ),
-    }),
-  ).filter((section) => section.products.length > 0);
   const nearbyManagers = feed?.nearby_managers ?? [];
   const testedToday = countTestedToday(pool);
 
@@ -495,20 +485,6 @@ export default function CustomerHomeScreen() {
   // from the bundled EN/UR words above — no new data, just depth.
   const countText = (n: number, word: keyof typeof STR) => `${n} ${t(STR[word])}`;
 
-  // Category section colour identity, rotating forest/amber tints in
-  // CATEGORY_ORDER: tint card + top border, paired with the rotating
-  // rail / list / grid layout below so no two sections look alike.
-  const categoryTint = (key: string) => {
-    const tints = [
-      { backgroundColor: c.successTint, borderTopColor: c.primary },
-      { backgroundColor: c.amberTint, borderTopColor: c.accent },
-      { backgroundColor: c.band, borderTopColor: c.primaryDeep },
-      { backgroundColor: c.crimsonTint, borderTopColor: c.crimsonDeep },
-    ];
-    const i = CATEGORY_ORDER.indexOf(key);
-    return tints[(i < 0 ? 0 : i) % tints.length];
-  };
-
   return (
     <SafeAreaView style={s.safe}>
       <ScrollView
@@ -535,16 +511,14 @@ export default function CustomerHomeScreen() {
           </Pressable>
         </View>
 
-        <CategoryChips selected="" onSelect={openCategory} />
-
         {/* Marham-style quick-action tiles: real routes only. */}
         <View style={s.quickRow}>
           {(
             [
-              { key: 'quickCategories', icon: 'grid-outline', route: '/(customer)/marketplace', bg: c.successTint, fg: c.greenText },
-              { key: 'quickSearch', icon: 'search-outline', route: '/(customer)/search', bg: c.amberTint, fg: c.yellowText },
-              { key: 'quickWishlist', icon: 'heart-outline', route: '/(customer)/wishlist', bg: c.crimsonTint, fg: c.crimsonDeep },
-              { key: 'quickOrders', icon: 'receipt-outline', route: '/(customer)/orders', bg: c.band, fg: c.greenText },
+              { key: 'quickCategories', icon: 'grid-outline', route: '/(customer)/marketplace', bg: cardColour(0).tint, fg: cardColour(0).fill },
+              { key: 'quickSearch', icon: 'search-outline', route: '/(customer)/search', bg: cardColour(1).tint, fg: cardColour(1).ink },
+              { key: 'quickWishlist', icon: 'heart-outline', route: '/(customer)/wishlist', bg: cardColour(3).tint, fg: cardColour(3).fill },
+              { key: 'quickOrders', icon: 'receipt-outline', route: '/(customer)/orders', bg: cardColour(2).tint, fg: cardColour(2).fill },
             ] as const
           ).map((tile) => (
             <Pressable
@@ -621,41 +595,6 @@ export default function CustomerHomeScreen() {
                   onPress={(p) => openProduct(p.id)}
                   onOrder={handleOrder}
                 />
-              </View>
-            ) : null}
-
-            {categorySections.length ? (
-              <View style={s.categoryBand}>
-                <Text style={s.categoryBandTitle}>{t(STR.shopByCategory)}</Text>
-                {categorySections.map((section, sectionIndex) => (
-                  <View style={[s.section, categoryTint(section.key)]} key={section.key}>
-                    <SectionHeader
-                      title={t(STR[CATEGORY_LABELS[section.key]])}
-                      subtitle={countText(section.products.length, 'productsWord')}
-                      actionLabel={t(STR.seeAll)}
-                      onAction={() => openSection(`category:${section.key}`)}
-                    />
-                    {sectionIndex % 3 === 1 ? (
-                      <HomeProductList
-                        products={section.products}
-                        onPress={(p) => openProduct(p.id)}
-                        onOrder={handleOrder}
-                      />
-                    ) : sectionIndex % 3 === 2 ? (
-                      <HomeProductGrid
-                        products={section.products}
-                        onPress={(p) => openProduct(p.id)}
-                        onOrder={handleOrder}
-                      />
-                    ) : (
-                      <HomeProductCarousel
-                        products={section.products}
-                        onPress={(p) => openProduct(p.id)}
-                        onOrder={handleOrder}
-                      />
-                    )}
-                  </View>
-                ))}
               </View>
             ) : null}
 

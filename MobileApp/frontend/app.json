@@ -31,7 +31,7 @@
     "scheme": "apnadairy",
     "slug": "apnadairy",
     "userInterfaceStyle": "light",
-    "version": "1.0.4",
+    "version": "1.0.5",
     "icon": "./assets/icon.png",
     "android": {
       "adaptiveIcon": {
@@ -39,7 +39,7 @@
         "backgroundColor": "#f7f1e3"
       },
       "package": "com.hasnatfakhar.apnadairy",
-      "versionCode": 5
+      "versionCode": 6
     },
     "web": {
       "favicon": "./assets/favicon.png"

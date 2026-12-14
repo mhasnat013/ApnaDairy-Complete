@@ -234,3 +234,23 @@ export const colors = {
   blueText: '#1f4d36', greenText: '#2e7d4f', redText: '#a8402b', yellowText: '#6b4a00',
   fillBlue: '#1f4d36', fillGreen: '#2e7d4f', fillRed: '#a8402b', fillYellow: '#e2a93b',
 };
+
+/** Card colouring system (2026-12-14 remake, Hasnat): cards rotate
+ *  through SIX glossy colours — forest, amber, blue, coral, plum, teal —
+ *  never one dull colour everywhere, never too dark. Each entry:
+ *  fill = saturated card/header fill, tint = pale card background,
+ *  ink = readable text on the tint, onFill = readable text on the fill.
+ *  Bottle logo + forest/amber brand stay; this only colours cards. */
+export const CARD_COLOURS = [
+  { name: 'forest', fill: '#1f4d36', tint: '#dcefe3', ink: '#173a28', onFill: '#ffffff' },
+  { name: 'amber', fill: '#e2a93b', tint: '#f8e7bf', ink: '#6b4a00', onFill: '#173a28' },
+  { name: 'blue', fill: '#1a73e8', tint: '#dbeafe', ink: '#174ea6', onFill: '#ffffff' },
+  { name: 'coral', fill: '#d93025', tint: '#fce8e6', ink: '#a50e0e', onFill: '#ffffff' },
+  { name: 'plum', fill: '#7b1fa2', tint: '#f3e5f5', ink: '#4a148c', onFill: '#ffffff' },
+  { name: 'teal', fill: '#00838f', tint: '#e0f2f1', ink: '#004d40', onFill: '#ffffff' },
+] as const;
+
+export function cardColour(index: number) {
+  const n = CARD_COLOURS.length;
+  return CARD_COLOURS[((index % n) + n) % n];
+}

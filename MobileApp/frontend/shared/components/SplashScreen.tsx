@@ -186,7 +186,6 @@ export function SplashScreen({
 
   return (
     <View style={S.root}>
-      <View style={S.yellowCircle} />
       {/* THEME 2026-12-09: the bottle logo sits top-left on every splash
           screen (the art is the story picture, not the logo); Skip stays
           top-right when present. */}
@@ -198,20 +197,6 @@ export function SplashScreen({
           accessibilityLabel="Apna Dairy"
         />
         <View style={S.spacer} />
-        {onSkip && skipLabel ? (
-          <Pressable
-            onPress={onSkip}
-            accessibilityRole="button"
-            accessibilityLabel="Skip welcome"
-            hitSlop={16}
-            // Neutral press only: subtle opacity, never a coloured flash
-            // (see S.pressed). The browser tap highlight is killed
-            // globally in global.css.
-            style={({ pressed }) => [S.skipButton, pressed && S.pressed]}
-          >
-            <Text style={S.skipText}>{skipLabel}</Text>
-          </Pressable>
-        ) : null}
       </View>
 
       <View style={S.artWrap}>

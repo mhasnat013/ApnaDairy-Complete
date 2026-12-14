@@ -53,6 +53,12 @@ def create_address(customer_id: str, payload: dict) -> dict:
     """Insert; sets is_default when it is the first address or requested."""
     res = _table().select("id").eq("customer_id", customer_id).execute()
     existing = res.data or []
+    # Saved-address cap (2026-12-14): current location + up to 4 saved.
+    if len(existing) >= 4:
+        raise HTTPException(
+            status_code=400,
+            detail="You can save up to 4 addresses. Delete one to add another.",
+        )
     wants_default = bool(payload.get("is_default")) or not existing
 
     if wants_default and existing:

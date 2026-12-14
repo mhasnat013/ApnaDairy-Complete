@@ -11,6 +11,7 @@
 // No invented shops, offers, ratings or distances.
 import React, { useEffect, useRef } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { CARD_COLOURS } from '@shared/theme/colors';
 import { useTheme } from '@shared/theme/ThemeContext';
 import { useLanguage } from '@shared/i18n/LanguageContext';
 import { Logo } from '@shared/components/common/Logo';
@@ -154,14 +155,12 @@ export function PartnerShopBanner({ shops, onPress }: Props) {
 
   if (!list.length) return null;
 
-  const cardStyle = [s.cardForest, s.cardAmber, s.cardCream];
+  const cardStyle = CARD_COLOURS.map((col) => ({ backgroundColor: col.fill, borderColor: col.fill }));
   // Text/pill colours per card variant, contrast-checked pairings:
   // white on forest, primaryDeep on amber, forest/ink on cream.
-  const ink = [
-    { name: c.white, meta: c.chatTint, pillBg: c.accent, pillText: c.primaryDeep, view: c.accent },
-    { name: c.primaryDeep, meta: c.primaryDeep, pillBg: c.primary, pillText: c.white, view: c.primaryDeep },
-    { name: c.text, meta: c.textMuted, pillBg: c.successTint, pillText: c.greenText, view: c.greenText },
-  ];
+  const ink = CARD_COLOURS.map((col) => ({
+    name: col.onFill, meta: col.onFill, pillBg: col.tint, pillText: col.ink, view: col.onFill,
+  }));
 
   const renderCard = (shop: PartnerShop, key: string, index: number) => {
     const m = shop.manager;

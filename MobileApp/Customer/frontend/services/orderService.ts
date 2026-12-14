@@ -50,6 +50,9 @@ export interface Delivery {
   // is closed and no messages are kept. Null/absent on older payloads;
   // callers also treat a delivered/cancelled delivery status as closed.
   chat_closed?: boolean | null;
+  // ONE unified delivery code (random at checkout): customer shows it,
+  // rider enters it to mark delivered. Same code on every surface.
+  delivery_code?: string | null;
 }
 
 /** Random UUID v4 for the Idempotency-Key header (one per checkout attempt). */
@@ -165,6 +168,7 @@ export async function trackOrder(orderId: string): Promise<Delivery> {
     messages: Array.isArray(d.messages) ? d.messages : [],
     events: Array.isArray(d.events) ? d.events : [],
     chat_closed: typeof d.chat_closed === 'boolean' ? d.chat_closed : null,
+    delivery_code: typeof raw.delivery_code === 'string' ? raw.delivery_code : null,
   };
 }
 

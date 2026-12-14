@@ -54,21 +54,8 @@ export function CategorySelector({
 
   return (
     <View style={S.root}>
-      <View style={S.amberCircle} />
-      <View style={S.redCircle} />
-      <View style={S.greenCircle} />
       <View style={S.topRow}>
         <View style={S.spacer} />
-        <Pressable
-          onPress={onSkip}
-          accessibilityRole="button"
-          accessibilityLabel="Skip welcome"
-          hitSlop={16}
-          // Neutral press only: subtle opacity, never a coloured flash.
-          style={({ pressed }) => [S.skipButton, pressed && S.pressed]}
-        >
-          <Text style={S.skipText}>{skipLabel}</Text>
-        </Pressable>
       </View>
 
       <View style={S.hero}>

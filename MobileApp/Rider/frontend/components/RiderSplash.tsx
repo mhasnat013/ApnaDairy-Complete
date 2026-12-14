@@ -41,17 +41,7 @@ export function RiderSplash({
   const S = makeStyles(c);
   return (
     <View style={S.root}>
-      <View style={S.redCircle} />
-      {onSkip && skipLabel ? (
-        <View style={S.topRow}>
-          <View style={S.spacer} />
-          <Pressable onPress={onSkip} accessibilityRole="button" hitSlop={16} style={S.skipButton}>
-            <Text style={S.skipText}>{skipLabel}</Text>
-          </Pressable>
-        </View>
-      ) : (
-        <View style={S.topPad} />
-      )}
+      <View style={S.topPad} />
       <View style={S.artWrap}>
         <AppImage source={image} style={S.art} resizeMode="contain" accessibilityLabel={imageLabel} />
       </View>

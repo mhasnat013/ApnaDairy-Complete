@@ -26,10 +26,8 @@ import { Redirect } from 'expo-router';
 import { getSession } from '@shared/api/client';
 import { getMe } from '@shared/services/authService';
 import { BootSplash } from '@shared/components/BootSplash';
-import { isWelcomeSeen } from '@shared/utils/welcomeSeen';
 
 type EntryTarget =
-  | '/welcome'
   | '/(auth)/login'
   | '/onboarding/personal'
   | '/verification'
@@ -50,11 +48,8 @@ export default function Index() {
   useEffect(() => {
     let alive = true;
     (async () => {
-      // Logged out: story/welcome screens ONE TIME only (first install).
-      // Once finished/skipped (persisted flag), go straight to login.
-      let next: EntryTarget = (await isWelcomeSeen().catch(() => false))
-        ? '/(auth)/login'
-        : '/welcome';
+      // Logged out: direct login (2026-12-14 — Skip/story removed).
+      let next: EntryTarget = '/(auth)/login';
       const sess = await getSession().catch(() => null);
       if (sess) {
         // REDESIGN v4: route by the saved session role. The farmer

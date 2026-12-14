@@ -41,6 +41,8 @@ const STR = {
   viewOrders: { en: 'View orders', ur: 'آرڈرز دیکھیں' },
   callRider: { en: 'Call rider', ur: 'رائیڈر کو کال کریں' },
   trackOrder: { en: 'Track order', ur: 'آرڈر دیکھیں' },
+  deliveryCode: { en: 'Your delivery code', ur: 'آپ کا ڈیلیوری کوڈ' },
+  deliveryCodeHint: { en: 'Tell this code to the rider when your order arrives. He enters it to complete delivery.', ur: 'جب آرڈر پہنچے تو یہ کوڈ رائیڈر کو بتائیں۔ وہ اسے درج کر کے ڈیلیوری مکمل کرے گا۔' },
   chatRider: { en: 'Chat with rider', ur: 'رائیڈر سے بات کریں' },
   noRider: { en: 'A rider has not been assigned yet.', ur: 'ابھی رائیڈر مقرر نہیں ہوا۔' },
   riderFallback: { en: 'Rider', ur: 'رائیڈر' },
@@ -274,6 +276,19 @@ export default function RiderScreen(): React.JSX.Element {
               </Text>
             ) : null;
           })()}
+          {delivery?.delivery_code ? (
+            <View style={{ marginTop: 16, backgroundColor: c.card, borderRadius: 16, padding: 16, alignItems: 'center', borderWidth: 2, borderColor: c.accent, borderStyle: 'dashed' }}>
+              <Text style={{ fontFamily: 'BricolageGrotesque_600SemiBold', fontSize: 13, color: c.textMuted }}>
+                {t(STR.deliveryCode)}
+              </Text>
+              <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 36, letterSpacing: 8, color: c.text, marginTop: 4 }}>
+                {delivery.delivery_code}
+              </Text>
+              <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 12, color: c.textMuted, textAlign: 'center', marginTop: 4 }}>
+                {t(STR.deliveryCodeHint)}
+              </Text>
+            </View>
+          ) : null}
           <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 15, color: c.text, marginTop: 16, marginBottom: 8 }}>
             {t(STR.liveMap)}
           </Text>
