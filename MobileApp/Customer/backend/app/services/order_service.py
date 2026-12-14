@@ -381,12 +381,16 @@ def _ensure_dispatch_delivery(order_row: dict) -> None:
         if existing.data:
             return
         now = datetime.now(timezone.utc).isoformat()
+        # ONE unified delivery code (2026-12-14): generated once here,
+        # shown to customer, entered by rider, and written over the web
+        # delivery_codes row so manager web verifies the SAME code.
+        code = f"{random.randint(1000, 9999)}"
         mobile.table(_DELIVERIES).insert(
             {
                 "order_id": order_id,
                 "customer_id": order_row.get("customer_id"),
                 "status": "pending",
-                "delivery_code": f"{random.randint(1000, 9999)}",
+                "delivery_code": code,
                 "events": [
                     {
                         "status": "pending",
@@ -397,6 +401,23 @@ def _ensure_dispatch_delivery(order_row: dict) -> None:
                 "assigned_at": now,
             }
         ).execute()
+        web_order_id = order_row.get("web_order_id")
+        if web_order_id:
+            try:
+                get_web_client().table("delivery_codes").upsert(
+                    {
+                        "order_kind": "shop",
+                        "order_id": str(web_order_id),
+                        "code": code,
+                        "attempts": 0,
+                    },
+                    on_conflict="order_kind,order_id",
+                ).execute()
+            except Exception as exc:  # noqa: BLE001 - fail-open
+                logger.warning(
+                    "unified delivery code web sync failed for order %s: %s",
+                    order_id, exc,
+                )
     except Exception as exc:  # noqa: BLE001 - dispatch must never break checkout
         logger.warning(
             "dispatch delivery row failed for order %s: %s", order_id, exc
@@ -618,6 +639,7 @@ def _sync_order_row_to_web(
             )
             return
         shop_id = str(shop.data[0]["id"])
+        order_row["web_order_id"] = shop_id
         try:
             web.table(_SHOP_ITEMS).insert(
                 [{**item, "order_id": shop_id} for item in item_rows]
@@ -981,6 +1003,14 @@ def cancel_order(customer_id: str, order_id: str) -> OrderOut:
         .execute()
     )
     updated = upd.data[0] if upd.data else {**row, "status": "cancelled"}
+    # Chat closes/purges on cancellation too (his rule), dispatch row
+    # cancelled so riders are never offered a cancelled order.
+    try:
+        get_mobile_client().table(_DELIVERIES).update(
+            {"status": "cancelled", "messages": []}
+        ).eq("order_id", order_id).execute()
+    except Exception as exc:  # noqa: BLE001 - fail-open
+        logger.warning("cancel dispatch purge failed for %s: %s", order_id, exc)
     # Mirror the cancellation to the web shop order (fail-open).
     _sync_mirror_status(row.get("web_order_id"), "cancelled")
     _notify(
