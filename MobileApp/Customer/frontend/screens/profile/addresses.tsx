@@ -1,6 +1,7 @@
 // Customer addresses: list, add, edit, delete, set default.
+import { showPopup } from '@shared/components/common/Popup';
 import React, { useCallback, useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, ActivityIndicator, Alert, TextInput, Switch, Modal } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, ActivityIndicator, TextInput, Switch, Modal } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
 import { Screen } from '@shared/components/common/Screen';
 import { EmptyState } from '@shared/components/common/EmptyState';
@@ -155,7 +156,7 @@ export default function AddressesScreen() {
   };
 
   const remove = (a: Address) => {
-    Alert.alert(t(STR.deleteTitle), `${t(STR.deleteTitle)} "${a.label}"?`, [
+    showPopup(t(STR.deleteTitle), `${t(STR.deleteTitle)} "${a.label}"?`, [
       { text: t(STR_COMMON.cancel), style: 'cancel' },
       {
         text: t(STR_COMMON.delete), style: 'destructive',

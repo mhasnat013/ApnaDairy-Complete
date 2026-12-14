@@ -3,8 +3,9 @@
 // delivered orders; the backend rejects earlier ratings with 422, so a
 // stray tap never rates an active delivery. No card wrapper — the caller
 // provides the Card.
+import { showPopup } from '@shared/components/common/Popup';
 import React, { useState } from 'react';
-import { Alert, Text, TouchableOpacity, View } from 'react-native';
+import { Text, TouchableOpacity, View } from 'react-native';
 import { rateDelivery } from '@customer/services/riderService';
 import { AppButton } from '@shared/components/common/AppButton';
 import { useTheme } from '@shared/theme/ThemeContext';
@@ -34,7 +35,7 @@ export function RateDelivery({ deliveryId }: { deliveryId: string }): React.JSX.
       await rateDelivery(deliveryId, rating);
       setSubmitted(true);
     } catch (e) {
-      Alert.alert(t(STR.failed), friendlyErrorMessage(e, t(STR.tryAgain)));
+      showPopup(t(STR.failed), friendlyErrorMessage(e, t(STR.tryAgain)));
     } finally {
       setSending(false);
     }

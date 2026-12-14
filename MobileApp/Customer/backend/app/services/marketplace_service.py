@@ -377,6 +377,42 @@ def _managers_by_id(manager_ids: List[Any]) -> Dict[str, Dict[str, Any]]:
     return out
 
 
+IMAGE_KEYS = ("image_url", "photo_url", "product_image_url", "image_path")
+
+
+def product_image_url(row: Dict[str, Any]) -> Optional[str]:
+    """Real product image URL from a products row, else None — never
+    invented. Column name varies by era, so check the known keys."""
+    for key in IMAGE_KEYS:
+        value = row.get(key)
+        if isinstance(value, str) and value.strip():
+            return value.strip()
+    return None
+
+
+def _attach_product_images(rows: List[Dict[str, Any]]) -> None:
+    """Enrich product rows with image_url from the web products table.
+
+    Separate fail-open query (not in PRODUCT_COLUMNS): until SQL 18
+    adds products.image_url in the WEB project this query errors and
+    rows keep image_url=None (app shows bundled artwork); after it,
+    real URLs flow with no further code change."""
+    ids = [str(r.get("id")) for r in rows if r.get("id") and not product_image_url(r)]
+    if not ids:
+        return
+    try:
+        found = (
+            get_web_client().table("products").select("id,image_url")
+            .in_("id", ids).execute().data or []
+        )
+    except Exception:
+        return
+    by_id = {str(r.get("id")): product_image_url(r) for r in found}
+    for row in rows:
+        if by_id.get(str(row.get("id"))):
+            row["image_url"] = by_id[str(row.get("id"))]
+
+
 def serialize_product(
     row: Dict[str, Any],
     manager_row: Optional[Dict[str, Any]] = None,
@@ -413,6 +449,7 @@ def serialize_product(
         "ai_reading": ai_reading,
         "is_available": bool(row.get("is_available")),
         "description": row.get("description"),
+        "image_url": product_image_url(row),
         "manager": {
             "id": str(mgr.get("id")) if mgr.get("id") is not None else None,
             "center_name": mgr.get("center_name"),
@@ -512,6 +549,7 @@ def list_products(
             status_code=400, detail="Invalid filter value."
         )
     rows = [r for r in (resp.data or []) if _is_listable(r)]
+    _attach_product_images(rows)
     total = resp.count if resp.count is not None else len(rows)
 
     managers = _managers_by_id([r.get("area_manager_id") for r in rows])
@@ -541,6 +579,7 @@ def get_product(product_id: str) -> Optional[Dict[str, Any]]:
     if not rows or not _is_listable(rows[0]):
         return None
     row = rows[0]
+    _attach_product_images([row])
     managers = _managers_by_id([row.get("area_manager_id")])
     readings = _latest_ai_readings([row])
     return serialize_product(

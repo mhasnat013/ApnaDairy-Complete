@@ -9,6 +9,7 @@ import { useTheme } from '@shared/theme/ThemeContext';
 import { useLanguage } from '@shared/i18n/LanguageContext';
 import { Ionicons } from '@expo/vector-icons';
 import { PictureImage } from '@shared/components/common/PictureImage';
+import { DeliveryCodeCard } from '@customer/components/DeliveryCodeCard';
 
 const STR = {
   title: { en: 'Order placed', ur: 'آرڈر مکمل ہو گیا' },
@@ -24,7 +25,7 @@ const STR = {
 export default function CheckoutSuccessScreen() {
   const { colors: c } = useTheme();
   const { t } = useLanguage();
-  const params = useLocalSearchParams<{ orderId?: string; orderNumber?: string; count?: string; total?: string }>();
+  const params = useLocalSearchParams<{ orderId?: string; orderNumber?: string; count?: string; total?: string; deliveryCode?: string; fulfilment?: string }>();
   // orderId is kept only for Track Order navigation — it is never shown.
   const orderId = typeof params.orderId === 'string' ? params.orderId : '';
   // The per-customer order number from the checkout response (#1 = the
@@ -52,6 +53,11 @@ export default function CheckoutSuccessScreen() {
               ? `${countRaw} ${t(STR.bodyWithSummary)} ${totalRaw.toFixed(2)}.`
               : t(STR.bodyFallback)}
           </Text>
+          {params.deliveryCode ? (
+            <View style={{ width: '100%' }}>
+              <DeliveryCodeCard code={params.deliveryCode} pickup={params.fulfilment === 'pickup'} />
+            </View>
+          ) : null}
           {hasOrderNumber ? (
             <View style={[styles.idBox, { backgroundColor: c.accentTint, borderWidth: 1, borderColor: c.sectionBorder }]}>
               <Text style={[styles.idLabel, { color: c.textMuted }]}>{t(STR.orderNumber)}</Text>

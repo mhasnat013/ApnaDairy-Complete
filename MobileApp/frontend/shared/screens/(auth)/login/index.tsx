@@ -10,8 +10,8 @@
 //   farmer   -> web project Supabase (loginWithSupabase role='farmer')
 // Signup KEEPS its role step (role cards live on the signup screen).
 // Google: customer lane first (mobile project); a saved session routes by
-// its role, otherwise Continue-as. Farmers using Google must use
-// email+password for now (the farmer Google flow needs the role up front).
+// its role, otherwise Continue-as — picking Farmer there runs the
+// farmer-lane (web project) Google sign-in and links the profile.
 // Everything else on this screen is unchanged (show/hide password, the
 // verification-link panel with its 60s cooldown, verified notice).
 import React, { useState, useEffect } from 'react';
@@ -189,8 +189,8 @@ export default function LoginScreen() {
   /** Google sign-in, customer lane first (mobile project). A saved
    *  session routes by its role; a brand-new Google user (no session
    *  saved) goes to Continue-as to pick Farmer or Customer. Riders do
-   *  not use Google. Farmers with an existing Google account: use
-   *  email+password on this screen for now (see LEDGER). */
+   *  not use Google. Farmers: Continue-as -> Farmer runs the
+   *  farmer-lane Google sign-in and routes to the farmer home. */
   const handleGoogle = async () => {
     setError(null);
     setGoogleLoading(true);

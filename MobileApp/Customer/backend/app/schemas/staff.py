@@ -13,6 +13,9 @@ class StaffOrderStatusIn(BaseModel):
 class AssignRiderIn(BaseModel):
     rider_name: str
     rider_phone: str
+    # App rider (rider_profiles.id) when staff picks a registered rider;
+    # omitted for an external rider, who is then matched by phone.
+    rider_id: Optional[str] = None
     vehicle_label: Optional[str] = None
     vehicle_plate: Optional[str] = None
 

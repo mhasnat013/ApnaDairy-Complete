@@ -1,6 +1,7 @@
 // Customer notifications: list, mark read, unread count.
+import { showPopup } from '@shared/components/common/Popup';
 import React, { useCallback, useState } from 'react';
-import { View, Text, StyleSheet, Pressable, ScrollView, ActivityIndicator, Alert } from 'react-native';
+import { View, Text, StyleSheet, Pressable, ScrollView, ActivityIndicator } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
 import { Screen } from '@shared/components/common/Screen';
 import { EmptyState } from '@shared/components/common/EmptyState';
@@ -49,7 +50,7 @@ export default function NotificationsScreen() {
       setItems(res.items ?? []);
       setUnread(res.unread_count ?? 0);
     } catch (e) {
-      if (isUnauthorized(e)) { void clearSession(); router.replace('/(auth)/login'); } else { Alert.alert(t(STR_COMMON.error), friendlyErrorMessage(e)); }
+      if (isUnauthorized(e)) { void clearSession(); router.replace('/(auth)/login'); } else { showPopup(t(STR_COMMON.error), friendlyErrorMessage(e)); }
     } finally {
       setLoading(false);
     }
@@ -64,7 +65,7 @@ export default function NotificationsScreen() {
       setItems((list) => list.map((x) => (x.id === n.id ? { ...x, is_read: true } : x)));
       setUnread((u) => Math.max(0, u - 1));
     } catch (e) {
-      if (isUnauthorized(e)) { void clearSession(); router.replace('/(auth)/login'); } else { Alert.alert(t(STR_COMMON.error), friendlyErrorMessage(e)); }
+      if (isUnauthorized(e)) { void clearSession(); router.replace('/(auth)/login'); } else { showPopup(t(STR_COMMON.error), friendlyErrorMessage(e)); }
     }
   };
 
@@ -74,7 +75,7 @@ export default function NotificationsScreen() {
       setItems((list) => list.map((x) => ({ ...x, is_read: true })));
       setUnread(0);
     } catch (e) {
-      if (isUnauthorized(e)) { void clearSession(); router.replace('/(auth)/login'); } else { Alert.alert(t(STR_COMMON.error), friendlyErrorMessage(e)); }
+      if (isUnauthorized(e)) { void clearSession(); router.replace('/(auth)/login'); } else { showPopup(t(STR_COMMON.error), friendlyErrorMessage(e)); }
     }
   };
 

@@ -1,8 +1,9 @@
 // Order detail: items, totals, payment status, timeline, cancel / reorder / track.
+import { showPopup } from '@shared/components/common/Popup';
 import React, { useCallback, useEffect, useState } from 'react';
 import { AppImage } from '@shared/components/common/AppImage';
 import { productImageFor } from '@customer/components/productImages';
-import { View, Text, StyleSheet, ScrollView, ActivityIndicator, Alert } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, ActivityIndicator } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Screen } from '@shared/components/common/Screen';
 import { Card } from '@shared/components/common/Card';
@@ -14,6 +15,7 @@ import { ErrorPopup, friendlyErrorMessage } from '@shared/components/common/Erro
 import { OrderStatusChip, DeliveryTimeline, paymentMethodLabel, paymentScreenshotUrl, statusCardStyle } from '@customer/components/OrderStatusChip';
 import { ShopBadge } from '@shared/components/common/ShopBadge';
 import { RateDelivery } from '@customer/components/RateDelivery';
+import { DeliveryCodeCard } from '@customer/components/DeliveryCodeCard';
 import {
   CANCELLABLE,
   cancelOrder,
@@ -197,7 +199,7 @@ export default function OrderDetailScreen() {
   }, [order]);
 
   const onCancel = useCallback(() => {
-    Alert.alert(t(STR.cancelTitle), t(STR.cancelBody), [
+    showPopup(t(STR.cancelTitle), t(STR.cancelBody), [
       { text: t(STR.keepOrder), style: 'cancel' },
       {
         text: t(STR_COMMON.cancel),
@@ -209,7 +211,7 @@ export default function OrderDetailScreen() {
             setOrder(updated);
           } catch (e) {
             if (isUnauthorized(e)) { void clearSession(); router.replace('/(auth)/login'); return; }
-            Alert.alert(t(STR.cancelFailed), friendlyErrorMessage(e, t(STR.tryAgain)));
+            showPopup(t(STR.cancelFailed), friendlyErrorMessage(e, t(STR.tryAgain)));
           } finally {
             setActing(false);
           }
@@ -222,14 +224,14 @@ export default function OrderDetailScreen() {
     setActing(true);
     try {
       const res = await reorder(orderId);
-      Alert.alert(
+      showPopup(
         t(STR.addedToCart),
         `${res.added_items} items (Rs ${res.total_amount.toFixed(2)})`,
         [{ text: t(STR.goToCart), onPress: () => router.push('/(customer)/cart' as never) }, { text: t(STR.stay) }],
       );
     } catch (e) {
       if (isUnauthorized(e)) { void clearSession(); router.replace('/(auth)/login'); return; }
-      Alert.alert(t(STR.reorderFailed), friendlyErrorMessage(e, t(STR.tryAgain)));
+      showPopup(t(STR.reorderFailed), friendlyErrorMessage(e, t(STR.tryAgain)));
     } finally {
       setActing(false);
     }
@@ -320,6 +322,17 @@ export default function OrderDetailScreen() {
             </View>
           ) : null}
           <Text style={[styles.meta, { color: c.textMuted }]}>{t(STR.ref)}: {String(order.id ?? '').slice(0, 8)}</Text>
+          {/* Unified code on the order detail itself (pickup orders have
+              no rider delivery row, so the order record is the source;
+              the delivery row is the fallback for older orders). Hidden
+              once the order is finished. */}
+          {(order.delivery_code || delivery?.delivery_code) &&
+          !['delivered', 'cancelled', 'rejected'].includes(order.status) ? (
+            <DeliveryCodeCard
+              code={String(order.delivery_code || delivery?.delivery_code)}
+              pickup={fulfilmentType === 'pickup'}
+            />
+          ) : null}
         </Card>
 
         {receiptUrl ? (

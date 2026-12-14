@@ -5,7 +5,8 @@
 // shared header has no room for. All colours are theme tokens, so dark
 // mode (deep green) follows automatically.
 import React, { useState } from 'react';
-import { Pressable, SafeAreaView, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '@shared/theme/ThemeContext';
 import { useLanguage } from '@shared/i18n/LanguageContext';
@@ -59,7 +60,7 @@ export function RiderScreen({
   const { isRTL } = useLanguage();
   const [drawerOpen, setDrawerOpen] = useState(false);
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: c.background }}>
+    <SafeAreaView edges={['top', 'left', 'right']} style={{ flex: 1, backgroundColor: c.background }}>
       <View
         style={{
           backgroundColor: c.primary, overflow: 'hidden',

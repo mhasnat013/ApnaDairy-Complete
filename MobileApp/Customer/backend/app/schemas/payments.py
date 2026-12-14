@@ -47,7 +47,9 @@ class PaymentHistoryOut(BaseModel):
 
 class DueOrder(BaseModel):
     order_id: str
-    total_amount: float
+    total_amount: float  # goods only
+    delivery_fee: float = 0.0
+    amount_due: float = 0.0  # total_amount + delivery_fee
     status: str
 
 

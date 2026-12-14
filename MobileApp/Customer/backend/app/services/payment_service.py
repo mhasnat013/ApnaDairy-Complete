@@ -178,8 +178,24 @@ def create_payment(
     return rows[0]
 
 
+def order_delivery_fee(order) -> float:
+    """Delivery fee for an order: typed column first, checkout JSON
+    fallback (orders placed while SQL 13 lagged). total_amount is
+    goods only, so dues/payment amounts must add this on top."""
+    fee = order.get("delivery_fee")
+    if fee is None:
+        checkout = order.get("customer_checkout") or {}
+        fee = checkout.get("delivery_fee") if isinstance(checkout, dict) else None
+    try:
+        return float(fee or 0)
+    except (TypeError, ValueError):
+        return 0.0
+
+
 def compute_dues(client, customer_id: str):
-    """Orders still awaiting money: open orders with no paid/verified payment."""
+    """Orders still awaiting money: open orders with no paid/verified
+    payment. Amount due per order = total_amount (goods) +
+    delivery_fee; total_dues sums amount_due."""
     orders = list_customer_orders(client, customer_id)
     payments = list_payments(client, customer_id)
     settled_order_ids = {
@@ -194,12 +210,16 @@ def compute_dues(client, customer_id: str):
             continue
         if str(order.get("id")) in settled_order_ids:
             continue
+        goods = float(order.get("total_amount") or 0)
+        fee = order_delivery_fee(order)
         unpaid.append(
             {
                 "order_id": str(order.get("id")),
-                "total_amount": float(order.get("total_amount") or 0),
+                "total_amount": goods,
+                "delivery_fee": fee,
+                "amount_due": round(goods + fee, 2),
                 "status": status,
             }
         )
-    total = sum(o["total_amount"] for o in unpaid)
+    total = round(sum(o["amount_due"] for o in unpaid), 2)
     return unpaid, total

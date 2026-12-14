@@ -6,9 +6,10 @@
 // project AND the B2C backend accepts photo_url on PATCH /api/v1/profile/;
 // until then the save fails (upload still lands in storage) and the avatar
 // falls back to the initial letter.
+import { showPopup } from '@shared/components/common/Popup';
 import React, { useCallback, useState } from 'react';
 import { Ionicons } from '@expo/vector-icons';
-import { View, Text, StyleSheet, Pressable, ScrollView, ActivityIndicator, Alert } from 'react-native';
+import { View, Text, StyleSheet, Pressable, ScrollView, ActivityIndicator } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { Screen } from '@shared/components/common/Screen';
 import { Card } from '@shared/components/common/Card';
@@ -19,7 +20,7 @@ import { ProfilePhotoPicker } from '@shared/components/ProfilePhotoPicker';
 import { ConfirmDialog } from '@shared/components/common/ConfirmDialog';
 import { friendlyErrorMessage } from '@shared/components/common/ErrorPopup';
 import { getProfile, logout, type CustomerProfile } from '@customer/services/accountService';
-import { uploadCustomerPhoto } from '@customer/services/profilePhotoService';
+import { uploadCustomerPhoto, cachedCustomerPhoto } from '@customer/services/profilePhotoService';
 import { clearSession } from '@shared/api/client';
 
 // Backend does not return photo_url until the column + PATCH support land;
@@ -107,12 +108,18 @@ export default function CustomerProfileScreen() {
     try {
       const p = (await getProfile()) as ProfileWithPhoto;
       setProfile(p);
+      // Server photo wins; local cache keeps it showing until the
+      // photo_url column/save lands server-side (SQL 19).
       if (p.photo_url) setPhotoUri(p.photo_url);
+      else if (p.id) {
+        const cached = await cachedCustomerPhoto(p.id);
+        if (cached) setPhotoUri(cached);
+      }
     } catch (e) {
       // 401: the global B2C handler is not registered for these calls, so
       // redirect here instead of rendering the placeholder profile.
       if (isUnauthorized(e)) { void clearSession(); router.replace('/(auth)/login'); return; }
-      Alert.alert(t(STR_COMMON.error), friendlyErrorMessage(e));
+      showPopup(t(STR_COMMON.error), friendlyErrorMessage(e));
     } finally {
       setLoading(false);
     }
@@ -127,7 +134,7 @@ export default function CustomerProfileScreen() {
       const url = await uploadCustomerPhoto(profile.id, compressedUri);
       setPhotoUri(url);
     } catch (e) {
-      Alert.alert(t(STR.photoFailed), friendlyErrorMessage(e));
+      showPopup(t(STR.photoFailed), friendlyErrorMessage(e));
     } finally {
       setUploadingPhoto(false);
     }

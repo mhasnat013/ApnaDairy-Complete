@@ -26,6 +26,15 @@ def update_profile(customer_id: str, fields: dict) -> dict | None:
         **{k: v for k, v in fields.items() if v is not None},
         "updated_at": datetime.now(timezone.utc).isoformat(),
     }
-    res = _table().update(payload).eq("id", customer_id).execute()
+    try:
+        res = _table().update(payload).eq("id", customer_id).execute()
+    except Exception:
+        # Pre-SQL-19 the photo_url column may not exist yet: retry
+        # without it so name/phone saves never break; the app also
+        # caches the photo URL locally until the column lands.
+        if "photo_url" not in payload:
+            raise
+        payload.pop("photo_url")
+        res = _table().update(payload).eq("id", customer_id).execute()
     rows = res.data or []
     return rows[0] if rows else None

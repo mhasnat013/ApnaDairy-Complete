@@ -76,7 +76,13 @@ async def create_payment(
             status_code=409, detail="A payment already exists for this order."
         )
 
-    amount = float(order.get("total_amount") or 0)
+    # Goods + delivery fee: paying dues must clear the fee too, else
+    # the recorded payment underpays what compute_dues reports.
+    amount = round(
+        float(order.get("total_amount") or 0)
+        + payment_service.order_delivery_fee(order),
+        2,
+    )
     receipt_path: Optional[str] = None
 
     if method == "bank_transfer":

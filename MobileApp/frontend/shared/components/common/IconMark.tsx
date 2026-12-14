@@ -5,7 +5,6 @@
 // fit; the same artwork, just smaller.
 import React from 'react';
 import { AppImage } from './AppImage';
-import { Image } from 'react-native';
 
 const icon = require('../../../assets/boot-bottle.png');
 

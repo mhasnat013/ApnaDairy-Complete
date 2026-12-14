@@ -25,6 +25,7 @@ import { supabaseSecureStoreAdapter, isWeb } from '@shared/api/supabaseStorage';
 import {
   apiPost,
   clearSession,
+  getAuthCallbackUrl,
   getSupabaseClient,
   saveSession,
 } from '@shared/api/client';
@@ -268,6 +269,42 @@ export async function forgotPasswordFarmer(email: string): Promise<void> {
   if (!clean.includes('@')) {
     throw new Error('Enter your email to reset your password.');
   }
-  const { error } = await getWebSupabaseClient().auth.resetPasswordForEmail(clean);
+  const { error } = await getWebSupabaseClient().auth.resetPasswordForEmail(clean, {
+    redirectTo: getAuthCallbackUrl(),
+  });
   if (error) throw new Error(error.message);
+}
+
+/**
+ * Send a password-reset email from the MOBILE (customer/rider) project.
+ * Same anti-enumeration behaviour: always "succeeds".
+ */
+export async function forgotPasswordCustomer(email: string): Promise<void> {
+  const clean = email.trim();
+  if (!clean.includes('@')) {
+    throw new Error('Enter your email to reset your password.');
+  }
+  const { error } = await getSupabaseClient().auth.resetPasswordForEmail(clean, {
+    redirectTo: getAuthCallbackUrl(),
+  });
+  if (error) throw new Error(error.message);
+}
+
+/**
+ * Forgot-password for ANY role: the login screen has no role picker,
+ * so send from both projects — whichever holds the account emails the
+ * link (the other silently no-ops). Customer reset was previously
+ * blocked outright ("not available in this farmer app").
+ */
+export async function forgotPasswordAnyRole(email: string): Promise<void> {
+  const results = await Promise.allSettled([
+    forgotPasswordCustomer(email),
+    forgotPasswordFarmer(email),
+  ]);
+  if (results.every((r) => r.status === 'rejected')) {
+    const first = results[0] as PromiseRejectedResult;
+    throw first.reason instanceof Error
+      ? first.reason
+      : new Error('Failed to send. Please try again.');
+  }
 }

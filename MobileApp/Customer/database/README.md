@@ -16,6 +16,7 @@ live there); there is no `10_*.sql` in the sources.
 | 12 | `12_order_payment_screenshot.sql` | header says staged; live payment flow implies applied — not re-verified here |
 | 13 | `13_delivery_fulfilment.sql` | header says staged; live checkout implies applied — not re-verified here |
 | 16 | `16_manager_chat.sql` | applied (rider-v2 batch, 2026-12-13) |
+| 18 | `18_product_image_url.sql` | ⏳ STAGED 2026-12-14 — run in the **web** project (products lives there), then populate image_url |
 
 Also here, not migrations: `rls-audit.sql` (read-only audit queries),
 `seed/seed.sql`, `seed_test_data.sql` (test seed — not business data).

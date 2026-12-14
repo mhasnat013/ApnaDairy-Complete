@@ -1,6 +1,7 @@
 // Complaint detail: info + message thread + follow-up input.
+import { showPopup } from '@shared/components/common/Popup';
 import React, { useCallback, useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, ActivityIndicator, Alert, TextInput, KeyboardAvoidingView, Platform } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, ActivityIndicator, TextInput, KeyboardAvoidingView, Platform } from 'react-native';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { Screen } from '@shared/components/common/Screen';
 import { Card } from '@shared/components/common/Card';
@@ -62,7 +63,7 @@ export default function ComplaintDetailScreen() {
     try {
       setComplaint(await getComplaint(id));
     } catch (e) {
-      if (isUnauthorized(e)) { void clearSession(); router.replace('/(auth)/login'); } else { Alert.alert(t(STR_COMMON.error), friendlyErrorMessage(e)); }
+      if (isUnauthorized(e)) { void clearSession(); router.replace('/(auth)/login'); } else { showPopup(t(STR_COMMON.error), friendlyErrorMessage(e)); }
     } finally {
       setLoading(false);
     }
@@ -78,7 +79,7 @@ export default function ComplaintDetailScreen() {
       setComplaint((cmp) => (cmp ? { ...cmp, messages: msgs } : cmp));
       setMessage('');
     } catch (e) {
-      if (isUnauthorized(e)) { void clearSession(); router.replace('/(auth)/login'); } else { Alert.alert(t(STR_COMMON.error), friendlyErrorMessage(e)); }
+      if (isUnauthorized(e)) { void clearSession(); router.replace('/(auth)/login'); } else { showPopup(t(STR_COMMON.error), friendlyErrorMessage(e)); }
     } finally {
       setSending(false);
     }

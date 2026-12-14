@@ -49,6 +49,9 @@ function mapProfile(p: ProfileOut): Farmer {
     city: p.city ?? '',
     animalCount: (p.cow_count ?? 0) + (p.buffalo_count ?? 0),
     verificationStatus,
+    // Was dropped here, so the uploaded photo never showed again
+    // after leaving the profile tab (2026-12-14 audit).
+    profilePhotoUrl: p.profile_photo_url ?? null,
   };
 }
 

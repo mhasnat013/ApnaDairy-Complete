@@ -4,15 +4,20 @@ handling, customer verification.
 Reads/writes the MOBILE Supabase project only. Every mutation appends a row to
 audit_logs (best effort) and creates a customer_notifications entry.
 """
+import logging
+import random
+import re
 from datetime import datetime, timezone
 
 from fastapi import HTTPException
 
 from app.db.supabase_client import get_mobile_client
-from app.services.order_service import _sync_mirror_status, customer_order_number
-from app.services.rider_portal_service import OFFER_STATUSES, items_summary
+from app.services.order_service import _sync_mirror_status, customer_order_number, pull_web_status
+from app.services.rider_portal_service import OFFER_STATUSES, _sync_customer_order_status, items_summary
 
 STAFF_ACTOR = "staff"
+
+logger = logging.getLogger(__name__)
 
 #: Allowed order status transitions.
 ORDER_TRANSITIONS = {
@@ -113,8 +118,14 @@ def list_orders(
         q = q.eq("status", status)
     start = max(0, (page - 1) * page_size)
     res = q.range(start, start + page_size - 1).execute()
+    items = res.data or []
+    # Manager web may have moved the shop order directly; pull that
+    # status back so the staff board and mobile agree (two-way sync).
+    pull_web_status(items)
+    if status:
+        items = [i for i in items if i.get("status") == status]
     return {
-        "items": res.data or [],
+        "items": items,
         "page": page,
         "page_size": page_size,
     }
@@ -122,6 +133,7 @@ def list_orders(
 
 def set_order_status(order_id: str, status: str, note: str | None) -> dict:
     order = _get_by_id("customer_orders", order_id, "Order not found.")
+    pull_web_status([order])
     current = order.get("status")
     allowed = ORDER_TRANSITIONS.get(current, [])
     if status not in allowed:
@@ -177,14 +189,110 @@ def set_order_status(order_id: str, status: str, note: str | None) -> dict:
     return updated
 
 
+def _resolve_app_rider(rider_id: str | None, rider_phone: str) -> dict | None:
+    """Registered rider_profiles row for a manual assignment: by id when
+    staff sends one, else by phone match (digits compared, so
+    0300-1234567 == 03001234567). None = external rider (name/phone
+    only). Fail-open: a lookup hiccup degrades to external, never 500s
+    the assignment."""
+    try:
+        client = get_mobile_client()
+        if rider_id:
+            res = client.table("rider_profiles").select("*").eq("id", rider_id).limit(1).execute()
+            rows = res.data or []
+            return rows[0] if rows else None
+        digits = re.sub(r"\D", "", rider_phone or "")
+        if not digits:
+            return None
+        res = client.table("rider_profiles").select("*").limit(500).execute()
+        for row in res.data or []:
+            for key in ("phone", "whatsapp_number"):
+                if re.sub(r"\D", "", str(row.get(key) or "")) == digits:
+                    return row
+    except Exception as exc:  # noqa: BLE001 - degrade to external rider
+        logger.warning("manual assign rider lookup failed: %s", exc)
+    return None
+
+
+def _create_manual_ride(rider: dict, order_id: str, delivery_id: str, now: str) -> dict | None:
+    """Create the rides row a manually assigned app rider needs: the
+    rider app's Current screen reads rides by rider_id, so without this
+    row a staff assignment was invisible to the rider (and the delivery
+    stayed broadcast). Idempotent per delivery; one-active-ride rule
+    enforced with a 409, same as dispatch accept."""
+    client = get_mobile_client()
+    existing = (
+        client.table("rides").select("*").eq("delivery_id", delivery_id).execute()
+    )
+    for row in existing.data or []:
+        if str(row.get("rider_id")) == str(rider["id"]) and row.get("status") in (
+            "accepted", "picked_up", "on_the_way",
+        ):
+            return row
+        if row.get("status") in ("accepted", "picked_up", "on_the_way"):
+            # Reassignment supersedes the previous rider's ride.
+            client.table("rides").update(
+                {"status": "cancelled", "cancelled_at": now,
+                 "cancel_reason": "Reassigned by staff."}
+            ).eq("id", row["id"]).execute()
+    active = (
+        client.table("rides").select("id,status").eq("rider_id", rider["id"]).execute()
+    )
+    if any(r.get("status") in ("accepted", "picked_up", "on_the_way") for r in (active.data or [])):
+        raise HTTPException(
+            status_code=409,
+            detail="This rider already has an active ride. Finish it first.",
+        )
+    res = client.table("rides").insert(
+        {
+            "rider_id": rider["id"],
+            "order_id": order_id,
+            "delivery_id": delivery_id,
+            "status": "accepted",
+            "accepted_at": now,
+        }
+    ).execute()
+    rows = res.data or []
+    return rows[0] if rows else None
+
+
 def assign_rider(
     order_id: str,
     rider_name: str,
     rider_phone: str,
     vehicle_label: str | None,
     vehicle_plate: str | None,
+    rider_id: str | None = None,
 ) -> dict:
+    """Manual staff assignment creates a real dispatch: the delivery row
+    leaves the unassigned broadcast (status 'assigned', rider_id set
+    when the rider is registered), a rides row is created for an app
+    rider so it appears on their Current screen, the order advances to
+    accepted (rank-guarded), and a delivery code exists for the door
+    check. External riders (no app profile) get the delivery row only."""
     order = _get_by_id("customer_orders", order_id, "Order not found.")
+    pull_web_status([order])
+    if str(order.get("status")) in ("delivered", "cancelled", "rejected"):
+        raise HTTPException(status_code=422, detail="This order is closed.")
+    rider = _resolve_app_rider(rider_id, rider_phone)
+    if rider_id and rider is None:
+        raise HTTPException(status_code=404, detail="Rider not found.")
+    if rider is not None:
+        # One-active-ride check BEFORE mutating the delivery, so a busy
+        # rider rejection leaves the order still broadcast/unassigned.
+        active = (
+            get_mobile_client().table("rides").select("id,order_id,status")
+            .eq("rider_id", rider["id"]).execute()
+        )
+        if any(
+            r.get("status") in ("accepted", "picked_up", "on_the_way")
+            and str(r.get("order_id")) != str(order_id)
+            for r in (active.data or [])
+        ):
+            raise HTTPException(
+                status_code=409,
+                detail="This rider already has an active ride. Finish it first.",
+            )
     now = _now_iso()
     event = {
         "status": "assigned",
@@ -195,44 +303,48 @@ def assign_rider(
     }
     existing = _latest_delivery(order_id)
     client = get_mobile_client()
+    fields = {
+        "status": "assigned",
+        "rider_id": rider["id"] if rider else None,
+        "rider_name": rider_name,
+        "rider_phone": rider_phone,
+        "vehicle_label": vehicle_label or (rider or {}).get("bike_model"),
+        "vehicle_plate": vehicle_plate or (rider or {}).get("bike_plate"),
+    }
     if existing is not None:
         events = existing.get("events") or []
         events.append(event)
-        res = (
-            client.table("customer_deliveries")
-            .update(
-                {
-                    "status": "assigned",
-                    "rider_name": rider_name,
-                    "rider_phone": rider_phone,
-                    "vehicle_label": vehicle_label,
-                    "vehicle_plate": vehicle_plate,
-                    "events": events,
-                }
-            )
-            .eq("id", existing["id"])
-            .execute()
-        )
-        delivery = (res.data or [existing])[0]
+        payload = {**fields, "events": events}
+        if not existing.get("delivery_code"):
+            payload["delivery_code"] = f"{random.randint(1000, 9999)}"
+        try:
+            res = client.table("customer_deliveries").update(payload).eq("id", existing["id"]).execute()
+        except Exception:
+            payload.pop("delivery_code", None)  # SQL 15 not applied yet
+            res = client.table("customer_deliveries").update(payload).eq("id", existing["id"]).execute()
+        delivery = (res.data or [{**existing, **payload}])[0]
     else:
-        res = (
-            client.table("customer_deliveries")
-            .insert(
-                {
-                    "order_id": order_id,
-                    "customer_id": order.get("customer_id"),
-                    "status": "assigned",
-                    "rider_name": rider_name,
-                    "rider_phone": rider_phone,
-                    "vehicle_label": vehicle_label,
-                    "vehicle_plate": vehicle_plate,
-                    "events": [event],
-                    "assigned_at": now,
-                }
-            )
-            .execute()
-        )
+        payload = {
+            "order_id": order_id,
+            "customer_id": order.get("customer_id"),
+            **fields,
+            "delivery_code": f"{random.randint(1000, 9999)}",
+            "events": [event],
+            "assigned_at": now,
+        }
+        try:
+            res = client.table("customer_deliveries").insert(payload).execute()
+        except Exception:
+            payload.pop("delivery_code", None)
+            res = client.table("customer_deliveries").insert(payload).execute()
         delivery = (res.data or [])[0]
+
+    ride = None
+    if rider is not None:
+        ride = _create_manual_ride(rider, order_id, str(delivery["id"]), now)
+    # Same advance as dispatch accept (rank-guarded, never regresses a
+    # manager-side preparing/dispatched).
+    _sync_customer_order_status(order_id, "accepted")
 
     _notify(
         order.get("customer_id"),
@@ -244,9 +356,12 @@ def assign_rider(
         "order.assign_rider",
         "customer_deliveries",
         delivery["id"],
-        {"order_id": order_id, "rider_name": rider_name},
+        {"order_id": order_id, "rider_name": rider_name,
+         "rider_id": rider["id"] if rider else None,
+         "ride_id": ride["id"] if ride else None},
     )
-    return delivery
+    return {**delivery, "ride_id": ride["id"] if ride else None,
+            "dispatch_created": ride is not None}
 
 
 def _unassigned_item(

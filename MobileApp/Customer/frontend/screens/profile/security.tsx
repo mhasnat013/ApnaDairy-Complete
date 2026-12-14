@@ -2,9 +2,10 @@
 // No new backend. Change password reuses the existing reset flow:
 // customers use the auth forgot-password flow, farmers use their existing
 // change-password screen (role=farmer param from the farmer Profile tab).
+import { showPopup } from '@shared/components/common/Popup';
 import React, { useCallback, useState } from 'react';
 import { Ionicons } from '@expo/vector-icons';
-import { View, Text, StyleSheet, Pressable, ScrollView, ActivityIndicator, Alert } from 'react-native';
+import { View, Text, StyleSheet, Pressable, ScrollView, ActivityIndicator } from 'react-native';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { Screen } from '@shared/components/common/Screen';
 import { Card } from '@shared/components/common/Card';
@@ -74,7 +75,7 @@ export default function SecurityScreen() {
       }
     } catch (e) {
       if (isUnauthorized(e)) { void clearSession(); router.replace('/(auth)/login'); return; }
-      Alert.alert(t(STR_COMMON.error), friendlyErrorMessage(e));
+      showPopup(t(STR_COMMON.error), friendlyErrorMessage(e));
     } finally {
       setLoading(false);
     }

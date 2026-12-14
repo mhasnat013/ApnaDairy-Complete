@@ -18,7 +18,7 @@ import { useTheme } from '@shared/theme/ThemeContext';
 import { useLanguage } from '@shared/i18n/LanguageContext';
 import { ErrorPopup } from '@shared/components/common/ErrorPopup';
 import { clearSession, saveSession, getSupabaseClient } from '@shared/api/client';
-import { linkGoogleProfile } from '@shared/api/googleAuth';
+import { linkGoogleProfile, signInWithGoogle as signInWithGoogleFarmer } from '@shared/api/googleAuth';
 import { linkCustomerGoogleProfile } from '@customer/services/customerAuthService';
 import { Role, getWebSupabaseClient } from '@shared/services/authService';
 import type { Session, User } from '@supabase/supabase-js';
@@ -168,10 +168,17 @@ export default function ContinueAsScreen() {
         router.replace('/(customer)/home');
         return;
       }
-      // Farmer linking reads the web-project session inside
-      // linkGoogleProfile. A Google session created on the mobile
-      // (customer) project cannot link a farmer profile — the user must
-      // sign in with Google again from the farmer lane.
+      // Farmer linking needs a WEB-project Google session. Login's
+      // Google button runs the customer (mobile) lane first, so an
+      // existing/new farmer lands here with only a mobile session and
+      // linking used to fail with "Google session is missing". Run
+      // the farmer-lane Google sign-in now (usually a silent consent
+      // for the same Google account; on web it redirects and the
+      // auth callback routes by the pending farmer role), then link.
+      const foundFarmer = await findGoogleSession();
+      if (foundFarmer?.lane !== 'web') {
+        await signInWithGoogleFarmer();
+      }
       const { created } = await linkGoogleProfile(selected, { fullName, phone });
       router.replace(created ? '/onboarding/personal' : '/(tabs)/home');
     } catch (e) {
@@ -246,7 +253,7 @@ export default function ContinueAsScreen() {
       </View>
 
       <Text style={S.note}>
-        This selection is permanent. If you need the other role, create a separate account.
+        {t(STR.note)}
       </Text>
 
       <ErrorPopup visible={!!error} message={error} onClose={() => setError(null)} />

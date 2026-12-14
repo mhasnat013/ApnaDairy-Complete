@@ -513,16 +513,38 @@ def _item_details(order_id: Optional[str]) -> tuple[Optional[str], Optional[str]
     except Exception as exc:  # noqa: BLE001 - display data only
         logger.warning("item details failed for %s: %s", order_id, exc)
         return None, None
-    parts, image = [], None
+    parts, image, product_ids = [], None, []
     for r in resp.data or []:
         name = (r.get("product_name") or "").strip()
         if name:
             parts.append(f"{name} x{r.get('quantity') or 1}")
+        if r.get("product_id"):
+            product_ids.append(str(r["product_id"]))
         if image is None:
             for key in ("image_url", "photo_url", "product_image_url"):
                 if isinstance(r.get(key), str) and r[key].strip():
                     image = r[key].strip()
                     break
+    if image is None and product_ids:
+        # Order lines carry no image column; the real image lives on
+        # the WEB products row (image_url, SQL 18). select("*") so this
+        # works before/after the column exists; fail-open display data.
+        try:
+            prows = (
+                get_web_client().table("products").select("*")
+                .in_("id", product_ids).execute().data or []
+            )
+            by_id = {str(pr.get("id")): pr for pr in prows}
+            for pid in product_ids:
+                row = by_id.get(pid) or {}
+                for key in ("image_url", "photo_url", "product_image_url", "image_path"):
+                    if isinstance(row.get(key), str) and row[key].strip():
+                        image = row[key].strip()
+                        break
+                if image:
+                    break
+        except Exception as exc:  # noqa: BLE001 - display data only
+            logger.warning("product image lookup failed for %s: %s", order_id, exc)
     return (", ".join(parts) if parts else None), image
 
 

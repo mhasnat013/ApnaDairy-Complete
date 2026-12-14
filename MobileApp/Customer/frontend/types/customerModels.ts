@@ -208,6 +208,9 @@ export interface Order {
   fulfilment_type?: string | null;
   distance_km?: number | null;
   delivery_fee?: number | null;
+  // ONE unified 4-digit code (pickup + delivery): customer shows it,
+  // rider/manager enters it. Null on orders placed before it existed.
+  delivery_code?: string | null;
 }
 
 export interface OrderList {

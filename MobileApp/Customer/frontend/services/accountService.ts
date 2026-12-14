@@ -15,6 +15,7 @@ export interface CustomerProfile {
   role: string;
   verification_status: string;
   area_manager_id?: string | null;
+  photo_url?: string | null;
   created_at?: string | null;
   updated_at?: string | null;
 }

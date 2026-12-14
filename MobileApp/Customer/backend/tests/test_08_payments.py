@@ -315,7 +315,7 @@ def test_dues_math(client, fake_db, test_mode_on):
 def test_dues_empty_when_nothing_due(client):
     r = client.get("/api/v1/payments/dues")
     body = r.json()
-    assert set(body["unpaid_orders"][0].keys()) == {"order_id", "total_amount", "status"}
+    assert set(body["unpaid_orders"][0].keys()) == {"order_id", "total_amount", "delivery_fee", "amount_due", "status"}
     ids = {o["order_id"] for o in body["unpaid_orders"]}
     assert ids == {ORDER_ID, ORDER2_ID}
     assert body["total_dues"] == pytest.approx(ORDER_TOTAL + 500.0)

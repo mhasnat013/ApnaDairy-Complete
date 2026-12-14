@@ -1,7 +1,8 @@
 // CompactHeader — screenshot-standard forest top bar: logo + ApnaDairy,
 // location selector, notification bell. Unverified hint below when needed.
 import React from 'react';
-import { View, Text, StyleSheet, Pressable, Image } from 'react-native';
+import { View, Text, StyleSheet, Pressable } from 'react-native';
+import { AppImage } from '@shared/components/common/AppImage';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '@shared/theme/ThemeContext';
 import { useLanguage } from '@shared/i18n/LanguageContext';
@@ -27,7 +28,7 @@ export function CompactHeader({ isVerified, city, onLocation, onBell }: Props) {
   const { colors:c } = useTheme(); const { t, isRTL } = useLanguage(); const s = makeStyles(c);
   return (<View>
     <View style={[s.bar, isRTL && {flexDirection:'row-reverse'}]}>
-      <Image source={LOGO} style={s.logo} resizeMode="contain" accessibilityLabel="ApnaDairy logo" />
+      <AppImage source={LOGO} style={s.logo} resizeMode="contain" accessibilityLabel="ApnaDairy logo" />
       <Text style={s.brand}>Apna<Text style={s.brandAmber}>Dairy</Text></Text>
       <View style={s.divider} />
       <Pressable style={s.loc} onPress={onLocation} accessibilityRole="button">

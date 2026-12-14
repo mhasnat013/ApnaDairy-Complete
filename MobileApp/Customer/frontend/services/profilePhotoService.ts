@@ -20,7 +20,9 @@
 // uploaded file itself is still in storage).
 import { getSupabaseClient } from '@shared/api/client';
 import * as FileSystem from 'expo-file-system/legacy';
+import { Platform } from 'react-native';
 import { b2cPatch } from '@shared/api/b2cClient';
+import { getPref, setPref } from '@shared/utils/prefStorage';
 
 export const CUSTOMER_AVATAR_BUCKET = 'customer-avatars';
 
@@ -33,6 +35,12 @@ export async function uploadCustomerPhoto(
   compressedLocalUri: string,
 ): Promise<string> {
   const supabase = getSupabaseClient();
+  let bytes: Uint8Array;
+  if (Platform.OS === 'web') {
+    // Web picker/compressor URIs are blob:/data: — FileSystem cannot
+    // read them; fetch the bytes directly.
+    bytes = new Uint8Array(await (await fetch(compressedLocalUri)).arrayBuffer());
+  } else {
   // FIX 2026-12-14: fetch(uri).blob() on Android returns type
   // 'text/plain', and Supabase storage rejects it ("mime type text/plain
   // is not supported") despite the contentType option. Read the file as
@@ -41,8 +49,9 @@ export async function uploadCustomerPhoto(
     encoding: FileSystem.EncodingType.Base64,
   });
   const binary = atob(base64);
-  const bytes = new Uint8Array(binary.length);
+  bytes = new Uint8Array(binary.length);
   for (let i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i);
+  }
   const path = `${customerId}/${Date.now()}.jpg`;
   const { error } = await supabase.storage
     .from(CUSTOMER_AVATAR_BUCKET)
@@ -50,7 +59,25 @@ export async function uploadCustomerPhoto(
   if (error) throw new Error(error.message || 'Photo upload failed. Please try again.');
   const { data } = supabase.storage.from(CUSTOMER_AVATAR_BUCKET).getPublicUrl(path);
   const publicUrl = data.publicUrl;
-  // Requires the photo_url column (see SQL file above) + backend support.
-  await b2cPatch('/api/v1/profile/', { photo_url: publicUrl });
+  // Persist server-side (photo_url column, SQL 19 + PATCH support).
+  // If that save fails (column not applied yet), the uploaded file is
+  // still in storage and the local cache below keeps the photo
+  // showing on this device instead of vanishing on reload.
+  try {
+    await b2cPatch('/api/v1/profile/', { photo_url: publicUrl });
+  } catch {
+    /* local cache below is the fallback */
+  }
+  await setPref(customerPhotoKey(customerId), publicUrl);
   return publicUrl;
+}
+
+/** Local cache key for a customer's photo URL (persistence fallback). */
+export function customerPhotoKey(customerId: string): string {
+  return `apnadairy.customer_photo.${customerId}`;
+}
+
+/** Cached photo URL for this customer on this device, or null. */
+export async function cachedCustomerPhoto(customerId: string): Promise<string | null> {
+  return getPref(customerPhotoKey(customerId));
 }

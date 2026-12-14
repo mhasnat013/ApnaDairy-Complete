@@ -72,6 +72,9 @@ class ProductOut(BaseModel):
     ai_reading: Optional[AiReadingOut] = None
     is_available: Optional[bool] = None
     description: Optional[str] = None
+    # Real products.image_url (web project, SQL 18); None until the
+    # column exists / is populated — app falls back to bundled art.
+    image_url: Optional[str] = None
     # Optional: a product whose area_manager row is missing must not 500
     # the entire listing. serialize_product may pass manager=None.
     manager: Optional[ManagerOut] = None

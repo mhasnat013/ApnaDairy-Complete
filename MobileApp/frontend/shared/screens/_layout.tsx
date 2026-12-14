@@ -35,6 +35,8 @@ import { colors } from '@shared/theme/colors';
 import { LanguageProvider } from '@shared/i18n/LanguageContext';
 import { FloatingChatButton } from '@shared/components/FloatingChatButton';
 import { BootSplash } from '@shared/components/BootSplash';
+import { PopupHost } from '@shared/components/common/Popup';
+import { getWebSupabaseClient } from '@shared/services/authService';
 
 // Keep the splash screen up until fonts are ready (or have failed).
 SplashScreen.preventAutoHideAsync().catch(() => {});
@@ -80,22 +82,30 @@ function RecoveryLinkHandler() {
     const handleUrl = async (url: string | null) => {
       if (!url || !url.includes('type=recovery')) return;
       try {
-        const sb = getSupabaseClient();
+        // Recovery links come from BOTH projects (customer = mobile,
+        // farmer = web) — try each client; only the issuing project
+        // can exchange its own code/tokens. The old mobile-only
+        // handler silently dropped every farmer reset link.
+        const clients = [];
+        try { clients.push(getSupabaseClient()); } catch { /* not configured */ }
+        try { clients.push(getWebSupabaseClient()); } catch { /* not configured */ }
         const params = Linking.parse(url).queryParams ?? {};
-        if (typeof params.code === 'string' && params.code) {
-          // PKCE flow: exchange the code for a recovery session.
-          const { error } = await sb.auth.exchangeCodeForSession(params.code);
-          if (!error) router.push('/(auth)/reset-password');
-          return;
-        }
-        // Implicit flow: tokens arrive in the URL fragment.
         const fragment = url.split('#')[1] ?? '';
         const fragParams = Object.fromEntries(new URLSearchParams(fragment));
-        const access_token = fragParams.access_token;
-        const refresh_token = fragParams.refresh_token;
-        if (access_token && refresh_token) {
-          const { error } = await sb.auth.setSession({ access_token, refresh_token });
-          if (!error) router.push('/(auth)/reset-password');
+        for (const sb of clients) {
+          if (typeof params.code === 'string' && params.code) {
+            // PKCE flow: exchange the code for a recovery session.
+            const { error } = await sb.auth.exchangeCodeForSession(params.code);
+            if (!error) { router.push('/(auth)/reset-password'); return; }
+            continue;
+          }
+          // Implicit flow: tokens arrive in the URL fragment.
+          const access_token = fragParams.access_token;
+          const refresh_token = fragParams.refresh_token;
+          if (access_token && refresh_token) {
+            const { error } = await sb.auth.setSession({ access_token, refresh_token });
+            if (!error) { router.push('/(auth)/reset-password'); return; }
+          }
         }
       } catch {
         // Malformed link — ignore; the reset screen explains expiry itself.
@@ -191,6 +201,7 @@ export default function RootLayout() {
                 <Stack.Screen name="complaints" />
               </Stack>
               <FloatingChatButton />
+            <PopupHost />
             </ThemedShell>
           </>
         )}

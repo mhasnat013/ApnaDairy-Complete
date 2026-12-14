@@ -12,7 +12,7 @@ import { Card } from '@shared/components/common/Card';
 import { useTheme } from '@shared/theme/ThemeContext';
 import { useLanguage } from '@shared/i18n/LanguageContext';
 import { ErrorPopup } from '@shared/components/common/ErrorPopup';
-import { forgotPasswordFarmer } from '@shared/services/authService';
+import { forgotPasswordAnyRole } from '@shared/services/authService';
 
 // User-visible strings (English + Urdu) for this screen.
 const STR = {
@@ -41,10 +41,9 @@ export default function ForgotPasswordScreen() {
 
   /** Send the reset link via the real farmer auth service. */
   const handleSend = async () => {
-    if (isCustomer) {
-      setError('Password reset for customers is not available in this farmer app.');
-      return;
-    }
+    // Any role (customer/rider/farmer): reset link is sent from both
+    // Supabase projects; the one holding the account emails it.
+    void isCustomer;
     if (!identifier.trim()) {
       setError('Enter your email.');
       return;
@@ -52,7 +51,7 @@ export default function ForgotPasswordScreen() {
     setError(null);
     setSending(true);
     try {
-      await forgotPasswordFarmer(identifier.trim());
+      await forgotPasswordAnyRole(identifier.trim());
       setSent(true);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Failed to send. Please try again.');

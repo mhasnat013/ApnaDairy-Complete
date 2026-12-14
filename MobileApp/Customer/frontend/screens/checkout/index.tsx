@@ -460,6 +460,9 @@ export default function CheckoutScreen() {
           orderId: first ? first.id : '',
           orderNumber: first?.order_number != null ? String(first.order_number) : '',
           count: String(orders.length),
+          // Unified code (pickup + delivery) so success shows it at once.
+          deliveryCode: first?.delivery_code ?? '',
+          fulfilment: fulfilment,
           // Payable total: items + delivery fee (server total_amount is
           // items only; the fee is its own field on each order).
           total: String(orders.reduce((s, o) => s + (o.total_amount ?? 0) + (o.delivery_fee ?? 0), 0)),

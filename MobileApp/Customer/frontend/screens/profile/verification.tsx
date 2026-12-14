@@ -1,6 +1,7 @@
 // Customer verification: status + CNIC/profile-photo upload + submit.
+import { showPopup } from '@shared/components/common/Popup';
 import React, { useCallback, useState } from 'react';
-import { View, Text, StyleSheet, Pressable, ScrollView, ActivityIndicator, Alert, TextInput } from 'react-native';
+import { View, Text, StyleSheet, Pressable, ScrollView, ActivityIndicator, TextInput } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
 import { Screen } from '@shared/components/common/Screen';
 import { Card } from '@shared/components/common/Card';
@@ -112,7 +113,7 @@ export default function VerificationScreen() {
         setPhone(p.phone || '');
       }
     } catch (e) {
-      if (isUnauthorized(e)) { void clearSession(); router.replace('/(auth)/login'); } else { Alert.alert(t(STR_COMMON.error), friendlyErrorMessage(e)); }
+      if (isUnauthorized(e)) { void clearSession(); router.replace('/(auth)/login'); } else { showPopup(t(STR_COMMON.error), friendlyErrorMessage(e)); }
     } finally {
       setLoading(false);
     }
@@ -122,24 +123,24 @@ export default function VerificationScreen() {
 
   const upload = async (type: DocType) => {
     const file: UploadFile | null = await pickImage();
-    if (!file) { Alert.alert(t(STR.photoUnavailable), t(STR.photoUnavailableBody)); return; }
+    if (!file) { showPopup(t(STR.photoUnavailable), t(STR.photoUnavailableBody)); return; }
     setUploading(type);
     try {
       const res = await uploadVerificationDocument(type, file);
       setPaths((prev) => ({ ...prev, [type]: res.path }));
     } catch (e) {
-      if (isUnauthorized(e)) { void clearSession(); router.replace('/(auth)/login'); } else { Alert.alert(t(STR.uploadFailed), uploadErrorMessage(e, t)); }
+      if (isUnauthorized(e)) { void clearSession(); router.replace('/(auth)/login'); } else { showPopup(t(STR.uploadFailed), uploadErrorMessage(e, t)); }
     } finally {
       setUploading(null);
     }
   };
 
   const submit = async () => {
-    if (!fullName.trim()) { Alert.alert(t(STR.missing), t(STR.nameRequired)); return; }
-    if (!phone.trim()) { Alert.alert(t(STR.missing), t(STR.phoneRequired)); return; }
-    if (!address.trim()) { Alert.alert(t(STR.missing), t(STR.addressRequired)); return; }
+    if (!fullName.trim()) { showPopup(t(STR.missing), t(STR.nameRequired)); return; }
+    if (!phone.trim()) { showPopup(t(STR.missing), t(STR.phoneRequired)); return; }
+    if (!address.trim()) { showPopup(t(STR.missing), t(STR.addressRequired)); return; }
     if (!paths.cnic_front || !paths.cnic_back) {
-      Alert.alert(t(STR.missing), t(STR.cnicRequired));
+      showPopup(t(STR.missing), t(STR.cnicRequired));
       return;
     }
     setSubmitting(true);
@@ -151,10 +152,10 @@ export default function VerificationScreen() {
         cnic_front_path: paths.cnic_front,
         cnic_back_path: paths.cnic_back,
       });
-      Alert.alert(t(STR.submittedTitle), t(STR.submittedBody));
+      showPopup(t(STR.submittedTitle), t(STR.submittedBody));
       await load();
     } catch (e) {
-      if (isUnauthorized(e)) { void clearSession(); router.replace('/(auth)/login'); } else { Alert.alert(t(STR_COMMON.error), friendlyErrorMessage(e)); }
+      if (isUnauthorized(e)) { void clearSession(); router.replace('/(auth)/login'); } else { showPopup(t(STR_COMMON.error), friendlyErrorMessage(e)); }
     } finally {
       setSubmitting(false);
     }

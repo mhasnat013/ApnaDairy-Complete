@@ -1,6 +1,6 @@
 """/profile — get/update the authenticated customer's own profile.
 
-Only first_name / last_name / phone may be changed here; protected fields
+Only first_name / last_name / phone / photo_url may be changed here; protected fields
 (email, role, verification_status, auth_user_id) are rejected with a 422.
 """
 from fastapi import APIRouter, Depends, HTTPException
@@ -20,6 +20,8 @@ def get_my_profile(customer_id: str = Depends(get_current_customer)):
     return row
 
 
+# PATCH is the mobile app's photo-save call; PUT kept for older clients.
+@router.patch("/", response_model=ProfileOut)
 @router.put("/", response_model=ProfileOut)
 def update_my_profile(
     payload: ProfileUpdate,

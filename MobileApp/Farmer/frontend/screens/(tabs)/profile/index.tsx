@@ -141,6 +141,12 @@ export default function ProfileScreen() {
     try {
       const res = await uploadDocument('profile_photo', compressedLocalUri);
       if (res.path && /^https?:\/\//.test(res.path)) setPhotoUri(res.path);
+      else {
+        // Document path is a storage path, not a URL: re-read the
+        // profile, whose profile_photo_url is the displayable URL.
+        const f = await getProfile().catch(() => null);
+        if (f?.profilePhotoUrl) setPhotoUri(f.profilePhotoUrl);
+      }
     } catch (e) {
       setPhotoError(e instanceof Error ? e.message : 'Photo upload failed. Please try again.');
     }
@@ -151,7 +157,7 @@ export default function ProfileScreen() {
     setLoading(true);
     setError(null);
     getProfile()
-      .then(setFarmer)
+      .then((f) => { setFarmer(f); if (f.profilePhotoUrl) setPhotoUri(f.profilePhotoUrl); })
       .catch(() => setError('Profile could not be loaded. Please check your connection.'))
       .finally(() => setLoading(false));
   }, []);
@@ -163,7 +169,7 @@ export default function ProfileScreen() {
       setLoading(true);
       setError(null);
       getProfile()
-        .then((f) => { if (alive) setFarmer(f); })
+        .then((f) => { if (alive) { setFarmer(f); if (f.profilePhotoUrl) setPhotoUri(f.profilePhotoUrl); } })
         .catch(() => { if (alive) setError('Profile could not be loaded. Please check your connection.'); })
         .finally(() => { if (alive) setLoading(false); });
       loadPhoto();

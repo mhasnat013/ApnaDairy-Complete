@@ -1,6 +1,7 @@
 // Customer payments: outstanding dues banner + payment history.
+import { showPopup } from '@shared/components/common/Popup';
 import React, { useCallback, useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, ActivityIndicator, Alert, TouchableOpacity } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, ActivityIndicator, TouchableOpacity } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
 import { Screen } from '@shared/components/common/Screen';
 import { EmptyState } from '@shared/components/common/EmptyState';
@@ -78,7 +79,7 @@ export default function PaymentsScreen() {
       setDues(d);
       setHistory(h ?? []);
     } catch (e) {
-      if (isUnauthorized(e)) { void clearSession(); router.replace('/(auth)/login'); } else { Alert.alert(t(STR_COMMON.error), friendlyErrorMessage(e)); }
+      if (isUnauthorized(e)) { void clearSession(); router.replace('/(auth)/login'); } else { showPopup(t(STR_COMMON.error), friendlyErrorMessage(e)); }
     } finally {
       setLoading(false);
     }
@@ -90,10 +91,10 @@ export default function PaymentsScreen() {
     setPayingId(orderId);
     try {
       await createPayment(orderId, method, receipt);
-      Alert.alert(t(STR.paymentRecorded), t(STR.paymentRecordedBody));
+      showPopup(t(STR.paymentRecorded), t(STR.paymentRecordedBody));
       await load();
     } catch (e) {
-      if (isUnauthorized(e)) { void clearSession(); router.replace('/(auth)/login'); } else { Alert.alert(t(STR.paymentFailed), uploadErrorMessage(e, t)); }
+      if (isUnauthorized(e)) { void clearSession(); router.replace('/(auth)/login'); } else { showPopup(t(STR.paymentFailed), uploadErrorMessage(e, t)); }
     } finally {
       setPayingId(null);
     }
@@ -106,7 +107,7 @@ export default function PaymentsScreen() {
   }, [payOrder]);
 
   const onPayPress = useCallback((orderId: string, amount: number) => {
-    Alert.alert(
+    showPopup(
       t(STR.payTitle),
       `${t(STR.payTitle)} ${fmt(amount)}?`,
       [

@@ -8,7 +8,9 @@
 // this Farmer-owned screen is ready to wire as a route re-export in
 // frontend/app (outside Farmer scope) — see handoff report.
 import React, { useState } from 'react';
-import { Image, Pressable, SafeAreaView, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { AppImage } from '@shared/components/common/AppImage';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { Logo } from '@shared/components/common/Logo';
@@ -101,7 +103,7 @@ export default function FarmerStoryScreen({ onDone }: { onDone?: () => void }) {
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={S.body}>
         {/* Big picture + info card overlay + gloss + dots */}
         <View style={S.pictureWrap}>
-          <Image source={ART[i]} style={S.picture} resizeMode="contain" accessibilityLabel={t(slide.title)} />
+          <AppImage source={ART[i]} style={S.picture} resizeMode="contain" accessibilityLabel={t(slide.title)} />
           <View style={[S.gloss, { backgroundColor: c.gloss }]} />
           <View style={[S.dotsTop, { backgroundColor: c.primaryDeep }]}>
             {[c.gBlue, c.gRed, c.gYellow, c.gGreen].map((d) => (
@@ -125,7 +127,7 @@ export default function FarmerStoryScreen({ onDone }: { onDone?: () => void }) {
             <Text style={[S.title, { textAlign: isRTL ? 'right' : 'left' }]}>{t(slide.title)}</Text>
             <Text style={[S.subtitle, { textAlign: isRTL ? 'right' : 'left' }]}>{t(slide.body)}</Text>
           </View>
-          <Image source={MILK} style={S.milk} resizeMode="contain" accessibilityLabel="Milk" />
+          <AppImage source={MILK} style={S.milk} resizeMode="contain" accessibilityLabel="Milk" />
         </View>
 
         {/* Progress dots */}

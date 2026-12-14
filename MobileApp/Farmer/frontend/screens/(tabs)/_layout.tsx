@@ -46,7 +46,7 @@ export default function TabsLayout() {
         tabBarStyle: {
           backgroundColor: c.background,
           borderTopColor: c.secondary,
-          borderTopWidth: 2,
+          borderTopWidth: 1, // 2px top border clips tab labels on web
           height: tabBarHeight,
           paddingTop: 6,
           paddingBottom: tabBarPaddingBottom,
@@ -59,9 +59,13 @@ export default function TabsLayout() {
         tabBarActiveBackgroundColor: c.secondary,
         tabBarItemStyle: { borderRadius: 16, marginHorizontal: 4, marginVertical: 4 },
         tabBarInactiveTintColor: c.textMuted,
+        tabBarAllowFontScaling: false,
         tabBarLabelStyle: {
           fontFamily: 'BricolageGrotesque_600SemiBold',
-          fontSize: 13,
+          fontSize: 11,
+          lineHeight: 14,
+          paddingHorizontal: 0,
+          marginHorizontal: 0,
         },
       }}
     >

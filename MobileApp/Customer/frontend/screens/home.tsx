@@ -36,9 +36,9 @@ import {
   Pressable,
   ScrollView,
   RefreshControl,
-  SafeAreaView,
-  Image,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { AppImage } from '@shared/components/common/AppImage';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '@shared/theme/ThemeContext';
@@ -546,7 +546,7 @@ export default function CustomerHomeScreen() {
             { label: 'Ghee', str: 'catGheeShort', img: productImages.ghee },
           ] as const).map((cat) => (
             <Pressable key={cat.label} style={({ pressed }) => [s.circleWrap, pressed && { opacity: 0.7 }]} onPress={() => openCategory(cat.label)}>
-              <View style={s.circle}><Image source={cat.img} style={s.circleImg} resizeMode="cover" accessibilityLabel={cat.label} /></View>
+              <View style={s.circle}><AppImage source={cat.img} style={s.circleImg} resizeMode="cover" accessibilityLabel={cat.label} /></View>
               <Text style={s.circleLabel}>{t(STR[cat.str])}</Text>
             </Pressable>
           ))}

@@ -8,7 +8,7 @@
 // hardcode hex. Preference persists in expo-secure-store under the same
 // key the v1 Profile-only dark flag used, so the saved choice carries over.
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import * as SecureStore from 'expo-secure-store';
+import { getPref, setPref } from '@shared/utils/prefStorage';
 import { CARD_COLOURS, CARD_COLOURS_DARK, darkPalette, lightPalette, Palette } from '@shared/theme/colors';
 
 /** SecureStore key for the saved dark-mode preference (v1 key, kept). */
@@ -36,13 +36,11 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     let alive = true;
-    SecureStore.getItemAsync(DARK_MODE_KEY)
-      .then((v) => {
-        if (alive) setDarkState(v === '1');
-      })
-      .catch(() => {
-        /* unreadable preference — stay light */
-      });
+    // prefStorage: localStorage on web (SecureStore no-ops there, so
+    // the choice was lost on reload), SecureStore on native.
+    getPref(DARK_MODE_KEY).then((v) => {
+      if (alive) setDarkState(v === '1');
+    });
     return () => {
       alive = false;
     };
@@ -51,21 +49,13 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const setDark = useCallback((value: boolean) => {
     setDarkState(value);
     // Fire-and-forget: a storage failure never blocks the UI.
-    if (value) {
-      SecureStore.setItemAsync(DARK_MODE_KEY, '1').catch(() => {});
-    } else {
-      SecureStore.deleteItemAsync(DARK_MODE_KEY).catch(() => {});
-    }
+    void setPref(DARK_MODE_KEY, value ? '1' : null);
   }, []);
 
   const toggleDark = useCallback(() => {
     setDarkState((prev) => {
       const next = !prev;
-      if (next) {
-        SecureStore.setItemAsync(DARK_MODE_KEY, '1').catch(() => {});
-      } else {
-        SecureStore.deleteItemAsync(DARK_MODE_KEY).catch(() => {});
-      }
+      void setPref(DARK_MODE_KEY, next ? '1' : null);
       return next;
     });
   }, []);

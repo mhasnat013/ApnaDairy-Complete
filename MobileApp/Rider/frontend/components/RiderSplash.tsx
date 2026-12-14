@@ -6,7 +6,9 @@
 // green); the info card shows only honest feature labels, never fake
 // earnings/ratings numbers.
 import React from 'react';
-import { Image, ImageSourcePropType, Pressable, SafeAreaView, Text, View } from 'react-native';
+import { ImageSourcePropType, Pressable, Text, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { AppImage } from '@shared/components/common/AppImage';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '@shared/theme/ThemeContext';
 import { useLanguage } from '@shared/i18n/LanguageContext';
@@ -69,7 +71,7 @@ export function RiderSplash(p: RiderSplashProps): React.JSX.Element {
 
       {/* Big picture + info card overlay */}
       <View style={{ marginHorizontal: 16, marginTop: 16, borderRadius: 24, overflow: 'hidden', borderWidth: 1, borderColor: c.sectionBorder, backgroundColor: c.surface, shadowColor: c.primaryDeep, shadowOpacity: 0.2, shadowRadius: 10, shadowOffset: { width: 0, height: 4 }, elevation: 5 }}>
-        <Image source={p.image} resizeMode="cover" accessibilityLabel={p.imageLabel} style={{ width: '100%', height: 320 }} />
+        <AppImage source={p.image} resizeMode="cover" accessibilityLabel={p.imageLabel} style={{ width: '100%', height: 320 }} />
         <Gloss radius={24} />
         {p.cardTitle ? (
           <View style={{ position: 'absolute', top: 14, right: isRTL ? undefined : 14, left: isRTL ? 14 : undefined, width: 196, backgroundColor: c.surface, borderRadius: 18, borderWidth: 1, borderColor: c.sectionBorder, padding: 14, shadowColor: c.primaryDeep, shadowOpacity: 0.25, shadowRadius: 8, shadowOffset: { width: 0, height: 3 }, elevation: 6 }}>
@@ -101,8 +103,8 @@ export function RiderSplash(p: RiderSplashProps): React.JSX.Element {
             ) : null}
           </View>
           <View style={{ alignItems: 'center', width: 84 }}>
-            <Image source={MILK} resizeMode="contain" accessibilityLabel="Glass of milk" style={{ width: 62, height: 82 }} />
-            <Image source={BOWL} resizeMode="contain" accessibilityLabel="Bowl of yogurt" style={{ width: 78, height: 52, marginTop: -16 }} />
+            <AppImage source={MILK} resizeMode="contain" accessibilityLabel="Glass of milk" style={{ width: 62, height: 82 }} />
+            <AppImage source={BOWL} resizeMode="contain" accessibilityLabel="Bowl of yogurt" style={{ width: 78, height: 52, marginTop: -16 }} />
           </View>
         </View>
       </View>

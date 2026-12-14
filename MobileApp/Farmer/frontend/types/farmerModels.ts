@@ -7,6 +7,7 @@ export interface Farmer {
   id: string; name: string; phone: string;
   farmName: string; village: string; city: string;
   animalCount: number; verificationStatus: VerificationStatus;
+  profilePhotoUrl?: string | null;
 }
 
 export interface Manager {

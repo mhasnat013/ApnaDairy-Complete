@@ -293,6 +293,7 @@ def _order_out(row: dict, with_items: bool = True, with_timeline: bool = True, o
         fulfilment_type=row.get("fulfilment_type") or checkout.get("fulfilment_type"),
         distance_km=_opt_float(row.get("distance_km") if row.get("distance_km") is not None else checkout.get("distance_km")),
         delivery_fee=_opt_float(row.get("delivery_fee") if row.get("delivery_fee") is not None else checkout.get("delivery_fee")),
+        delivery_code=(str(checkout.get("delivery_code")) if checkout.get("delivery_code") else None),
         items=items,
         timeline=timeline,
     )
@@ -310,6 +311,7 @@ def _get_order_or_404(customer_id: str, order_id: str) -> dict:
     )
     if not res.data:
         raise HTTPException(status_code=404, detail="Order not found.")
+    pull_web_status(res.data)
     return res.data[0]
 
 
@@ -325,6 +327,68 @@ _WEB_STATUS_MAP = {
     "cancelled": "cancelled",
     "rejected": "cancelled",
 }
+
+
+# Reverse map (web Board -> mobile): the manager web writes shop_orders
+# directly, so mobile must pull that status back or the customer app
+# never sees manager-side changes (sync was mobile -> web only).
+# Web 'pending' is ambiguous (mobile pending AND accepted both map to
+# it), so it never changes a mobile row. Forward-only by rank, except
+# cancelled, which applies to any non-delivered order.
+_WEB_TO_MOBILE_STATUS = {
+    "preparing": "preparing",
+    "out_for_delivery": "dispatched",
+    "dispatched": "dispatched",
+    "delivered": "delivered",
+    "cancelled": "cancelled",
+    "rejected": "cancelled",
+}
+_MOBILE_STATUS_RANK = {
+    "pending": 0, "accepted": 1, "preparing": 2,
+    "dispatched": 3, "delivered": 4,
+}
+
+
+def pull_web_status(rows: list[dict]) -> None:
+    """Reconcile mobile order rows with their web shop_orders mirror.
+
+    Manager-web status changes (preparing / out_for_delivery /
+    delivered / cancelled) are written back onto customer_orders and
+    onto the passed row dicts, so list/detail/staff reads show the
+    manager's latest status. Fail-open: any web/mobile hiccup leaves
+    rows untouched and never breaks the read."""
+    targets = [r for r in rows if r.get("web_order_id")]
+    if not targets:
+        return
+    try:
+        web_rows = (
+            get_web_client()
+            .table(_SHOP_ORDERS)
+            .select("id,status")
+            .in_("id", [str(r["web_order_id"]) for r in targets])
+            .execute()
+            .data
+            or []
+        )
+    except Exception as exc:  # noqa: BLE001 - fail-open read path
+        logger.warning("shop_orders status pull failed: %s", exc)
+        return
+    web_status = {str(w.get("id")): str(w.get("status") or "") for w in web_rows}
+    for row in targets:
+        mapped = _WEB_TO_MOBILE_STATUS.get(web_status.get(str(row["web_order_id"]), ""))
+        current = str(row.get("status") or "pending")
+        if not mapped or mapped == current or current in ("delivered", "cancelled", "rejected"):
+            continue
+        if mapped != "cancelled" and _MOBILE_STATUS_RANK.get(mapped, -1) <= _MOBILE_STATUS_RANK.get(current, -1):
+            continue
+        try:
+            get_mobile_client().table(_ORDERS).update(
+                {"status": mapped, "updated_at": datetime.now(timezone.utc).isoformat()}
+            ).eq("id", row.get("id")).execute()
+        except Exception as exc:  # noqa: BLE001 - fail-open
+            logger.warning("customer_orders status pull-back failed for %s: %s", row.get("id"), exc)
+            continue
+        row["status"] = mapped
 
 
 def _sync_mirror_status(web_order_id: str | None, mobile_status: str) -> None:
@@ -381,10 +445,14 @@ def _ensure_dispatch_delivery(order_row: dict) -> None:
         if existing.data:
             return
         now = datetime.now(timezone.utc).isoformat()
-        # ONE unified delivery code (2026-12-14): generated once here,
-        # shown to customer, entered by rider, and written over the web
-        # delivery_codes row so manager web verifies the SAME code.
-        code = f"{random.randint(1000, 9999)}"
+                # ONE unified delivery code: generated once at checkout (in
+        # customer_checkout JSON, so order detail/success show it for
+        # pickup AND delivery), reused here, entered by rider, and
+        # written over the web delivery_codes row so manager web
+        # verifies the SAME code. Older orders without one get a fresh
+        # code here as before.
+        checkout = order_row.get("customer_checkout") or {}
+        code = str(checkout.get("delivery_code") or f"{random.randint(1000, 9999)}")
         mobile.table(_DELIVERIES).insert(
             {
                 "order_id": order_id,
@@ -422,6 +490,36 @@ def _ensure_dispatch_delivery(order_row: dict) -> None:
         logger.warning(
             "dispatch delivery row failed for order %s: %s", order_id, exc
         )
+
+def _ensure_pickup_code(order_row: dict) -> None:
+    """Pickup orders get no rider dispatch row, but they still need the
+    unified code: the customer shows it at the shop and the manager
+    verifies it on web (delivery_codes). The code lives in
+    customer_checkout JSON (order detail/success read it there); this
+    generates+persists one for older/replayed orders that lack it and
+    upserts the web row. Fail-open: never breaks checkout."""
+    if (order_row.get("fulfilment_type") or "").lower() != "pickup":
+        return
+    try:
+        checkout = dict(order_row.get("customer_checkout") or {})
+        code = str(checkout.get("delivery_code") or "")
+        if not code:
+            code = f"{random.randint(1000, 9999)}"
+            checkout["delivery_code"] = code
+            order_row["customer_checkout"] = checkout
+            get_mobile_client().table(_ORDERS).update(
+                {"customer_checkout": checkout}
+            ).eq("id", str(order_row.get("id"))).execute()
+        web_order_id = order_row.get("web_order_id")
+        if web_order_id:
+            get_web_client().table("delivery_codes").upsert(
+                {"order_kind": "shop", "order_id": str(web_order_id),
+                 "code": code, "attempts": 0},
+                on_conflict="order_kind,order_id",
+            ).execute()
+    except Exception as exc:  # noqa: BLE001 - fail-open
+        logger.warning("pickup code sync failed for order %s: %s",
+                       order_row.get("id"), exc)
 
 def _find_orders_by_idempotency(customer_id: str, key: str) -> list[dict]:
     """Return this customer's orders whose customer_checkout.idempotency_key == key."""
@@ -719,6 +817,7 @@ def checkout(
                     _sync_order_row_to_web(row)
                 # Heal a dispatch row missed on the first attempt too.
                 _ensure_dispatch_delivery(row)
+                _ensure_pickup_code(row)
             return [
                 _order_out(
                     r,
@@ -869,6 +968,9 @@ def checkout(
             "distance_km": order_distance_km,
             "delivery_fee": order_delivery_fee,
             "delivery_fee_basis": delivery_fee_basis,
+            # Unified 4-digit code for pickup AND delivery (see
+            # _ensure_dispatch_delivery / _ensure_pickup_code).
+            "delivery_code": f"{random.randint(1000, 9999)}",
         }
         ins = (
             mobile.table(_ORDERS)
@@ -908,6 +1010,7 @@ def checkout(
         # riders the moment it is placed. Pickup orders get no delivery
         # row and no broadcast.
         _ensure_dispatch_delivery(order_row)
+        _ensure_pickup_code(order_row)
 
         _notify(
             customer_id,
@@ -945,6 +1048,7 @@ def list_orders(
         .execute()
     )
     rows = res.data or []
+    pull_web_status(rows)
     # Numbers rank ALL the customer's orders (oldest first), so they are
     # computed before the status filter: a filtered list keeps the overall number.
     ranks = _order_ranks(rows)

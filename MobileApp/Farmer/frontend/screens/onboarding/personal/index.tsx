@@ -46,6 +46,7 @@ const STR = {
   fullName: { en: 'Full name', ur: 'پورا نام' },
   mobile: { en: 'Mobile number', ur: 'موبائل نمبر' },
   email: { en: 'Email', ur: 'ای میل' },
+  emailHelper: { en: 'This is the email from your account.', ur: 'یہ آپ کے اکاؤنٹ کی ای میل ہے۔' },
   cnic: { en: 'CNIC number', ur: 'شناختی کارڈ نمبر' },
   village: { en: 'Village / address', ur: 'گاؤں / پتہ' },
   profilePhoto: { en: 'Profile photo', ur: 'پروفائل تصویر' },
@@ -267,7 +268,7 @@ export default function PersonalDetailsScreen(): React.JSX.Element {
           <View style={S.field}>
             <Text style={S.label}>{t(STR.email)}</Text>
             <TextInput style={[S.input, S.readonly]} value={email} editable={false} />
-            <Text style={S.helper}>This is the email from your account.</Text>
+            <Text style={S.helper}>{t(STR.emailHelper)}</Text>
           </View>
         </Card>
 

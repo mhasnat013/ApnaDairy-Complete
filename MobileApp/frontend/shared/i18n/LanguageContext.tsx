@@ -3,7 +3,7 @@
 // root layout with <LanguageProvider>, so useLanguage() works anywhere
 // inside the app. t() falls back to English when Urdu is missing/empty.
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import * as SecureStore from 'expo-secure-store';
+import { getPref, setPref } from '@shared/utils/prefStorage';
 
 export type Language = 'en' | 'ur';
 export const LANGUAGE_KEY = 'apnadairy.language';
@@ -33,11 +33,10 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     let alive = true;
-    SecureStore.getItemAsync(LANGUAGE_KEY)
-      .then((v) => {
-        if (alive && (v === 'en' || v === 'ur')) setLangState(v);
-      })
-      .catch(() => { /* default 'en' */ });
+    // prefStorage persists on web too (SecureStore no-ops there).
+    getPref(LANGUAGE_KEY).then((v) => {
+      if (alive && (v === 'en' || v === 'ur')) setLangState(v);
+    });
     return () => {
       alive = false;
     };
@@ -46,7 +45,7 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
   const setLang = useCallback((l: Language) => {
     setLangState(l);
     // A storage failure never blocks the UI switch.
-    SecureStore.setItemAsync(LANGUAGE_KEY, l).catch(() => {});
+    void setPref(LANGUAGE_KEY, l);
   }, []);
 
   const t = useCallback(

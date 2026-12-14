@@ -63,9 +63,15 @@ export default function CustomerTabsLayout() {
         tabBarActiveTintColor: c.accentText,
         tabBarActiveBackgroundColor: c.accentTint,
         tabBarInactiveTintColor: c.textMuted,
+        // Labels (EN + longer Urdu) must never clip (rider layout
+        // standard): smaller fixed size, no font-scaling blow-up.
+        tabBarAllowFontScaling: false,
         tabBarLabelStyle: {
           fontFamily: font.semibold,
-          fontSize: 13,
+          fontSize: 11,
+          lineHeight: 14,
+          paddingHorizontal: 0,
+          marginHorizontal: 0,
         },
       }}
     >

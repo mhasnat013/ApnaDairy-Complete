@@ -78,6 +78,10 @@ class OrderOut(BaseModel):
     fulfilment_type: Optional[str] = None
     distance_km: Optional[float] = None
     delivery_fee: Optional[float] = None
+    # ONE unified 4-digit code (pickup + delivery), generated at
+    # checkout into customer_checkout JSON; rider/manager verifies
+    # the same code. None on orders placed before it existed.
+    delivery_code: Optional[str] = None
     items: list[OrderItemOut] = Field(default_factory=list)
     timeline: list[TimelineEvent] = Field(default_factory=list)
 

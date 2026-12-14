@@ -1,6 +1,7 @@
 // Customer complaints: list + new complaint form (optional photo).
+import { showPopup } from '@shared/components/common/Popup';
 import React, { useCallback, useState } from 'react';
-import { View, Text, StyleSheet, Pressable, ScrollView, ActivityIndicator, Alert, TextInput, Modal } from 'react-native';
+import { View, Text, StyleSheet, Pressable, ScrollView, ActivityIndicator, TextInput, Modal } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { Screen } from '@shared/components/common/Screen';
 import { EmptyState } from '@shared/components/common/EmptyState';
@@ -103,7 +104,7 @@ export default function ComplaintsScreen() {
     try {
       setComplaints((await listComplaints()) ?? []);
     } catch (e) {
-      if (isUnauthorized(e)) { void clearSession(); router.replace('/(auth)/login'); } else { Alert.alert(t(STR_COMMON.error), friendlyErrorMessage(e)); }
+      if (isUnauthorized(e)) { void clearSession(); router.replace('/(auth)/login'); } else { showPopup(t(STR_COMMON.error), friendlyErrorMessage(e)); }
     } finally {
       setLoading(false);
     }
@@ -114,12 +115,12 @@ export default function ComplaintsScreen() {
   const attachPhoto = async () => {
     const f = await pickImage();
     if (f) setPhoto(f);
-    else Alert.alert(t(STR.photoUnavailable), t(STR.photoUnavailableBody));
+    else showPopup(t(STR.photoUnavailable), t(STR.photoUnavailableBody));
   };
 
   const submit = async () => {
-    if (subject.trim().length < 3) { Alert.alert(t(STR.missing), t(STR.subjectRequired)); return; }
-    if (description.trim().length < 10) { Alert.alert(t(STR.missing), t(STR.detailsRequired)); return; }
+    if (subject.trim().length < 3) { showPopup(t(STR.missing), t(STR.subjectRequired)); return; }
+    if (description.trim().length < 10) { showPopup(t(STR.missing), t(STR.detailsRequired)); return; }
     setSaving(true);
     try {
       await createComplaint(
@@ -135,7 +136,7 @@ export default function ComplaintsScreen() {
       setSubject(''); setDescription(''); setOrderId(''); setPhoto(null); setCategory('quality');
       await load();
     } catch (e) {
-      if (isUnauthorized(e)) { void clearSession(); router.replace('/(auth)/login'); } else { Alert.alert(t(STR_COMMON.error), uploadErrorMessage(e, t)); }
+      if (isUnauthorized(e)) { void clearSession(); router.replace('/(auth)/login'); } else { showPopup(t(STR_COMMON.error), uploadErrorMessage(e, t)); }
     } finally {
       setSaving(false);
     }

@@ -53,6 +53,7 @@ def staff_assign_rider(order_id: str, body: AssignRiderIn):
         body.rider_phone,
         body.vehicle_label,
         body.vehicle_plate,
+        rider_id=body.rider_id,
     )
 
 
