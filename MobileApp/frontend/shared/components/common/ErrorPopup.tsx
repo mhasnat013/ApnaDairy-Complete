@@ -63,6 +63,9 @@ export function friendlyErrorMessage(err: unknown, fallback: string = GENERIC_ER
   }
   // The 422 "Expected UploadFile, received str" detail is a client/server
   // wiring message, not something the user can act on.
+  if (/row-level security|violates.*policy|storage.*policy/i.test(msg)) {
+    return 'The photo could not be uploaded. Please try again.';
+  }
   if (/expected uploadfile/i.test(msg)) {
     return 'The photo could not be uploaded. Please choose the photo again.';
   }
