@@ -1,6 +1,7 @@
 // SearchBar — rounded search input used on home + search screens.
 import React from 'react';
 import { View, TextInput, StyleSheet, Pressable, Text } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '@shared/theme/ThemeContext';
 import { useLanguage } from '@shared/i18n/LanguageContext';
 
@@ -21,12 +22,13 @@ interface Props {
 /** Themed search field with clear button. */
 export function SearchBar({ value, onChange, onSubmit, placeholder, autoFocus }: Props) {
   const { colors } = useTheme();
-  const { t } = useLanguage();
+  const { t, isRTL } = useLanguage();
   const text = typeof value === 'string' ? value : '';
   return (
-    <View style={[styles.wrap, { backgroundColor: colors.input, borderColor: colors.border }]}>
+    <View style={[styles.wrap, { backgroundColor: colors.input, borderColor: colors.primary, flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
+      <Ionicons name="search-outline" size={20} color={colors.primary} />
       <TextInput
-        style={[styles.input, { color: colors.text }]}
+        style={[styles.input, { color: colors.text, textAlign: isRTL ? 'right' : 'left' }]}
         value={text}
         onChangeText={onChange}
         onSubmitEditing={onSubmit}
@@ -48,7 +50,7 @@ export function SearchBar({ value, onChange, onSubmit, placeholder, autoFocus }:
 const styles = StyleSheet.create({
   wrap: {
     flexDirection: 'row', alignItems: 'center',
-    borderRadius: 999, borderWidth: 1,
+    borderRadius: 999, borderWidth: 1.5, gap: 10, shadowColor: '#173a28', shadowOpacity: 0.08, shadowRadius: 8, shadowOffset: { width: 0, height: 3 }, elevation: 2,
     paddingHorizontal: 18, height: 52, marginHorizontal: 20, marginVertical: 8,
   },
   input: { flex: 1, fontSize: 16, fontFamily: 'BricolageGrotesque_400Regular' },

@@ -1,99 +1,65 @@
-// AppButton — THE standard button: rectangular (radius 8, never pill),
-// same style on every page and role. Google-colour fills (identical in
-// light and dark mode; ratios computed WCAG):
-//   primary — fillBlue #1f4d36 + white label (4.51:1). Every main
-//             action (Save, Continue, Confirm, Order, Submit, Login/
-//             Sign up, Track delivery, Send, Apply).
-//   success — fillGreen #2e7d4f + white label (5.02:1). Confirm /
-//             approve / complete actions where green is the meaning.
-//   yellow  — fillYellow #e2a93b + primaryDeep label (4.59:1; ink
-//             would be 9.43:1). Secondary CTA next to a primary
-//             ("Add more", "See all", "Browse categories", "Reorder").
-//   red     — deal/offer CTA: same fillYellow + primaryDeep label
-//             (stable variant name; the fill is yellow, never white
-//             text — white on yellow is 1.9:1). Get started / discount
-//             actions only, never a main action.
-//   danger  — fillRed #a8402b + white label (4.77:1) in BOTH modes.
-//             (Dark-mode c.danger is a light text colour #ffb4a2, so
-//             it is never used as a fill; fillRed keeps one correct
-//             pairing everywhere.) Delete / remove / clear / logout /
-//             cancel-order only.
-//   outline — secondary/ghost action (Cancel in dialogs, Back, Skip,
-//             "View details", filters): blueTint fill, 2px blueText
-//             border, blueText label (5.52:1 on the tint light,
-//             6.66:1 on the dark tint).
-// Filled variants carry a soft shadow so they lift off the surface;
-// outline stays flat. Disabled state is unchanged (opacity 0.5).
-// `size="sm"` is the compact 40px button for tight rows; default 56px.
+// AppButton — THE standard button (redesign 2026-12-14): forest primary,
+// amber secondary, Google blue/red/yellow/green supporting roles.
+// Rectangular radius 10, gloss top highlight, pressed state darkens.
 import React from 'react';
-import { Pressable, Text, StyleSheet, ActivityIndicator } from 'react-native';
+import { Pressable, Text, StyleSheet, ActivityIndicator, View } from 'react-native';
 import { useTheme } from '@shared/theme/ThemeContext';
 
 interface Props {
   label: string;
   onPress: () => void;
-  variant?: 'primary' | 'success' | 'yellow' | 'outline' | 'danger' | 'red';
+  variant?: 'primary' | 'secondary' | 'info' | 'success' | 'warning' | 'error' | 'yellow' | 'outline' | 'danger' | 'red';
   size?: 'md' | 'sm';
   loading?: boolean;
   disabled?: boolean;
 }
 
-// FIX: a non-string label crashes <Text> (same object-child class as the
-// 6c143956 managers crash). Render an empty label instead of crashing.
 export function AppButton({ label, onPress, variant = 'primary', size = 'md', loading, disabled }: Props) {
-  const { colors } = useTheme();
+  const { colors: c } = useTheme();
   const text = typeof label === 'string' ? label : '';
   const isDisabled = disabled || loading;
-  // Label/spinner colour per variant (see header for ratios): white on
-  // blue/green/red fills, primaryDeep on yellow, blueText on outline.
-  const labelColor =
-    variant === 'outline' ? colors.blueText
-    : variant === 'yellow' || variant === 'red' ? colors.primaryDeep
-    : colors.white;
-  const spinnerColor = labelColor;
-  const variantStyle =
-    variant === 'danger'
-      ? { backgroundColor: colors.fillRed }
-      : variant === 'success'
-        ? { backgroundColor: colors.fillGreen }
-        : variant === 'yellow' || variant === 'red'
-          ? { backgroundColor: colors.fillYellow }
-          : variant === 'outline'
-            ? { backgroundColor: colors.blueTint, borderWidth: 2, borderColor: colors.blueText }
-            : { backgroundColor: colors.fillBlue };
-  const textStyle = { color: labelColor };
-  const isFilled = variant !== 'outline';
+  const fills: Record<string, { bg: string; fg: string; border?: string }> = {
+    primary: { bg: c.primary, fg: c.onPrimary },
+    secondary: { bg: c.secondary, fg: c.onSecondary },
+    yellow: { bg: c.secondary, fg: c.onSecondary },
+    red: { bg: c.secondary, fg: c.onSecondary },
+    warning: { bg: c.warning, fg: c.primaryDeep },
+    info: { bg: c.fillBlue, fg: c.white },
+    success: { bg: c.fillGreen, fg: c.white },
+    error: { bg: c.fillRed, fg: c.white },
+    danger: { bg: c.fillRed, fg: c.white },
+    outline: { bg: c.surface, fg: c.primary, border: c.primary },
+  };
+  const v = fills[variant] ?? fills.primary;
   return (
     <Pressable
       onPress={onPress}
       disabled={isDisabled}
-      style={[
+      accessibilityRole="button"
+      accessibilityState={{ disabled: !!isDisabled, busy: !!loading }}
+      style={({ pressed }) => [
         styles.base,
         size === 'sm' && styles.small,
-        isFilled && styles.depth,
-        variantStyle,
+        { backgroundColor: v.bg, borderColor: v.border ?? 'transparent', borderWidth: v.border ? 2 : 0 },
+        variant !== 'outline' && styles.depth,
+        pressed && styles.pressed,
         isDisabled && styles.dim,
       ]}
     >
-      {loading ? <ActivityIndicator color={spinnerColor} /> : (
-        <Text style={[styles.text, size === 'sm' && styles.textSmall, textStyle]}>{text}</Text>
+      <View pointerEvents="none" style={[styles.gloss, { backgroundColor: c.gloss }]} />
+      {loading ? <ActivityIndicator color={v.fg} /> : (
+        <Text style={[styles.text, size === 'sm' && styles.textSmall, { color: v.fg }]}>{text}</Text>
       )}
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  base: { height: 56, borderRadius: 8, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 24 },
+  base: { height: 56, borderRadius: 10, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 24, overflow: 'hidden' },
   small: { height: 40, paddingHorizontal: 14 },
-  // Depth: soft lift on filled buttons (native elevation + shadow;
-  // RN Web renders the same shadow props). Outline stays flat.
-  depth: {
-    shadowColor: '#000000',
-    shadowOffset: { width: 0, height: 3 },
-    shadowOpacity: 0.25,
-    shadowRadius: 6,
-    elevation: 4,
-  },
+  gloss: { position: 'absolute', top: 0, left: 0, right: 0, height: '45%' },
+  depth: { shadowColor: '#173a28', shadowOffset: { width: 0, height: 3 }, shadowOpacity: 0.28, shadowRadius: 6, elevation: 4 },
+  pressed: { opacity: 0.82, transform: [{ scale: 0.99 }] },
   dim: { opacity: 0.5 },
   text: { fontSize: 17, fontFamily: 'BricolageGrotesque_700Bold' },
   textSmall: { fontSize: 14 },

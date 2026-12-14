@@ -155,7 +155,7 @@ export function PartnerShopBanner({ shops, onPress }: Props) {
 
   if (!list.length) return null;
 
-  const cardStyle = CARD_COLOURS.map((col) => ({ backgroundColor: col.fill, borderColor: col.fill }));
+  const cardStyle = CARD_COLOURS.map((col) => ({ backgroundColor: col.fill, borderColor: col.fill, borderTopWidth: 6, borderTopColor: col.accent }));
   // Text/pill colours per card variant, contrast-checked pairings:
   // white on forest, primaryDeep on amber, forest/ink on cream.
   const ink = CARD_COLOURS.map((col) => ({

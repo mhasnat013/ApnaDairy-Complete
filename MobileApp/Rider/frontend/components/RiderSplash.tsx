@@ -93,7 +93,7 @@ const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.crea
   dotIdle: { width: 10, backgroundColor: SPLASH_WHITE, opacity: 0.4 },
   cta: { paddingHorizontal: 24, paddingBottom: 44, gap: 12 },
   button: {
-    height: 56, borderRadius: 999, backgroundColor: c.crimson,
+    height: 56, borderRadius: 10, backgroundColor: c.crimson,
     alignItems: 'center', justifyContent: 'center', paddingHorizontal: 24,
   },
   // THEME 2026-12-04: button fill is the crimson token, now amber — dark

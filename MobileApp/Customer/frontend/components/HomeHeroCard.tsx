@@ -10,7 +10,8 @@
 // used — and the CTA is a fillBlue button with a white label (4.51:1),
 // never a plain white pill.
 import React from 'react';
-import { View, Text, Pressable, StyleSheet } from 'react-native';
+import { View, Text, Pressable, StyleSheet, Image } from 'react-native';
+const MILK_GLASS = require('../../../frontend/assets/products/cow-milk.png');
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '@shared/theme/ThemeContext';
 import { useLanguage } from '@shared/i18n/LanguageContext';
@@ -101,7 +102,7 @@ const makeStyles = (c: Palette) =>
       flexDirection: 'row',
       alignItems: 'center',
       alignSelf: 'flex-start',
-      backgroundColor: c.fillBlue, // blue CTA on the yellow banner; white label 4.51:1, no white pill
+      backgroundColor: c.primary, // forest CTA on the yellow banner; white label 4.51:1, no white pill
       borderRadius: 8,
       paddingHorizontal: 16,
       paddingVertical: 10,
@@ -116,6 +117,11 @@ const makeStyles = (c: Palette) =>
       shadowOffset: { width: 0, height: 3 },
       elevation: 4,
     },
+    milkImg: { position: 'absolute', right: 0, top: 0, bottom: 0, width: '42%', opacity: 0.95 },
+    gloss: { position: 'absolute', top: 0, left: 0, right: 0, height: '42%', backgroundColor: c.gloss },
+    content: { maxWidth: '64%' },
+    dots: { flexDirection: 'row', gap: 5, marginTop: 12 },
+    dot: { width: 9, height: 9, borderRadius: 5 },
     ctaText: {
       fontSize: 14,
       color: c.white, // white on fillBlue (4.51:1)
@@ -139,23 +145,28 @@ export function HomeHeroCard({ testedToday, onShopPress }: Props) {
       : t(STR.testedGeneric);
   const title = count > 0 ? t(STR.titleToday) : t(STR.titleGeneric);
   return (
-    <View style={s.card}>
-      <View style={s.disc} />
-      <View style={s.discRed} />
+    <Pressable
+      accessibilityRole="button"
+      onPress={onShopPress}
+      style={({ pressed }) => [s.card, pressed && { opacity: 0.92 }]}
+    >
+      <Image source={MILK_GLASS} style={s.milkImg} resizeMode="cover" accessibilityLabel="Glass bottle of fresh milk" />
+      <View style={s.gloss} />
+      <View style={s.content}>
       <View style={s.badge}>
         <Text style={s.badgeText}>{badge}</Text>
       </View>
       <Text style={s.title}>{title}</Text>
       <View style={s.rule} />
       <Text style={s.sub}>{t(STR.sub)}</Text>
-      {/* Neutral press only: subtle opacity, never a coloured flash. */}
-      <Pressable
-        style={({ pressed }) => [s.cta, pressed && { opacity: 0.7 }]}
-        onPress={onShopPress}
-      >
+      <View style={[s.cta]}>
         <Text style={s.ctaText}>{t(STR.cta)}</Text>
         <Ionicons name="arrow-forward" size={16} color={c.white} />
-      </Pressable>
-    </View>
+      </View>
+      <View style={s.dots}>
+        {[c.gBlue, c.gRed, c.gYellow, c.gGreen].map((d) => <View key={d} style={[s.dot, { backgroundColor: d }]} />)}
+      </View>
+      </View>
+    </Pressable>
   );
 }

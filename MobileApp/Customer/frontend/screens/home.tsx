@@ -81,6 +81,7 @@ const STR = {
   catCream: { en: 'Cream', ur: 'کریم' },
   catLassi: { en: 'Lassi', ur: 'لسی' },
   quickCategories: { en: 'Categories', ur: 'زمرے' },
+  quickCart: { en: 'Cart', ur: 'ٹوکری' },
   quickSearch: { en: 'Search', ur: 'تلاش' },
   quickWishlist: { en: 'Wishlist', ur: 'پسندیدہ' },
   quickOrders: { en: 'My orders', ur: 'میرے آرڈرز' },
@@ -506,8 +507,9 @@ export default function CustomerHomeScreen() {
 
         <View style={s.searchWrap}>
           <Pressable style={s.searchBar} onPress={() => router.push('/(customer)/search')}>
-            <Ionicons name="search-outline" size={20} color={c.greenText} />
+            <Ionicons name="search-outline" size={20} color={c.primary} />
             <Text style={s.searchText}>{t(STR.searchProducts)}</Text>
+            <Ionicons name="options-outline" size={20} color={c.secondary} />
           </Pressable>
         </View>
 
@@ -515,7 +517,7 @@ export default function CustomerHomeScreen() {
         <View style={s.quickRow}>
           {(
             [
-              { key: 'quickCategories', icon: 'grid-outline', route: '/(customer)/marketplace', bg: cardColour(0).tint, fg: cardColour(0).fill },
+              { key: 'quickCart', icon: 'cart-outline', route: '/(customer)/cart', bg: cardColour(0).tint, fg: cardColour(0).fill },
               { key: 'quickSearch', icon: 'search-outline', route: '/(customer)/search', bg: cardColour(1).tint, fg: cardColour(1).ink },
               { key: 'quickWishlist', icon: 'heart-outline', route: '/(customer)/wishlist', bg: cardColour(3).tint, fg: cardColour(3).fill },
               { key: 'quickOrders', icon: 'receipt-outline', route: '/(customer)/orders', bg: cardColour(2).tint, fg: cardColour(2).fill },
@@ -545,7 +547,7 @@ export default function CustomerHomeScreen() {
           <>
             <HomeHeroCard
               testedToday={testedToday}
-              onShopPress={() => openCategory('Milk')}
+              onShopPress={() => openSection('fresh-today')}
             />
 
             <PartnerShopBanner shops={partnerShops} onPress={(m) => openShop(m.id)} />

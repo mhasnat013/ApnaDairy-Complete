@@ -45,8 +45,8 @@ export default function TabsLayout() {
         sceneStyle: { paddingBottom: TAB_SCENE_BOTTOM_PADDING },
         tabBarStyle: {
           backgroundColor: c.surface,
-          borderTopColor: c.border,
-          borderTopWidth: 1,
+          borderTopColor: c.secondary,
+          borderTopWidth: 2,
           height: tabBarHeight,
           paddingTop: 6,
           paddingBottom: tabBarPaddingBottom,
@@ -56,6 +56,7 @@ export default function TabsLayout() {
           shadowRadius: 8,
         },
         tabBarActiveTintColor: c.primary,
+        tabBarActiveBackgroundColor: c.accentTint,
         tabBarInactiveTintColor: c.textMuted,
         tabBarLabelStyle: {
           fontFamily: 'BricolageGrotesque_600SemiBold',

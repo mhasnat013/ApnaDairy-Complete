@@ -1,4 +1,4 @@
-// Logo - the official ApnaDairy brand lockup: the milk bottle WITH
+// Logo - the NEW ApnaDairy brand lockup (concept 01, 2026-12-14): green/gold bottle WITH
 // "Apna Dairy" written on it (assets/boot-bottle.png, transparent
 // 1024x1024, square 1:1). NEVER assets/logo.png — that file is a 1x1
 // transparent placeholder and renders nothing.

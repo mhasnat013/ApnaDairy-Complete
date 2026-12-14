@@ -84,12 +84,30 @@ export interface Palette {
   fillGreen: string;
   fillRed: string;
   fillYellow: string;
+  // Redesign 2026-12-14 semantic roles: primary=forest, secondary=amber,
+  // info=Google blue, success=Google green, warning=Google yellow,
+  // error=Google red. Exact Google hexes live in gBlue/gRed/gYellow/
+  // gGreen (dots/accents); *Text/*Tint/fill* are contrast-safe shades
+  // for small text and filled controls.
+  secondary: string;
+  onPrimary: string;
+  onSecondary: string;
+  info: string;
+  infoTint: string;
+  infoText: string;
+  warning: string;
+  warningTint: string;
+  warningText: string;
+  error: string;
+  errorTint: string;
+  errorText: string;
+  gloss: string;
 }
 
 /** Light theme — boosted contrast (the old look was dull/washed-out). */
 export const lightPalette: Palette = {
-  background: '#fdf6e3', // warm sand-tinted page background (v4: visibly tinted, not near-white)
-  surface: '#ffffff', // pure-white cards / surfaces
+  background: '#f7f1e3', // warm sand-tinted page background (v4: visibly tinted, not near-white)
+  surface: '#fffcf4', // ivory cards / surfaces
   surfaceAlt: '#f7f1e3', // cream alt surface (old page background)
   text: '#14231a', // near-black primary text (15.1:1 on background)
   textMuted: '#4d5a50', // secondary text (6.7:1 on background)
@@ -108,7 +126,7 @@ export const lightPalette: Palette = {
   crimson: '#e2a93b', // amber CTA/discount accent; DARK text on fill only (primaryDeep 6.0:1, white 2.1:1)
   crimsonDeep: '#9a6511', // darker amber, gradient end / pressed fill; white text on fill 5.0:1
   crimsonTint: '#f8e7bf', // pale amber tint for discount badges; primaryDeep text on it 10.3:1
-  splashGreen: '#055634', // deep green splash background; white text on it 8.8:1
+  splashGreen: '#1f4d36', // deep green splash background; white text on it 8.8:1
   success: '#2e7d4f',
   danger: '#a8402b',
   dangerTint: '#f7dcd4', // light tint for danger chips / banners
@@ -121,15 +139,20 @@ export const lightPalette: Palette = {
   verifiedBlue: '#1D9BF0', // verified blue tick (ShopBadge)
   gradientStart: '#2e7d4f', // gradient start: green gradient cards
   gradientEnd: '#173a28', // gradient end: green gradient cards
-  card: '#ffffff',
-  input: '#ffffff',
+  card: '#fffcf4',
+  input: '#fffcf4',
   band: '#f1e3b8', // amber-sand section band (light)
   sectionBorder: 'rgba(226, 169, 59, 0.45)', // light translucent gold border (Home section cards)
   white: '#ffffff', // text on coloured fills (see Palette.white)
-  gBlue: '#1f4d36', gRed: '#a8402b', gYellow: '#e2a93b', gGreen: '#2e7d4f',
-  blueTint: '#dcefe3', greenTint: '#dcefe3', yellowTint: '#f8e7bf', redTint: '#f7dcd4',
-  blueText: '#1f4d36', greenText: '#2e7d4f', redText: '#a8402b', yellowText: '#6b4a00',
-  fillBlue: '#1f4d36', fillGreen: '#2e7d4f', fillRed: '#a8402b', fillYellow: '#e2a93b',
+  gBlue: '#4285F4', gRed: '#EA4335', gYellow: '#FBBC05', gGreen: '#34A853',
+  blueTint: '#e8f0fe', greenTint: '#e6f4ea', yellowTint: '#fef7e0', redTint: '#fce8e6',
+  blueText: '#185abc', greenText: '#137333', redText: '#b3261e', yellowText: '#7a5c00',
+  fillBlue: '#1a73e8', fillGreen: '#137333', fillRed: '#c5221f', fillYellow: '#e2a93b',
+  secondary: '#e2a93b', onPrimary: '#fffcf4', onSecondary: '#173a28',
+  info: '#4285F4', infoTint: '#e8f0fe', infoText: '#185abc',
+  warning: '#FBBC05', warningTint: '#fef7e0', warningText: '#7a5c00',
+  error: '#EA4335', errorTint: '#fce8e6', errorText: '#b3261e',
+  gloss: 'rgba(255,255,255,0.22)',
 };
 
 /** Dark theme — DEEP GREEN whole-app (v4). The v2/v3 true-black dark mode
@@ -176,7 +199,7 @@ export const darkPalette: Palette = {
   crimson: '#e2a93b', // amber CTA/discount accent (was #d93842 red); DARK text on fill only
   crimsonDeep: '#9a6511', // darker amber, fill/gradient end only; white text on fill 5.0:1
   crimsonTint: '#3a2f10', // dark amber tint for discount badges; pair with accentText (8.4:1) or WHITE text (13.2:1)
-  splashGreen: '#055634', // splash screens stay deep green in dark mode (brand moment, not page bg); white text 8.8:1
+  splashGreen: '#1f4d36', // splash screens stay deep green in dark mode (brand moment, not page bg); white text 8.8:1
   success: '#7ddba8', // v4 brightened (see header); 7.3:1 on background
   danger: '#ffb4a2', // v4 brightened (see header); 7.2:1 on background
   dangerTint: '#3d1a15', // also the dark label colour on light danger fills (AppButton danger)
@@ -194,10 +217,15 @@ export const darkPalette: Palette = {
   band: '#11573d', // lighter deep-green section band (dark)
   sectionBorder: 'rgba(245, 201, 92, 0.45)', // light translucent gold border (Home section cards)
   white: '#ffffff', // text on coloured fills — same value as light (see Palette.white)
-  gBlue: '#7ddba8', gRed: '#ffb4a2', gYellow: '#e2a93b', gGreen: '#7ddba8',
-  blueTint: '#123524', greenTint: '#123524', yellowTint: '#3a2f10', redTint: '#3d1a15',
-  blueText: '#7ddba8', greenText: '#7ddba8', redText: '#ffb4a2', yellowText: '#f5c95c',
-  fillBlue: '#1f4d36', fillGreen: '#2e7d4f', fillRed: '#a8402b', fillYellow: '#e2a93b',
+  gBlue: '#4285F4', gRed: '#EA4335', gYellow: '#FBBC05', gGreen: '#34A853',
+  blueTint: '#172a4a', greenTint: '#123524', yellowTint: '#3a2f10', redTint: '#3d1a15',
+  blueText: '#8ab4f8', greenText: '#81c995', redText: '#f28b82', yellowText: '#fdd663',
+  fillBlue: '#1a73e8', fillGreen: '#137333', fillRed: '#c5221f', fillYellow: '#e2a93b',
+  secondary: '#e2a93b', onPrimary: '#ffffff', onSecondary: '#173a28',
+  info: '#4285F4', infoTint: '#172a4a', infoText: '#8ab4f8',
+  warning: '#FBBC05', warningTint: '#3a2f10', warningText: '#fdd663',
+  error: '#EA4335', errorTint: '#3d1a15', errorText: '#f28b82',
+  gloss: 'rgba(255,255,255,0.16)',
 };
 
 /** Legacy token names — always the LIGHT palette. Values boosted for
@@ -212,7 +240,7 @@ export const colors = {
   crimson: '#e2a93b', // amber CTA/discount accent (light value; v4 red->yellow)
   crimsonDeep: '#9a6511', // darker amber, fill / gradient end (light value)
   crimsonTint: '#f8e7bf', // pale amber tint for discount badges (light value)
-  splashGreen: '#055634', // v3 deep green splash background
+  splashGreen: '#1f4d36', // v3 deep green splash background
   ink: '#14231a', // primary text
   sage: '#4d5a50', // secondary text
   success: '#2e7d4f',
@@ -229,25 +257,30 @@ export const colors = {
   band: '#f1e3b8', // amber-sand section band (light value)
   sectionBorder: 'rgba(226, 169, 59, 0.45)', // light translucent gold border (light value)
   white: '#ffffff', // text on coloured fills (light value; same in dark)
-  gBlue: '#1f4d36', gRed: '#a8402b', gYellow: '#e2a93b', gGreen: '#2e7d4f',
-  blueTint: '#dcefe3', greenTint: '#dcefe3', yellowTint: '#f8e7bf', redTint: '#f7dcd4',
-  blueText: '#1f4d36', greenText: '#2e7d4f', redText: '#a8402b', yellowText: '#6b4a00',
-  fillBlue: '#1f4d36', fillGreen: '#2e7d4f', fillRed: '#a8402b', fillYellow: '#e2a93b',
+  gBlue: '#4285F4', gRed: '#EA4335', gYellow: '#FBBC05', gGreen: '#34A853',
+  blueTint: '#e8f0fe', greenTint: '#e6f4ea', yellowTint: '#fef7e0', redTint: '#fce8e6',
+  blueText: '#185abc', greenText: '#137333', redText: '#b3261e', yellowText: '#7a5c00',
+  fillBlue: '#1a73e8', fillGreen: '#137333', fillRed: '#c5221f', fillYellow: '#e2a93b',
+  secondary: '#e2a93b', onPrimary: '#fffcf4', onSecondary: '#173a28',
+  info: '#4285F4', infoTint: '#e8f0fe', infoText: '#185abc',
+  warning: '#FBBC05', warningTint: '#fef7e0', warningText: '#7a5c00',
+  error: '#EA4335', errorTint: '#fce8e6', errorText: '#b3261e',
+  gloss: 'rgba(255,255,255,0.22)',
 };
 
 /** Card colouring system (2026-12-14 remake, Hasnat): cards rotate
- *  through SIX glossy colours — forest, amber, blue, coral, plum, teal —
+ *  through SIX glossy colours — forest, amber + Google blue/red/yellow/green —
  *  never one dull colour everywhere, never too dark. Each entry:
  *  fill = saturated card/header fill, tint = pale card background,
  *  ink = readable text on the tint, onFill = readable text on the fill.
  *  Bottle logo + forest/amber brand stay; this only colours cards. */
 export const CARD_COLOURS = [
-  { name: 'forest', fill: '#1f4d36', tint: '#dcefe3', ink: '#173a28', onFill: '#ffffff' },
-  { name: 'amber', fill: '#e2a93b', tint: '#f8e7bf', ink: '#6b4a00', onFill: '#173a28' },
-  { name: 'blue', fill: '#1a73e8', tint: '#dbeafe', ink: '#174ea6', onFill: '#ffffff' },
-  { name: 'coral', fill: '#d93025', tint: '#fce8e6', ink: '#a50e0e', onFill: '#ffffff' },
-  { name: 'plum', fill: '#7b1fa2', tint: '#f3e5f5', ink: '#4a148c', onFill: '#ffffff' },
-  { name: 'teal', fill: '#00838f', tint: '#e0f2f1', ink: '#004d40', onFill: '#ffffff' },
+  { name: 'forest', fill: '#1f4d36', accent: '#34A853', tint: '#dcefe3', ink: '#173a28', onFill: '#ffffff' },
+  { name: 'amber', fill: '#e2a93b', accent: '#FBBC05', tint: '#f8e7bf', ink: '#6b4a00', onFill: '#173a28' },
+  { name: 'blue', fill: '#1a73e8', accent: '#4285F4', tint: '#e8f0fe', ink: '#185abc', onFill: '#ffffff' },
+  { name: 'red', fill: '#c5221f', accent: '#EA4335', tint: '#fce8e6', ink: '#b3261e', onFill: '#ffffff' },
+  { name: 'yellow', fill: '#FBBC05', accent: '#FBBC05', tint: '#fef7e0', ink: '#7a5c00', onFill: '#173a28' },
+  { name: 'green', fill: '#137333', accent: '#34A853', tint: '#e6f4ea', ink: '#137333', onFill: '#ffffff' },
 ] as const;
 
 export function cardColour(index: number) {

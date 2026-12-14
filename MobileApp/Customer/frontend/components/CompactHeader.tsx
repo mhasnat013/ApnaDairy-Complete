@@ -23,17 +23,17 @@ const STR = {
 type Palette = ReturnType<typeof useTheme>['colors'];
 const makeStyles = (c: Palette) =>
   StyleSheet.create({
-    wrap: { paddingHorizontal: 20, paddingTop: 12, paddingBottom: 4 },
+    wrap: { marginHorizontal: 16, marginTop: 12, paddingHorizontal: 16, paddingVertical: 14, borderRadius: 20, backgroundColor: c.primaryDeep, borderBottomWidth: 3, borderBottomColor: c.secondary, shadowColor: '#173a28', shadowOpacity: 0.25, shadowRadius: 10, shadowOffset: { width: 0, height: 4 }, elevation: 4 },
     row: { flexDirection: 'row', alignItems: 'center', gap: 12 },
     textCol: { flex: 1 },
     greeting: {
       fontSize: 21,
-      color: c.text,
+      color: c.white,
       fontFamily: 'BricolageGrotesque_700Bold',
     },
     hint: {
       fontSize: 13,
-      color: c.textMuted,
+      color: c.chatTint,
       marginTop: 8,
       fontFamily: 'BricolageGrotesque_400Regular',
     },
@@ -47,7 +47,7 @@ interface Props {
 /** Compact home header: square mark + "Good morning, Bilal" + chip. */
 export function CompactHeader({ name, isVerified }: Props) {
   const { colors: c } = useTheme();
-  const { t } = useLanguage();
+  const { t, isRTL } = useLanguage();
   const s = makeStyles(c);
   const hour = new Date().getHours();
   const greeting = t(hour < 12 ? STR.morning : hour < 17 ? STR.afternoon : STR.evening);
@@ -55,8 +55,8 @@ export function CompactHeader({ name, isVerified }: Props) {
     typeof name === 'string' && name.trim() ? name.trim().split(/\s+/)[0] : '';
   return (
     <View style={s.wrap}>
-      <View style={s.row}>
-        <IconMark size={44} />
+      <View style={[s.row, isRTL && { flexDirection: 'row-reverse' }]}>
+        <IconMark size={52} />
         <View style={s.textCol}>
           <Text style={s.greeting} numberOfLines={1}>
             {firstName ? `${greeting}, ${firstName}` : greeting}

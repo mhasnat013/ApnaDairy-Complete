@@ -1,20 +1,23 @@
-// Surface card, 20px radius.
-// v4 CONTRAST FIX (root cause): the card previously had NO border, so a
-// white card vanished on the near-white page. Every Card now carries a
-// 1px theme border — one fix here heals every screen that uses Card.
+// Card — ivory/deep-green surface, subtle border, optional coloured
+// top accent edge (forest/amber/Google roles) + soft gloss shadow.
 import React from 'react';
 import { View, StyleSheet, StyleProp, ViewStyle } from 'react-native';
 import { useTheme } from '@shared/theme/ThemeContext';
 
-/** Content card used across farmer screens. */
-export function Card({ children, style }: { children: React.ReactNode; style?: StyleProp<ViewStyle> }) {
-  const { colors } = useTheme();
-  return <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }, style]}>{children}</View>;
+export function Card({ children, style, accent }: {
+  children: React.ReactNode;
+  style?: StyleProp<ViewStyle>;
+  accent?: 'primary' | 'secondary' | 'info' | 'success' | 'warning' | 'error';
+}) {
+  const { colors: c } = useTheme();
+  const edge = accent ? { primary: c.primary, secondary: c.secondary, info: c.info, success: c.gGreen, warning: c.warning, error: c.error }[accent] : undefined;
+  return (
+    <View style={[styles.card, { backgroundColor: c.card, borderColor: c.border },
+      edge ? { borderTopWidth: 4, borderTopColor: edge } : null, style]}>
+      {children}
+    </View>
+  );
 }
-
 const styles = StyleSheet.create({
-  card: {
-    borderRadius: 20, padding: 16, borderWidth: 1,
-    shadowColor: '#000', shadowOpacity: 0.05, shadowRadius: 8, elevation: 2,
-  },
+  card: { borderRadius: 18, padding: 16, borderWidth: 1, shadowColor: '#173a28', shadowOpacity: 0.08, shadowRadius: 10, shadowOffset: { width: 0, height: 4 }, elevation: 3 },
 });

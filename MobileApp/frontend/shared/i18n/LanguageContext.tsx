@@ -15,12 +15,15 @@ export interface LangEntry {
 
 interface LanguageValue {
   lang: Language;
+  /** True for Urdu — screens flip rows/alignment with this. */
+  isRTL: boolean;
   setLang: (l: Language) => void;
   t: (entry: LangEntry) => string;
 }
 
 const LanguageContext = createContext<LanguageValue>({
   lang: 'en',
+  isRTL: false,
   setLang: () => {},
   t: (entry) => entry.en,
 });
@@ -54,7 +57,7 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
     [lang],
   );
 
-  const value = useMemo(() => ({ lang, setLang, t }), [lang, setLang, t]);
+  const value = useMemo(() => ({ lang, isRTL: lang === 'ur', setLang, t }), [lang, setLang, t]);
   return <LanguageContext.Provider value={value}>{children}</LanguageContext.Provider>;
 }
 

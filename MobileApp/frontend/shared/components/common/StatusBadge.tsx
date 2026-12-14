@@ -19,14 +19,14 @@ export function StatusBadge({ status, label }: { status: string; label?: string 
     ACCEPTED: { bg: colors.successTint, fg: colors.success },
     ACTIVE: { bg: colors.successTint, fg: colors.success },
     RESOLVED: { bg: colors.successTint, fg: colors.success },
-    PENDING: { bg: colors.amberTint, fg: colors.accentText },
+    PENDING: { bg: colors.warningTint, fg: colors.warningText },
     SUBMITTED: { bg: colors.amberTint, fg: colors.accentText },
     IN_REVIEW: { bg: colors.amberTint, fg: colors.accentText },
     PARTIALLY_PAID: { bg: colors.amberTint, fg: colors.accentText },
     TESTING: { bg: colors.amberTint, fg: colors.accentText },
     OFFERED: { bg: colors.amberTint, fg: colors.accentText },
-    REJECTED: { bg: colors.dangerTint, fg: colors.danger },
-    REFUSED: { bg: colors.dangerTint, fg: colors.danger },
+    REJECTED: { bg: colors.errorTint, fg: colors.errorText },
+    REFUSED: { bg: colors.errorTint, fg: colors.errorText },
     EXPIRED: { bg: colors.line, fg: colors.textMuted },
   };
   const c = MAP[s] ?? { bg: colors.line, fg: colors.textMuted };

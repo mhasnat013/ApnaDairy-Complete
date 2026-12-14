@@ -46,14 +46,16 @@ export default function CustomerTabsLayout() {
         // bottom buttons clear of the tab bar.
         sceneStyle: { paddingBottom: TAB_SCENE_BOTTOM_PADDING },
         tabBarStyle: {
-          backgroundColor: c.band,
-          borderTopColor: c.gBlue,
+          backgroundColor: c.surface,
+          borderTopColor: c.secondary,
+          borderTopWidth: 2,
           height: tabBarHeight,
           paddingTop: 6,
           paddingBottom: tabBarPaddingBottom,
           // No borderTopWidth: a 2px top border clips tab labels on web.
         },
-        tabBarActiveTintColor: c.blueText,
+        tabBarActiveTintColor: c.primary,
+        tabBarActiveBackgroundColor: c.accentTint,
         tabBarInactiveTintColor: c.textMuted,
         tabBarLabelStyle: {
           fontFamily: font.semibold,

@@ -26,7 +26,7 @@ export function EmptyState({ title, message, mark, actionLabel, onAction }: Prop
   const markText = typeof mark === 'string' && mark ? mark : '!';
   return (
     <View style={[styles.wrap, { backgroundColor: colors.surfaceAlt, borderColor: colors.border }]}>
-      <View style={[styles.disc, { backgroundColor: colors.accent }]}>
+      <View style={[styles.disc, { backgroundColor: colors.warning }]}>
         <Text style={[styles.discMark, { color: colors.primaryDeep }]}>{markText}</Text>
       </View>
       <Text style={[styles.title, { color: colors.text }]}>{titleText}</Text>
