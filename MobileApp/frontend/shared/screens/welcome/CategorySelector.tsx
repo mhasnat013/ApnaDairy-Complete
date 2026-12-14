@@ -11,8 +11,6 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '@shared/theme/ThemeContext';
 import { useLanguage } from '@shared/i18n/LanguageContext';
 import { BubbleWordmark, GlossDots, TAGLINE } from '@shared/components/BubbleWordmark';
-import { ZigzagDivider } from '@shared/components/common/ZigzagDivider';
-import { GoldenSilkWaves } from '@shared/components/common/GoldenSilkWaves';
 
 const BOTTLE = require('../../../assets/boot-bottle.png');
 const ART = {
@@ -50,9 +48,7 @@ export function CategorySelector({
 
   return (
     <View style={S.root}>
-      <GoldenSilkWaves intensity={0.8} />
       <View style={S.header}>
-        <View pointerEvents="none" style={S.gloss} />
         <View style={S.headerRow}>
           <AppImage source={BOTTLE} style={S.topLogo} resizeMode="contain" accessibilityLabel="Apna Dairy" />
           <BubbleWordmark fontSize={20} />
@@ -68,11 +64,6 @@ export function CategorySelector({
         </View>
       </View>
 
-      {/* Zigzag/wave edge from the forest header into the page
-          (same story standard as the role story screens). */}
-      <View style={S.zigzag}>
-        <ZigzagDivider color={c.background} accent={c.secondary} />
-      </View>
 
       <View style={S.hero}>
         <Text style={S.headline}>{headline}</Text>
@@ -88,7 +79,6 @@ export function CategorySelector({
             accessibilityLabel={card.name}
             style={({ pressed }) => [S.card, { borderColor: cardColours[i % cardColours.length].accent }, pressed && S.pressed]}
           >
-            <View pointerEvents="none" style={S.cardGloss} />
             <AppImage source={ART[card.role]} style={[S.picture, { backgroundColor: cardColours[i % cardColours.length].tint }]} resizeMode="contain" accessibilityLabel={card.name} />
             <View style={S.cardText}>
               <View style={S.nameRow}>
@@ -118,7 +108,7 @@ const makeStyles = (c: Palette, width: number, height: number, topInset: number,
     header: {
       paddingTop: topInset + 10, paddingBottom: 12, paddingHorizontal: 18,
       backgroundColor: c.primaryDeep, borderBottomWidth: 4, borderBottomColor: c.secondary,
-      borderBottomLeftRadius: 28, borderBottomRightRadius: 28, overflow: 'hidden',
+      borderBottomLeftRadius: 36, borderBottomRightRadius: 36, overflow: 'hidden',
       shadowColor: c.shadow, shadowOpacity: 0.22, shadowRadius: 10,
       shadowOffset: { width: 0, height: 4 }, elevation: 5,
     },
@@ -128,7 +118,6 @@ const makeStyles = (c: Palette, width: number, height: number, topInset: number,
       justifyContent: 'space-between', gap: 10, marginTop: 7,
     },
     tagline: { flex: 1, fontSize: 12, fontFamily: 'BricolageGrotesque_600SemiBold', color: c.chatTint, textAlign: align },
-    gloss: { position: 'absolute', top: 0, left: 0, right: 0, height: '38%', backgroundColor: c.gloss },
     topLogo: { width: 38, height: 38 },
     spacer: { flex: 1 },
     skipButton: {
@@ -137,15 +126,14 @@ const makeStyles = (c: Palette, width: number, height: number, topInset: number,
     },
     skipText: { fontSize: 14, fontFamily: 'BricolageGrotesque_700Bold', color: c.white },
     pressed: { opacity: 0.75 },
-    zigzag: { marginTop: -18, zIndex: 1 },
     hero: { paddingHorizontal: 24, paddingTop: short ? 16 : 22 },
     headline: {
       fontSize: narrow ? 27 : 30, fontFamily: 'BricolageGrotesque_800ExtraBold',
-      color: c.text, textAlign: align, lineHeight: narrow ? 34 : 38,
+      color: c.text, textAlign: 'center', lineHeight: narrow ? 34 : 38,
     },
     body: {
       fontSize: 15, fontFamily: 'BricolageGrotesque_400Regular', color: c.textMuted,
-      textAlign: align, marginTop: 8, lineHeight: 22,
+      textAlign: 'center', marginTop: 8, lineHeight: 22,
     },
     cards: { paddingHorizontal: 20, paddingTop: short ? 18 : 26, gap: short ? 10 : 14 },
     card: {
@@ -155,7 +143,6 @@ const makeStyles = (c: Palette, width: number, height: number, topInset: number,
       shadowColor: c.shadow, shadowOpacity: 0.12, shadowRadius: 10,
       shadowOffset: { width: 0, height: 4 }, elevation: 4,
     },
-    cardGloss: { position: 'absolute', top: 0, left: 0, right: 0, height: '22%', backgroundColor: c.gloss },
     picture: { width: short ? 64 : 76, height: short ? 64 : 76, borderRadius: 20 },
     cardText: { flex: 1 },
     nameRow: { flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', gap: 8 },
