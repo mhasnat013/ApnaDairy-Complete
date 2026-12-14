@@ -288,7 +288,7 @@ export default function CartScreen(): React.JSX.Element {
                 {t(STR.expiredNote)}
               </Text>
             ) : null}
-            <AppButton label={t(STR.checkout)} onPress={goCheckout} disabled={hasExpired} />
+            <AppButton label={t(STR.checkout)} variant="checkout" onPress={goCheckout} disabled={hasExpired} />
           </View>
         </View>
       )}

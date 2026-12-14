@@ -496,9 +496,9 @@ export default function RiderCurrentScreen(): React.JSX.Element {
       {isActive ? (
         <View style={{ gap: 12, marginTop: 16 }}>
           {ride.status === 'accepted' ? (
-            <AppButton label={t(STR.pickedUp)} onPress={() => void advance('picked_up')} loading={busy} />
+            <AppButton label={t(STR.pickedUp)} variant="info" onPress={() => void advance('picked_up')} loading={busy} />
           ) : ride.status === 'picked_up' ? (
-            <AppButton label={t(STR.onTheWay)} onPress={() => void advance('on_the_way')} loading={busy} />
+            <AppButton label={t(STR.onTheWay)} variant="order" onPress={() => void advance('on_the_way')} loading={busy} />
           ) : showCode ? (
             <>
               <Text style={{ alignSelf: 'flex-start', backgroundColor: c.yellowTint, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6, overflow: 'hidden', fontFamily: 'BricolageGrotesque_700Bold', fontSize: 15, color: c.yellowText }}>
@@ -522,10 +522,10 @@ export default function RiderCurrentScreen(): React.JSX.Element {
               <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 13, color: c.textMuted, textAlign: 'center' }}>
                 {t(STR.deliveryCodeHint)}
               </Text>
-              <AppButton label={t(STR.confirmDelivered)} variant="yellow" onPress={confirmDelivered} loading={busy} />
+              <AppButton label={t(STR.confirmDelivered)} variant="success" onPress={confirmDelivered} loading={busy} />
             </>
           ) : (
-            <AppButton label={t(STR.delivered)} variant="yellow" onPress={() => setShowCode(true)} loading={busy} />
+            <AppButton label={t(STR.delivered)} variant="success" onPress={() => setShowCode(true)} loading={busy} />
           )}
           {ride.status === 'accepted' ? (
             showCancel ? (

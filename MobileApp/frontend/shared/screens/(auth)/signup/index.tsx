@@ -368,7 +368,7 @@ export default function SignupScreen() {
           <ErrorPopup visible={!!error} message={error} onClose={() => setError(null)} />
 
           <View style={S.gap}>
-            <AppButton label={t(STR.createAccount)} onPress={handleSignup} loading={loading} />
+            <AppButton label={t(STR.createAccount)} variant="order" onPress={handleSignup} loading={loading} />
           </View>
           <View style={S.gap}>
             <AppButton label={t(STR.google)} variant="outline" leftIcon={<GoogleG size={22} />} onPress={handleGoogle} loading={googleLoading} />

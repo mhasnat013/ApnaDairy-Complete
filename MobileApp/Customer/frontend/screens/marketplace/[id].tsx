@@ -405,6 +405,7 @@ export default function ProductDetailScreen(): React.JSX.Element {
         <View style={{ marginTop: 16 }}>
           <AppButton
             label={expired ? t(STR.expired) : outOfStock ? t(STR.outOfStock) : t(STR.orderNow)}
+            variant="order"
             onPress={handleOrderNow}
             disabled={buyDisabled}
           />

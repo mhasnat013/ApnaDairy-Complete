@@ -259,7 +259,7 @@ export default function ContinueAsScreen() {
       <ErrorPopup visible={!!error} message={error} onClose={() => setError(null)} />
 
       <View style={S.gap}>
-        <AppButton label={t(STR.continue)} onPress={handleContinue} loading={saving} />
+        <AppButton label={t(STR.continue)} variant="continue" onPress={handleContinue} loading={saving} />
       </View>
       <Pressable onPress={handleBack} style={S.linkRow}>
         <Text style={S.link}>{t(STR.goBack)}</Text>

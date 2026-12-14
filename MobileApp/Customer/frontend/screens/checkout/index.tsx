@@ -809,6 +809,7 @@ export default function CheckoutScreen() {
         <View style={styles.cta}>
           <AppButton
             label={placing ? t(STR.placing) : t(STR.placeOrder)}
+            variant="order"
             onPress={onPlaceOrder}
             loading={placing}
             disabled={!selectedAddress || (payment === 'bank_transfer' && !receipt) || (direct ? !directProduct : (cart?.total_items ?? 0) === 0)}

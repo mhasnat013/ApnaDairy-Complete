@@ -191,11 +191,11 @@ function makeStyles(c: ReturnType<typeof useTheme>['colors']) {
     orderDetail: { fontSize: 13, color: c.textMuted, marginTop: 2 },
     // The Pay button is yellow with ink text (same
     // button language as everywhere); radius 8, never pill.
-    payBtn: { backgroundColor: c.fillYellow, borderRadius: 12, paddingHorizontal: 18, paddingVertical: 10, minHeight: 44, justifyContent: 'center' },
+    payBtn: { backgroundColor: '#1a56c4', borderWidth: 2, borderColor: '#9db9ec', borderRadius: 12, paddingHorizontal: 18, paddingVertical: 10, minHeight: 44, justifyContent: 'center' },
     payBtnDisabled: { opacity: 0.6 },
     // Text on the filled yellow Pay button: ink; white on yellow
     // must never be used.
-    payBtnText: { fontSize: 14, fontWeight: '700', color: INK },
+    payBtnText: { fontSize: 14, fontWeight: '800', color: '#ffffff' },
     section: { fontSize: 18, color: c.text, fontFamily: 'BricolageGrotesque_700Bold', marginTop: 16, marginBottom: 12 },
     row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
     info: { flex: 1 },

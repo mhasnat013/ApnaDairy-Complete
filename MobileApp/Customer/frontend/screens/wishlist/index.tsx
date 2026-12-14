@@ -200,6 +200,7 @@ export default function WishlistScreen() {
         <View style={styles.actions}>
           <AppButton
             label={t(STR.addToCart)}
+            variant="cart"
             onPress={() => handleAddToCart(item.product_id)}
             loading={addingId === item.product_id}
             disabled={unavailable}
