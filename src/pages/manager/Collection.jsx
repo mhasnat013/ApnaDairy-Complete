@@ -185,7 +185,7 @@ function Status({ c, busy, onAnswer, onCancel, onReceipt, canChange }) {
       </div>
     )
   }
-  if (c.status === 'rejected') return <div><Badge tone={c.reject_reason === 'Failed the quality test' ? 'red' : 'grey'}>Not bought</Badge><p className="mt-1 max-w-[200px] text-[12px] text-muted">{c.reject_reason}</p></div>
+  if (c.status === 'rejected') return <div><Badge tone={c.reject_reason === 'Failed the quality test' ? 'red' : 'grey'}>Not bought</Badge><p className="mt-1 max-w-[220px] text-[12px] text-muted">{c.final_decision === 'HOLD' ? 'The AI said hold, so it was returned' : c.final_decision === 'REJECT' ? 'The AI said reject' : c.reject_reason}</p></div>
   return (
     <div className={off}>
       <Badge status="accepted">In stock</Badge>

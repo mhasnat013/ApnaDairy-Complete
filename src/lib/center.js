@@ -5,13 +5,25 @@ export const milkLabel = { cow: 'Cow', buffalo: 'Buffalo', mixed: 'Mixed' }
 export const gradeLabel = { premium: 'Premium', fresh: 'Fresh', standard: 'Standard' }
 export const gradeTone = { premium: 'green', fresh: 'blue', standard: 'amber' }
 export const riskLabel = { low: 'Low', medium: 'Medium', high: 'High' }
-// ai model 1's own quality classes. grades: Good = premium, Acceptable = fresh, Poor = standard, Spoiled is not bought
+// ai model 1's quality (ai/final): Good, Acceptable or Poor (older tests also had Spoiled)
 export const modelTone = { Good: 'green', Acceptable: 'blue', Poor: 'amber', Spoiled: 'red' }
-export const gradeClass = { premium: 'Good', fresh: 'Acceptable', standard: 'Poor' }
-// spoilage risk bands from the model README
+// the ai's final decision, worded as in the team's integration guide (ai/final/INTEGRATION_GUIDE.md)
+export const DECISION = {
+  ACCEPT: { label: 'Accept', tone: 'green', icon: 'check' },
+  ACCEPT_PROCESS_SOON: { label: 'Accept, process soon', tone: 'blue', icon: 'clock' },
+  HOLD: { label: 'Hold', tone: 'amber', icon: 'alert' },
+  RETEST: { label: 'Take a new reading', tone: 'grey', icon: 'chip' },
+  REJECT: { label: 'Reject', tone: 'red', icon: 'x' },
+}
+export const decisionTitle = (ai) => {
+  if (!ai?.final_decision) return null
+  if (ai.final_decision === 'ACCEPT_PROCESS_SOON') return `Accept, chill or process within ${Math.max(1, Math.round(Number(ai.shelf_life_h ?? 0)))} h`
+  if (ai.final_decision === 'HOLD') return 'Hold, confirm with a quick test'
+  return DECISION[ai.final_decision]?.label ?? ai.final_decision
+}
+// the chance of 10% or more added water (ai model 2): 80% and over rejects, 50% and over holds
+export const waterLabel = (pct) => (pct == null ? null : pct >= 80 ? 'Added water' : pct >= 50 ? 'Possible added water' : 'No added water')
 export const spoilageBand = (pct) => (pct == null ? null : pct >= 80 ? 'Very high' : pct >= 60 ? 'High' : pct >= 40 ? 'Moderate' : pct >= 20 ? 'Low' : 'Very low')
-// freshness bands from the model README
-export const freshnessBand = (s) => (s == null ? null : s >= 80 ? 'Very fresh' : s >= 60 ? 'Fairly fresh' : s >= 40 ? 'Reduced freshness' : s >= 20 ? 'Poor freshness' : 'Highly degraded')
 export const orderStatusLabel = {
   pending: 'New', preparing: 'Preparing', out_for_delivery: 'On the way', delivered: 'Delivered', cancelled: 'Cancelled',
 }
@@ -40,16 +52,13 @@ export const PARAMS = [
   { key: 'tds_ppm', label: 'Dissolved solids (TDS)', abbr: 'TDS', sensor: 'TDS sensor', unit: 'ppm', min: 1500, max: 5000, low: 2500, high: 3520, digits: 0,
     help: 'Total dissolved solids. Low TDS means watered milk, high TDS means something was dissolved in it.' },
 ]
-// which sensor feeds which model (matches the device firmware)
+// what each ai model looks at and tells (ai/final)
 export const MODELS = [
-  { key: 'freshness', name: 'Model 1 · Quality and freshness', inputs: ['temperature_c', 'ph', 'ec_ms'],
-    outputs: 'Quality (SVM), freshness score, shelf life and spoilage risk (random forests)' },
-  { key: 'adulteration', name: 'Model 2 · Added water', inputs: ['temperature_c', 'ph', 'ec_ms', 'tds_ppm'],
-    outputs: 'Whether water was added, with a confidence (calibrated gradient boosting)' },
+  { key: 'freshness', name: 'Model 1 · Freshness and shelf life', inputs: ['temperature_c', 'ph', 'ec_ms'],
+    outputs: 'Freshness score and quality, hours of shelf life at the storage temperature, chance of spoiling within 12 hours' },
+  { key: 'water', name: 'Model 2 · Added water', inputs: ['temperature_c', 'ph', 'ec_ms'],
+    outputs: 'Chance that 10% or more water was added, and about how much water' },
 ]
-// ai model 2's answer from the chance of added water (adulteration_score, %): 50% and over is water, 80% and over is sure
-export const waterLabel = (pct) => (pct == null ? null : pct >= 80 ? 'Added water detected' : pct >= 50 ? 'Added water suspected' : 'No added water')
-export const waterConfidence = (pct) => (pct == null ? null : Math.round(Math.max(Number(pct), 100 - Number(pct))))
 export const inRange = (p, v) => v >= p.low && v <= p.high
 
 // ---------- dates (pakistan time, same as the database views) ----------
@@ -107,10 +116,10 @@ export const stockBatches = async () =>
     .eq('status', 'accepted').gte('collected_at', new Date(Date.now() - 4 * 864e5).toISOString()).order('collected_at', { ascending: false }))
 export const readingsSince = async (days = 14) =>
   must(await supabase.from('milk_collections')
-    .select('id, collected_at, reading_at, milk_type, quantity_l, ph, ec_ms, tds_ppm, temperature_c, test_source, device_serial, quality, model_quality, spoilage_pct, freshness_hours, freshness_score, spoilage_risk, adulteration_risk, adulteration_score, suspected, ai_notes, status, reject_reason, farmer:farmers(full_name)')
+    .select('id, collected_at, reading_at, milk_type, quantity_l, ph, ec_ms, tds_ppm, temperature_c, test_source, device_serial, quality, model_quality, spoilage_pct, freshness_hours, freshness_score, spoilage_risk, adulteration_risk, adulteration_score, suspected, ai_notes, status, reject_reason, final_decision, final_reason, shelf_life_h, water_chance, estimated_water_pct, farmer:farmers(full_name)')
     .gte('collected_at', new Date(Date.now() - days * 864e5).toISOString()).order('collected_at', { ascending: false }).limit(1000))
 export const priceHistory = async (days = 30) =>
-  must(await supabase.from('milk_collections').select('collected_at, milk_type, quality, ai_price_per_l, price_per_l, status, reject_reason')
+  must(await supabase.from('milk_collections').select('collected_at, milk_type, quality, ai_price_per_l, price_per_l, status, reject_reason, final_decision')
     .gte('collected_at', new Date(Date.now() - days * 864e5).toISOString()).order('collected_at', { ascending: false }).limit(1000))
 export const usageLog = async () =>
   must(await supabase.from('milk_usage').select('*').order('created_at', { ascending: false }).limit(30))
@@ -134,8 +143,10 @@ export const shopOrderById = async (id) =>
 
 // ---------- writes ----------
 const rpc = async (fn, args) => must(await supabase.rpc(fn, args))
-export const assessMilk = (milkType, r) =>
-  rpc('assess_milk', { p_milk_type: milkType, p_temperature: r.temperature_c, p_ph: r.ph, p_ec: r.ec_ms, p_tds: r.tds_ppm, p_reading_at: r.reading_at ?? new Date().toISOString() })
+// the ai's answer for one device test, with the grade and price (supabase/49_final_ai.sql)
+export const assessReading = (readingId, milkType) => rpc('assess_reading', { p_reading: readingId, p_milk_type: milkType })
+// the price and grade for any ai answer (the try-it page)
+export const aiPrice = (milkType, analysis) => rpc('ai_price', { p_milk_type: milkType, p_ai: analysis })
 // the reading time is set by the server, so it is not sent
 export const recordCollection = (a) => rpc('record_collection', {
   p_farmer: a.farmer, p_quantity: a.quantity, p_shift: a.shift, p_temperature: a.reading.temperature_c,
@@ -206,6 +217,8 @@ export const payInvoice = (id, method, ref) => rpc('pay_invoice', { p_invoice: i
 export const adminInvoices = async () => must(await supabase.from('admin_billing').select('*').order('issued_at', { ascending: false }).limit(300))
 export const generateInvoices = (month) => rpc('generate_monthly_invoices', { p_month: month ?? null })
 export const voidInvoice = (id) => rpc('void_invoice', { p_invoice: id })
+// a payment the seller sent that did not arrive: the bill stays due and the seller is told why (supabase/50)
+export const rejectPayment = (id, reason) => rpc('reject_payment', { p_invoice: id, p_reason: reason })
 export const savePlatformSettings = async (s) => {
   const keys = ['device_price', 'monthly_fee', 'discount_min_sales', 'discount_pct', 'order_min_l', 'order_max_l', 'farmer_min_pct', 'farmer_default_pct', 'markup_suggest_pct', 'markup_max_pct', 'payment_days', 'suspend_after_months']
   const row = Object.fromEntries(keys.map((k) => [k, Number(s[k])]))
@@ -351,7 +364,8 @@ export async function callFunction(name, body) {
   if (data?.error) throw new Error(data.error)
   return data
 }
-export const startDeviceTest = () => iot({ action: 'start' })
+// purpose: 'collection' (a farmer's milk, key = farmer) or 'stock' (milk on the app, key = listing); the milk type goes to the ai
+export const startDeviceTest = (o = {}) => iot({ action: 'start', purpose: o.purpose ?? 'collection', key: o.key ?? null, milk_type: o.milkType ?? null })
 // ---------- super admins ----------
 export const allAdmins = async () => must(await supabase.from('profiles').select('id, full_name, email, phone, status, created_at').eq('role', 'super_admin').order('created_at'))
 // emails an account holder about their account (send-email edge function). kind: 'account_rejected' or 'account_approved'
@@ -365,13 +379,12 @@ export const resendAdminInvite = (userId) => callFunction('admin-users', { actio
 export const cancelAdminInvite = (userId) => callFunction('admin-users', { action: 'cancel', user_id: userId })
 export const adminInvites = async () => must(await supabase.from('admin_invites').select('*').is('accepted_at', null).order('invited_at', { ascending: false }))
 export const removeAdmin = (id) => rpc('set_admin', { p_user: id, p_make_admin: false })
-// ask ai model 1 directly (the try-it sliders); the answer is saved so assessMilk uses it
-// asks both ai models for these values (their answers are saved, then assessMilk reads them)
-export const predictModels = (temperature, ph, ec, tds) => iot({ action: 'predict', temperature, ph, ec, tds })
-// load both ai models ahead of a test, so the result is ready when the test finishes
+// asks the ai about any values (the try-it page); returns its full answer
+export const askAi = (v) => iot({ action: 'predict', ph: v.ph, tds: v.tds, temperature: v.temperature, milk_type: v.milkType, hours: v.hours ?? null }).then((d) => d.analysis)
+// load the ai ahead of a test, so the result is ready when the test finishes
 export const wakeModels = () => iot({ action: 'wake' })
 export const takeDeviceSample = (session) => iot({ action: 'sample', session }).then((d) => d.sample)
-export const finishDeviceTest = (session) => iot({ action: 'finish', session }).then((d) => d.reading)
+export const finishDeviceTest = (session, o = {}) => iot({ action: 'finish', session, milk_type: o.milkType ?? null, hours: o.hours ?? null }).then((d) => d.reading)
 // ---------- any date, listings, bulk capacity, admin ----------
 export const myFirstDay = () => rpc('my_first_day')
 export const dayBook = (day) => rpc('center_day_book', { p_day: day })
@@ -382,8 +395,10 @@ export const deviceActivity = () => rpc('device_activity')
 export const allDevices = async () => must(await supabase.from('iot_devices').select('*, center:area_managers(id, center_name, city)').order('serial'))
 export const saveDevice = async (d) => must(await supabase.from('iot_devices').upsert({
   serial: d.serial.trim().toUpperCase(), db_url: d.db_url.trim().replace(/\/$/, ''), path: 'Result', label: d.label?.trim() || null, is_active: d.is_active ?? true,
-  tds_at_25c: !!d.tds_at_25c,
+  tds_at_25c: !!d.tds_at_25c, demo_readings: d.demo_readings === true,
 }).select().single())
+// sample readings (no firebase) or the device's own readings
+export const setDeviceReadings = (serial, demo) => rpc('set_device_readings', { p_serial: serial, p_demo: demo })
 export const assignDevice = (serial, centerId) => rpc('assign_device', { p_serial: serial, p_center: centerId })
 export const activeCenters = async () => must(await supabase.from('area_managers').select('id, center_name, city').eq('type', 'milk_center').eq('verification_status', 'active').order('center_name'))
 export const payoutStatusLabel = { sent: 'Waiting for farmer', confirmed: 'Confirmed', disputed: 'Disputed by farmer' }

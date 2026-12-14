@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import { startDeviceTest, takeDeviceSample, finishDeviceTest } from './center'
 
 // one iot test: the device is read every few seconds for about a minute, then the server averages the samples.
-// returns the averaged reading (stored in device_readings) for the database to check.
+// returns the averaged reading (stored in device_readings, with the ai's answer) for the database to check.
+// opts: { purpose, key, milkType, hours } (see startDeviceTest in center.js)
 export function useDeviceTest() {
   const [test, setTest] = useState(null)
   const [reading, setReading] = useState(null)
@@ -17,11 +18,11 @@ export function useDeviceTest() {
   }, [test])
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 
-  const run = async () => {
+  const run = async (opts = {}) => {
     setErr(''); setReading(null)
     cancelled.current = false
     let t
-    try { t = await startDeviceTest() } catch (e) { return setErr(e.message) }
+    try { t = await startDeviceTest(opts) } catch (e) { return setErr(e.message) }
     const started = Date.now(), end = started + t.seconds * 1000, samples = []
     let fails = 0
     setTest({ seconds: t.seconds, every: t.every, started, samples: [] })
@@ -36,7 +37,7 @@ export function useDeviceTest() {
     }
     if (cancelled.current) { setTest(null); return }
     setTest((x) => x && { ...x, finishing: true })
-    try { setReading(await finishDeviceTest(t.session)) } catch (e) { setErr(e.message) }
+    try { setReading(await finishDeviceTest(t.session, opts)) } catch (e) { setErr(e.message) }
     setTest(null)
   }
   const left = test ? Math.max(0, Math.ceil((test.started + test.seconds * 1000 - Date.now()) / 1000)) : 0

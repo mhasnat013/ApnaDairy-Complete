@@ -56,7 +56,7 @@ export default function IotDevices() {
                     <tr key={d.serial}>
                       <td><p className="num font-semibold">{d.serial}</p><p className="max-w-[220px] truncate text-[12.5px] text-muted">{d.label ?? 'ESP32 tester'}</p></td>
                       <td>{d.center ? <><p className="font-medium">{d.center.center_name}</p><p className="text-[12.5px] text-muted">{d.center.city}</p></> : <span className="text-muted">Not given yet</span>}</td>
-                      <td><span className={`rounded-full px-2.5 py-1 text-[12px] font-semibold ${d.path === 'Result' ? 'bg-mint-soft text-forest' : 'bg-haldi-soft text-amber'}`}>{d.path === 'Result' ? 'Live device' : `/${d.path}`}</span></td>
+                      <td><span className={`rounded-full px-2.5 py-1 text-[12px] font-semibold ${d.demo_readings === true ? 'bg-haldi-soft text-amber' : 'bg-mint-soft text-forest'}`}>{d.demo_readings === true ? 'Sample readings' : 'Live device'}</span></td>
                       <td className="text-[13.5px]">{a?.last_test ? relative(a.last_test) : <span className="text-muted">Never</span>}</td>
                       <td className="num text-right">{a ? Number(a.tests_7d) : 0}{Number(a?.failed_7d) > 0 && <p className="text-[12px] text-amber">{Number(a.failed_7d)} re-test</p>}</td>
                       <td>{d.is_active ? <Badge tone="green">On</Badge> : <Badge tone="grey">Off</Badge>}</td>
@@ -92,17 +92,17 @@ function AiModels() {
     try { setCheck(await wakeModels()) } catch (e) { setCheck({ ok: false, error: e.message }) }
   }
   return (
-    <Card className="mt-5" title="AI models" subtitle="Every finished device test goes through both models. Model 1 grades quality, freshness, shelf life and spoilage risk. Model 2 checks for added water.">
+    <Card className="mt-5" title="AI models" subtitle="Every finished device test goes through both models and gets one decision: Accept, Accept but process soon, Hold, Take a new reading or Reject.">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap gap-2 text-[13px]">
-          <span className="rounded-full bg-cream px-3 py-1.5"><b>Model 1</b> · SVM + 3 random forests</span>
-          <span className="rounded-full bg-cream px-3 py-1.5"><b>Model 2</b> · calibrated gradient boosting</span>
+          <span className="rounded-full bg-cream px-3 py-1.5"><b>Model 1</b> · freshness and shelf life</span>
+          <span className="rounded-full bg-cream px-3 py-1.5"><b>Model 2</b> · added water</span>
         </div>
         <button className="btn-secondary btn-sm" onClick={run} disabled={check?.busy}><Icon name="spark" size={14} />{check?.busy ? 'Checking…' : 'Check the models'}</button>
       </div>
       {check && !check.busy && (
         <p className={`mt-3 rounded-2xl px-4 py-3 text-[13px] ${check.ok ? 'bg-mint-soft text-forest' : 'bg-[#f8e2dc] text-danger'}`}>
-          {check.ok ? 'Both models are ready.' : `${[check.error, check.error2].filter(Boolean).join(' ')} Redeploy the iot-reading function and check the website is online.`}
+          {check.ok ? 'Both models are ready.' : `${check.error ?? 'The models did not answer.'} Redeploy the iot-reading function and check the website is online.`}
         </p>
       )}
     </Card>
@@ -113,7 +113,7 @@ function DeviceSheet({ device, devices, centers, onClose, onSaved }) {
   const { toast, confirm } = useUi()
   const isNew = device && !device.serial
   const [f, setF] = useState(() => ({
-    serial: '', label: '', db_url: DEFAULT_DB, path: 'Result', is_active: true, tds_at_25c: false, ...(device ?? {}),
+    serial: '', label: '', db_url: DEFAULT_DB, path: 'Result', is_active: true, tds_at_25c: false, demo_readings: false, ...(device ?? {}),
     center: device?.area_manager_id ?? '',
   }))
   const [busy, setBusy] = useState(false)
@@ -163,6 +163,13 @@ function DeviceSheet({ device, devices, centers, onClose, onSaved }) {
             {centers.map((c) => <option key={c.id} value={c.id}>{c.center_name}, {c.city}{devices.some((d) => d.area_manager_id === c.id && d.serial !== device?.serial) ? ' (has a device)' : ''}</option>)}
           </select>
           {holder && <span className="hint text-amber">This center already has {holder.serial}. It will be taken back and this one given instead.</span>}</div>
+        <div className="flex items-center justify-between gap-3 rounded-2xl bg-cream px-4 py-3">
+          <span><span className="block text-[14px] font-semibold">Sample readings</span><span className="text-[12.5px] text-muted">Off (normal): readings come from the device. On: each test gives a realistic sample reading instead and Firebase is not used.</span></span>
+          <button type="button" role="switch" aria-checked={f.demo_readings === true} aria-label="Sample readings" onClick={() => set('demo_readings')(f.demo_readings !== true)}
+            className={`relative h-7 w-[52px] shrink-0 rounded-full transition-colors ${f.demo_readings === true ? 'bg-forest' : 'bg-line'}`}>
+            <span className={`absolute top-0.5 h-6 w-6 rounded-full bg-white shadow transition-all ${f.demo_readings === true ? 'left-[26px]' : 'left-0.5'}`} />
+          </button>
+        </div>
         <div className="flex items-center justify-between gap-3 rounded-2xl bg-cream px-4 py-3">
           <span><span className="block text-[14px] font-semibold">TDS sensor corrects to 25 °C</span><span className="text-[12.5px] text-muted">Turn on if the firmware passes the temperature to the TDS sensor. EC for the AI models is then worked back to the milk’s own temperature. Off: EC = TDS ÷ 640.</span></span>
           <button type="button" role="switch" aria-checked={!!f.tds_at_25c} aria-label="TDS sensor corrects to 25 °C" onClick={() => set('tds_at_25c')(!f.tds_at_25c)}

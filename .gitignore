@@ -29,3 +29,4 @@ dist-ssr
 # python
 __pycache__/
 .venv/
+ai/final/parity_reference.json

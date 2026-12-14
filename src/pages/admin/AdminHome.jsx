@@ -17,7 +17,7 @@ const count = async (table, filter = {}) => {
 export default function AdminHome() {
   const { profile } = useAuth()
   const { data: s, error } = useLoad(async () => {
-    const [users, pm, pb, am, bb, open, orders] = await Promise.all([
+    const [users, pm, pb, am, bb, open, orders, payments] = await Promise.all([
       count('profiles'),
       count('area_managers', { verification_status: 'pending' }),
       count('business_profiles', { verification_status: 'pending' }),
@@ -25,17 +25,21 @@ export default function AdminHome() {
       count('business_profiles', { verification_status: 'active' }),
       count('bulk_requirements', { status: 'open' }),
       supabase.from('bulk_orders').select('total_amount, status').then(({ data }) => data ?? []),
+      // bills a seller paid and sent the transaction id for, waiting for the admin to confirm
+      supabase.from('center_invoices').select('id', { count: 'exact', head: true }).eq('status', 'due').not('submitted_at', 'is', null).then(({ count }) => count ?? 0),
     ])
     // sales count once delivered, the same rule as center dashboards and billing
     const live = orders.filter((o) => o.status === 'delivered')
-    return { users, pending: pm + pb, am, bb, open, value: live.reduce((n, o) => n + Number(o.total_amount), 0) }
+    return { users, pending: pm + pb, am, bb, open, payments, value: live.reduce((n, o) => n + Number(o.total_amount), 0) }
   })
 
   return (
     <>
       <WelcomeBanner name={profile.full_name.split(' ')[0]}
-        line={s ? (s.pending ? `${s.pending} ${s.pending === 1 ? 'account is' : 'accounts are'} waiting for you.` : 'Everyone is approved. All clear.') : ' '}>
+        line={s ? [s.pending ? `${s.pending} ${s.pending === 1 ? 'account is' : 'accounts are'} waiting for you.` : '',
+          s.payments ? `${s.payments} ${s.payments === 1 ? 'payment' : 'payments'} to confirm.` : ''].filter(Boolean).join(' ') || 'Everyone is approved and no payment is waiting. All clear.' : ' '}>
         <Link to="/admin/approvals" className="btn-haldi">Review approvals</Link>
+        {s?.payments > 0 && <Link to="/admin/billing" className="btn-on-dark">Confirm payments</Link>}
         <Link to="/admin/analytics" className="btn-on-dark">Analytics</Link>
       </WelcomeBanner>
       {error && <div className="mt-4"><Alert>{error}</Alert></div>}

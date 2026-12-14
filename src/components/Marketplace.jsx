@@ -3,7 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { useLoad } from '../lib/useLoad'
 import { milkLabel, qualityLabel, productLabel, qtyText, perUnit, GRADES } from '../lib/b2b'
-import { dateTimeShort, spoilageBand } from '../lib/center'
+import { dateTimeShort } from '../lib/center'
 import { rs, date } from '../lib/format'
 import Segmented from './Segmented'
 import Alert from './Alert'
@@ -207,7 +207,7 @@ function MilkCard({ r, i, business, onBuy }) {
         </div>
       )}
       <dl className="mt-4 grid grid-cols-2 gap-x-3 gap-y-2.5 rounded-2xl bg-cream px-4 py-3 text-[13px]">
-        <div><dt className="text-muted">Spoilage risk</dt><dd className="num font-semibold">{r.spoilage_pct != null ? `${Math.round(r.spoilage_pct)}% · ${spoilageBand(Number(r.spoilage_pct)).toLowerCase()}` : '—'}</dd></div>
+        <div><dt className="text-muted">Chance of spoiling in 12 h</dt><dd className="num font-semibold">{r.spoilage_pct != null ? `${Math.round(r.spoilage_pct)}%` : '—'}</dd></div>
         <div><dt className="text-muted">Tested at</dt><dd className="num font-semibold">{r.test_ph != null ? `pH ${Number(r.test_ph).toFixed(2)}` : '—'}{r.test_temperature_c != null ? ` · ${Number(r.test_temperature_c).toFixed(0)} °C` : ''}</dd></div>
         <div><dt className="text-muted">Listed</dt><dd className="num font-semibold">{r.listed_at ? dateTimeShort(r.listed_at) : '—'}</dd></div>
         <div><dt className="text-muted">Sells until</dt><dd className={`num font-semibold ${h != null && h < 12 ? 'text-amber' : ''}`}>{r.expires_at ? dateTimeShort(r.expires_at) : '—'}</dd>
@@ -251,14 +251,14 @@ function ProductCard({ r, i, business, onBuy }) {
 function MilkTable({ rows, business, onBuy }) {
   return (
     <table className="table min-w-[1180px]">
-      <thead><tr><th>Milk</th><th>Seller</th><th className="text-right">Available</th><th>Grade</th><th className="text-right">Freshness</th><th className="text-right">Spoilage</th><th>Tested at</th><th className="text-right">Price / L</th><th>Listed</th><th>Sells until</th><th /></tr></thead>
+      <thead><tr><th>Milk</th><th>Seller</th><th className="text-right">Available</th><th>Grade</th><th className="text-right">Freshness</th><th className="text-right">Spoiling, 12 h</th><th>Tested at</th><th className="text-right">Price / L</th><th>Listed</th><th>Sells until</th><th /></tr></thead>
       <tbody>
         {rows.map((r) => (
           <tr key={r.id}>
             <td><div className="flex items-center gap-2.5"><ProductImage category="milk" size={34} /><span className="font-semibold">{milkLabel[r.milk_type]}</span></div></td>
             <td><p className="font-medium">{r.shop_name}</p><p className="text-[12.5px] text-muted">{r.city}</p></td>
             <td className="num text-right font-semibold">{qtyText(r.available_l)}</td>
-            <td>{r.quality && <span className={`rounded-full px-2 py-0.5 text-[12px] font-semibold ${gradeTone[r.quality]}`}>{qualityLabel[r.quality]}</span>}{r.model_quality && <p className="mt-1 text-[12px] text-muted">AI: {r.model_quality}</p>}{r.water_check && <p className={`text-[12px] ${r.water_check === 'clear' ? 'text-forest' : 'text-amber'}`}>{r.water_check === 'clear' ? 'No added water' : 'Water suspected'}</p>}</td>
+            <td>{r.quality && <span className={`rounded-full px-2 py-0.5 text-[12px] font-semibold ${gradeTone[r.quality]}`}>{qualityLabel[r.quality]}</span>}{r.model_quality && <p className="mt-1 text-[12px] text-muted">AI: {r.model_quality}</p>}{r.water_check && <p className={`text-[12px] ${r.water_check === 'clear' ? 'text-forest' : 'text-amber'}`}>{r.water_check === 'clear' ? 'No added water' : 'Possible added water'}</p>}</td>
             <td className="num text-right">{r.freshness_score ?? '—'}</td>
             <td className="num text-right">{r.spoilage_pct != null ? `${Math.round(r.spoilage_pct)}%` : '—'}</td>
             <td className="num text-[13px]">{r.test_ph != null ? `pH ${Number(r.test_ph).toFixed(2)}` : '—'}{r.test_temperature_c != null ? ` · ${Number(r.test_temperature_c).toFixed(0)} °C` : ''}</td>

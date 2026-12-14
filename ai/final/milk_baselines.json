@@ -1,0 +1,90 @@
+{
+  "_comment": "Normal (fresh) ranges per milk type. Update these once you've tested real fresh samples with your own sensors - this file drives the freshness formula and safety rules directly, no retraining needed for small tweaks.",
+  "cow": {
+    "ph_fresh_min": 6.6,
+    "ph_fresh_max": 6.8,
+    "ph_sour_limit": 6.4,
+    "ph_neutralizer_limit": 7.1,
+    "ec25_fresh_min": 4.2,
+    "ec25_fresh_max": 5.5,
+    "ec25_mastitis_limit": 7.0
+  },
+  "buffalo": {
+    "ph_fresh_min": 6.7,
+    "ph_fresh_max": 6.9,
+    "ph_sour_limit": 6.5,
+    "ph_neutralizer_limit": 7.2,
+    "ec25_fresh_min": 3.6,
+    "ec25_fresh_max": 4.8,
+    "ec25_mastitis_limit": 6.2
+  },
+  "mixed": {
+    "ph_fresh_min": 6.65,
+    "ph_fresh_max": 6.85,
+    "ph_sour_limit": 6.45,
+    "ph_neutralizer_limit": 7.15,
+    "ec25_fresh_min": 3.9,
+    "ec25_fresh_max": 5.15,
+    "ec25_mastitis_limit": 6.6
+  },
+  "calibration_offsets": {
+    "_comment": "If your probe reads fresh milk consistently off from the ranges above, set an offset here instead of changing the ranges. E.g. if fresh milk reads pH 6.1 on your probe but should read ~6.7, set ph_offset to 0.6. Test 2-3 fresh packaged milk samples to find this. Applied BEFORE grading, in predict.py.",
+    "cow": {
+      "ph_offset": 0.0,
+      "ec25_offset": 0.0
+    },
+    "buffalo": {
+      "ph_offset": 0.0,
+      "ec25_offset": 0.0
+    },
+    "mixed": {
+      "ph_offset": 0.0,
+      "ec25_offset": 0.0
+    }
+  },
+  "safety_rules": {
+    "heat_stress_temp_c": 30.0,
+    "heat_stress_hours": 4.0,
+    "spoilage_risk_window_hours": 12
+  },
+  "sensor_limits": {
+    "_comment": "Readings outside these are treated as sensor faults, not milk results.",
+    "ph_min": 3.5,
+    "ph_max": 8.0,
+    "temp_min": -2.0,
+    "temp_max": 50.0,
+    "tds_min": 300,
+    "ec25_min": 0.5,
+    "trained_max_hours": 48,
+    "trained_max_temp": 40
+  },
+  "decision_thresholds": {
+    "accept_min_freshness": 70,
+    "caution_min_freshness": 40,
+    "accept_max_risk": 50
+  },
+  "water_model": {
+    "_comment": "Model 2 (water adulteration). adulteration_min_fraction: how much added water counts as 'watered' when labelling the dataset (0.10 = 10%). Confidence bands decide the final decision in analyze_milk.py.",
+    "adulteration_min_fraction": 0.1,
+    "hold_min_confidence": 50,
+    "reject_min_confidence": 80
+  },
+  "device_calibration": {
+    "_comment": "Per-device probe correction, written by calibrate_probe.py from known-fresh milk. ph_offset is ADDED to the probe pH; ec25_gain MULTIPLIES EC25. Devices not listed use the per-milk-type calibration_offsets.",
+    "AD-IOT-25": {
+      "ph_offset": 0.0,
+      "ec25_gain": 1.0
+    }
+  },
+  "shelf_life_model": {
+    "_comment": "Model 1 (shelf life) settings. Edit here, no retraining needed.",
+    "ph_probe_tolerance": 0.05,
+    "ph_abnormal_high_margin": 0.15,
+    "ec25_min_plausible_milk": 2.5,
+    "reference_storage_temp_c": 4.0,
+    "min_accept_hours": 12,
+    "min_process_hours": 2,
+    "max_reading_age_minutes": 30,
+    "ec25_fresh_tolerance_pct": 5
+  }
+}

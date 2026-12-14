@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useLoad } from '../../lib/useLoad'
-import { priceHistory, platformSettings, myMarketRates, assessMilk, predictModels, wakeModels, waterLabel, milkLabel, gradeLabel, spoilageBand, PARAMS, inRange } from '../../lib/center'
+import { priceHistory, platformSettings, myMarketRates, askAi, aiPrice, wakeModels, milkLabel, gradeLabel, PARAMS, inRange } from '../../lib/center'
 import { date, plural } from '../../lib/format'
 import { rs } from '../../lib/format'
 import PageHeader from '../../components/PageHeader'
@@ -8,29 +8,32 @@ import Segmented from '../../components/Segmented'
 import Card, { Kpi } from '../../components/Card'
 import Alert from '../../components/Alert'
 import Icon from '../../components/Icon'
+import { DecisionBanner, ModelFacts } from '../../components/AiResult'
 
 const TYPES = ['buffalo', 'cow', 'mixed']
-const RANGES = { temperature_c: [4, 42, 0.5], ph: [6.2, 7.1, 0.01], ec_ms: [2.8, 7.5, 0.05], tds_ppm: [1200, 3800, 10] }
+const RANGES = { temperature_c: [2, 40, 0.5], ph: [6.0, 7.2, 0.01], tds_ppm: [1000, 4500, 10] }
+// ec as the device works it out from tds (mS/cm): ec = tds / 640
+const ecOf = (tds) => tds / 640
 
 export default function AiPricing() {
   const { data, error } = useLoad(async () => {
     const [rates, hist, platform] = await Promise.all([myMarketRates(), priceHistory(30), platformSettings()])
     return { rates, hist, platform }
   })
-  const [type, setType] = useState('buffalo')
-  const [r, setR] = useState({ temperature_c: 32, ph: 6.7, ec_ms: 5.5, tds_ppm: 3100 })
+  const [type, setType] = useState('cow')
+  const [r, setR] = useState({ temperature_c: 25, ph: 6.7, tds_ppm: 3100 })
   const [ai, setAi] = useState(null)
 
   const rates = data?.rates ?? { cow: 170, buffalo: 200, mixed: 185 }
   const pf = data?.platform ?? { farmer_min_pct: 90, farmer_default_pct: 95, markup_suggest_pct: 20, markup_max_pct: 30 }
 
   useEffect(() => { wakeModels().catch(() => {}) }, [])
-  // live result while the sliders move: the ai models first (their answers are saved), then the database prices it.
-  // waits for the slider to rest, so the model is not asked for every step
+  // live result while the sliders move: the ai answers, then the database prices it.
+  // waits for the slider to rest, so the ai is not asked for every step
   useEffect(() => {
     let live = true
-    const t = setTimeout(() => predictModels(r.temperature_c, r.ph, r.ec_ms, r.tds_ppm).catch(() => null)
-      .then(() => assessMilk(type, { ...r, reading_at: new Date().toISOString() })).then((x) => live && setAi(x)).catch(() => {}), 450)
+    const t = setTimeout(() => askAi({ ph: r.ph, tds: r.tds_ppm, temperature: r.temperature_c, milkType: type })
+      .then((a) => aiPrice(type, a)).then((x) => live && setAi(x)).catch(() => {}), 450)
     return () => { live = false; clearTimeout(t) }
   }, [type, r])
 
@@ -55,8 +58,8 @@ export default function AiPricing() {
       <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
         <Kpi accent label="Farmers’ share of market rate" value={data ? `${Math.round(share * 100)}%` : null} note={`average over ${plural(offers.length, 'offers')}, 30 days`} />
         <Kpi label="Farmers accepted" value={data ? `${answered.length ? Math.round((acceptedOffers / answered.length) * 100) : 0}%` : null} note="of offers they answered" />
-        <Kpi label="Bad milk caught" value={data ? caught : null} note="samples the models rejected" />
-        <Kpi label="AI models" value="2" note="SVM + random forests, gradient boosting" />
+        <Kpi label="Milk not bought" value={data ? caught : null} note="samples the AI rejected or held" />
+        <Kpi label="AI models" value="2" note="freshness and shelf life, added water" />
       </div>
 
       <Card className="mt-4 sm:mt-5" title={`One litre of ${milkLabel[type].toLowerCase()} milk`} subtitle="Who gets what, for the sample in Try it below">
@@ -96,10 +99,10 @@ export default function AiPricing() {
           <h3 className="mt-7 text-[14px] font-semibold">How the offer is worked out</h3>
           <ol className="mt-3 grid gap-2 text-[13.5px]">
             {[
-              ['Model 1 grades the milk', 'temperature, pH and EC give quality, freshness score, shelf life and spoilage risk'],
-              ['Model 2 checks for added water', 'temperature, pH, EC and TDS show whether water was added, with a confidence. It is shown with the result and does not change the offer'],
-              ['Grade and market rate', 'Good = Premium +6%, Acceptable = Fresh as is, Poor = Standard −8% on your base rate'],
-              ['Offer to the farmer', `${Number(pf.farmer_default_pct)}% of market, at least ${Number(pf.farmer_min_pct)}%. Spoiled milk gets no offer`],
+              ['Model 1 checks freshness', 'pH, EC and temperature give the freshness score, the shelf life in your chiller and the chance of spoiling in 12 hours'],
+              ['Model 2 checks for added water', 'EC, pH and temperature give the chance that 10% or more water was added, and about how much'],
+              ['One decision with the reason', 'Accept, Accept but process soon, Hold, Take a new reading or Reject'],
+              ['Grade and offer', `Accept is Premium (+6%), process soon is Fresh or Standard (−8%). The farmer gets ${Number(pf.farmer_default_pct)}% of market, at least ${Number(pf.farmer_min_pct)}%. Hold and Reject get no offer`],
             ].map(([t, d], i) => (
               <li key={t} className="flex items-start gap-3 rounded-xl border border-line px-3 py-2.5">
                 <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-forest text-[12px] font-bold text-cream">{i + 1}</span>
@@ -109,10 +112,10 @@ export default function AiPricing() {
           </ol>
         </Card>
 
-        <Card title="Try it" subtitle="Move the sensor values and watch both AI models respond"
+        <Card title="Try it" subtitle="Move the sensor values and watch the AI decide"
           action={<Segmented size="sm" value={type} onChange={setType} options={TYPES.map((t) => ({ value: t, label: milkLabel[t] }))} />}>
           <div className="grid gap-4">
-            {PARAMS.map((p) => {
+            {PARAMS.filter((p) => RANGES[p.key]).map((p) => {
               const [min, max, step] = RANGES[p.key]
               const v = r[p.key]
               return (
@@ -121,6 +124,7 @@ export default function AiPricing() {
                     <label htmlFor={`s-${p.key}`} className="text-[14px] font-semibold">{p.label} <span className="font-normal text-muted">· {p.sensor}</span></label>
                     <span className={`num font-bold ${inRange(p, v) ? '' : 'text-danger'}`}>{Number(v).toFixed(p.digits)} <span className="text-[12px] font-medium text-muted">{p.unit}</span></span>
                   </div>
+                  {p.key === 'tds_ppm' && <p className="text-[12px] text-muted">EC {ecOf(v).toFixed(2)} mS/cm (TDS ÷ 640)</p>}
                   <input id={`s-${p.key}`} type="range" min={min} max={max} step={step} value={v} onChange={(e) => setR({ ...r, [p.key]: Number(e.target.value) })}
                     className="mt-2 w-full accent-[#1f4d36]" />
                 </div>
@@ -128,27 +132,16 @@ export default function AiPricing() {
             })}
           </div>
           {ai && (
-            <div className={`mt-5 rounded-[20px] p-5 ${ai.accept ? 'bg-forest-deep text-cream' : 'bg-[#f8e2dc] text-danger'}`}>
-              <div className="flex flex-wrap items-end justify-between gap-3">
+            <div className="mt-5 grid gap-3">
+              <DecisionBanner ai={ai} />
+              <div className={`flex flex-wrap items-end justify-between gap-3 rounded-[20px] px-5 py-4 ${ai.accept ? 'bg-forest-deep text-cream' : 'bg-cream-2 text-ink'}`}>
                 <div>
-                  <p className={`text-[12.5px] ${ai.accept ? 'text-cream/70' : ''}`}>{ai.accept ? `${ai.model_quality}, ${gradeLabel[ai.quality].toLowerCase()} grade · offer the farmer` : ai.model_quality === 'Spoiled' ? 'Model 1: spoiled' : 'Result'}</p>
-                  <p className="display num text-[34px]">{ai.accept ? `${rs(ai.offer_price)} / L` : 'Do not buy'}</p>
-                  {ai.accept && <p className="text-[12.5px] text-cream/70">market rate {rs(ai.market_price)}</p>}
+                  <p className={`text-[12.5px] ${ai.accept ? 'text-cream/70' : 'text-muted'}`}>{ai.accept ? `${gradeLabel[ai.quality]} grade · offer the farmer` : 'Offer'}</p>
+                  <p className="display num text-[30px]">{ai.accept ? `${rs(ai.offer_price)} / L` : 'No offer'}</p>
                 </div>
+                {ai.accept && <p className="text-[12.5px] text-cream/70">market rate {rs(ai.market_price)}</p>}
               </div>
-              <div className="mt-4 grid gap-2 sm:grid-cols-2">
-                <div className={`rounded-2xl px-4 py-3 ${ai.accept ? 'bg-cream/10' : 'bg-white/60'}`}>
-                  <p className="text-[12px] font-semibold">Model 1 · Quality and freshness</p>
-                  <p className="mt-1 text-[14px]"><b>{ai.model_quality}</b> · freshness {ai.score}/100 · {Number(ai.shelf_life_h ?? ai.freshness_hours).toFixed(1)} h shelf life · {Number(ai.spoilage_pct ?? 0).toFixed(1)}% spoilage risk ({spoilageBand(Number(ai.spoilage_pct ?? 0)).toLowerCase()})</p>
-                </div>
-                <div className={`rounded-2xl px-4 py-3 ${ai.accept ? 'bg-cream/10' : 'bg-white/60'}`}>
-                  <p className="text-[12px] font-semibold">Model 2 · Added water</p>
-                  <p className="mt-1 text-[14px]"><b>{waterLabel(ai.water_pct ?? ai.adulteration_score)}</b> · {Number(ai.water_confidence ?? 0).toFixed(1)}% confidence · {Number(ai.water_pct ?? ai.adulteration_score).toFixed(1)}% chance of water</p>
-                </div>
-              </div>
-              <ul className="mt-3 grid gap-1 text-[13.5px]">
-                {ai.notes.map((n) => <li key={n} className="flex items-start gap-2"><Icon name={n.startsWith('All') ? 'check' : 'alert'} size={15} className="mt-0.5 shrink-0" />{n}</li>)}
-              </ul>
+              <ModelFacts ai={ai} />
             </div>
           )}
         </Card>

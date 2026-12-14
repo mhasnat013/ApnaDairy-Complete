@@ -5,7 +5,7 @@ import { useUi } from '../../context/UiContext'
 import { useLoad } from '../../lib/useLoad'
 import {
   myCenter, milkListings, myPublicListings, myPublicShop, shopProfile, saveShopProfile, shopPhotos, uploadShopPhoto, deleteShopPhoto,
-  setCoverPhoto, photoUrl, saveShopLocation, myReviews, runMilkExpiry, dateTimeShort, milkDay, myBulkReviews, myPublicProducts, replyReview, createListing, saveListing, myMilkShelf, stockGrade, milkCost, platformSettings, milkLabel, gradeLabel, spoilageBand,
+  setCoverPhoto, photoUrl, saveShopLocation, myReviews, runMilkExpiry, dateTimeShort, milkDay, myBulkReviews, myPublicProducts, replyReview, createListing, saveListing, myMilkShelf, stockGrade, milkCost, platformSettings, milkLabel, gradeLabel, 
 } from '../../lib/center'
 import { rs, litres, date, relative } from '../../lib/format'
 import PageHeader from '../../components/PageHeader'
@@ -233,7 +233,7 @@ function ModelLine({ pub }) {
         <span className="flex items-center gap-1.5 font-semibold text-forest-deep"><Icon name="spark" size={14} className="text-forest" />AI Model 1</span>
         <span className="font-semibold">{pub.model_quality}</span>
         {pub.freshness_score != null && <span className="num text-muted">· freshness {pub.freshness_score}/100</span>}
-        {pub.spoilage_pct != null && <span className="num text-muted">· {Math.round(pub.spoilage_pct)}% spoilage risk ({spoilageBand(Number(pub.spoilage_pct)).toLowerCase()})</span>}
+        {pub.spoilage_pct != null && <span className="num text-muted">· {Math.round(pub.spoilage_pct)}% chance of spoiling in 12 h</span>}
       </p>
       {left != null && (left > 0
         ? <p className="mt-1 text-muted">AI shelf life of the oldest milk: about {Math.max(1, Math.round(left))} h left</p>
@@ -743,7 +743,7 @@ function PhonePreview({ data }) {
                   <span className="h-1.5 flex-1 rounded-full bg-cream-2"><span className="block h-1.5 rounded-full bg-forest-2" style={{ width: `${l.freshness_score}%` }} /></span>
                   <span className="text-[11px] font-semibold text-forest">Freshness {l.freshness_score}</span>
                 </div>
-                {l.spoilage_pct != null && <p className="num mt-1 text-[11px] text-muted">{Math.round(l.spoilage_pct)}% spoilage risk{l.expires_at ? ` · sells until ${dateTimeShort(l.expires_at)}` : ''}</p>}
+                {l.spoilage_pct != null && <p className="num mt-1 text-[11px] text-muted">{Math.round(l.spoilage_pct)}% chance of spoiling in 12 h{l.expires_at ? ` · sells until ${dateTimeShort(l.expires_at)}` : ''}</p>}
               </li>
             ))}
           </ul>

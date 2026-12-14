@@ -113,7 +113,7 @@ export default function NewRequirement() {
               <span className="label">Quality</span>
               <ChoiceCards name="Quality" value={f.quality} onChange={set('quality')}
                 options={GRADES.map((v) => ({ value: v, label: qualityLabel[v], hint: qualityHint[v] }))} />
-              <p className="hint">The grade comes from the center's IoT milk test and AI Model 1 when the milk is bought. Bulk milk goes out of the center's tested stock, of this grade or better.</p>
+              <p className="hint">The grade comes from the center's IoT milk test and the AI when the milk is bought. Bulk milk goes out of the center's tested stock, of this grade or better.</p>
             </div>
           )}
 

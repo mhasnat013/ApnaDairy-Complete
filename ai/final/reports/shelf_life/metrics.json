@@ -1,0 +1,389 @@
+{
+  "data": "data/milk_m1_v3.csv",
+  "n": {
+    "dev": 19173,
+    "test": 4846,
+    "holdout": 7984
+  },
+  "features": {
+    "ph_drop_norm": -1,
+    "ec_rise_norm": -1,
+    "freshness_v3": 1,
+    "ph_speed": -1,
+    "ec_speed": -1,
+    "temperature": 0,
+    "hours_since_listing": 0,
+    "log_hours": 0,
+    "thermal_load": 0,
+    "log_thermal_load": 0,
+    "milk_type_cow": 0,
+    "milk_type_buffalo": 0,
+    "milk_type_mixed": 0
+  },
+  "models": {
+    "CatBoost-monotone": {
+      "mono": true,
+      "cv": 0.2839596472765615,
+      "cv_sd": 0.007970378718876904,
+      "params": {
+        "depth": 4,
+        "iterations": 560,
+        "l2_leaf_reg": 2.0148477884158655,
+        "learning_rate": 0.062094925075927974
+      },
+      "test_ref4c": {
+        "MAE": 29.2231,
+        "RMSE": 45.5161,
+        "R2": 0.71,
+        "MAE_log1p": 0.2807,
+        "MAE_live_rows": 44.3004,
+        "R2_live_rows": -0.0667,
+        "MedianRelErr_0<y<280": 0.2528,
+        "MAE_y_0-12h": 1.3214,
+        "MAE_y_12-48h": 80.0207,
+        "MAE_y_48-infh": 43.7118
+      }
+    },
+    "LightGBM-monotone": {
+      "mono": true,
+      "cv": 0.29761385627877546,
+      "cv_sd": 0.010032356489960589,
+      "params": {
+        "colsample_bytree": 0.6727299868828402,
+        "learning_rate": 0.026867313736068595,
+        "min_child_samples": 21,
+        "n_estimators": 613,
+        "num_leaves": 36,
+        "subsample": 0.6028265220878869
+      },
+      "test_ref4c": {
+        "MAE": 29.5129,
+        "RMSE": 45.6036,
+        "R2": 0.7089,
+        "MAE_log1p": 0.2828,
+        "MAE_live_rows": 44.7393,
+        "R2_live_rows": -0.0697,
+        "MedianRelErr_0<y<280": 0.2504,
+        "MAE_y_0-12h": 1.3351,
+        "MAE_y_12-48h": 89.7097,
+        "MAE_y_48-infh": 43.9982
+      }
+    },
+    "XGBoost-monotone": {
+      "mono": true,
+      "cv": 0.30537056758840553,
+      "cv_sd": 0.00880426254785687,
+      "params": {
+        "colsample_bytree": 0.6931085361721216,
+        "learning_rate": 0.023139883898489706,
+        "max_depth": 5,
+        "min_child_weight": 12,
+        "n_estimators": 866,
+        "subsample": 0.9932923543227152
+      },
+      "test_ref4c": {
+        "MAE": 29.4122,
+        "RMSE": 45.3301,
+        "R2": 0.7124,
+        "MAE_log1p": 0.2912,
+        "MAE_live_rows": 44.5578,
+        "R2_live_rows": -0.0573,
+        "MedianRelErr_0<y<280": 0.2487,
+        "MAE_y_0-12h": 1.3839,
+        "MAE_y_12-48h": 86.6738,
+        "MAE_y_48-infh": 43.8638
+      }
+    },
+    "LightGBM (unconstrained, reference)": {
+      "mono": false,
+      "cv": 0.27168901966680375,
+      "cv_sd": 0.009235370218207322,
+      "params": {
+        "learning_rate": 0.025170370948104235,
+        "min_child_samples": 12,
+        "n_estimators": 608,
+        "num_leaves": 16
+      },
+      "test_ref4c": {
+        "MAE": 28.5465,
+        "RMSE": 44.4013,
+        "R2": 0.724,
+        "MAE_log1p": 0.2717,
+        "MAE_live_rows": 43.2008,
+        "R2_live_rows": -0.0106,
+        "MedianRelErr_0<y<280": 0.2392,
+        "MAE_y_0-12h": 1.4274,
+        "MAE_y_12-48h": 86.7434,
+        "MAE_y_48-infh": 42.4833
+      }
+    },
+    "RandomForest (unconstrained, reference)": {
+      "mono": false,
+      "cv": 0.2694380097813751,
+      "cv_sd": 0.008671977331996141,
+      "params": {
+        "max_depth": 12,
+        "max_features": 0.5521211214797689,
+        "min_samples_leaf": 7,
+        "n_estimators": 238
+      },
+      "test_ref4c": {
+        "MAE": 28.5918,
+        "RMSE": 44.3887,
+        "R2": 0.7242,
+        "MAE_log1p": 0.2706,
+        "MAE_live_rows": 43.3011,
+        "R2_live_rows": -0.0114,
+        "MedianRelErr_0<y<280": 0.2406,
+        "MAE_y_0-12h": 1.3708,
+        "MAE_y_12-48h": 88.3042,
+        "MAE_y_48-infh": 42.5595
+      }
+    }
+  },
+  "chosen": "CatBoost-monotone",
+  "evaluation": {
+    "test": {
+      "at_reading_temperature": {
+        "original": {
+          "MAE": 17.8191,
+          "RMSE": 33.557,
+          "R2": 0.8022,
+          "MAE_log1p": 0.2553,
+          "MAE_live_rows": 27.1738,
+          "R2_live_rows": 0.7022,
+          "MedianRelErr_0<y<280": 0.2598,
+          "MAE_y_0-12h": 1.2114,
+          "MAE_y_12-48h": 13.5466,
+          "MAE_y_48-infh": 38.0741
+        },
+        "previous": {
+          "MAE": 17.6097,
+          "RMSE": 33.294,
+          "R2": 0.8053,
+          "MAE_log1p": 0.2476,
+          "MAE_live_rows": 27.0136,
+          "R2_live_rows": 0.7044,
+          "MedianRelErr_0<y<280": 0.2504,
+          "MAE_y_0-12h": 0.8492,
+          "MAE_y_12-48h": 13.2379,
+          "MAE_y_48-infh": 38.0732
+        },
+        "current": {
+          "MAE": 17.6629,
+          "RMSE": 33.6552,
+          "R2": 0.801,
+          "MAE_log1p": 0.2471,
+          "MAE_live_rows": 26.9956,
+          "R2_live_rows": 0.6988,
+          "MedianRelErr_0<y<280": 0.2558,
+          "MAE_y_0-12h": 0.9375,
+          "MAE_y_12-48h": 11.6186,
+          "MAE_y_48-infh": 38.7049
+        }
+      },
+      "if_chilled_to_4C": {
+        "previous (temperature input set to 4)": {
+          "MAE": 31.0766,
+          "RMSE": 47.6239,
+          "R2": 0.6825,
+          "MAE_log1p": 0.2826,
+          "MAE_live_rows": 46.9598,
+          "R2_live_rows": -0.1451,
+          "MedianRelErr_0<y<280": 0.252,
+          "MAE_y_0-12h": 1.6835,
+          "MAE_y_12-48h": 112.8962,
+          "MAE_y_48-infh": 45.8733
+        },
+        "current": {
+          "MAE": 29.4944,
+          "RMSE": 46.2273,
+          "R2": 0.7009,
+          "MAE_log1p": 0.2769,
+          "MAE_live_rows": 44.8815,
+          "R2_live_rows": -0.1016,
+          "MedianRelErr_0<y<280": 0.2527,
+          "MAE_y_0-12h": 1.0192,
+          "MAE_y_12-48h": 80.8865,
+          "MAE_y_48-infh": 44.2882
+        }
+      },
+      "interval_80": {
+        "coverage": 0.8782501031778787,
+        "median_width_h": 19.517963917105885
+      },
+      "risk_12h_probability": {
+        "brier": 0.03518403434160852,
+        "auc": 0.9864979098891781,
+        "ece": 0.014113045178546635,
+        "base_rate": 0.4508873297565002
+      },
+      "risk_12h_probability_live_milk_only": {
+        "brier": 0.05071167249196834,
+        "auc": 0.9658705160837915,
+        "ece": 0.020550021473577963
+      },
+      "mae_by_scenario": {
+        "original": {
+          "ambient_hot": 0.22,
+          "ambient_warm": 2.65,
+          "broken_chain": 14.9,
+          "chilled_after_warm": 21.12,
+          "cold_chain_transport": 45.12,
+          "cool_room": 7.58,
+          "daily_cycle": 1.37,
+          "fridge": 43.88,
+          "fridge_unstable": 31.03,
+          "ice_cooled": 18.04
+        },
+        "previous": {
+          "ambient_hot": 0.2,
+          "ambient_warm": 2.59,
+          "broken_chain": 15.16,
+          "chilled_after_warm": 18.69,
+          "cold_chain_transport": 44.85,
+          "cool_room": 7.72,
+          "daily_cycle": 1.38,
+          "fridge": 42.82,
+          "fridge_unstable": 31.78,
+          "ice_cooled": 19.03
+        },
+        "current": {
+          "ambient_hot": 0.2,
+          "ambient_warm": 2.64,
+          "broken_chain": 15.31,
+          "chilled_after_warm": 15.88,
+          "cold_chain_transport": 43.81,
+          "cool_room": 7.93,
+          "daily_cycle": 1.37,
+          "fridge": 43.78,
+          "fridge_unstable": 34.64,
+          "ice_cooled": 18.23
+        }
+      }
+    },
+    "independent_holdout": {
+      "at_reading_temperature": {
+        "original": {
+          "MAE": 18.5507,
+          "RMSE": 33.6055,
+          "R2": 0.8018,
+          "MAE_log1p": 0.2593,
+          "MAE_live_rows": 28.1277,
+          "R2_live_rows": 0.6952,
+          "MedianRelErr_0<y<280": 0.2617,
+          "MAE_y_0-12h": 0.9981,
+          "MAE_y_12-48h": 12.2991,
+          "MAE_y_48-infh": 39.3393
+        },
+        "previous": {
+          "MAE": 18.0185,
+          "RMSE": 32.7321,
+          "R2": 0.812,
+          "MAE_log1p": 0.2494,
+          "MAE_live_rows": 27.4019,
+          "R2_live_rows": 0.7096,
+          "MedianRelErr_0<y<280": 0.2561,
+          "MAE_y_0-12h": 0.7264,
+          "MAE_y_12-48h": 11.8589,
+          "MAE_y_48-infh": 38.4991
+        },
+        "current": {
+          "MAE": 18.1227,
+          "RMSE": 34.07,
+          "R2": 0.7963,
+          "MAE_log1p": 0.2481,
+          "MAE_live_rows": 27.5269,
+          "R2_live_rows": 0.6854,
+          "MedianRelErr_0<y<280": 0.2544,
+          "MAE_y_0-12h": 0.741,
+          "MAE_y_12-48h": 10.2439,
+          "MAE_y_48-infh": 39.3367
+        }
+      },
+      "if_chilled_to_4C": {
+        "previous (temperature input set to 4)": {
+          "MAE": 31.6255,
+          "RMSE": 47.6001,
+          "R2": 0.6856,
+          "MAE_log1p": 0.2891,
+          "MAE_live_rows": 47.4862,
+          "R2_live_rows": -0.0924,
+          "MedianRelErr_0<y<280": 0.2653,
+          "MAE_y_0-12h": 1.4049,
+          "MAE_y_12-48h": 104.4422,
+          "MAE_y_48-infh": 46.8148
+        },
+        "current": {
+          "MAE": 29.766,
+          "RMSE": 46.8581,
+          "R2": 0.6953,
+          "MAE_log1p": 0.2802,
+          "MAE_live_rows": 45.0125,
+          "R2_live_rows": -0.0797,
+          "MedianRelErr_0<y<280": 0.2517,
+          "MAE_y_0-12h": 0.7155,
+          "MAE_y_12-48h": 74.252,
+          "MAE_y_48-infh": 44.6678
+        }
+      },
+      "interval_80": {
+        "coverage": 0.87374749498998,
+        "median_width_h": 27.731054902868216
+      },
+      "risk_12h_probability": {
+        "brier": 0.033502594637317765,
+        "auc": 0.9863779578096905,
+        "ece": 0.011486186501656784,
+        "base_rate": 0.4339929859719439
+      },
+      "risk_12h_probability_live_milk_only": {
+        "brier": 0.049107813326831035,
+        "auc": 0.9673237713506555,
+        "ece": 0.019665148780278065
+      },
+      "mae_by_scenario": {
+        "original": {
+          "ambient_hot": 0.19,
+          "ambient_warm": 2.81,
+          "broken_chain": 15.87,
+          "chilled_after_warm": 25.92,
+          "cold_chain_transport": 41.88,
+          "cool_room": 7.27,
+          "daily_cycle": 1.51,
+          "fridge": 43.33,
+          "fridge_unstable": 36.24,
+          "ice_cooled": 17.73
+        },
+        "previous": {
+          "ambient_hot": 0.15,
+          "ambient_warm": 2.73,
+          "broken_chain": 15.48,
+          "chilled_after_warm": 23.59,
+          "cold_chain_transport": 39.41,
+          "cool_room": 7.18,
+          "daily_cycle": 1.39,
+          "fridge": 42.42,
+          "fridge_unstable": 36.05,
+          "ice_cooled": 18.13
+        },
+        "current": {
+          "ambient_hot": 0.15,
+          "ambient_warm": 2.73,
+          "broken_chain": 16.0,
+          "chilled_after_warm": 19.75,
+          "cold_chain_transport": 39.68,
+          "cool_room": 6.81,
+          "daily_cycle": 1.4,
+          "fridge": 44.07,
+          "fridge_unstable": 37.96,
+          "ice_cooled": 17.46
+        }
+      }
+    }
+  },
+  "monotonicity_audit": {
+    "previous": 0.26,
+    "current": 0.0
+  }
+}

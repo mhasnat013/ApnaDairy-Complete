@@ -12,7 +12,8 @@ import Icon from './Icon'
 // the area manager can take it, change it, or give none. milk that fails comes off the app.
 export default function RetestSheet({ listing, onClose, onDone }) {
   const { toast } = useUi()
-  const { test, reading, err, run, cancel, left } = useDeviceTest()
+  const { test, reading, err, run: runTest, cancel, left } = useDeviceTest()
+  const run = () => runTest({ purpose: 'stock', key: listing.id, milkType: listing.milk_type })
   const [res, setRes] = useState(null)
   const [pct, setPct] = useState('')
   const [fail, setFail] = useState('')

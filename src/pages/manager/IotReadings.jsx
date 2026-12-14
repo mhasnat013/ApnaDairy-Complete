@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useLoad } from '../../lib/useLoad'
-import { readingsSince, settings, myDevice, deviceLog, dayKey, shortDay, weekday, timeOf, milkLabel, gradeLabel, gradeTone, riskLabel, modelTone, spoilageBand, waterLabel, waterConfidence, PARAMS, MODELS, inRange } from '../../lib/center'
+import { readingsSince, settings, myDevice, deviceLog, dayKey, shortDay, weekday, timeOf, milkLabel, gradeLabel, gradeTone, modelTone, waterLabel, DECISION, PARAMS, MODELS, inRange } from '../../lib/center'
 import { litres, date, relative } from '../../lib/format'
 import PageHeader from '../../components/PageHeader'
 import Segmented from '../../components/Segmented'
@@ -11,9 +11,14 @@ import Alert from '../../components/Alert'
 import Icon from '../../components/Icon'
 import EmptyState from '../../components/EmptyState'
 import { TrendChart, RangeBar, C } from '../../components/charts'
+import { DecisionBanner, ModelFacts } from '../../components/AiResult'
 
-// a reading is a problem when the ai flagged it: failed, adulteration risk, or milk starting to sour
-const flagged = (r) => !r.quality || r.model_quality === 'Spoiled' || r.model_quality === 'Poor' || r.adulteration_risk !== 'low' || (r.spoilage_risk && r.spoilage_risk !== 'low') || Number(r.ph) < 6.55
+// a reading is a problem when the ai did not simply accept it (older tests: failed, water or souring)
+const flagged = (r) => (r.final_decision ? r.final_decision !== 'ACCEPT'
+  : !r.quality || r.model_quality === 'Spoiled' || r.model_quality === 'Poor' || r.adulteration_risk !== 'low' || (r.spoilage_risk && r.spoilage_risk !== 'low') || Number(r.ph) < 6.55)
+// a collection's ai answer in the shape the result cards use
+const asAi = (r) => ({ final_decision: r.final_decision, final_reason: r.final_reason, score: r.freshness_score, model_quality: r.model_quality,
+  shelf_life_h: r.shelf_life_h ?? r.freshness_hours, spoilage_pct: r.spoilage_pct, water_chance: r.water_chance ?? r.adulteration_score, estimated_water_pct: r.estimated_water_pct ?? 0 })
 const avg = (rows, k) => (rows.length ? rows.reduce((n, r) => n + Number(r[k]), 0) / rows.length : null)
 
 export default function IotReadings() {
@@ -64,7 +69,7 @@ export default function IotReadings() {
             {PARAMS.filter((p) => p.sensor !== 'from TDS').map((p) => <li key={p.key} className="rounded-full bg-cream/10 px-2.5 py-1">{p.sensor}</li>)}
           </ul>
           <p className="mt-3 rounded-2xl bg-cream/5 p-3 text-[12.5px] leading-relaxed text-cream/70">{data?.device
-            ? 'The ESP32 tester sends temperature, pH and TDS to the cloud. EC is worked out from TDS (TDS ÷ 640). AI Model 1 then predicts quality, freshness, shelf life and spoilage risk, and Model 2 checks for added water.'
+            ? 'The ESP32 tester reads temperature, pH and TDS. EC is worked out from TDS (TDS ÷ 640). The AI then checks freshness and shelf life (Model 1) and added water (Model 2), and gives one decision.'
             : 'ApnaDairy links your tester once it is paid for. Milk can only be tested and bought with the device, so readings cannot be typed in or changed.'}</p>
         </section>
 
@@ -83,24 +88,16 @@ export default function IotReadings() {
               ))}
             </div>
           ) : <EmptyState title="No readings yet">Test a sample to see it here.</EmptyState>}
-          {latest?.model_quality && (
-            <div className="mt-5 rounded-2xl bg-cream px-4 py-3">
-              <p className="flex items-center gap-2 text-[13px] font-semibold text-forest-deep"><Icon name="spark" size={15} className="text-forest" />AI predictions</p>
-              <dl className="mt-2 grid grid-cols-2 gap-3 sm:grid-cols-3">
-                {[['Quality', latest.model_quality], ['Freshness', latest.freshness_score != null ? `${latest.freshness_score}/100` : '—'],
-                  ['Shelf life', latest.freshness_hours != null ? `${latest.freshness_hours} h` : '—'],
-                  ['Spoilage risk', latest.spoilage_pct != null ? `${Number(latest.spoilage_pct).toFixed(1)}%` : '—'],
-                  ['Added water', latest.adulteration_score != null ? waterLabel(latest.adulteration_score).replace('Added water ', '').replace('No added water', 'Not detected').replace(/^./, (c) => c.toUpperCase()) : '—'],
-                  ['Confidence', latest.adulteration_score != null ? `${waterConfidence(latest.adulteration_score)}%` : '—']].map(([k, v]) => (
-                  <div key={k}><dt className="text-[12px] text-muted">{k}</dt><dd className="num text-[17px] font-bold text-ink">{v}</dd></div>
-                ))}
-              </dl>
+          {latest?.final_decision && (
+            <div className="mt-5 grid gap-3">
+              <DecisionBanner ai={asAi(latest)} compact />
+              <ModelFacts ai={asAi(latest)} wide />
             </div>
           )}
         </Card>
       </div>
 
-      <Card className="mt-4 sm:mt-5" title="From sensors to AI" subtitle="Each reading is sent to two models. Model 1 decides the grade and the price; Model 2 checks for added water.">
+      <Card className="mt-4 sm:mt-5" title="From sensors to AI" subtitle="Each test goes to two models, then one decision: Accept, Accept but process soon, Hold, Take a new reading or Reject.">
         <div className="grid gap-3 md:grid-cols-2">
           {MODELS.map((m) => (
             <div key={m.key} className="rounded-2xl border border-line bg-white p-4">
@@ -108,8 +105,9 @@ export default function IotReadings() {
               <div className="mt-3 flex flex-wrap gap-1.5">
                 {m.inputs.map((k) => {
                   const p = PARAMS.find((x) => x.key === k)
-                  return <span key={k} className="rounded-full bg-cream-2 px-2.5 py-1 text-[12px] font-medium">{p ? p.label : 'Timestamp'}<span className="text-muted"> · {p ? p.sensor : 'device clock'}</span></span>
+                  return <span key={k} className="rounded-full bg-cream-2 px-2.5 py-1 text-[12px] font-medium">{p.label}<span className="text-muted"> · {p.sensor}</span></span>
                 })}
+                <span className="rounded-full bg-cream-2 px-2.5 py-1 text-[12px] font-medium">Milk type<span className="text-muted"> · cow, buffalo or mixed</span></span>
               </div>
               <p className="mt-3 flex items-start gap-2 text-[13.5px] text-muted"><Icon name="arrow" size={15} className="mt-0.5 shrink-0 text-forest" />{m.outputs}</p>
             </div>
@@ -132,7 +130,7 @@ export default function IotReadings() {
         <Card className="mt-4 sm:mt-5" title="Device log" subtitle="Each test reads the tester for a minute and averages the readings. Failed tests are kept too." bodyClass="pt-3">
           <div className="overflow-x-auto">
             <table className="table min-w-[860px]">
-              <thead><tr><th>Time</th><th className="text-right">Temp</th><th className="text-right">pH</th><th className="text-right">TDS</th><th className="text-right">EC</th><th>Averaged</th><th>Check</th><th>Used for</th></tr></thead>
+              <thead><tr><th>Time</th><th className="text-right">Temp</th><th className="text-right">pH</th><th className="text-right">TDS</th><th className="text-right">EC</th><th>Averaged</th><th>AI decision</th><th>Used for</th></tr></thead>
               <tbody>
                 {data.log.length === 0 && <tr><td colSpan={8}><EmptyState title="No device readings yet">Press Take reading when recording milk.</EmptyState></td></tr>}
                 {data.log.map((r) => (
@@ -143,7 +141,10 @@ export default function IotReadings() {
                     <td className="num text-right">{r.tds_ppm != null ? Math.round(r.tds_ppm) : '—'} ppm</td>
                     <td className="num text-right">{r.ec_ms != null ? Number(r.ec_ms).toFixed(2) : '—'} mS/cm</td>
                     <td className="num text-[13px] text-muted">{r.samples_total != null ? `${r.samples_used} of ${r.samples_total}` : 'single'}</td>
-                    <td>{r.status === 'ok' ? <Badge tone="green">Passed</Badge> : <><Badge tone="red">Sensor check</Badge><p className="mt-1 max-w-[260px] text-[12px] text-muted">{r.problems?.[0]}</p></>}</td>
+                    <td>{r.status !== 'ok'
+                      ? <><Badge tone="red">Sensor check</Badge><p className="mt-1 max-w-[260px] text-[12px] text-muted">{r.problems?.[0]}</p></>
+                      : DECISION[r.final_decision] ? <><Badge tone={DECISION[r.final_decision].tone}>{DECISION[r.final_decision].label}</Badge>{r.milk_type && <p className="mt-1 text-[12px] text-muted">{milkLabel[r.milk_type]} milk</p>}</>
+                      : <Badge tone="green">Passed</Badge>}</td>
                     <td className="text-[13px] text-muted">{r.collection_id ? 'A collection' : 'Not used'}</td>
                   </tr>
                 ))}
@@ -170,13 +171,13 @@ export default function IotReadings() {
                   })}
                   <td>
                     <span className="flex flex-wrap items-center gap-1.5">
-                      {r.model_quality && <Badge tone={modelTone[r.model_quality]} dot={false}>{r.model_quality}</Badge>}
+                      {DECISION[r.final_decision] ? <Badge tone={DECISION[r.final_decision].tone} dot={false}>{DECISION[r.final_decision].label}</Badge>
+                        : r.model_quality && <Badge tone={modelTone[r.model_quality]} dot={false}>{r.model_quality}</Badge>}
                       {r.quality ? <Badge tone={gradeTone[r.quality]} dot={false}>{gradeLabel[r.quality]}</Badge> : <Badge tone="red" dot={false}>Not bought</Badge>}
                     </span>
-                    {r.freshness_score != null && <p className="num mt-1 text-[12px] text-muted">Freshness {r.freshness_score}/100{r.freshness_hours != null ? ` · ${r.freshness_hours} h shelf life` : ''}</p>}
-                    {Number(r.adulteration_score) >= 50 && <p className={`mt-1 text-[12px] font-semibold ${r.adulteration_risk === 'high' ? 'text-danger' : 'text-amber'}`}>{waterLabel(Number(r.adulteration_score))} ({waterConfidence(r.adulteration_score)}% confidence)</p>}
-                    {r.spoilage_risk && r.spoilage_risk !== 'low' && <p className="mt-1 text-[12px] font-semibold text-amber">{r.spoilage_pct != null ? `${Math.round(r.spoilage_pct)}% spoilage risk (${spoilageBand(Number(r.spoilage_pct)).toLowerCase()})` : `${riskLabel[r.spoilage_risk]} spoilage risk`}</p>}
-                    <p className="mt-0.5 max-w-[240px] text-[12px] text-muted">{r.ai_notes?.[0]}</p>
+                    {r.freshness_score != null && <p className="num mt-1 text-[12px] text-muted">Freshness {r.freshness_score}/100{(r.shelf_life_h ?? r.freshness_hours) != null ? ` · ${Math.round(r.shelf_life_h ?? r.freshness_hours)} h shelf life` : ''}</p>}
+                    {Number(r.water_chance ?? r.adulteration_score) >= 50 && <p className={`mt-1 text-[12px] font-semibold ${Number(r.water_chance ?? r.adulteration_score) >= 80 ? 'text-danger' : 'text-amber'}`}>{waterLabel(Number(r.water_chance ?? r.adulteration_score))}: {Math.round(r.water_chance ?? r.adulteration_score)}% chance</p>}
+                    <p className="mt-0.5 max-w-[260px] text-[12px] text-muted">{r.final_reason ?? r.ai_notes?.[0]}</p>
                   </td>
                 </tr>
               ))}

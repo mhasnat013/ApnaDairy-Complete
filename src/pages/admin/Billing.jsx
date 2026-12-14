@@ -3,7 +3,7 @@ import { useSearchParams } from 'react-router-dom'
 import { useLoad } from '../../lib/useLoad'
 import { useUi } from '../../context/UiContext'
 import {
-  adminInvoices, platformSettings, savePlatformSettings, generateInvoices, voidInvoice, payInvoice,
+  adminInvoices, platformSettings, savePlatformSettings, generateInvoices, voidInvoice, payInvoice, rejectPayment,
   paymentLabel, monthLabel, todayKey, runBillingChecks, billingAccounts, setSellerStatus, billingNotices, centerInvoices, overdueText,
 } from '../../lib/center'
 import { rs, date, dateTime } from '../../lib/format'
@@ -52,6 +52,8 @@ export default function AdminBilling() {
   const outstanding = inv.filter((i) => i.status === 'due').reduce((n, i) => n + Number(i.amount), 0)
   const devices = inv.filter((i) => i.kind === 'device' && i.status !== 'void')
   const list = inv.filter((i) => view === 'all' || (view === 'overdue' ? overdue(i) : i.status === view))
+  // payments sellers sent, waiting for the admin to check the money arrived
+  const waiting = inv.filter((i) => i.status === 'due' && i.submitted_at).sort((a, b) => a.submitted_at.localeCompare(b.submitted_at))
 
   const isLate = (a) => a.account_status === 'active' && a.dues.overdue_days != null
   const isEligible = (a) => a.account_status === 'active' && a.dues.eligible
@@ -99,6 +101,13 @@ export default function AdminBilling() {
     if (!(await confirm({ title: `Confirm ${rs(i.amount)} from ${i.center_name}?`, body: `They paid by ${paymentLabel[i.payment_method]}, transaction ID ${i.payment_ref}. Confirm only after checking it reached ApnaDairy's account.`, confirmLabel: 'Mark paid' }))) return
     try { await payInvoice(i.id, i.payment_method, i.payment_ref); toast('Marked as paid. The seller is told.'); await afterPaid(i) } catch (e) { toast(e.message, 'error') }
   }
+  // the money did not arrive: the bill stays due and the seller is told why
+  const notReceived = async (i) => {
+    const why = await confirm({ title: `Payment not received from ${i.center_name}?`, body: `${paymentLabel[i.payment_method]}, transaction ID ${i.payment_ref}, for ${i.description}. The bill stays due and they can send it again.`,
+      input: 'Why, for example: this transaction ID is not in our account', inputRequired: 5, confirmLabel: 'Not received', danger: true })
+    if (!why) return
+    try { await rejectPayment(i.id, why === true ? '' : why); toast(`${i.center_name} is told the payment was not received.`); await reload() } catch (e) { toast(e.message, 'error') }
+  }
   const cancel = async (i) => {
     if (!(await confirm({ title: 'Cancel this bill?', body: `${i.description} for ${i.center_name}.`, confirmLabel: 'Cancel bill', danger: true, cancelLabel: 'Keep it' }))) return
     try { await voidInvoice(i.id); toast('Bill cancelled.'); await reload() } catch (e) { toast(e.message, 'error') }
@@ -119,6 +128,32 @@ export default function AdminBilling() {
         <Kpi label="Overdue sellers" value={data ? lateCount : null} note={data ? (eligibleCount ? `${eligibleCount} can be suspended` : 'bidding and testing paused') : ''} />
         <Kpi label="Devices paid for" value={data ? devices.filter((i) => i.status === 'paid').length : null} note={data ? `of ${devices.length} device ${devices.length === 1 ? 'bill' : 'bills'}` : ''} />
       </div>
+
+      {waiting.length > 0 && (
+        <Card className="mt-5 border-[#cadde2]" title={`Payments to confirm (${waiting.length})`}
+          subtitle="Sellers sent these payments. Check the money reached ApnaDairy's account, then confirm. Until then their bidding and milk testing stay paused." bodyClass="pt-3">
+          <div className="overflow-x-auto">
+            <table className="table min-w-[860px]">
+              <thead><tr><th>Seller</th><th>Bill</th><th className="text-right">Amount</th><th>Paid by</th><th>Sent</th><th /></tr></thead>
+              <tbody>
+                {waiting.map((i) => (
+                  <tr key={i.id}>
+                    <td><p className="font-semibold">{i.center_name}</p><p className="text-[12.5px] text-muted">{i.city}</p></td>
+                    <td><p className="font-medium">{i.kind === 'device' ? 'IoT device' : monthLabel(i.period_month)}</p><p className="text-[12.5px] text-muted">{overdue(i) ? `overdue since ${date(i.due_date)}` : `due ${date(i.due_date)}`}</p></td>
+                    <td className="num text-right font-semibold">{rs(i.amount)}</td>
+                    <td><p className="font-medium">{paymentLabel[i.payment_method]}</p><p className="num text-[12.5px] text-muted">ID {i.payment_ref}</p></td>
+                    <td className="num text-[13px]">{date(i.submitted_at)}</td>
+                    <td><div className="flex flex-wrap items-center justify-end gap-2">
+                      <button className="btn-primary btn-sm" onClick={() => confirmPaid(i)}><Icon name="check" size={14} />Confirm paid</button>
+                      <button className="btn-ghost btn-sm text-danger" onClick={() => notReceived(i)}>Not received</button>
+                    </div></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </Card>
+      )}
 
       <div className="mt-5">
         <Segmented value={tab} onChange={(v) => setParams(v === 'sellers' ? {} : { tab: v })} options={[
@@ -148,7 +183,11 @@ export default function AdminBilling() {
                       <td className="whitespace-nowrap"><AccountBadge a={a} /></td>
                       <td className="num text-right"><p className="font-semibold">{rs(d.outstanding)}</p>
                         <p className="text-[12px] text-muted">{d.due_bills ? `${d.due_bills} ${d.due_bills === 1 ? 'bill' : 'bills'}` : 'paid up'}</p>
-                        {d.payment_sent && <p className="text-[12px] font-semibold text-[#2b5866]">Payment sent</p>}</td>
+                        {d.payment_sent && (() => {
+                          const p = waiting.find((i) => i.area_manager_id === a.center_id)
+                          return p ? <button className="text-[12px] font-semibold text-[#2b5866] underline" onClick={() => confirmPaid(p)}>Payment sent · confirm</button>
+                            : <p className="text-[12px] font-semibold text-[#2b5866]">Payment sent</p>
+                        })()}</td>
                       <td className={`num whitespace-nowrap ${d.next_due && d.next_due < todayKey() ? 'font-semibold text-danger' : ''}`}>{d.next_due ? date(d.next_due) : '—'}</td>
                       <td>{d.overdue_days != null
                         ? <><p className="num whitespace-nowrap font-semibold text-danger">{overdueText(d.overdue_days)}</p><p className="text-[12px] text-muted">{rs(d.overdue_amount)}{d.warnings ? ` · ${d.warnings} ${d.warnings === 1 ? 'warning' : 'warnings'}` : ''}</p></>
@@ -192,7 +231,8 @@ export default function AdminBilling() {
                     <td>{i.status === 'due' && (
                       <div className="flex flex-wrap items-center justify-end gap-2">
                         {i.submitted_at
-                          ? <button className="btn-primary btn-sm" onClick={() => confirmPaid(i)} title={`${paymentLabel[i.payment_method]} ${i.payment_ref}`}>Confirm {paymentLabel[i.payment_method]}</button>
+                          ? <><button className="btn-primary btn-sm" onClick={() => confirmPaid(i)} title={`${paymentLabel[i.payment_method]} ${i.payment_ref}`}>Confirm {paymentLabel[i.payment_method]}</button>
+                            <button className="btn-ghost btn-sm text-danger" onClick={() => notReceived(i)}>Not received</button></>
                           : <button className="btn-secondary btn-sm" onClick={() => cash(i)}>Record cash</button>}
                         <button className="btn-ghost btn-sm text-danger" onClick={() => cancel(i)}>Cancel</button>
                       </div>

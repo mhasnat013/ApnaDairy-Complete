@@ -4,8 +4,8 @@ import { useLoad } from '../../lib/useLoad'
 import { useAuth } from '../../context/AuthContext'
 import { useUi } from '../../context/UiContext'
 import {
-  farmersWithStats, settings, assessMilk, recordCollection, recordFarmerAnswer, collectionById, myCenter, myDevice, startDeviceTest, takeDeviceSample, finishDeviceTest, farmerUsual, OFFER_HOURS, currentShift, billingOverview, milkListings,
-  wakeModels, waterLabel, waterConfidence, milkLabel, gradeLabel, spoilageBand, freshnessBand, PARAMS, inRange,
+  farmersWithStats, settings, assessReading, recordCollection, recordFarmerAnswer, collectionById, myCenter, myDevice, startDeviceTest, takeDeviceSample, finishDeviceTest, farmerUsual, OFFER_HOURS, currentShift, billingOverview, milkListings,
+  wakeModels, milkLabel, gradeLabel, PARAMS, inRange,
 } from '../../lib/center'
 import { rs, litres, plural } from '../../lib/format'
 import PageHeader from '../../components/PageHeader'
@@ -14,6 +14,7 @@ import Icon from '../../components/Icon'
 import Alert from '../../components/Alert'
 import { RangeBar } from '../../components/charts'
 import Receipt from '../../components/Receipt'
+import AiResult from '../../components/AiResult'
 
 const STEPS = ['Farmer and quantity', 'Test the milk', 'Price and offer']
 
@@ -71,7 +72,7 @@ export default function RecordMilk() {
     cancelTest.current = false
     let t
     wakeModels().catch(() => {})
-    try { t = await startDeviceTest() } catch (e) { return setErr(e.message) }
+    try { t = await startDeviceTest({ purpose: 'collection', key: farmerId, milkType: farmer?.milk_type }) } catch (e) { return setErr(e.message) }
     const started = Date.now(), end = started + t.seconds * 1000, samples = []
     let fails = 0
     setTest({ seconds: t.seconds, every: t.every, started, samples: [] })
@@ -87,9 +88,10 @@ export default function RecordMilk() {
     if (cancelTest.current) { setTest(null); return }
     setTest((x) => x && { ...x, finishing: true })
     try {
-      const r = await finishDeviceTest(t.session)
+      const r = await finishDeviceTest(t.session, { milkType: farmer?.milk_type })
       setReading({ id: r.id, temperature_c: r.temperature_c, ph: r.ph, ec_ms: r.ec_ms, tds_ppm: r.tds_ppm, reading_at: r.reading_at,
-        status: r.status, problems: r.problems ?? [], notes: r.notes ?? [], used: r.samples_used, total: r.samples_total, seconds: t.seconds })
+        status: r.status, problems: r.problems ?? [], notes: r.notes ?? [], used: r.samples_used, total: r.samples_total, seconds: t.seconds,
+        final_decision: r.final_decision, milk_type: r.milk_type })
     } catch (e) { setErr(e.message) }
     setTest(null)
   }
@@ -98,12 +100,15 @@ export default function RecordMilk() {
   const lastGood = test ? [...test.samples].reverse().find((x) => x.valid) : null
   const live = lastGood ? { temperature_c: Number(lastGood.temperature_c), ph: Number(lastGood.ph), tds_ppm: Number(lastGood.tds_ppm), ec_ms: Number(lastGood.tds_ppm) / 640 } : null
 
+  // the ai checked the averaged reading on the server; the database adds the grade and the price
   useEffect(() => {
     if (!reading || !farmer || reading.status === 'check') return
+    if (!reading.final_decision) { setErr('The AI could not check this test. Take the reading again.'); return }
     let live = true
-    assessMilk(farmer.milk_type, reading).then((r) => { if (live) { setAi(r); setPrice(r.offer_price ?? '') } }).catch((e) => setErr(e.message))
+    assessReading(reading.id, farmer.milk_type).then((r) => { if (live) { setAi(r); setPrice(r.offer_price ?? '') } }).catch((e) => setErr(e.message))
     return () => { live = false }
   }, [reading, farmer])
+  const testAgain = () => { setStep(1); setAi(null); setReading(null); setTimeout(scan, 0) }
 
   const save = async () => {
     setSaving(true); setErr('')
@@ -140,7 +145,7 @@ export default function RecordMilk() {
               ? <>{farmer.full_name} accepted {litres(qty)} at {rs(price)} per litre. Receipt {done.row?.receipt_no} was generated.</>
               : done.accepted
               ? <>Tell {farmer.full_name} the test result and the price: {litres(qty)} at {rs(price)} per litre, {rs(Math.round(qty * price))} in total. Then press their answer below.</>
-              : <>The milk failed the quality test, so it was not added to stock. Show {farmer.full_name} the test result.</>}
+              : <>The milk was not bought, so it was not added to your stock. Show {farmer.full_name} the AI result and the reason.</>}
           </p>
           {done.accepted && !done.answered && (
             <div className="mt-5 rounded-2xl bg-cream px-4 py-3 text-left text-[13px] text-muted">
@@ -150,6 +155,16 @@ export default function RecordMilk() {
                 <button className="btn-primary btn-sm" onClick={() => farmerSays(true)}><Icon name="check" size={15} />Farmer accepted</button>
                 <button className="btn-secondary btn-sm" onClick={() => farmerSays(false)}>Farmer refused</button>
               </div>
+            </div>
+          )}
+          {done.answered && (
+            <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-haldi-soft px-4 py-3 text-left">
+              <div>
+                <p className="text-[12.5px] text-amber">Now due to {farmer.full_name.split(' ')[0]}</p>
+                <p className="display num text-[24px] text-forest-deep">{rs(Math.round(Number(done.row?.total_amount ?? qty * price)))}</p>
+                <p className="text-[12px] text-muted">Added to what you owe this farmer. It stays due until you send the payment and the farmer confirms it.</p>
+              </div>
+              <Link to={`/manager/farmers/${farmer.id}`} className="btn-secondary btn-sm"><Icon name="wallet" size={15} />Pay the farmer</Link>
             </div>
           )}
           {done.answered && done.row?.receipt_no && (
@@ -362,42 +377,18 @@ export default function RecordMilk() {
 
       {step === 2 && ai && (
         <div className="grid gap-5 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
-          <section className={`panel p-5 sm:p-6 ${ai.accept ? '' : 'border-[#efc6bb]'}`}>
+          <section className="panel p-5 sm:p-6">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="flex items-center gap-2 text-[13px] font-semibold text-muted"><Icon name="spark" size={16} />AI assessment</p>
+              <p className="flex items-center gap-2 text-[13px] font-semibold text-muted"><Icon name="spark" size={16} />AI result</p>
               <span className="rounded-full bg-mint-soft px-2.5 py-0.5 text-[11.5px] font-semibold text-forest">AI Models 1 and 2</span>
             </div>
-            <h2 className={`display mt-3 text-[30px] ${ai.accept ? 'text-forest-deep' : 'text-danger'}`}>{ai.accept ? `${gradeLabel[ai.quality]} milk` : ai.model_quality === 'Spoiled' ? 'Spoiled: do not buy' : 'Do not buy this milk'}</h2>
-            <p className="mt-1 text-[14px] text-muted">Model 1 rates it <b className="text-ink">{ai.model_quality}</b>{ai.accept ? `, so it is bought as ${gradeLabel[ai.quality].toLowerCase()} grade` : ''}</p>
-
+            <div className="mt-3"><AiResult ai={ai} /></div>
             <div className="mt-4 flex flex-wrap gap-2 text-[12.5px]">
-              <span className="text-muted">Model inputs from the device:</span>
+              <span className="text-muted">{milkLabel[farmer.milk_type]} milk, from the device:</span>
               {[['Temperature', `${Number(reading.temperature_c).toFixed(1)} °C`], ['pH', Number(reading.ph).toFixed(2)], ['EC', `${Number(reading.ec_ms).toFixed(2)} mS/cm`], ...(reading.tds_ppm != null ? [['TDS', `${Math.round(reading.tds_ppm)} ppm`]] : [])].map(([k, v]) => (
                 <span key={k} className="num rounded-full bg-cream px-2.5 py-0.5"><span className="text-muted">{k}</span> <b>{v}</b></span>
               ))}
             </div>
-
-            <div className="mt-4 grid gap-3">
-              <ModelCard title="Model 1 · Quality and freshness" inputs="temperature, pH, EC" cols={4} bad={ai.model_quality === 'Spoiled' || ai.spoilage_risk === 'high'} warn={ai.model_quality === 'Poor' || ai.spoilage_risk === 'medium'}
-                facts={[
-                  ['Quality', ai.model_quality, ai.accept ? `${gradeLabel[ai.quality]} grade` : 'not bought'],
-                  ['Freshness', `${ai.score}/100`, freshnessBand(ai.score)],
-                  ['Shelf life', `${Number(ai.shelf_life_h ?? ai.freshness_hours).toFixed(1)} h`, `at ${Number(reading.temperature_c).toFixed(0)} °C`],
-                  ['Spoilage risk', `${Number(ai.spoilage_pct ?? 0).toFixed(1)}%`, spoilageBand(Number(ai.spoilage_pct))],
-                ]} />
-              <ModelCard title="Model 2 · Added water" inputs="temperature, pH, EC, TDS" bad={ai.adulteration_risk === 'high'} warn={ai.adulteration_risk === 'medium'}
-                facts={[
-                  ['Added water', ai.water_detected ? (ai.adulteration_risk === 'high' ? 'Detected' : 'Suspected') : 'Not detected', `${Number(ai.water_confidence ?? waterConfidence(ai.adulteration_score)).toFixed(1)}% confidence`],
-                  ['Chance of water', `${Number(ai.water_pct ?? ai.adulteration_score).toFixed(1)}%`, waterLabel(ai.water_pct ?? ai.adulteration_score)],
-                ]} />
-            </div>
-            <ul className="mt-4 grid gap-2">
-              {ai.notes.map((n) => (
-                <li key={n} className={`flex items-start gap-2 rounded-xl px-3 py-2 text-[14px] ${n.startsWith('All') ? 'bg-mint-soft text-forest' : 'bg-cream text-ink'}`}>
-                  <Icon name={n.startsWith('All') ? 'check' : 'alert'} size={16} className="mt-0.5 shrink-0" />{n}
-                </li>
-              ))}
-            </ul>
           </section>
 
           <section className="panel flex flex-col p-5 sm:p-6">
@@ -406,7 +397,7 @@ export default function RecordMilk() {
                 <h2 className="display text-[19px] text-forest-deep">Offer to {farmer.full_name.split(' ')[0]}</h2>
                 <div className="mt-4 flex items-center justify-between gap-3 rounded-2xl bg-cream px-4 py-3">
                   <div><p className="text-[12.5px] text-muted">Market rate from the AI</p><p className="display num text-[22px]">{rs(ai.market_price)}<span className="text-[13px] font-medium text-muted"> / L</span></p></div>
-                  <p className="max-w-[160px] text-right text-[12px] text-muted">{gradeLabel[ai.quality]} grade, on the ApnaDairy {milkLabel[farmer.milk_type].toLowerCase()} milk rate of {rs(ai.base_rate)}</p>
+                  <p className="max-w-[170px] text-right text-[12px] text-muted">Bought as <b className="text-ink">{gradeLabel[ai.quality]}</b> grade, on the ApnaDairy {milkLabel[farmer.milk_type].toLowerCase()} milk rate of {rs(ai.base_rate)}</p>
                 </div>
                 <label className="mt-5 block text-[13px] font-semibold" htmlFor="price">Price you pay per litre</label>
                 <div className="mt-2 flex items-center gap-2">
@@ -431,13 +422,24 @@ export default function RecordMilk() {
                   <button className="btn-primary" disabled={saving || !(Number(price) >= ai.min_price) || overdue} onClick={save}>{saving ? 'Sending…' : 'Send offer'}</button>
                 </div>
               </>
+            ) : ai.final_decision === 'RETEST' ? (
+              <>
+                <h2 className="display text-[19px] text-forest-deep">Take a new reading</h2>
+                <p className="mt-2 text-muted">The reading does not look right. Rinse the probes, put them fully in the milk and test again.</p>
+                <div className="mt-auto flex justify-between gap-2 pt-6">
+                  <button className="btn-ghost" onClick={() => setStep(1)}>Back</button>
+                  <button className="btn-primary" onClick={testAgain} disabled={deviceOff}>Test again</button>
+                </div>
+              </>
             ) : (
               <>
-                <h2 className="display text-[19px] text-forest-deep">Return the milk</h2>
-                <p className="mt-2 text-muted">The sample failed the test, so it should not go into your stock. We save the test so the farmer can see why.</p>
-                <div className="mt-auto flex justify-between gap-2 pt-6">
-                  <button className="btn-ghost" onClick={() => setStep(1)}>Test again</button>
-                  <button className="btn-danger" disabled={saving || overdue} onClick={save}>{saving ? 'Saving…' : 'Record as not bought'}</button>
+                <h2 className="display text-[19px] text-forest-deep">{ai.final_decision === 'HOLD' ? 'Test again or return the milk' : 'Return the milk'}</h2>
+                <p className="mt-2 text-muted">{ai.final_decision === 'HOLD'
+                  ? 'The AI is not sure about this milk, so it cannot be bought yet. Test it again, or return it to the farmer.'
+                  : 'The milk failed the AI test, so it should not go into your stock. We save the test so the farmer can see why.'}</p>
+                <div className="mt-auto flex flex-wrap justify-between gap-2 pt-6">
+                  <button className={ai.final_decision === 'HOLD' ? 'btn-primary' : 'btn-ghost'} onClick={ai.final_decision === 'HOLD' ? testAgain : () => setStep(1)} disabled={deviceOff}>Test again</button>
+                  <button className="btn-danger" disabled={saving || overdue} onClick={save}>{saving ? 'Saving…' : 'Return, not bought'}</button>
                 </div>
               </>
             )}
@@ -445,24 +447,5 @@ export default function RecordMilk() {
         </div>
       )}
     </>
-  )
-}
-
-// one ai model's result: which sensors it used and what it concluded
-function ModelCard({ title, inputs, facts, bad, warn, cols = 2 }) {
-  return (
-    <div className={`rounded-2xl border p-4 ${bad ? 'border-[#efc6bb] bg-[#fbeee9]' : warn ? 'border-[#efd59a] bg-haldi-soft/60' : 'border-line bg-cream'}`}>
-      <p className="text-[13px] font-semibold text-forest-deep">{title}</p>
-      <p className="text-[11.5px] text-muted">from {inputs}</p>
-      <dl className={`mt-3 grid grid-cols-2 gap-x-3 gap-y-3 ${cols === 4 ? 'sm:grid-cols-4' : ''}`}>
-        {facts.map(([label, value, hint]) => (
-          <div key={label}>
-            <dt className="text-[12px] text-muted">{label}</dt>
-            <dd className={`display num text-[20px] ${bad && /risk/i.test(label) ? 'text-danger' : ''}`}>{value}</dd>
-            {hint && <p className="text-[11.5px] text-muted">{hint}</p>}
-          </div>
-        ))}
-      </dl>
-    </div>
   )
 }
