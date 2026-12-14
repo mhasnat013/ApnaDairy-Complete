@@ -291,7 +291,7 @@ export default function RiderPerformanceScreen(): React.JSX.Element {
           <View style={{ flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', gap: 14 }}>
             <View>
               <View style={{ width: 62, height: 62, borderRadius: 31, overflow: 'hidden', borderWidth: 2, borderColor: c.accent, backgroundColor: c.white }}>
-                <PictureImage uri={photo} kind="rider" label={profile?.full_name ?? 'Rider'} style={{ width: 62, height: 62 }} />
+                <PictureImage uri={photo} kind="rider" seed={(profile as any)?.id ?? profile?.full_name} label={profile?.full_name ?? 'Rider'} style={{ width: 62, height: 62 }} />
               </View>
               <View style={{ position: 'absolute', bottom: -6, alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: 3, backgroundColor: c.primaryDeep, borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2 }}>
                 <Ionicons name="star" size={12} color={c.accent} />
@@ -452,10 +452,11 @@ export default function RiderPerformanceScreen(): React.JSX.Element {
         {history.length === 0 ? (
           <EmptyState title={t(STR.noHistory)} message={t(STR.noHistoryBody)} />
         ) : (
-          history.map((ride) => (
+          history.map((ride, ri) => (
             <RideCard
               key={ride.id}
               item={ride}
+              index={ri}
               actionLabel="open"
               onAction={() => router.push({ pathname: '/(rider)/current', params: { rideId: ride.id } })}
             />

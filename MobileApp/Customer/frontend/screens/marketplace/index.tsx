@@ -164,8 +164,8 @@ function isOutOfStock(item: Product): boolean {
 // Product picture: distinct per product type (productImageFor), so the
 // milk types no longer share one bottle image. Every product has a
 // local picture, so no remote/fallback branch is needed here.
-function productPicture(item: Product): ReturnType<typeof productImageFor> {
-  return productImageFor(item);
+function productPicture(item: Product, index?: number): ReturnType<typeof productImageFor> {
+  return productImageFor(item, index);
 }
 
 function todayStr(): string {
@@ -203,12 +203,12 @@ const DATE_OPTIONS: Array<{ value: DateFilter; labelKey: 'all' | 'today' | 'twoD
   { value: '2days', labelKey: 'twoDays' },
 ];
 
-function ProductRow({ item, onPress, onShopPress }: { item: Product; onPress: () => void; onShopPress: () => void }): React.JSX.Element {
+function ProductRow({ item, index, onPress, onShopPress }: { item: Product; index?: number; onPress: () => void; onShopPress: () => void }): React.JSX.Element {
   const { colors: c } = useTheme();
   const { t } = useLanguage();
   const price = item.final_price ?? item.price;
   const hasDiscount = (item.discount_pct ?? 0) > 0;
-  const picture = productPicture(item);
+  const picture = productPicture(item, index);
   const outOfStock = isOutOfStock(item);
   // Expired rows stay visible with an "Expired" badge; the detail
   // screen disables Order Now for them.
@@ -614,7 +614,7 @@ export default function MarketplaceScreen(): React.JSX.Element {
           keyExtractor={(item, i) => String(item.id ?? i)}
           contentContainerStyle={{ padding: 16, paddingTop: 8, paddingBottom: 32 }}
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={c.primary} />}
-          renderItem={({ item }) => <ProductRow item={item} onPress={() => openProduct(item.id ?? null)} onShopPress={() => openShop(item.manager?.id)} />}
+          renderItem={({ item, index }) => <ProductRow item={item} index={index} onPress={() => openProduct(item.id ?? null)} onShopPress={() => openShop(item.manager?.id)} />}
           ListEmptyComponent={
             <EmptyState title={t(STR.noProducts)} message={t(STR.subtitle)} />
           }

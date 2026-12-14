@@ -310,7 +310,7 @@ export default function FarmerHomeScreen(): React.JSX.Element {
       {/* Registered manager card with a clear Call button */}
       {manager ? (
         <Card style={[S.managerCard, { backgroundColor: c.yellowTint }]}>
-          <PictureImage kind="manager" label={manager.shopName} style={{ width: '100%', height: 140, borderRadius: 16, marginBottom: 12 }} />
+          <PictureImage uri={(manager as any).shop_photo_url ?? (manager as any).photo_url ?? (manager as any).image_url} kind="manager" seed={(manager as any).id ?? manager.shopName} label={manager.shopName} style={{ width: '100%', height: 140, borderRadius: 16, marginBottom: 12 }} />
           <View style={S.managerAccent} />
           <Text style={S.managerLabel}>{t(STR.registeredManager)}</Text>
           <Text style={S.managerShop}>{manager.shopName}</Text>

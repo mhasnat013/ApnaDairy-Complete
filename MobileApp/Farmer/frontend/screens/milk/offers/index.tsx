@@ -124,7 +124,7 @@ export default function OffersScreen() {
         {sales.length === 0 ? (
           <EmptyState title={t(STR.noOffers)} message={t(STR.noOffersMsg)} />
         ) : (
-          sales.map((s) => {
+          sales.map((s, si) => {
             const badge = saleBadge(s, t);
             // GOOGLE THEME status identity: offered yellow deal, accepted
             // green, declined red, completed/other blue.
@@ -137,7 +137,7 @@ export default function OffersScreen() {
               <Pressable key={s.id} onPress={() => router.push(`/milk/offer-detail?id=${s.id}`)}>
                 <Card style={[s.status === 'offered' ? S.offerCard : S.card, { backgroundColor: idn.tint, borderColor: idn.hue }]}>
                   <View style={S.rowBetween}>
-                    <FarmerThumb kind="milk" size={56} />
+                    <FarmerThumb kind="milk" size={56} seed={s.id} index={si} />
                     <View style={[S.left, { marginLeft: 12 }]}>
                       <Text style={S.manager}>{s.manager_name ?? t(STR.yourManager)}</Text>
                       <Text style={S.sub}>

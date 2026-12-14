@@ -424,7 +424,7 @@ export default function RiderCurrentScreen(): React.JSX.Element {
       <View style={{ backgroundColor: c.yellowTint, borderColor: c.gYellow, borderWidth: 1, borderRadius: 20, padding: 16, marginTop: 12 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
           <View style={{ width: 64, height: 64, borderRadius: 14, overflow: 'hidden' }}>
-            <PictureImage uri={pickPhoto(ride.item_image_url)} kind="milk" label={ride.items_summary ?? 'Order product'} style={{ width: 64, height: 64 }} />
+            <PictureImage uri={pickPhoto(ride.item_image_url, (ride as any).image_url)} kind="milk" seed={(ride as any).id ?? (ride as any).order_id ?? ride.items_summary} label={ride.items_summary ?? 'Order product'} style={{ width: 64, height: 64 }} />
           </View>
           <Text numberOfLines={2} style={{ flex: 1, fontFamily: 'BricolageGrotesque_700Bold', fontSize: 16, color: c.text }}>
             {ride.items_summary ?? `Rs ${ride.total_amount}`}

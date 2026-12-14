@@ -78,7 +78,9 @@ export function ShopCarousel({ managers, onPress }: Props) {
           <Pressable key={String(m.id ?? i)} onPress={() => onPress(m)} style={s.card}>
             <PictureImage
               uri={pickPhoto(m.shop_photo_url, m.photo_url, m.image_url, m.profile_photo_url)}
-              kind="shop"
+              kind="nearby"
+              seed={m.id ?? name}
+              index={i}
               label={name}
               style={s.picture}
             />

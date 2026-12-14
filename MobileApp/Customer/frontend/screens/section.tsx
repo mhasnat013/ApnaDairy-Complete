@@ -411,7 +411,7 @@ export default function CustomerHomeSectionScreen() {
                     style={s.shopRow}
                     onPress={() => openShop(m.id)}
                   >
-                    <PictureImage uri={pickPhoto(m.shop_photo_url, m.photo_url, m.image_url)} kind="shop" label={m.center_name ?? undefined} style={{ width: 56, height: 56, borderRadius: 16 }} />
+                    <PictureImage uri={pickPhoto(m.shop_photo_url, m.photo_url, m.image_url, m.profile_photo_url)} kind="nearby" seed={m.id ?? m.center_name} index={i} label={m.center_name ?? undefined} style={{ width: 56, height: 56, borderRadius: 16 }} />
                     <View style={{ flex: 1 }}>
                       <Text style={s.shopName} numberOfLines={1}>
                         {m.center_name ?? 'Shop'}
@@ -431,7 +431,7 @@ export default function CustomerHomeSectionScreen() {
               {items.map((p, i) => {
                 const id = String(p.id ?? i);
                 const price = p.final_price ?? p.price;
-                const picture = productImageFor(p);
+                const picture = productImageFor(p, i);
                 const outOfStock = isOutOfStock(p);
                 const expired = isExpiredProduct(p);
                 const shopLine = [p.manager?.center_name, p.manager?.city]

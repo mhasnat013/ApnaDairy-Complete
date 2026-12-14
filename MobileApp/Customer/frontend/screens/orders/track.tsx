@@ -236,7 +236,7 @@ export default function TrackOrderScreen() {
             <View style={styles.riderRow}>
               <PictureImage
                 uri={pickPhoto((rider as any).photo_url, (rider as any).profile_photo_url, (rider as any).image_url)}
-                kind="rider" label={rider.name ?? 'Rider'}
+                kind="rider" seed={(rider as any).id ?? rider.name} label={rider.name ?? 'Rider'}
                 style={{ width: 64, height: 64, borderRadius: 32, borderWidth: 2, borderColor: c.secondary }}
               />
               <View style={styles.flex}>

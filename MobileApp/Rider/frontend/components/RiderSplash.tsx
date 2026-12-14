@@ -14,9 +14,15 @@ import { useTheme } from '@shared/theme/ThemeContext';
 import { useLanguage } from '@shared/i18n/LanguageContext';
 import { Logo } from '@shared/components/common/Logo';
 import { Gloss } from '@rider/components/RiderChrome';
+import { ZigzagDivider } from '@shared/components/common/ZigzagDivider';
 
-const MILK = require('../../../frontend/assets/products/cow-milk.png');
-const BOWL = require('../../../frontend/assets/products/yogurt.png');
+// Side product pair rotates per slide (no repeated bottle+bowl).
+const MILK_PAIRS = [
+  [require('../../../frontend/assets/products/cow-milk.png'), require('../../../frontend/assets/products/yogurt.png')],
+  [require('../../../frontend/assets/products/lassi.png'), require('../../../frontend/assets/products/cream.png')],
+  [require('../../../frontend/assets/products/mixed-milk.png'), require('../../../frontend/assets/products/butter.png')],
+  [require('../../../frontend/assets/products/buffalo-milk.png'), require('../../../frontend/assets/products/cheese.png')],
+] as const;
 
 export interface RiderSplashProps {
   image: ImageSourcePropType;
@@ -41,8 +47,9 @@ export function RiderSplash(p: RiderSplashProps): React.JSX.Element {
   const { colors: c } = useTheme();
   const { isRTL, t } = useLanguage();
   const row = isRTL ? 'row-reverse' : 'row';
+  const milkPair = MILK_PAIRS[Math.abs(p.dotIndex ?? 0) % MILK_PAIRS.length];
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: c.background }}>
+    <SafeAreaView style={{ flex: 1, backgroundColor: c.splashGreen }}>
       {/* Forest header: logo + brand + amber Rider pill + Skip */}
       <View style={{ backgroundColor: c.primary, overflow: 'hidden', paddingHorizontal: 16, paddingTop: 10, paddingBottom: 16, borderBottomWidth: 3, borderBottomColor: c.accent }}>
         <Gloss radius={0} />
@@ -70,8 +77,8 @@ export function RiderSplash(p: RiderSplashProps): React.JSX.Element {
       </View>
 
       {/* Big picture + info card overlay */}
-      <View style={{ marginHorizontal: 16, marginTop: 16, borderRadius: 24, overflow: 'hidden', borderWidth: 1, borderColor: c.sectionBorder, backgroundColor: c.surface, shadowColor: c.primaryDeep, shadowOpacity: 0.2, shadowRadius: 10, shadowOffset: { width: 0, height: 4 }, elevation: 5 }}>
-        <AppImage source={p.image} resizeMode="cover" accessibilityLabel={p.imageLabel} style={{ width: '100%', height: 320 }} />
+      <View style={{ overflow: 'hidden', backgroundColor: c.surface }}>
+        <AppImage source={p.image} resizeMode="cover" accessibilityLabel={p.imageLabel} style={{ width: '100%', height: 300 }} />
         <Gloss radius={24} />
         {p.cardTitle ? (
           <View style={{ position: 'absolute', top: 14, right: isRTL ? undefined : 14, left: isRTL ? 14 : undefined, width: 196, backgroundColor: c.surface, borderRadius: 18, borderWidth: 1, borderColor: c.sectionBorder, padding: 14, shadowColor: c.primaryDeep, shadowOpacity: 0.25, shadowRadius: 8, shadowOffset: { width: 0, height: 3 }, elevation: 6 }}>
@@ -89,22 +96,28 @@ export function RiderSplash(p: RiderSplashProps): React.JSX.Element {
         ) : null}
       </View>
 
+      {/* Zigzag/wave divider into the deep-forest text panel
+          (screenshot standard; white/chatTint on splashGreen). */}
+      <View style={{ flex: 1, backgroundColor: c.splashGreen }}>
+      <View style={{ marginTop: -18 }}>
+        <ZigzagDivider color={c.splashGreen} accent={c.secondary} />
+      </View>
       {/* Title, subtitle, milk art */}
-      <View style={{ flex: 1, paddingHorizontal: 20, paddingTop: 18 }}>
+      <View style={{ flex: 1, paddingHorizontal: 20, paddingTop: 14 }}>
         <View style={{ flexDirection: row, alignItems: 'flex-start', gap: 10 }}>
           <View style={{ flex: 1 }}>
-            <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 27, lineHeight: 33, color: c.text, textAlign: isRTL ? 'right' : 'left' }}>{p.headline}</Text>
-            <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 15, lineHeight: 22, color: c.textMuted, marginTop: 8, textAlign: isRTL ? 'right' : 'left' }}>{p.body}</Text>
+            <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 27, lineHeight: 33, color: c.white, textAlign: isRTL ? 'right' : 'left' }}>{p.headline}</Text>
+            <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 15, lineHeight: 22, color: c.chatTint, marginTop: 8, textAlign: isRTL ? 'right' : 'left' }}>{p.body}</Text>
             {p.pillLabel ? (
-              <View style={{ alignSelf: isRTL ? 'flex-end' : 'flex-start', flexDirection: row, alignItems: 'center', gap: 6, backgroundColor: c.primary, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8, marginTop: 14 }}>
-                <Ionicons name="bicycle" size={17} color={c.white} />
-                <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 14, color: c.white }}>{p.pillLabel}</Text>
+              <View style={{ alignSelf: isRTL ? 'flex-end' : 'flex-start', flexDirection: row, alignItems: 'center', gap: 6, backgroundColor: c.secondary, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8, marginTop: 14 }}>
+                <Ionicons name="bicycle" size={17} color={c.primaryDeep} />
+                <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 14, color: c.primaryDeep }}>{p.pillLabel}</Text>
               </View>
             ) : null}
           </View>
           <View style={{ alignItems: 'center', width: 84 }}>
-            <AppImage source={MILK} resizeMode="contain" accessibilityLabel="Glass of milk" style={{ width: 62, height: 82 }} />
-            <AppImage source={BOWL} resizeMode="contain" accessibilityLabel="Bowl of yogurt" style={{ width: 78, height: 52, marginTop: -16 }} />
+            <AppImage source={milkPair[0]} resizeMode="contain" accessibilityLabel="Glass of milk" style={{ width: 62, height: 82 }} />
+            <AppImage source={milkPair[1]} resizeMode="contain" accessibilityLabel="Bowl of yogurt" style={{ width: 78, height: 52, marginTop: -16 }} />
           </View>
         </View>
       </View>
@@ -114,7 +127,7 @@ export function RiderSplash(p: RiderSplashProps): React.JSX.Element {
         {p.dotTotal !== undefined && p.dotIndex !== undefined ? (
           <View style={{ flexDirection: 'row', justifyContent: 'center', alignItems: 'center', marginBottom: 16 }}>
             {Array.from({ length: p.dotTotal }, (_, i) => (
-              <View key={i} style={{ height: 9, borderRadius: 5, marginHorizontal: 4, width: i === p.dotIndex ? 26 : 9, backgroundColor: i === p.dotIndex ? c.primary : c.border }} />
+              <View key={i} style={{ height: 9, borderRadius: 5, marginHorizontal: 4, width: i === p.dotIndex ? 26 : 9, backgroundColor: i === p.dotIndex ? c.secondary : c.onDarkBorder }} />
             ))}
           </View>
         ) : null}
@@ -125,6 +138,7 @@ export function RiderSplash(p: RiderSplashProps): React.JSX.Element {
         >
           <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 17, color: c.primaryDeep }}>{p.buttonLabel}</Text>
         </Pressable>
+      </View>
       </View>
     </SafeAreaView>
   );

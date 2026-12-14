@@ -160,7 +160,7 @@ export default function WishlistScreen() {
     }
   }
 
-  function renderItem({ item }: { item: WishlistItem }) {
+  function renderItem({ item, index }: { item: WishlistItem; index: number }) {
     const unavailable = !item.product || item.product.is_available === false;
     const p = item.product;
     return (
@@ -168,7 +168,7 @@ export default function WishlistScreen() {
         <View style={styles.row}>
           {p ? (
             <View style={styles.thumb}>
-              <AppImage source={productImageFor(p)} style={styles.thumbImage} resizeMode="cover" />
+              <AppImage source={productImageFor(p, index)} style={styles.thumbImage} resizeMode="cover" />
             </View>
           ) : null}
           <Pressable

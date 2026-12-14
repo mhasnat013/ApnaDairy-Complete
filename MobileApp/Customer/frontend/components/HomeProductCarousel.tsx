@@ -217,7 +217,7 @@ export function HomeProductCarousel({ products, onPress, onOrder }: Props) {
         const id = String(p.id ?? i);
         const price = p.final_price ?? p.price;
         const hasDiscount = (p.discount_pct ?? 0) > 0;
-        const picture = productImageFor(p);
+        const picture = productImageFor(p, i);
         const outOfStock = isOutOfStock(p);
         const expired = isExpiredProduct(p);
         const shopLine = [p.manager?.center_name, p.manager?.city].filter(Boolean).join(' • ');

@@ -388,9 +388,9 @@ export default function OrderDetailScreen() {
 
         <Text style={[styles.sectionTitle, { color: c.text }]}>{t(STR.items)}</Text>
         <Card style={{ backgroundColor: c.card }}>
-          {(order.items ?? []).map((it) => (
+          {(order.items ?? []).map((it, ii) => (
             <View key={it.id} style={[styles.lineRow, { alignItems: 'center', gap: 10 }]}>
-              <AppImage source={productImageFor({ name: it.product_name })} style={{ width: 48, height: 48, borderRadius: 14 }} resizeMode="cover" accessibilityLabel={it.product_name || t(STR.product)} />
+              <AppImage source={productImageFor({ name: it.product_name, image_url: (it as any).item_image_url ?? (it as any).image_url }, ii)} style={{ width: 48, height: 48, borderRadius: 14 }} resizeMode="cover" accessibilityLabel={it.product_name || t(STR.product)} />
               <View style={styles.flex}>
                 <Text style={[styles.itemName, { color: c.text }]}>{it.product_name || t(STR.product)}</Text>
                 <Text style={[styles.muted, { color: c.textMuted }]}>{t(STR.qty)} {it.quantity ?? 0} × Rs {(it.unit_price ?? 0).toFixed(2)}</Text>

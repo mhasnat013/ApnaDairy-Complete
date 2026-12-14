@@ -324,7 +324,7 @@ export default function ManagersScreen() {
           <Text style={[S.cardTitle, { color: c.greenText }]}>{t(STR.yourManager)}</Text>
           <StatusBadge status="ACCEPTED" label={t(STR.registered)} />
         </View>
-        <PictureImage uri={pickPhoto((req.manager as any)?.shop_photo_url, (req.manager as any)?.photo_url, (req.manager as any)?.image_url)} kind="manager" label={req.manager?.center_name ?? 'Area manager'} style={{ width: '100%', height: 140, borderRadius: 16, marginBottom: 12 }} />
+        <PictureImage uri={pickPhoto((req.manager as any)?.shop_photo_url, (req.manager as any)?.photo_url, (req.manager as any)?.image_url)} kind="manager" seed={(req.manager as any)?.id ?? req.manager?.center_name} label={req.manager?.center_name ?? 'Area manager'} style={{ width: '100%', height: 140, borderRadius: 16, marginBottom: 12 }} />
         <Text style={S.bigName} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>{req.manager?.center_name ?? 'Area manager'}</Text>
         {req.manager?.city ? <Text style={S.sub}>{req.manager.city}</Text> : null}
         <View style={S.gap} />
@@ -356,7 +356,7 @@ export default function ManagersScreen() {
           <Text style={[S.cardTitle, { color: c.yellowText }]}>{t(STR.requestPending)}</Text>
           <StatusBadge status="PENDING" label={t(STR.pending)} />
         </View>
-        <PictureImage uri={pickPhoto((req.manager as any)?.shop_photo_url, (req.manager as any)?.photo_url, (req.manager as any)?.image_url)} kind="manager" label={req.manager?.center_name ?? 'Area manager'} style={{ width: '100%', height: 140, borderRadius: 16, marginBottom: 12 }} />
+        <PictureImage uri={pickPhoto((req.manager as any)?.shop_photo_url, (req.manager as any)?.photo_url, (req.manager as any)?.image_url)} kind="manager" seed={(req.manager as any)?.id ?? req.manager?.center_name} label={req.manager?.center_name ?? 'Area manager'} style={{ width: '100%', height: 140, borderRadius: 16, marginBottom: 12 }} />
         <Text style={S.bigName}>{req.manager?.center_name ?? 'Area manager'}</Text>
         {req.manager?.city ? <Text style={S.sub}>{req.manager.city}</Text> : null}
         <View style={S.gap} />
@@ -554,12 +554,12 @@ export default function ManagersScreen() {
                 />
               </View>
             ) : (
-              managers.map((m) => (
+              managers.map((m, mi) => (
                 <Card key={m.id} style={[S.managerCard, { backgroundColor: c.card }]}>
                   <Pressable onPress={() => sendRequest(m)} disabled={sendingId !== null} accessibilityRole="button">
                   <PictureImage
                     uri={pickPhoto(m.shop_photo_url, m.photo_url, m.image_url)}
-                    kind="manager" label={m.center_name}
+                    kind="manager" seed={m.id ?? m.center_name} index={mi} label={m.center_name}
                     style={{ width: '100%', height: 150, borderRadius: 16, marginBottom: 12 }}
                   />
                   <View style={S.managerTop}>

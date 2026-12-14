@@ -361,7 +361,7 @@ export default function RiderScreen(): React.JSX.Element {
               <View style={{ flexDirection: 'row', alignItems: 'center' }}>
                 <PictureImage
                   uri={pickPhoto((delivery.rider as any).photo_url, (delivery.rider as any).profile_photo_url, (delivery.rider as any).image_url)}
-                  kind="rider" label={delivery.rider.name ?? 'Rider'}
+                  kind="rider" seed={(delivery.rider as any).id ?? delivery.rider.name} label={delivery.rider.name ?? 'Rider'}
                   style={{ width: 64, height: 64, borderRadius: 32, marginRight: 14, borderWidth: 2, borderColor: c.secondary }}
                 />
                 <View style={{ flex: 1 }}>

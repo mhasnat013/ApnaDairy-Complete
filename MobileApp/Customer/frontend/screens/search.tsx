@@ -197,10 +197,10 @@ export default function CustomerSearch() {
             data={results}
             keyExtractor={(p, i) => String(p.id ?? i)}
             contentContainerStyle={styles.list}
-            renderItem={({ item }) => (
+            renderItem={({ item, index }) => (
               <Pressable onPress={() => openProduct(item)} style={styles.row}>
                 <View style={styles.thumb}>
-                  <AppImage source={productImageFor(item)} style={styles.thumbImage} resizeMode="cover" />
+                  <AppImage source={productImageFor(item, index)} style={styles.thumbImage} resizeMode="cover" />
                 </View>
                 <View style={styles.col}>
                   <Text style={styles.name} numberOfLines={1}>{item.name ?? t(STR.product)}</Text>

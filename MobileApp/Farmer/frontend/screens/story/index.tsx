@@ -16,6 +16,7 @@ import { useRouter } from 'expo-router';
 import { Logo } from '@shared/components/common/Logo';
 import { useTheme } from '@shared/theme/ThemeContext';
 import { useLanguage } from '@shared/i18n/LanguageContext';
+import { ZigzagDivider } from '@shared/components/common/ZigzagDivider';
 
 const ART = [
   require('../../../../frontend/assets/splash-farmer-1.png'),
@@ -23,7 +24,13 @@ const ART = [
   require('../../../../frontend/assets/splash-farmer-3.png'),
   require('../../../../frontend/assets/splash-farmer-4.png'),
 ];
-const MILK = require('../../../../frontend/assets/products/cow-milk.png');
+// Side product picture rotates per slide (no repeated milk photo).
+const MILK_PAIRS = [
+  require('../../../../frontend/assets/products/cow-milk.png'),
+  require('../../../../frontend/assets/products/lassi.png'),
+  require('../../../../frontend/assets/products/mixed-milk.png'),
+  require('../../../../frontend/assets/products/buffalo-milk.png'),
+];
 
 const STR = {
   farmer: { en: 'Farmer', ur: 'کسان' },
@@ -121,19 +128,25 @@ export default function FarmerStoryScreen({ onDone }: { onDone?: () => void }) {
           </View>
         </View>
 
+        {/* Zigzag/wave divider into the deep-forest text panel
+            (screenshot standard; white/chatTint on splashGreen). */}
+        <View style={S.panel}>
+        <View style={S.zigzag}>
+          <ZigzagDivider color={c.splashGreen} accent={c.secondary} />
+        </View>
         {/* Title + subtitle + milk picture */}
         <View style={[S.textRow, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
           <View style={{ flex: 1 }}>
             <Text style={[S.title, { textAlign: isRTL ? 'right' : 'left' }]}>{t(slide.title)}</Text>
             <Text style={[S.subtitle, { textAlign: isRTL ? 'right' : 'left' }]}>{t(slide.body)}</Text>
           </View>
-          <AppImage source={MILK} style={S.milk} resizeMode="contain" accessibilityLabel="Milk" />
+          <AppImage source={MILK_PAIRS[i % MILK_PAIRS.length]} style={S.milk} resizeMode="contain" accessibilityLabel="Milk" />
         </View>
 
         {/* Progress dots */}
         <View style={S.dots}>
           {SLIDES.map((_, d) => (
-            <View key={d} style={[S.dot, { backgroundColor: d === i ? c.primary : c.border }]} />
+            <View key={d} style={[S.dot, { backgroundColor: d === i ? c.secondary : c.onDarkBorder }]} />
           ))}
         </View>
 
@@ -145,13 +158,14 @@ export default function FarmerStoryScreen({ onDone }: { onDone?: () => void }) {
         >
           <Text style={S.nextText}>{last ? t(STR.start) : t(STR.next)}</Text>
         </Pressable>
+        </View>
       </ScrollView>
     </SafeAreaView>
   );
 }
 
 const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.create({
-  safe: { flex: 1, backgroundColor: c.background },
+  safe: { flex: 1, backgroundColor: c.splashGreen },
   header: {
     alignItems: 'center', gap: 10, backgroundColor: c.primaryDeep,
     paddingHorizontal: 16, paddingVertical: 10,
@@ -165,13 +179,13 @@ const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.crea
   pillText: { fontSize: 15, color: c.primaryDeep, fontFamily: 'BricolageGrotesque_700Bold' },
   skip: { marginLeft: 'auto', padding: 8 },
   skipText: { fontSize: 15, color: c.chatTint, fontFamily: 'BricolageGrotesque_600SemiBold' },
-  body: { padding: 20, paddingBottom: 32 },
+  body: { paddingBottom: 32 },
   pictureWrap: {
-    borderRadius: 20, borderWidth: 2, borderColor: c.secondary, overflow: 'hidden',
-    shadowColor: c.primaryDeep, shadowOpacity: 0.18, shadowRadius: 10,
-    shadowOffset: { width: 0, height: 4 }, elevation: 4,
+    overflow: 'hidden',
     backgroundColor: c.surfaceAlt,
   },
+  panel: { backgroundColor: c.splashGreen, paddingHorizontal: 20, paddingBottom: 8 },
+  zigzag: { marginTop: -18, marginHorizontal: -20 },
   // Square (1600x1600) art shown FULL: contain + matching aspect, never cropped.
   picture: { width: '100%', aspectRatio: 1 },
   gloss: { position: 'absolute', top: 0, left: 0, right: 0, height: '40%', borderBottomLeftRadius: 80, borderBottomRightRadius: 80 },
@@ -192,9 +206,9 @@ const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.crea
   infoTitle: { fontSize: 17, color: c.text, fontFamily: 'BricolageGrotesque_800ExtraBold', marginBottom: 2 },
   infoRow: { alignItems: 'center', gap: 8 },
   infoText: { fontSize: 14, color: c.text, fontFamily: 'BricolageGrotesque_600SemiBold', flexShrink: 1 },
-  textRow: { alignItems: 'center', gap: 14, marginTop: 22 },
-  title: { fontSize: 30, color: c.text, fontFamily: 'BricolageGrotesque_800ExtraBold', lineHeight: 36 },
-  subtitle: { fontSize: 16, color: c.textMuted, fontFamily: 'BricolageGrotesque_400Regular', lineHeight: 24, marginTop: 8 },
+  textRow: { alignItems: 'center', gap: 14, marginTop: 16 },
+  title: { fontSize: 30, color: c.white, fontFamily: 'BricolageGrotesque_800ExtraBold', lineHeight: 36 },
+  subtitle: { fontSize: 16, color: c.chatTint, fontFamily: 'BricolageGrotesque_400Regular', lineHeight: 24, marginTop: 8 },
   // 1920x1280 (3:2) milk picture shown full, not side-cropped.
   milk: { width: 96, height: 64, borderRadius: 18, borderWidth: 2, borderColor: c.secondary, backgroundColor: c.surfaceAlt },
   dots: { flexDirection: 'row', justifyContent: 'center', gap: 8, marginVertical: 22 },

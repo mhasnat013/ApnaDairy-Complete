@@ -124,13 +124,15 @@ export function RiderScreen({
 /** Picture hero card: real photo when the data has one, bundled rider
  *  artwork otherwise (PictureImage contract), gloss + bold heading. */
 export function RiderHero({
-  uri, kind = 'rider', heading, sub, height = 150,
+  uri, kind = 'rider', heading, sub, height = 150, seed, index,
 }: {
   uri?: string | null;
   kind?: PictureKind;
   heading: string;
   sub?: string;
   height?: number;
+  seed?: string | number | null;
+  index?: number | null;
 }) {
   const { colors: c } = useTheme();
   const { isRTL } = useLanguage();
@@ -143,7 +145,7 @@ export function RiderHero({
         shadowOffset: { width: 0, height: 3 }, elevation: 4,
       }}
     >
-      <PictureImage uri={uri} kind={kind} label={heading} style={{ width: '100%', height }} />
+      <PictureImage uri={uri} kind={kind} seed={seed ?? heading} index={index} label={heading} style={{ width: '100%', height }} />
       <Gloss />
       <View style={{ paddingHorizontal: 16, paddingVertical: 12, backgroundColor: c.surface }}>
         <View style={{ flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>

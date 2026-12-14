@@ -250,7 +250,7 @@ export function HomeProductGrid({ products, onPress, onOrder }: Props) {
             style={({ pressed }) => [pressed && { opacity: 0.7 }]}
           >
             <View style={s.tileThumb}>
-              <AppImage source={productImageFor(p)} style={s.thumbImage} resizeMode="cover" />
+              <AppImage source={productImageFor(p, i)} style={s.thumbImage} resizeMode="cover" />
               {discountBadge(p, s)}
             </View>
             <CardBody product={p} s={s} />
@@ -279,7 +279,7 @@ export function HomeProductList({ products, onPress, onOrder }: Props) {
             style={({ pressed }) => [pressed && { opacity: 0.7 }]}
           >
             <View style={s.rowThumb}>
-              <AppImage source={productImageFor(p)} style={s.thumbImage} resizeMode="cover" />
+              <AppImage source={productImageFor(p, i)} style={s.thumbImage} resizeMode="cover" />
               {discountBadge(p, s)}
             </View>
           </Pressable>

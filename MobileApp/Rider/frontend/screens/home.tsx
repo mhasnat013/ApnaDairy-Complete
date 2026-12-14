@@ -115,7 +115,7 @@ function IncomingCard({
       <Gloss />
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
         <View style={{ width: 72, height: 72, borderRadius: 16, overflow: 'hidden' }}>
-          <PictureImage uri={pickPhoto(item.item_image_url, (item as any).image_url)} kind="milk" label={item.items_summary ?? 'Order product'} style={{ width: 72, height: 72 }} />
+          <PictureImage uri={pickPhoto(item.item_image_url, (item as any).image_url)} kind="milk" seed={(item as any).id ?? (item as any).order_id ?? item.items_summary} index={index} label={item.items_summary ?? 'Order product'} style={{ width: 72, height: 72 }} />
         </View>
         <View style={{ flex: 1 }}>
           <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 17, color: c.text }}>

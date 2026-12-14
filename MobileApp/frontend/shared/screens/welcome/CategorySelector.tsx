@@ -11,12 +11,13 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '@shared/theme/ThemeContext';
 import { useLanguage } from '@shared/i18n/LanguageContext';
 import { BubbleWordmark, GlossDots, TAGLINE } from '@shared/components/BubbleWordmark';
+import { ZigzagDivider } from '@shared/components/common/ZigzagDivider';
 
 const BOTTLE = require('../../../assets/boot-bottle.png');
 const ART = {
-  customer: require('../../../assets/splash-customer-1.png'),
-  farmer: require('../../../assets/splash-farmer-1.png'),
-  rider: require('../../../assets/splash-rider-welcome.png'),
+  customer: require('../../../assets/card-shopfront.png'),
+  farmer: require('../../../assets/card-buffalo-farm.png'),
+  rider: require('../../../assets/splash-rider-earn.png'),
 } as const;
 
 export type CategoryRole = 'customer' | 'farmer' | 'rider';
@@ -63,6 +64,12 @@ export function CategorySelector({
           <Text style={S.tagline} numberOfLines={1}>{TAGLINE.en} · {TAGLINE.ur}</Text>
           <GlossDots size={8} />
         </View>
+      </View>
+
+      {/* Zigzag/wave edge from the forest header into the page
+          (same story standard as the role story screens). */}
+      <View style={S.zigzag}>
+        <ZigzagDivider color={c.background} accent={c.secondary} />
       </View>
 
       <View style={S.hero}>
@@ -128,7 +135,8 @@ const makeStyles = (c: Palette, width: number, height: number, topInset: number,
     },
     skipText: { fontSize: 14, fontFamily: 'BricolageGrotesque_700Bold', color: c.white },
     pressed: { opacity: 0.75 },
-    hero: { paddingHorizontal: 24, paddingTop: short ? 20 : 28 },
+    zigzag: { marginTop: -18, zIndex: 1 },
+    hero: { paddingHorizontal: 24, paddingTop: short ? 16 : 22 },
     headline: {
       fontSize: narrow ? 27 : 30, fontFamily: 'BricolageGrotesque_800ExtraBold',
       color: c.text, textAlign: align, lineHeight: narrow ? 34 : 38,

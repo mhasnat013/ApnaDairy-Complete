@@ -201,7 +201,9 @@ export function PartnerShopBanner({ shops, onPress }: Props) {
       >
         <PictureImage
           uri={pickPhoto(m.shop_photo_url, m.photo_url, m.image_url, m.profile_photo_url, shop.imageUrl)}
-          kind="shop"
+          kind="partner"
+          seed={m.id ?? name}
+          index={index}
           label={name}
           style={s.shopPicture}
         />
@@ -258,8 +260,8 @@ export function PartnerShopBanner({ shops, onPress }: Props) {
       >
         <View style={s.track}>
           {set.map((shop, i) => renderCard(shop, `a-${shop.manager.id}-${i}`, i))}
-          {set.map((shop, i) => renderCard(shop, `b-${shop.manager.id}-${i}`, i))}
-          {set.map((shop, i) => renderCard(shop, `c-${shop.manager.id}-${i}`, i))}
+          {set.map((shop, i) => renderCard(shop, `b-${shop.manager.id}-${i}`, i + set.length))}
+          {set.map((shop, i) => renderCard(shop, `c-${shop.manager.id}-${i}`, i + set.length * 2))}
         </View>
       </ScrollView>
     </View>

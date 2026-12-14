@@ -111,7 +111,7 @@ export function RiderDrawer({ visible, onClose }: { visible: boolean; onClose: (
               style={{ flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', gap: 14 }}
             >
               <View style={{ width: 64, height: 64, borderRadius: 32, overflow: 'hidden', borderWidth: 2, borderColor: c.accent, backgroundColor: c.white }}>
-                <PictureImage uri={photo} kind="rider" label={name} style={{ width: 64, height: 64 }} />
+                <PictureImage uri={photo} kind="rider" seed={name} label={name} style={{ width: 64, height: 64 }} />
               </View>
               <View style={{ flex: 1 }}>
                 <Text numberOfLines={1} style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 20, color: c.white, textAlign: isRTL ? 'right' : 'left' }}>

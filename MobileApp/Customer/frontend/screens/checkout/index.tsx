@@ -784,7 +784,7 @@ export default function CheckoutScreen() {
             <>
               {(cart?.items ?? []).map((it, i) => (
                 <View key={i} style={[styles.lineRow, { alignItems: 'center', gap: 10 }]}>
-                  <AppImage source={productImageFor({ name: it.product_name })} style={{ width: 44, height: 44, borderRadius: 12 }} resizeMode="cover" accessibilityLabel={it.product_name} />
+                  <AppImage source={productImageFor({ name: it.product_name, image_url: (it as any).image_url }, i)} style={{ width: 44, height: 44, borderRadius: 12 }} resizeMode="cover" accessibilityLabel={it.product_name} />
                   <Text style={[styles.lineName, { color: c.text, flex: 1 }]}>
                     {it.product_name} × {it.quantity}
                   </Text>

@@ -154,7 +154,7 @@ export default function ShopScreen(): React.JSX.Element {
                 {/* Theme: bottle logo on the shop header. */}
                 <PictureImage
                   uri={pickPhoto(manager?.shop_photo_url, manager?.photo_url, manager?.image_url, manager?.profile_photo_url, products.find((x) => x.image_url)?.image_url)}
-                  kind="shop" label={name}
+                  kind="shop" seed={manager?.id ?? name} label={name}
                   style={{ width: 84, height: 84, borderRadius: 20, marginRight: 12, borderWidth: 2, borderColor: c.secondary }}
                 />
                 <View style={{ flex: 1 }}>
@@ -199,8 +199,8 @@ export default function ShopScreen(): React.JSX.Element {
               </Text>
             </View>
           }
-          renderItem={({ item }: { item: Product }) => (
-            <ShopProductRow item={item} onPress={() => openProduct(item.id)} />
+          renderItem={({ item, index }: { item: Product; index: number }) => (
+            <ShopProductRow item={item} index={index} onPress={() => openProduct(item.id)} />
           )}
           ListEmptyComponent={<EmptyState title={t(STR.noProducts)} />}
         />
@@ -215,7 +215,7 @@ export default function ShopScreen(): React.JSX.Element {
   );
 }
 
-function ShopProductRow({ item, onPress }: { item: Product; onPress: () => void }): React.JSX.Element {
+function ShopProductRow({ item, index, onPress }: { item: Product; index?: number; onPress: () => void }): React.JSX.Element {
   const { colors: c } = useTheme();
   const { t } = useLanguage();
   const price = item.final_price ?? item.price;
@@ -238,7 +238,7 @@ function ShopProductRow({ item, onPress }: { item: Product; onPress: () => void 
           alignItems: 'center', justifyContent: 'center', overflow: 'hidden', marginRight: 12,
         }}
       >
-        <AppImage source={productImageFor(item)} style={{ width: '100%', height: '100%' }} resizeMode="cover" />
+        <AppImage source={productImageFor(item, index)} style={{ width: '100%', height: '100%' }} resizeMode="cover" />
       </View>
       <View style={{ flex: 1 }}>
         <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 15, color: c.text }} numberOfLines={1}>

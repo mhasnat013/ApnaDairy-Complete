@@ -43,7 +43,7 @@ export default function CheckoutSuccessScreen() {
     <Screen title={t(STR.title)} backgroundColor={c.background}>
       <View style={styles.wrap}>
         <Card style={[styles.card, { backgroundColor: c.card }]}>
-          <PictureImage kind="milk" label={t(STR.title)} style={styles.picture} />
+          <PictureImage kind="milk" seed="checkout-success" label={t(STR.title)} style={styles.picture} />
           <View style={[styles.check, { backgroundColor: c.primary, borderWidth: 3, borderColor: c.secondary }]}>
             <Ionicons name="checkmark" size={34} color={c.white} />
           </View>

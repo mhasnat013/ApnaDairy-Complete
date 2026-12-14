@@ -18,7 +18,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '@shared/theme/ThemeContext';
 import { useLanguage } from '@shared/i18n/LanguageContext';
 import { AppImage } from '@shared/components/common/AppImage';
-const HERO = require('../../../frontend/assets/boot-bottle.png');
+const HERO = require('../../../frontend/assets/card-buffalo-farm.png');
 const STR = {
   titleToday: { en: 'Fresh milk,\ntested today', ur: 'تازہ دودھ،\nآج جانچا ہوا' },
   titleGeneric: { en: 'Fresh milk,\nAI-tested', ur: 'تازہ دودھ،\nAI سے جانچا ہوا' },
@@ -53,7 +53,7 @@ const makeStyles = (c: Palette, dark: boolean) => {
     glossBand: { position: 'absolute', top: -40, right: '18%', width: 70, height: 320, backgroundColor: 'rgba(255,255,255,0.10)', transform: [{ rotate: '24deg' }] },
     // Pale disc behind the bottle so the white bottle pops on burgundy.
     disc: { position: 'absolute', right: 14, top: 18, width: 132, height: 132, borderRadius: 66, backgroundColor: 'rgba(255,243,214,0.22)', borderWidth: 1, borderColor: 'rgba(255,243,214,0.35)' },
-    img: { position: 'absolute', right: 8, top: 8, bottom: 26, width: '42%' },
+    img: { position: 'absolute', right: 10, top: 12, bottom: 34, width: '40%', borderRadius: 16, borderWidth: 2, borderColor: 'rgba(255,243,214,0.65)' },
     content: { padding: 18, maxWidth: '60%' },
     title: { fontSize: 25, lineHeight: 30, color: '#ffffff', fontFamily: 'BricolageGrotesque_700Bold' },
     cta: { alignSelf: 'flex-start', backgroundColor: c.accent, borderRadius: 10, paddingHorizontal: 20, paddingVertical: 10, marginTop: 14, borderBottomWidth: 3, borderBottomColor: c.crimsonDeep },
@@ -79,7 +79,7 @@ export function HomeHeroCard({ testedToday, onShopPress }: { testedToday: number
       <View style={s.glossTop} />
       <View style={s.glossBand} />
       <View style={s.disc} />
-      <AppImage source={HERO} style={s.img} resizeMode="contain" accessibilityLabel="ApnaDairy fresh milk bottle" />
+      <AppImage source={HERO} style={s.img} resizeMode="cover" accessibilityLabel="Farmer feeding buffaloes at a dairy farm" />
       <View style={s.content}>
         <Text style={s.title}>{count > 0 ? t(STR.titleToday) : t(STR.titleGeneric)}</Text>
         <View style={s.cta}><Text style={s.ctaText}>{t(STR.cta)}</Text></View>

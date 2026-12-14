@@ -10,13 +10,14 @@ import { useTheme } from '@shared/theme/ThemeContext';
 
 /** Wide picture card: photo, gloss sheen, amber edge, Google dots,
  *  optional bold title/subtitle over a forest scrim. */
-export function FarmerBanner({ kind = 'farm', uri, title, subtitle, height = 132 }: {
+export function FarmerBanner({ kind = 'farm', uri, title, subtitle, height = 132, seed, index }: {
   kind?: PictureKind; uri?: string | null; title?: string; subtitle?: string; height?: number;
+  seed?: string | number | null; index?: number | null;
 }) {
   const { colors: c } = useTheme();
   return (
     <View style={[styles.banner, { height, borderColor: c.secondary, shadowColor: c.primaryDeep, backgroundColor: c.surfaceAlt }]}>
-      <PictureImage uri={uri} kind={kind} style={StyleSheet.absoluteFill} label={title ?? 'ApnaDairy'} />
+      <PictureImage uri={uri} kind={kind} seed={seed ?? title ?? kind} index={index} style={StyleSheet.absoluteFill} label={title ?? 'ApnaDairy'} />
       <View style={[styles.gloss, { backgroundColor: c.gloss }]} />
       <View style={[styles.dots, { backgroundColor: c.primaryDeep }]}>
         {[c.gBlue, c.gRed, c.gYellow, c.gGreen].map((d) => (
@@ -34,12 +35,13 @@ export function FarmerBanner({ kind = 'farm', uri, title, subtitle, height = 132
 }
 
 /** Square picture thumb for list cards (rounded 16, amber ring). */
-export function FarmerThumb({ kind = 'milk', uri, size = 64 }: {
+export function FarmerThumb({ kind = 'milk', uri, size = 64, seed, index }: {
   kind?: PictureKind; uri?: string | null; size?: number;
+  seed?: string | number | null; index?: number | null;
 }) {
   const { colors: c } = useTheme();
   return (
-    <PictureImage uri={uri} kind={kind}
+    <PictureImage uri={uri} kind={kind} seed={seed} index={index}
       style={{ width: size, height: size, borderRadius: 16, borderWidth: 2, borderColor: c.secondary }} />
   );
 }

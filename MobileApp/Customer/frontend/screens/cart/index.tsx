@@ -223,7 +223,7 @@ export default function CartScreen(): React.JSX.Element {
             keyExtractor={(item) => item.id}
             contentContainerStyle={{ padding: 16, paddingTop: 8, paddingBottom: 16 }}
             refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={c.primary} />}
-            renderItem={({ item }) => {
+            renderItem={({ item, index }) => {
               const expired = isExpiredProduct(item);
               return (
               <View
@@ -235,7 +235,7 @@ export default function CartScreen(): React.JSX.Element {
                   shadowOffset: { width: 0, height: 2 }, elevation: 1,
                 }}
               >
-                <AppImage source={productImageFor({ name: item.product_name })} style={{ width: 64, height: 64, borderRadius: 16, marginRight: 12 }} resizeMode="cover" accessibilityLabel={item.product_name} />
+                <AppImage source={productImageFor({ name: item.product_name, image_url: (item as any).image_url }, index)} style={{ width: 64, height: 64, borderRadius: 16, marginRight: 12 }} resizeMode="cover" accessibilityLabel={item.product_name} />
                 <View style={{ flex: 1, marginRight: 8 }}>
                   <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 15, color: c.text }} numberOfLines={2}>
                     {item.product_name}

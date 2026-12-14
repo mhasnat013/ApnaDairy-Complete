@@ -139,10 +139,10 @@ export default function MilkTab() {
                 />
               </View>
             ) : (
-              requests.map((r) => (
+              requests.map((r, ri) => (
                 <Pressable key={r.id} onPress={() => router.push(`/milk/request-detail?id=${r.id}`)}>
                   <Card style={[S.card, { backgroundColor: c.blueTint }]}>
-                    <View style={S.thumbRow}><FarmerThumb kind="milk" size={56} /><View style={{flex:1}}>
+                    <View style={S.thumbRow}><FarmerThumb kind="milk" size={56} seed={r.id} index={ri} /><View style={{flex:1}}>
                     <View style={S.rowTop}>
                       <Text style={S.litres}>{r.litres} L</Text>
                       <StatusBadge status={r.status} label={requestStatusLabel(r.status, t)} />

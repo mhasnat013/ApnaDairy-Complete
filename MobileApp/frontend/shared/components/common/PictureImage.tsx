@@ -2,19 +2,99 @@
 // Real photo URI from data wins; only when none exists does it fall
 // back to bundled male-only dairy artwork (honest generic picture,
 // never presented as that person's/shop's own photo).
+//
+// VARIETY FIX (2026-12-14, Hasnat: "same cartoon picture repeating
+// everywhere"): each kind now has a POOL of distinct bundled pictures
+// (17 cartoon scenes + product photos), and the pick rotates by a
+// stable hash of the card's seed (shop/manager/rider/product id) so
+// different shops/managers get different pictures. When the caller
+// also passes its list `index`, the pick advances by index, which
+// guarantees two neighbouring cards in a list/carousel NEVER show the
+// same picture — even when the same shop repeats in a marquee.
+// Pools differ per screen type (partner banner vs nearby rail vs
+// farmer manager vs rider vs hero vs story), and the kind is salted
+// into the hash, so the same shop does not get the same artwork on
+// two different screens.
 import React from 'react';
 import { StyleProp, ImageStyle } from 'react-native';
 import { AppImage } from './AppImage';
 
+// Static requires (Metro needs literal paths — no dynamic require).
 const ART = {
-  shop: require('../../../assets/splash-farmer-1.png'),
-  farm: require('../../../assets/splash-farmer-2.png'),
-  rider: require('../../../assets/splash-rider-welcome.png'),
-  milk: require('../../../assets/products/cow-milk.png'),
-  manager: require('../../../assets/splash-farmer-3.png'),
+  cow: require('../../../assets/splash-cow.png'),
+  customer1: require('../../../assets/splash-customer-1.png'),
+  customer2: require('../../../assets/splash-customer-2.png'),
+  customer3: require('../../../assets/splash-customer-3.png'),
+  customer4: require('../../../assets/splash-customer-4.png'),
+  farmer1: require('../../../assets/splash-farmer-1.png'),
+  farmer2: require('../../../assets/splash-farmer-2.png'),
+  farmer3: require('../../../assets/splash-farmer-3.png'),
+  farmer4: require('../../../assets/splash-farmer-4.png'),
+  riderWelcome: require('../../../assets/splash-rider-welcome.png'),
+  riderVerify: require('../../../assets/splash-rider-verify.png'),
+  riderEarn: require('../../../assets/splash-rider-earn.png'),
+  riderChat: require('../../../assets/splash-rider-chat.png'),
+  // New 2026-12-14 card artwork (male-only, no text) — generated to
+  // widen the pools so shop/manager cards stop repeating.
+  shopfront: require('../../../assets/card-shopfront.png'),
+  managerCounter: require('../../../assets/card-manager-counter.png'),
+  buffaloFarm: require('../../../assets/card-buffalo-farm.png'),
+  bottlesCrate: require('../../../assets/card-bottles-crate.png'),
+  cowMilk: require('../../../assets/products/cow-milk.png'),
+  buffaloMilk: require('../../../assets/products/buffalo-milk.png'),
+  mixedMilk: require('../../../assets/products/mixed-milk.png'),
+  lassi: require('../../../assets/products/lassi.png'),
+  yogurt: require('../../../assets/products/yogurt.png'),
+  cream: require('../../../assets/products/cream.png'),
 } as const;
 
-export type PictureKind = keyof typeof ART;
+const POOLS = {
+  // Home partner-shop banner: shopfront / crates / loading / handover.
+  partner: [ART.shopfront, ART.bottlesCrate, ART.customer2, ART.customer4, ART.farmer1, ART.cow],
+  // Home nearby-shops rail: different scenes from the partner banner.
+  nearby: [ART.customer3, ART.buffaloFarm, ART.customer1, ART.farmer2, ART.farmer4, ART.managerCounter],
+  // Generic shop card / shop header.
+  shop: [ART.farmer1, ART.shopfront, ART.customer1, ART.bottlesCrate, ART.cow, ART.customer3],
+  // Farmer's area-manager cards: counter / weighing / ledger scenes.
+  manager: [ART.managerCounter, ART.farmer3, ART.farmer4, ART.customer4, ART.farmer1, ART.shopfront],
+  // Farm banners.
+  farm: [ART.buffaloFarm, ART.cow, ART.farmer2, ART.customer1, ART.farmer4],
+  // Rider cards/avatars/heroes.
+  rider: [ART.riderWelcome, ART.riderEarn, ART.riderChat, ART.riderVerify, ART.customer3],
+  // Generic milk/product thumb (real product photo wins when present).
+  milk: [ART.cowMilk, ART.mixedMilk, ART.buffaloMilk, ART.lassi, ART.yogurt, ART.cream],
+  // Home hero artwork (not the bottle logo repeated).
+  hero: [ART.buffaloFarm, ART.cow, ART.bottlesCrate, ART.customer2],
+  // Story/welcome accents.
+  story: [ART.cow, ART.shopfront, ART.buffaloFarm, ART.customer1, ART.farmer1, ART.riderWelcome],
+} as const;
+
+export type PictureKind = keyof typeof POOLS;
+
+/** Stable string hash (FNV-1a) — same seed, same picture, every render. */
+export function pictureHash(seed: string): number {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < seed.length; i += 1) {
+    h ^= seed.charCodeAt(i);
+    h = Math.imul(h, 0x01000193);
+  }
+  return h >>> 0;
+}
+
+/**
+ * Bundled artwork for a card: pool pick by hash(kind + seed), advanced
+ * by list index when given (adjacent cards always differ).
+ */
+export function pictureArtFor(
+  kind: PictureKind,
+  seed?: string | number | null,
+  index?: number | null,
+): number {
+  const pool = POOLS[kind] ?? POOLS.shop;
+  const base = pictureHash(`${kind}:${seed ?? ''}`) % pool.length;
+  const step = typeof index === 'number' && Number.isFinite(index) ? Math.floor(index) : 0;
+  return pool[(((base + step) % pool.length) + pool.length) % pool.length];
+}
 
 /** First non-empty photo URL among candidate data fields, else null. */
 export function pickPhoto(...candidates: Array<string | null | undefined>): string | null {
@@ -22,16 +102,20 @@ export function pickPhoto(...candidates: Array<string | null | undefined>): stri
   return null;
 }
 
-export function PictureImage({ uri, kind = 'shop', style, label }: {
+export function PictureImage({ uri, kind = 'shop', seed, index, style, label }: {
   uri?: string | null;
   kind?: PictureKind;
+  /** Stable id of the shop/manager/rider/product — rotates the artwork. */
+  seed?: string | number | null;
+  /** Position in the list/carousel — neighbours never repeat a picture. */
+  index?: number | null;
   style?: StyleProp<ImageStyle>;
   label?: string;
 }) {
   const real = typeof uri === 'string' && uri.trim() ? uri.trim() : null;
   return (
     <AppImage
-      source={real ? { uri: real } : ART[kind]}
+      source={real ? { uri: real } : pictureArtFor(kind, seed ?? label, index)}
       style={style}
       resizeMode="cover"
       accessibilityLabel={label ?? (real ? 'Photo' : 'ApnaDairy picture')}

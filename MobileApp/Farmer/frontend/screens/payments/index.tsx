@@ -85,7 +85,7 @@ function PaymentCard({ payment }: { payment: PaymentRecord }): React.JSX.Element
     <Pressable onPress={openDetail} style={S.cardPress}>
       <Card style={S.card}>
         <View style={{ flexDirection: 'row', gap: 12, alignItems: 'center', marginBottom: 8 }}>
-          <FarmerThumb kind="milk" size={52} />
+          <FarmerThumb kind="milk" size={52} seed={payment.id} />
           <Text style={[S.ref, { flex: 1 }]}>{payment.purchaseRef}</Text>
           <StatusBadge status={payment.status} label={statusLabel(payment.status, t)} />
         </View>

@@ -33,8 +33,11 @@ export function RideCard({
   item,
   actionLabel,
   onAction,
+  index,
 }: {
   item: RideCardItem;
+  /** List position — neighbouring ride cards never repeat a picture. */
+  index?: number;
   /** 'accept' for an available offer, 'open' for the rider's own ride. */
   actionLabel: 'accept' | 'open';
   onAction: () => void;
@@ -123,6 +126,8 @@ export function RideCard({
           <PictureImage
             uri={pickPhoto(item.item_image_url, (item as any).image_url)}
             kind="milk"
+            seed={(item as any).id ?? (item as any).order_id ?? item.items_summary}
+            index={index}
             label={item.items_summary ?? 'Order product'}
             style={{ width: 72, height: 72 }}
           />

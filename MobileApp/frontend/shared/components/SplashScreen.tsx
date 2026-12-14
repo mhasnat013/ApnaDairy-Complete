@@ -25,10 +25,18 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '@shared/theme/ThemeContext';
 import { useLanguage } from '@shared/i18n/LanguageContext';
 import { BubbleWordmark, GlossDots, TAGLINE } from '@shared/components/BubbleWordmark';
+import { ZigzagDivider } from '@shared/components/common/ZigzagDivider';
 
 const BOTTLE = require('../../assets/boot-bottle.png');
-const MILK = require('../../assets/products/cow-milk.png');
-const BOWL = require('../../assets/products/yogurt.png');
+// Side product pair rotates per story slide (variety fix: the same
+// milk bottle + yogurt bowl repeated on every story screen).
+const MILK_PAIRS = [
+  [require('../../assets/products/cow-milk.png'), require('../../assets/products/yogurt.png')],
+  [require('../../assets/products/lassi.png'), require('../../assets/products/cream.png')],
+  [require('../../assets/products/mixed-milk.png'), require('../../assets/products/butter.png')],
+  [require('../../assets/products/buffalo-milk.png'), require('../../assets/products/cheese.png')],
+  [require('../../assets/products/desi-ghee.png'), require('../../assets/products/yogurt.png')],
+] as const;
 
 export type SplashArtKey =
   | 'cow'
@@ -117,6 +125,8 @@ export function SplashScreen({
   }, [shownArt, artLoaded]);
 
   const rows = infoRows && infoRows.length > 0 ? infoRows : chips;
+  const milkPair = MILK_PAIRS[Math.abs(dotIndex ?? 0) % MILK_PAIRS.length];
+  const artTint = cardColours[Math.abs(dotIndex ?? 0) % cardColours.length].tint;
 
   return (
     <View style={S.root}>
@@ -150,7 +160,7 @@ export function SplashScreen({
       </View>
 
       {/* Full picture card — square, contain, never cropped */}
-      <View style={S.artWrap}>
+      <View style={[S.artWrap, { backgroundColor: artTint }]}>
         {!artLoaded ? <ActivityIndicator size="large" color={c.greenText} style={S.artSpinner} /> : null}
         <AppImage
           key={shownArt}
@@ -167,6 +177,15 @@ export function SplashScreen({
         <View pointerEvents="none" style={S.artGloss} />
       </View>
 
+      {/* Zigzag/wave divider (screenshot standard): amber-outlined
+          forest teeth bite into the picture's bottom edge, then the
+          deep-forest text panel carries badges + copy + dots + CTA.
+          Contrast: white headline / pale-mint body on splashGreen
+          (8.8:1 light, 11.8:1 dark); amber CTA keeps dark label. */}
+      <View style={S.panel}>
+      <View style={S.zigzag}>
+        <ZigzagDivider color={c.splashGreen} accent={c.secondary} />
+      </View>
       {/* Info badge strip BELOW the picture (v1.0.8: badges moved
           down — never over the picture's top-right corner). Chips
           rotate through the fun card colours for the active mode. */}
@@ -199,8 +218,8 @@ export function SplashScreen({
           <Text style={S.body}>{body}</Text>
         </View>
         <View style={S.milkArt} pointerEvents="none">
-          <AppImage source={MILK} style={S.milkBottle} resizeMode="contain" accessibilityLabel="" />
-          <AppImage source={BOWL} style={S.milkBowl} resizeMode="contain" accessibilityLabel="" />
+          <AppImage source={milkPair[0]} style={S.milkBottle} resizeMode="contain" accessibilityLabel="" />
+          <AppImage source={milkPair[1]} style={S.milkBowl} resizeMode="contain" accessibilityLabel="" />
         </View>
       </View>
 
@@ -249,6 +268,7 @@ export function SplashScreen({
           </Pressable>
         ) : null}
       </View>
+      </View>
     </View>
   );
 }
@@ -262,7 +282,7 @@ const makeStyles = (c: Palette, width: number, height: number, topInset: number,
   const artSize = Math.round(Math.min(width - 28, Math.max(200, height * 0.36)));
   const align = isRTL ? 'right' : 'left';
   return StyleSheet.create({
-    root: { flex: 1, backgroundColor: c.background, overflow: 'hidden' },
+    root: { flex: 1, backgroundColor: c.splashGreen, overflow: 'hidden' },
     header: {
       paddingTop: topInset + 10, paddingBottom: 12, paddingHorizontal: 18,
       backgroundColor: c.primaryDeep, borderBottomWidth: 4, borderBottomColor: c.secondary,
@@ -291,17 +311,19 @@ const makeStyles = (c: Palette, width: number, height: number, topInset: number,
     },
     skipText: { fontSize: 14, fontFamily: 'BricolageGrotesque_700Bold', color: c.white },
     pressed: { opacity: 0.75 },
+    // Full-bleed picture band; square art shown whole (contain) on a
+    // rotating tint, zigzag panel edge bites into its bottom.
     artWrap: {
-      alignSelf: 'center', marginTop: 14, width: artSize, height: artSize, borderRadius: 28,
-      overflow: 'hidden', backgroundColor: c.surfaceAlt, borderWidth: 1, borderColor: c.sectionBorder,
-      shadowColor: c.shadow, shadowOpacity: 0.16, shadowRadius: 12,
-      shadowOffset: { width: 0, height: 6 }, elevation: 5,
+      alignSelf: 'stretch', height: artSize,
+      overflow: 'hidden', backgroundColor: c.surfaceAlt,
     },
+    panel: { flex: 1, backgroundColor: c.splashGreen },
+    zigzag: { marginTop: -18 },
     artSpinner: { position: 'absolute', alignSelf: 'center', top: '45%', zIndex: 1 },
     art: { width: '100%', height: '100%' },
     artHidden: { opacity: 0 },
     artGloss: { position: 'absolute', top: 0, left: 0, right: 0, height: '18%', backgroundColor: c.gloss },
-    badgeStrip: { paddingHorizontal: 20, paddingTop: 12, gap: 8 },
+    badgeStrip: { paddingHorizontal: 20, paddingTop: 10, gap: 8 },
     badgeTitle: {
       flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', gap: 6,
       alignSelf: isRTL ? 'flex-end' : 'flex-start',
@@ -327,10 +349,10 @@ const makeStyles = (c: Palette, width: number, height: number, topInset: number,
     copyText: { flex: 1 },
     headline: {
       fontSize: narrow ? 26 : 29, fontFamily: 'BricolageGrotesque_800ExtraBold',
-      color: c.text, textAlign: align, lineHeight: narrow ? 32 : 35,
+      color: c.white, textAlign: align, lineHeight: narrow ? 32 : 35,
     },
     body: {
-      fontSize: 15, fontFamily: 'BricolageGrotesque_400Regular', color: c.textMuted,
+      fontSize: 15, fontFamily: 'BricolageGrotesque_400Regular', color: c.chatTint,
       textAlign: align, marginTop: 8, lineHeight: 22,
     },
     milkArt: { width: 92, height: 104 },
@@ -345,7 +367,7 @@ const makeStyles = (c: Palette, width: number, height: number, topInset: number,
     dots: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', marginTop: short ? 12 : 18 },
     dot: { height: 8, borderRadius: 4, marginHorizontal: 4 },
     dotActive: { width: 24, backgroundColor: c.primary },
-    dotIdle: { width: 8, backgroundColor: c.border },
+    dotIdle: { width: 8, backgroundColor: c.onDarkBorder },
     breather: { flex: 1, minHeight: 10 },
     cta: { paddingHorizontal: 20, paddingBottom: Math.max(bottomInset, 12) + 14 },
     button: {
@@ -358,7 +380,7 @@ const makeStyles = (c: Palette, width: number, height: number, topInset: number,
     buttonGloss: { position: 'absolute', top: 0, left: 0, right: 0, height: '32%', backgroundColor: c.gloss },
     buttonText: { fontSize: 18, fontFamily: 'BricolageGrotesque_700Bold', color: c.primaryDeep },
     roleOptions: { gap: 10 },
-    roleOptionsLabel: { fontSize: 15, fontFamily: 'BricolageGrotesque_700Bold', color: c.text, textAlign: 'center', marginBottom: 2 },
+    roleOptionsLabel: { fontSize: 15, fontFamily: 'BricolageGrotesque_700Bold', color: c.white, textAlign: 'center', marginBottom: 2 },
     roleCard: {
       flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center',
       backgroundColor: c.card, borderRadius: 20, padding: 12, paddingHorizontal: 14, gap: 12,
