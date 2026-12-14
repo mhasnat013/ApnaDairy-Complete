@@ -118,7 +118,7 @@ const makeStyles = (c: Palette) =>
       elevation: 4,
     },
     milkImg: { position: 'absolute', right: 0, top: 0, bottom: 0, width: '42%', opacity: 0.95 },
-    gloss: { position: 'absolute', top: 0, left: 0, right: 0, height: '42%', backgroundColor: c.gloss },
+    gloss: { position: 'absolute', top: 0, left: 0, right: 0, height: '18%', backgroundColor: c.gloss },
     content: { maxWidth: '64%' },
     dots: { flexDirection: 'row', gap: 5, marginTop: 12 },
     dot: { width: 9, height: 9, borderRadius: 5 },

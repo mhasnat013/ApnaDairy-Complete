@@ -152,7 +152,7 @@ export const lightPalette: Palette = {
   info: '#4285F4', infoTint: '#e8f0fe', infoText: '#185abc',
   warning: '#FBBC05', warningTint: '#fef7e0', warningText: '#7a5c00',
   error: '#EA4335', errorTint: '#fce8e6', errorText: '#b3261e',
-  gloss: 'rgba(255,255,255,0.22)',
+  gloss: 'rgba(255,255,255,0.14)',
 };
 
 /** Dark theme — DEEP GREEN whole-app (v4). The v2/v3 true-black dark mode
@@ -265,7 +265,7 @@ export const colors = {
   info: '#4285F4', infoTint: '#e8f0fe', infoText: '#185abc',
   warning: '#FBBC05', warningTint: '#fef7e0', warningText: '#7a5c00',
   error: '#EA4335', errorTint: '#fce8e6', errorText: '#b3261e',
-  gloss: 'rgba(255,255,255,0.22)',
+  gloss: 'rgba(255,255,255,0.14)',
 };
 
 /** Card colouring system (2026-12-14 remake, Hasnat): cards rotate

@@ -57,7 +57,7 @@ export function AppButton({ label, onPress, variant = 'primary', size = 'md', lo
 const styles = StyleSheet.create({
   base: { height: 56, borderRadius: 10, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 24, overflow: 'hidden' },
   small: { height: 40, paddingHorizontal: 14 },
-  gloss: { position: 'absolute', top: 0, left: 0, right: 0, height: '45%' },
+  gloss: { position: 'absolute', top: 0, left: 0, right: 0, height: '18%' },
   depth: { shadowColor: '#173a28', shadowOffset: { width: 0, height: 3 }, shadowOpacity: 0.28, shadowRadius: 6, elevation: 4 },
   pressed: { opacity: 0.82, transform: [{ scale: 0.99 }] },
   dim: { opacity: 0.5 },

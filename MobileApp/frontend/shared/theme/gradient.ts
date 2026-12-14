@@ -22,5 +22,5 @@ export function useAmberGradient(): ViewStyle {
 /** Tasteful gloss strip to overlay on large coloured surfaces. */
 export function useGloss(): ViewStyle {
   const { colors: c } = useTheme();
-  return { position: 'absolute', top: 0, left: 0, right: 0, height: '42%', backgroundColor: c.gloss, borderTopLeftRadius: 20, borderTopRightRadius: 20 };
+  return { position: 'absolute', top: 0, left: 0, right: 0, height: '18%', backgroundColor: c.gloss, borderTopLeftRadius: 20, borderTopRightRadius: 20 };
 }
