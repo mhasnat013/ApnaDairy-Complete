@@ -26,9 +26,6 @@ import {
 import { clearSession } from '@shared/api/client';
 import { trackOrder } from '@customer/services/orderService';
 
-// Ink label on yellow fills (Google yellow #e2a93b) — same in both modes;
-// the palette contract has no ink token, so this local const is the label colour.
-const INK = '#14231a';
 
 
 const STR = {
@@ -43,6 +40,7 @@ const STR = {
   noDelivery: { en: 'No delivery assigned yet. Please try again once a rider is assigned.', ur: 'ابھی ڈیلیوری مقرر نہیں ہوئی۔ رائیڈر مقرر ہونے کے بعد دوبارہ کوشش کریں۔' },
   chatClosed: { en: 'This chat is closed', ur: 'یہ چیٹ بند ہو گئی ہے' },
   chatClosedBody: { en: 'The order is delivered. Messages are not saved.', ur: 'آرڈر ڈیلیور ہو گیا ہے۔ پیغامات محفوظ نہیں کیے جاتے۔' },
+  chatClosedCancelled: { en: 'This order was cancelled, so the chat is closed. Messages are not saved.', ur: 'یہ آرڈر منسوخ ہو گیا تھا، اس لیے چیٹ بند ہے۔ پیغامات محفوظ نہیں کیے جاتے۔' },
   you: { en: 'You', ur: 'آپ' },
   manager: { en: 'Area manager', ur: 'ایریا مینیجر' },
   riderRole: { en: 'Rider', ur: 'رائیڈر' },
@@ -77,6 +75,7 @@ export default function RiderChatScreen() {
   // Rule 3 (2026-12-09): a completed order's chat is CLOSED — no saved
   // messages, no input. closedRef mirrors the state for the poll timer.
   const [chatClosed, setChatClosed] = useState(false);
+  const [closedCancelled, setClosedCancelled] = useState(false);
   const closedRef = useRef(false);
   const listRef = useRef<FlatList>(null);
 
@@ -94,13 +93,17 @@ export default function RiderChatScreen() {
       // completed order; a delivered/cancelled delivery status closes
       // the chat too. Either way: clear any cached thread content —
       // nothing is saved once the order completes.
+      // Every terminal status closes the chat — completed/cancelled/
+      // rejected orders are never shown as an open thread. Normalized
+      // so case/spelling variants from any payload still close it.
+      const ds = (delivery.status ?? '').trim().toLowerCase();
       const closed =
         delivery.chat_closed === true ||
-        delivery.status === 'delivered' ||
-        delivery.status === 'cancelled';
+        ['delivered', 'completed', 'cancelled', 'canceled', 'rejected', 'failed'].includes(ds);
       if (closed) {
         closedRef.current = true;
         setChatClosed(true);
+        setClosedCancelled(['cancelled', 'canceled', 'rejected', 'failed'].includes(ds));
         setMessages([]);
         setDraft('');
       } else {
@@ -158,7 +161,7 @@ export default function RiderChatScreen() {
       <View style={[styles.bubbleRow, mine ? styles.mineRow : styles.theirsRow]}>
         {!mine ? (
           <View style={[styles.avatar, { backgroundColor: role === 'manager' ? c.fillYellow : c.primary }]}>
-            <Text style={[styles.avatarText, { color: role === 'manager' ? INK : c.white }]}>
+            <Text style={[styles.avatarText, { color: role === 'manager' ? c.onSecondary : c.white }]}>
               {role === 'manager' ? 'M' : (rider ?? 'R').charAt(0).toUpperCase()}
             </Text>
           </View>
@@ -238,7 +241,7 @@ export default function RiderChatScreen() {
               {t(STR.chatClosed)}
             </Text>
             <Text style={[styles.emptyText, { color: c.textMuted, marginTop: 8 }]}>
-              {t(STR.chatClosedBody)}
+              {t(closedCancelled ? STR.chatClosedCancelled : STR.chatClosedBody)}
             </Text>
           </View>
         ) : (
@@ -277,9 +280,9 @@ export default function RiderChatScreen() {
                 style={[styles.sendBtn, { backgroundColor: c.fillYellow }, (!draft.trim() || sending) && styles.sendBtnDim]}
               >
                 {sending ? (
-                  <ActivityIndicator size="small" color={INK} />
+                  <ActivityIndicator size="small" color={c.onSecondary} />
                 ) : (
-                  <Text style={[styles.sendText, { color: INK }]}>{t(STR.send)}</Text>
+                  <Text style={[styles.sendText, { color: c.onSecondary }]}>{t(STR.send)}</Text>
                 )}
               </Pressable>
             </View>

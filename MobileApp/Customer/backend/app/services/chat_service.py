@@ -107,35 +107,47 @@ def _order_or_404(order_id: str) -> dict:
 
 
 def _order_delivery_or_404(order_id: str) -> dict:
-    _order_or_404(order_id)
+    order = _order_or_404(order_id)
     delivery = rider_service.get_latest_delivery_by_order(order_id)
     if delivery is None:
         raise HTTPException(
             status_code=404, detail="Delivery not found for this order."
         )
+    delivery["_order_status"] = order.get("status")
     return delivery
 
 
 def get_order_chat(order_id: str) -> dict:
-    """Manager view of the order thread. Delivered -> purged thread:
-    empty messages with chat_closed True (same rule as customer/rider)."""
+    """Manager view of the order thread. Delivered OR cancelled ->
+    purged thread: empty messages with chat_closed True (same rule as
+    customer/rider). Any leftover messages are deleted on read."""
     delivery = _order_delivery_or_404(order_id)
-    delivered = str(delivery.get("status")) == "delivered"
+    closed = rider_service.chat_closed(delivery) or str(
+        delivery.get("_order_status")
+    ) in rider_service.CHAT_CLOSED_STATUSES
+    if closed and delivery.get("messages"):
+        rider_service.purge_delivery_chat(str(delivery.get("id")))
     return {
         "order_id": str(order_id),
         "delivery_id": str(delivery.get("id")),
         "messages": []
-        if delivered
+        if closed
         else _normalize_order_messages(delivery.get("messages")),
-        "chat_closed": delivered,
+        "chat_closed": closed,
         # Alias the web manager chat client reads.
-        "closed": delivered,
+        "closed": closed,
     }
 
 
 def post_order_chat(order_id: str, text: str) -> dict:
-    """Manager posts into the order thread. 410 once delivered."""
+    """Manager posts into the order thread. 410 once delivered/cancelled."""
     delivery = _order_delivery_or_404(order_id)
+    if str(delivery.get("_order_status")) in rider_service.CHAT_CLOSED_STATUSES:
+        rider_service.purge_delivery_chat(str(delivery.get("id")))
+        raise HTTPException(
+            status_code=410,
+            detail="This chat is closed. The order is finished.",
+        )
     try:
         messages = rider_service.append_manager_message(
             str(delivery.get("id")), text
@@ -144,7 +156,7 @@ def post_order_chat(order_id: str, text: str) -> dict:
         if str(exc) == "chat_closed":
             raise HTTPException(
                 status_code=410,
-                detail="This chat is closed. The order was delivered.",
+                detail="This chat is closed. The order is finished.",
             ) from exc
         raise
     if messages is None:

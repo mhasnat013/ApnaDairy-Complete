@@ -69,7 +69,7 @@ function makeStyles(c: ReturnType<typeof useTheme>['colors'], size: number) {
     plus: { color: c.white, fontSize: size * 0.45, fontWeight: '700' },
     busy: {
       position: 'absolute', top: 0, left: 0, width: size, height: size, borderRadius: size / 2,
-      backgroundColor: 'rgba(0,0,0,0.45)', alignItems: 'center', justifyContent: 'center',
+      backgroundColor: c.overlay, alignItems: 'center', justifyContent: 'center',
     },
     badge: {
       position: 'absolute', right: 0, bottom: 0, width: 24, height: 24, borderRadius: 12,

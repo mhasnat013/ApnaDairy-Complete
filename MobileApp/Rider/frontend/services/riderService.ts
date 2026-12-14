@@ -22,6 +22,20 @@ export interface RiderProfile {
   city: string | null;
   verification_status: RiderVerificationStatus;
   rejection_reason: string | null;
+  photo_url?: string | null;
+  avatar_url?: string | null;
+  rating?: number | null;
+  rating_count?: number | null;
+}
+
+/** Backend fare/COD payload (fare auto: Rs 100 + Rs 10/km). */
+export interface FareFields {
+  order_total?: number | null;
+  ride_fare?: number | null;
+  is_cod?: boolean | null;
+  cash_to_collect?: number | null;
+  items_summary?: string | null;
+  item_image_url?: string | null;
 }
 
 /** Rider + active-ride snapshot for entry routing. */
@@ -59,7 +73,7 @@ export const RIDER_DOC_TYPES: RiderDocType[] = [
 ];
 
 /** One ride, as the rider sees it. Amounts come from the real order row. */
-export interface RiderRide {
+export interface RiderRide extends FareFields {
   id: string;
   order_id: string | null;
   delivery_id: string | null;
@@ -101,7 +115,9 @@ export interface RiderRide {
 /** One incoming delivery request (inDrive-style offer, rider dispatch).
  *  GET /api/v1/rider/incoming — built by the parallel backend worker;
  *  no rider-portal equivalent exists (see LEDGER). */
-export interface IncomingRequest {
+export interface IncomingRequest extends FareFields {
+  total_amount?: number | null;
+  payment_method?: string | null;
   order_id: string;
   order_number: number | null;
   customer_name: string | null;
@@ -123,8 +139,10 @@ export interface IncomingRequest {
 }
 
 /** An unassigned delivery the rider may accept (inDrive-style offer). */
-export interface AvailableRide {
+export interface AvailableRide extends FareFields {
   delivery_id: string;
+  distance_km?: number | null;
+  delivery_fee?: number | null;
   order_id: string | null;
   customer_name: string | null;
   pickup_address: string | null;

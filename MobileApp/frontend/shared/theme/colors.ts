@@ -3,7 +3,7 @@
 // Token names are stable — do not rename. Never hardcode hex in screens.
 //
 // Two palettes share one key set (`Palette`): `lightPalette` is the boosted
-// -contrast light theme, `darkPalette` is deep-green dark mode (v4). `colors`
+// -contrast light theme, `darkPalette` is the fun layered-forest dark mode (v1.0.8). `colors`
 // keeps the legacy token names and always equals the light theme, so
 // existing importers keep working unchanged.
 export interface Palette {
@@ -102,6 +102,14 @@ export interface Palette {
   errorTint: string;
   errorText: string;
   gloss: string;
+  /** Modal/photo backdrop scrim (forest-tinted, never flat black). */
+  overlay: string;
+  /** Translucent white fill on forest headers (Skip/back pills). */
+  onDarkSoft: string;
+  /** Translucent white border on forest headers. */
+  onDarkBorder: string;
+  /** Card/button shadow colour (deep forest light, near-black green dark). */
+  shadow: string;
 }
 
 /** Light theme — boosted contrast (the old look was dull/washed-out). */
@@ -153,6 +161,10 @@ export const lightPalette: Palette = {
   warning: '#FBBC05', warningTint: '#feefc3', warningText: '#7a5c00',
   error: '#EA4335', errorTint: '#f9dedc', errorText: '#b3261e',
   gloss: 'rgba(255,255,255,0.14)',
+  overlay: 'rgba(23,58,40,0.55)',
+  onDarkSoft: 'rgba(255,255,255,0.16)',
+  onDarkBorder: 'rgba(255,255,255,0.38)',
+  shadow: '#173a28',
 };
 
 /** Dark theme — DEEP GREEN whole-app (v4). The v2/v3 true-black dark mode
@@ -182,50 +194,61 @@ export const lightPalette: Palette = {
  *  with DARK label text (#3d1a15 on #ffb4a2, 9.1:1) — white on that fill
  *  would be 1.7:1 (see AppButton.tsx). */
 export const darkPalette: Palette = {
-  background: '#0a3d2b', // deep green page background (darker sibling of splashGreen #055634)
-  surface: '#0f4d36', // deep-green cards / surfaces (white text 9.8:1)
-  surfaceAlt: '#145c40', // lighter deep-green alt surface / inputs (white text 8.0:1)
-  text: '#ffffff', // 12.2:1 on background
-  textMuted: '#c9d8cf', // pale green-grey secondary text (8.3:1 on background)
-  border: '#357a5c', // muted green borders / dividers, visible on deep green
-  primary: '#2e7d4f', // UNCHANGED (forest family); white text on fill 5.1:1 — never as text on green
-  primaryDeep: '#173a28', // UNCHANGED; dark label text on amber fills (6.0:1)
-  accent: '#e2a93b', // amber secondary — UNCHANGED; as text 5.8:1 on bg / 4.7:1 on surface
-  accentText: '#f5c95c', // light amber text (7.8:1 on background)
-  // v4 (2026-12-04 UI feedback) — red is GONE, the accent is amber in
-  // dark mode too. crimson keeps its STABLE token name with an amber
-  // value; white text on a crimson (amber) fill is 2.1:1 — labels on
-  // amber fills are DARK (#173a28, 6.0:1) in both palettes.
-  crimson: '#e2a93b', // amber CTA/discount accent (was #d93842 red); DARK text on fill only
-  crimsonDeep: '#9a6511', // darker amber, fill/gradient end only; white text on fill 5.0:1
-  crimsonTint: '#3a2f10', // dark amber tint for discount badges; pair with accentText (8.4:1) or WHITE text (13.2:1)
-  splashGreen: '#1f4d36', // splash screens stay deep green in dark mode (brand moment, not page bg); white text 8.8:1
-  success: '#7ddba8', // v4 brightened (see header); 7.3:1 on background
-  danger: '#ffb4a2', // v4 brightened (see header); 7.2:1 on background
-  dangerTint: '#3d1a15', // also the dark label colour on light danger fills (AppButton danger)
-  successTint: '#123524',
-  accentTint: '#3a2f10', // amber chips; accentText on it 8.4:1, white text 13.2:1
-  amberTint: '#3a2f10',
-  amberDark: '#f5c95c',
-  chatTint: '#eef7f0', // v4 brightened from #cfe3d4 (was 3.8:1 on dark forest bubbles); 4.6:1 on #2e7d4f
-  line: '#357a5c', // same as border
-  verifiedBlue: '#1D9BF0',
-  gradientStart: '#2e7d4f',
-  gradientEnd: '#173a28',
-  card: '#0f4d36',
-  input: '#145c40',
-  band: '#11573d', // lighter deep-green section band (dark)
-  sectionBorder: 'rgba(245, 201, 92, 0.45)', // light translucent gold border (Home section cards)
-  white: '#ffffff', // text on coloured fills — same value as light (see Palette.white)
+  // v1.0.8 fun dark redesign (2026-12-14): layered forest greens (deep
+  // page -> richer card -> bright alt) + amber + Google blue/red/yellow/
+  // green gloss shades, never one flat dark colour. Contrast (WCAG,
+  // computed): text 16.2:1 bg / 11.5:1 card; textMuted 10.7 / 7.5;
+  // accentText 11.5 / 8.1; blueText 9.1 / 6.4; greenText 10.6 / 7.5;
+  // redText 9.1 / 6.4; yellowText 11.8 / 8.3; success 10.8 / 7.6;
+  // danger 9.8 / 6.9; tint pairs 7.9-9.3:1; white on primary 4.6:1,
+  // on fillBlue 4.5, fillGreen 6.0, fillRed 4.8; primaryDeep on amber
+  // 7.5:1 (white on amber still banned). primary is a FILL colour: as
+  // small text/icon on card it is only ~3:1, so shared components use
+  // greenText/accentText for icons/spinners on dark surfaces.
+  background: '#06231a', // deepest forest page background
+  surface: '#0d3b2a', // rich forest cards / surfaces
+  surfaceAlt: '#17573a', // bright forest alt surface / discs (text 8.3:1)
+  text: '#f4fff7', // warm near-white (16.2:1 on background)
+  textMuted: '#b9d6c2', // pale mint secondary text (10.7:1 on background)
+  border: '#2f7d5a', // bright forest borders, visible on every layer
+  primary: '#27855a', // gloss forest fill; white text on fill 4.6:1
+  primaryDeep: '#0a3524', // header green + dark label text on amber (7.5:1)
+  accent: '#f2b63d', // bright amber secondary; as text 9.1:1 on bg
+  accentText: '#ffd166', // light amber text (11.5:1 on background)
+  crimson: '#f2b63d', // amber CTA (stable token name); DARK text on fill only
+  crimsonDeep: '#b97a14', // darker amber, gradient end / pressed fill only
+  crimsonTint: '#3d2c0d', // dark amber tint; accentText on it 9.3:1
+  splashGreen: '#08402b', // splash green (brand moment); white text 11.8:1
+  success: '#6ee7a8', // bright mint success (10.8:1 on background)
+  danger: '#ffb59d', // warm peach danger (9.8:1 on background)
+  dangerTint: '#3d1a12',
+  successTint: '#0d3320',
+  accentTint: '#3d2c0d',
+  amberTint: '#3d2c0d',
+  amberDark: '#ffd166',
+  chatTint: '#d7f2df', // pale mint timestamps on forest chat bubbles
+  line: '#2f7d5a',
+  verifiedBlue: '#4db2ff', // brighter tick, readable on dark (7.2:1 on bg)
+  gradientStart: '#27855a', // white hero text 4.6:1 at the bright end
+  gradientEnd: '#0b3d2a',
+  card: '#0e402c',
+  input: '#123f2c', // inputs sit one shade above the page, below cards' edge
+  band: '#33270e', // dark amber section band — fun contrast vs forest; white 14.3:1
+  sectionBorder: 'rgba(242, 182, 61, 0.55)', // gold card edge, pops on forest
+  white: '#ffffff',
   gBlue: '#4285F4', gRed: '#EA4335', gYellow: '#FBBC05', gGreen: '#34A853',
-  blueTint: '#172a4a', greenTint: '#123524', yellowTint: '#3a2f10', redTint: '#3d1a15',
-  blueText: '#8ab4f8', greenText: '#81c995', redText: '#f28b82', yellowText: '#fdd663',
-  fillBlue: '#1a73e8', fillGreen: '#137333', fillRed: '#c5221f', fillYellow: '#e2a93b',
-  secondary: '#e2a93b', onPrimary: '#ffffff', onSecondary: '#173a28',
-  info: '#4285F4', infoTint: '#172a4a', infoText: '#8ab4f8',
-  warning: '#FBBC05', warningTint: '#3a2f10', warningText: '#fdd663',
-  error: '#EA4335', errorTint: '#3d1a15', errorText: '#f28b82',
-  gloss: 'rgba(255,255,255,0.16)',
+  blueTint: '#16294d', greenTint: '#0d3320', yellowTint: '#3a2f0d', redTint: '#3d1a12',
+  blueText: '#9ec1ff', greenText: '#7ee2a8', redText: '#ffab91', yellowText: '#ffd54d',
+  fillBlue: '#1a73e8', fillGreen: '#137333', fillRed: '#d93025', fillYellow: '#f2b63d',
+  secondary: '#f2b63d', onPrimary: '#ffffff', onSecondary: '#0a3524',
+  info: '#6ea8fe', infoTint: '#16294d', infoText: '#9ec1ff',
+  warning: '#FBBC05', warningTint: '#3a2f0d', warningText: '#ffd54d',
+  error: '#ff8a75', errorTint: '#3d1a12', errorText: '#ffab91',
+  gloss: 'rgba(255,255,255,0.20)',
+  overlay: 'rgba(2,18,12,0.68)',
+  onDarkSoft: 'rgba(255,255,255,0.16)',
+  onDarkBorder: 'rgba(255,255,255,0.38)',
+  shadow: '#02120c',
 };
 
 /** Legacy token names — always the LIGHT palette. Values boosted for
@@ -266,6 +289,10 @@ export const colors = {
   warning: '#FBBC05', warningTint: '#feefc3', warningText: '#7a5c00',
   error: '#EA4335', errorTint: '#f9dedc', errorText: '#b3261e',
   gloss: 'rgba(255,255,255,0.14)',
+  overlay: 'rgba(23,58,40,0.55)',
+  onDarkSoft: 'rgba(255,255,255,0.16)',
+  onDarkBorder: 'rgba(255,255,255,0.38)',
+  shadow: '#173a28',
 };
 
 /** Card colouring system (2026-12-14 remake, Hasnat): cards rotate
@@ -283,7 +310,19 @@ export const CARD_COLOURS = [
   { name: 'green', fill: '#137333', accent: '#34A853', tint: '#e6f4ea', ink: '#137333', onFill: '#ffffff' },
 ] as const;
 
-export function cardColour(index: number) {
-  const n = CARD_COLOURS.length;
-  return CARD_COLOURS[((index % n) + n) % n];
+/** Dark-mode twin of CARD_COLOURS (v1.0.8): same six fun fills, deep
+ *  gloss tints with bright readable ink (7.9-9.3:1 on the tint). */
+export const CARD_COLOURS_DARK = [
+  { name: 'forest', fill: '#27855a', accent: '#34A853', tint: '#0d3320', ink: '#7ee2a8', onFill: '#ffffff' },
+  { name: 'amber', fill: '#f2b63d', accent: '#FBBC05', tint: '#3d2c0d', ink: '#ffd166', onFill: '#0a3524' },
+  { name: 'blue', fill: '#1a73e8', accent: '#4285F4', tint: '#16294d', ink: '#9ec1ff', onFill: '#ffffff' },
+  { name: 'red', fill: '#d93025', accent: '#EA4335', tint: '#3d1a12', ink: '#ffab91', onFill: '#ffffff' },
+  { name: 'yellow', fill: '#FBBC05', accent: '#FBBC05', tint: '#3a2f0d', ink: '#ffd54d', onFill: '#0a3524' },
+  { name: 'green', fill: '#137333', accent: '#34A853', tint: '#0d3320', ink: '#7ee2a8', onFill: '#ffffff' },
+] as const;
+
+export function cardColour(index: number, dark = false) {
+  const list = dark ? CARD_COLOURS_DARK : CARD_COLOURS;
+  const n = list.length;
+  return list[((index % n) + n) % n];
 }

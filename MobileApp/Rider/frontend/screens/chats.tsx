@@ -35,7 +35,6 @@ const STR = {
   noChats: { en: 'No chats yet', ur: 'ابھی کوئی چیٹ نہیں ہے' },
   noChatsBody: { en: 'Accept a ride and your chat with the customer will appear here.', ur: 'رائیڈ قبول کریں اور گاہک کے ساتھ آپ کی چیٹ یہاں نظر آئے گی۔' },
   activeRide: { en: 'Active ride', ur: 'جاری رائیڈ' },
-  chatClosed: { en: 'Chat closed', ur: 'چیٹ بند ہے' },
   failedLoad: { en: 'Chats could not be loaded.', ur: 'چیٹس لوڈ نہیں ہو سکیں۔' },
 };
 
@@ -47,9 +46,6 @@ function ChatRow({ ride, active, index }: { ride: RiderRide; active: boolean; in
   const { colors: c } = useTheme();
   const { t } = useLanguage();
   const when = ride.created_at ? new Date(ride.created_at) : null;
-  // Rule 3 (2026-12-09): a completed ride's chat is closed — the row
-  // says so; opening it shows the closed state, no saved messages.
-  const closed = ride.status === 'delivered' || ride.status === 'cancelled';
   const cardTint = [c.blueTint, c.greenTint, c.yellowTint, c.redTint][index % 4];
   const avatarFill = [c.fillBlue, c.fillGreen, c.fillYellow, c.fillRed][index % 4];
   return (
@@ -78,7 +74,7 @@ function ChatRow({ ride, active, index }: { ride: RiderRide; active: boolean; in
           {ride.customer_name ?? 'Customer'}
         </Text>
         <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 13, color: c.textMuted, marginTop: 2 }}>
-          {active ? t(STR.activeRide) : closed ? t(STR.chatClosed) : ride.status.replace('_', ' ')}
+          {active ? t(STR.activeRide) : ride.status.replace('_', ' ')}
           {when && !Number.isNaN(when.getTime()) ? ` · ${when.toLocaleDateString()}` : ''}
         </Text>
         {ride.delivery_address ? (
@@ -109,10 +105,13 @@ export default function RiderChatsScreen(): React.JSX.Element {
         listRides(),
       ]);
       setActiveId(active?.id ?? null);
-      // Active ride first, then history newest-first (backend order).
-      const all = active && !history.some((r) => r.id === active.id)
-        ? [active, ...history]
-        : history;
+      // ONLY active chats: delivered/cancelled threads are purged
+      // backend-side and never listed here (no closed entries).
+      const ACTIVE = ['accepted', 'picked_up', 'on_the_way'];
+      const live = history.filter((r) => ACTIVE.includes(r.status));
+      const all = active && !live.some((r) => r.id === active.id)
+        ? [active, ...live]
+        : live;
       setRides(all);
     } catch (e) {
       if (isUnauthorized(e)) { void clearSession(); router.replace('/(auth)/login'); return; }

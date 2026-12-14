@@ -10,6 +10,7 @@ import { ErrorPopup } from '@shared/components/common/ErrorPopup';
 import { AppButton } from '@shared/components/common/AppButton';
 import {
   getRiderMe,
+  listRiderDocuments,
   isPakistaniMobile,
   saveRiderProfile,
   type RiderProfile,
@@ -39,6 +40,11 @@ const STR = {
   logout: { en: 'Logout', ur: 'لاگ آؤٹ' },
   invalidNumber: { en: 'Enter a valid number (03XXXXXXXXX).', ur: 'درست نمبر درج کریں (03XXXXXXXXX)۔' },
   failedLoad: { en: 'Profile could not be loaded.', ur: 'پروفائل لوڈ نہیں ہو سکا۔' },
+  rating: { en: 'Rating', ur: 'درجہ بندی' },
+  noRating: { en: 'No rating yet', ur: 'ابھی کوئی درجہ بندی نہیں' },
+  verified: { en: 'Verified', ur: 'تصدیق شدہ' },
+  pending: { en: 'Pending', ur: 'زیر التوا' },
+  uploaded: { en: 'uploaded', ur: 'اپ لوڈ' },
 };
 
 export default function RiderProfileScreen(): React.JSX.Element {
@@ -54,6 +60,7 @@ export default function RiderProfileScreen(): React.JSX.Element {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [docsCount, setDocsCount] = useState<number | null>(null);
 
   useEffect(() => {
     getRiderMe()
@@ -67,6 +74,9 @@ export default function RiderProfileScreen(): React.JSX.Element {
       })
       .catch((e) => setError(e instanceof Error ? e.message : t(STR.failedLoad)))
       .finally(() => setLoading(false));
+    listRiderDocuments()
+      .then((docs) => setDocsCount(docs.filter((d) => d.path).length))
+      .catch(() => setDocsCount(null));
   }, [t]);
 
   const save = useCallback(async () => {
@@ -175,8 +185,16 @@ export default function RiderProfileScreen(): React.JSX.Element {
         <AppButton label={t(STR.save)} onPress={() => void save()} loading={saving} />
       </View>
 
-      {row(t(STR.documents), '', c.blueTint, () => router.push('/(rider)/profile/documents'))}
-      {row(t(STR.verification), '', c.greenTint, () => router.push('/(rider)/profile/verification'))}
+      {row(
+        t(STR.rating),
+        typeof profile?.rating === 'number' && profile.rating > 0
+          ? `★ ${Math.min(5, profile.rating).toFixed(2)}${profile.rating_count ? ` (${profile.rating_count})` : ''}`
+          : `— · ${t(STR.noRating)}`,
+        c.yellowTint,
+        () => router.push('/(rider)/performance'),
+      )}
+      {row(t(STR.documents), docsCount != null ? `${docsCount}/7 ${t(STR.uploaded)}` : '', c.blueTint, () => router.push('/(rider)/profile/documents'))}
+      {row(t(STR.verification), profile?.verification_status === 'approved' ? t(STR.verified) : t(STR.pending), c.greenTint, () => router.push('/(rider)/profile/verification'))}
       {row(t(STR.language), lang === 'ur' ? t(STR.urdu) : t(STR.english), c.yellowTint, () => setLang(lang === 'ur' ? 'en' : 'ur'))}
       {row(t(STR.darkMode), dark ? t(STR.on) : t(STR.off), c.redTint, () => toggleDark())}
 

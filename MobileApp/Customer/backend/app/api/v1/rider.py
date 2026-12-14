@@ -79,7 +79,13 @@ def _delivery_out(row: dict) -> DeliveryOut:
             message = "Rider not assigned yet."
         live = {"latitude": row.get("current_latitude"), "longitude": row.get("current_longitude")}
         live_updated_at = row.get("location_updated_at") or row.get("updated_at")
-        messages = _normalize_messages(row.get("messages"))
+        # Cancelled purges chat too (delivered handled above).
+        if rider_service.chat_closed(row):
+            if row.get("messages"):
+                rider_service.purge_delivery_chat(str(row.get("id")))
+            messages = []
+        else:
+            messages = _normalize_messages(row.get("messages"))
     return DeliveryOut(
         delivery_id=str(row.get("id")),
         order_id=str(row.get("order_id")),
@@ -99,7 +105,7 @@ def _delivery_out(row: dict) -> DeliveryOut:
         else [],
         steps=[{"key": s["key"], "label": s["label"]} for s in steps],
         current_step=current_step,
-        chat_closed=delivered,
+        chat_closed=rider_service.chat_closed(row),
     )
 
 
@@ -139,7 +145,7 @@ def send_message(
         if str(exc) == "chat_closed":
             raise HTTPException(
                 status_code=410,
-                detail="This chat is closed. The order was delivered.",
+                detail="This chat is closed. The order is finished.",
             )
         raise
     if messages is None:

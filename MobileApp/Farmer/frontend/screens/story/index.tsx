@@ -101,9 +101,9 @@ export default function FarmerStoryScreen({ onDone }: { onDone?: () => void }) {
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={S.body}>
         {/* Big picture + info card overlay + gloss + dots */}
         <View style={S.pictureWrap}>
-          <Image source={ART[i]} style={S.picture} resizeMode="cover" accessibilityLabel={t(slide.title)} />
+          <Image source={ART[i]} style={S.picture} resizeMode="contain" accessibilityLabel={t(slide.title)} />
           <View style={[S.gloss, { backgroundColor: c.gloss }]} />
-          <View style={S.dotsTop}>
+          <View style={[S.dotsTop, { backgroundColor: c.primaryDeep }]}>
             {[c.gBlue, c.gRed, c.gYellow, c.gGreen].map((d) => (
               <View key={d} style={[S.dotTop, { backgroundColor: d }]} />
             ))}
@@ -125,7 +125,7 @@ export default function FarmerStoryScreen({ onDone }: { onDone?: () => void }) {
             <Text style={[S.title, { textAlign: isRTL ? 'right' : 'left' }]}>{t(slide.title)}</Text>
             <Text style={[S.subtitle, { textAlign: isRTL ? 'right' : 'left' }]}>{t(slide.body)}</Text>
           </View>
-          <Image source={MILK} style={S.milk} resizeMode="cover" accessibilityLabel="Milk" />
+          <Image source={MILK} style={S.milk} resizeMode="contain" accessibilityLabel="Milk" />
         </View>
 
         {/* Progress dots */}
@@ -166,18 +166,25 @@ const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.crea
   body: { padding: 20, paddingBottom: 32 },
   pictureWrap: {
     borderRadius: 20, borderWidth: 2, borderColor: c.secondary, overflow: 'hidden',
-    shadowColor: '#173a28', shadowOpacity: 0.18, shadowRadius: 10,
+    shadowColor: c.primaryDeep, shadowOpacity: 0.18, shadowRadius: 10,
     shadowOffset: { width: 0, height: 4 }, elevation: 4,
+    backgroundColor: c.surfaceAlt,
   },
-  picture: { width: '100%', height: 340 },
+  // Square (1600x1600) art shown FULL: contain + matching aspect, never cropped.
+  picture: { width: '100%', aspectRatio: 1 },
   gloss: { position: 'absolute', top: 0, left: 0, right: 0, height: '40%', borderBottomLeftRadius: 80, borderBottomRightRadius: 80 },
-  dotsTop: { position: 'absolute', top: 12, right: 14, flexDirection: 'row', gap: 5 },
-  dotTop: { width: 9, height: 9, borderRadius: 5, borderWidth: 1, borderColor: 'rgba(255,255,255,0.7)' },
+  // Badge dots sit INSIDE the picture, top-left on a forest pill —
+  // never clipped by the rounded top-right corner, readable on any art.
+  dotsTop: {
+    position: 'absolute', top: 12, left: 12, flexDirection: 'row', gap: 5,
+    borderRadius: 999, paddingHorizontal: 8, paddingVertical: 6,
+  },
+  dotTop: { width: 9, height: 9, borderRadius: 5, borderWidth: 1, borderColor: c.white },
   infoCard: {
     position: 'absolute', right: 14, bottom: 14, maxWidth: '68%',
     backgroundColor: c.card, borderRadius: 18, borderWidth: 1, borderColor: c.border,
     paddingHorizontal: 16, paddingVertical: 14, gap: 8,
-    shadowColor: '#173a28', shadowOpacity: 0.2, shadowRadius: 10,
+    shadowColor: c.primaryDeep, shadowOpacity: 0.2, shadowRadius: 10,
     shadowOffset: { width: 0, height: 4 }, elevation: 5,
   },
   infoTitle: { fontSize: 17, color: c.text, fontFamily: 'BricolageGrotesque_800ExtraBold', marginBottom: 2 },
@@ -186,13 +193,14 @@ const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.crea
   textRow: { alignItems: 'center', gap: 14, marginTop: 22 },
   title: { fontSize: 30, color: c.text, fontFamily: 'BricolageGrotesque_800ExtraBold', lineHeight: 36 },
   subtitle: { fontSize: 16, color: c.textMuted, fontFamily: 'BricolageGrotesque_400Regular', lineHeight: 24, marginTop: 8 },
-  milk: { width: 84, height: 104, borderRadius: 18, borderWidth: 2, borderColor: c.secondary },
+  // 1920x1280 (3:2) milk picture shown full, not side-cropped.
+  milk: { width: 96, height: 64, borderRadius: 18, borderWidth: 2, borderColor: c.secondary, backgroundColor: c.surfaceAlt },
   dots: { flexDirection: 'row', justifyContent: 'center', gap: 8, marginVertical: 22 },
   dot: { width: 10, height: 10, borderRadius: 5 },
   next: {
     backgroundColor: c.secondary, borderRadius: 18, minHeight: 60,
     alignItems: 'center', justifyContent: 'center',
-    shadowColor: '#173a28', shadowOpacity: 0.18, shadowRadius: 8,
+    shadowColor: c.primaryDeep, shadowOpacity: 0.18, shadowRadius: 8,
     shadowOffset: { width: 0, height: 3 }, elevation: 4,
   },
   nextText: { fontSize: 19, color: c.primaryDeep, fontFamily: 'BricolageGrotesque_800ExtraBold' },

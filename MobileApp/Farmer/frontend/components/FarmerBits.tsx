@@ -15,12 +15,12 @@ export function FarmerBanner({ kind = 'farm', uri, title, subtitle, height = 132
 }) {
   const { colors: c } = useTheme();
   return (
-    <View style={[styles.banner, { height, borderColor: c.secondary }]}>
+    <View style={[styles.banner, { height, borderColor: c.secondary, shadowColor: c.primaryDeep, backgroundColor: c.surfaceAlt }]}>
       <PictureImage uri={uri} kind={kind} style={StyleSheet.absoluteFill} label={title ?? 'ApnaDairy'} />
       <View style={[styles.gloss, { backgroundColor: c.gloss }]} />
-      <View style={styles.dots}>
+      <View style={[styles.dots, { backgroundColor: c.primaryDeep }]}>
         {[c.gBlue, c.gRed, c.gYellow, c.gGreen].map((d) => (
-          <View key={d} style={[styles.dot, { backgroundColor: d }]} />
+          <View key={d} style={[styles.dot, { backgroundColor: d, borderColor: c.white }]} />
         ))}
       </View>
       {title ? (
@@ -57,12 +57,17 @@ export function FarmerIconDisc({ name, size = 44 }: { name: string; size?: numbe
 const styles = StyleSheet.create({
   banner: {
     borderRadius: 20, borderWidth: 2, overflow: 'hidden', marginBottom: 16,
-    shadowColor: '#173a28', shadowOpacity: 0.18, shadowRadius: 10,
+    shadowOpacity: 0.18, shadowRadius: 10,
     shadowOffset: { width: 0, height: 4 }, elevation: 4,
   },
   gloss: { position: 'absolute', top: 0, left: 0, right: 0, height: '45%', borderBottomLeftRadius: 60, borderBottomRightRadius: 60 },
-  dots: { position: 'absolute', top: 10, right: 12, flexDirection: 'row', gap: 5 },
-  dot: { width: 9, height: 9, borderRadius: 5, borderWidth: 1, borderColor: 'rgba(255,255,255,0.7)' },
+  // Inside top-left on a forest pill: not clipped by the rounded
+  // top-right corner and readable over light or dark picture art.
+  dots: {
+    position: 'absolute', top: 10, left: 12, flexDirection: 'row', gap: 5,
+    borderRadius: 999, paddingHorizontal: 8, paddingVertical: 6,
+  },
+  dot: { width: 9, height: 9, borderRadius: 5, borderWidth: 1 },
   scrim: { position: 'absolute', left: 12, right: 12, bottom: 12, borderRadius: 16, paddingHorizontal: 14, paddingVertical: 10, opacity: 0.92 },
   bannerTitle: { fontSize: 20, fontFamily: 'BricolageGrotesque_800ExtraBold' },
   bannerSub: { fontSize: 13, fontFamily: 'BricolageGrotesque_400Regular', marginTop: 2 },

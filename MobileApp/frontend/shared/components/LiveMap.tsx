@@ -99,6 +99,7 @@ export function LiveMap({ shop, customer, rider, height = 260 }: LiveMapProps): 
   const fillGreen = c.fillGreen;
   const fillRed = c.fillRed;
   const white = c.white;
+  const overlay = c.overlay;
 
   useEffect(() => {
     if (Platform.OS !== 'web' || !hasPoints) return;
@@ -112,8 +113,8 @@ export function LiveMap({ shop, customer, rider, height = 260 }: LiveMapProps): 
         className: 'apnadairy-map-marker',
         html:
           `<div title="${label}" style="width:30px;height:30px;border-radius:50%;` +
-          `background:${bg};color:${fg};border:2px solid #ffffff;` +
-          `box-shadow:0 1px 4px rgba(0,0,0,0.4);display:flex;align-items:center;` +
+          `background:${bg};color:${fg};border:2px solid ${white};` +
+          `box-shadow:0 1px 4px ${overlay};display:flex;align-items:center;` +
           `justify-content:center;font:700 14px sans-serif;">${letter}</div>`,
         iconSize: [30, 30],
         iconAnchor: [15, 15],
@@ -181,7 +182,7 @@ export function LiveMap({ shop, customer, rider, height = 260 }: LiveMapProps): 
           if (lineRef.current) lineRef.current.setLatLngs(latlngs);
           else {
             lineRef.current = L.polyline(latlngs, {
-              color: c.primary, weight: 3, dashArray: '6 6', opacity: 0.8,
+              color: c.greenText, weight: 3, dashArray: '6 6', opacity: 0.8,
             }).addTo(map);
           }
         } else if (lineRef.current) {

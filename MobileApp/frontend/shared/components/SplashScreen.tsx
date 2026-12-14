@@ -1,12 +1,14 @@
-// Shared story screen — screenshot standard (2026-12-14): rounded
-// forest header (bottle logo + ApnaDairy + amber role pill + Skip),
-// big bundled male-only picture card with a cream info-card overlay,
-// cream copy area (title + subtitle + milk bottle/bowl pictures),
+// Shared story screen — v1.0.8: rounded forest header (bottle logo +
+// bubble-style ApnaDairy + tagline EN/UR + gloss dots + amber role
+// pill + Skip), FULL bundled male-only picture (square artwork shown
+// whole with contain — never cropped), info badge strip BELOW the
+// picture (moved down from the old top-right overlay), copy area
+// (title + subtitle + milk bottle/bowl pictures, contain), coloured
 // dots, amber Next. Same layout for customer/farmer/rider stories;
-// role pill + info card come from the caller (EN/UR strings there).
-// Dark mode: copy area follows the deep-green palette tokens; header
-// and amber CTA stay brand-fixed in both modes. CTA label is DARK
-// (primaryDeep on amber) — white on amber fails contrast.
+// role pill + badge rows come from the caller (EN/UR strings there).
+// Dark mode: layered-forest palette tokens + rotating fun card
+// colours for badge chips/role discs; header and amber CTA stay
+// brand-fixed. CTA label is DARK (primaryDeep on amber).
 import React, { useEffect, useState } from 'react';
 import { AppImage } from '@shared/components/common/AppImage';
 import {
@@ -22,6 +24,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '@shared/theme/ThemeContext';
 import { useLanguage } from '@shared/i18n/LanguageContext';
+import { BubbleWordmark, GlossDots, TAGLINE } from '@shared/components/BubbleWordmark';
 
 const BOTTLE = require('../../assets/boot-bottle.png');
 const MILK = require('../../assets/products/cow-milk.png');
@@ -95,7 +98,7 @@ export function SplashScreen({
   art = 'cow', artLabel, eyebrow, roleIcon = 'basket', infoTitle, infoRows,
   chips, dotIndex, dotTotal, skipLabel, onSkip,
 }: SplashScreenProps): React.JSX.Element {
-  const { colors: c } = useTheme();
+  const { colors: c, cardColours } = useTheme();
   const { isRTL } = useLanguage();
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
@@ -117,11 +120,12 @@ export function SplashScreen({
 
   return (
     <View style={S.root}>
-      {/* Forest header: logo + ApnaDairy | amber role pill ... Skip */}
+      {/* Forest header: bottle + bubble ApnaDairy | role pill ... Skip, tagline row below */}
       <View style={S.header}>
         <View pointerEvents="none" style={S.gloss} />
+        <View style={S.headerRow}>
         <AppImage source={BOTTLE} style={S.topLogo} resizeMode="contain" accessibilityLabel="Apna Dairy" />
-        <Text style={S.brand}>ApnaDairy</Text>
+        <BubbleWordmark fontSize={20} />
         {eyebrow ? (
           <>
             <View style={S.divider} />
@@ -138,16 +142,21 @@ export function SplashScreen({
             <Text style={S.skipText}>{skipLabel}</Text>
           </Pressable>
         ) : null}
+        </View>
+        <View style={S.taglineRow}>
+          <Text style={S.tagline} numberOfLines={1}>{TAGLINE.en} · {TAGLINE.ur}</Text>
+          <GlossDots size={8} />
+        </View>
       </View>
 
-      {/* Big picture card + info overlay */}
+      {/* Full picture card — square, contain, never cropped */}
       <View style={S.artWrap}>
-        {!artLoaded ? <ActivityIndicator size="large" color={c.primary} style={S.artSpinner} /> : null}
+        {!artLoaded ? <ActivityIndicator size="large" color={c.greenText} style={S.artSpinner} /> : null}
         <AppImage
           key={shownArt}
           source={ART[shownArt] ?? ART.cow}
           style={[S.art, !artLoaded && S.artHidden]}
-          resizeMode="cover"
+          resizeMode="contain"
           accessibilityLabel={artLabel ?? 'Illustration'}
           onLoad={() => { if (shownArtRef.current === shownArt) setLoadedArt(shownArt); }}
           onError={() => {
@@ -156,24 +165,32 @@ export function SplashScreen({
           }}
         />
         <View pointerEvents="none" style={S.artGloss} />
-        {rows && rows.length > 0 ? (
-          <View style={S.infoCard}>
-            <View pointerEvents="none" style={S.infoGloss} />
-            {infoTitle ? (
-              <View style={S.infoHead}>
-                <Ionicons name="shield-checkmark" size={18} color={c.success} />
-                <Text style={S.infoTitle} numberOfLines={1}>{infoTitle}</Text>
-              </View>
-            ) : null}
-            {rows.slice(0, 4).map((row) => (
-              <View key={row} style={S.infoRow}>
-                <Ionicons name="checkmark-circle" size={16} color={c.success} />
-                <Text style={S.infoText} numberOfLines={1}>{row}</Text>
-              </View>
-            ))}
-          </View>
-        ) : null}
       </View>
+
+      {/* Info badge strip BELOW the picture (v1.0.8: badges moved
+          down — never over the picture's top-right corner). Chips
+          rotate through the fun card colours for the active mode. */}
+      {rows && rows.length > 0 ? (
+        <View style={S.badgeStrip}>
+          {infoTitle ? (
+            <View style={S.badgeTitle}>
+              <Ionicons name="shield-checkmark" size={16} color={c.primaryDeep} />
+              <Text style={S.badgeTitleText} numberOfLines={1}>{infoTitle}</Text>
+            </View>
+          ) : null}
+          <View style={S.badgeChips}>
+            {rows.slice(0, 4).map((row, i) => {
+              const col = cardColours[i % cardColours.length];
+              return (
+                <View key={row} style={[S.badgeChip, { backgroundColor: col.tint, borderColor: col.accent }]}>
+                  <Ionicons name="checkmark-circle" size={15} color={col.ink} />
+                  <Text style={[S.badgeChipText, { color: col.ink }]} numberOfLines={1}>{row}</Text>
+                </View>
+              );
+            })}
+          </View>
+        </View>
+      ) : null}
 
       {/* Cream copy: title + subtitle, milk bottle/bowl at the side */}
       <View style={S.copy}>
@@ -182,15 +199,23 @@ export function SplashScreen({
           <Text style={S.body}>{body}</Text>
         </View>
         <View style={S.milkArt} pointerEvents="none">
-          <AppImage source={MILK} style={S.milkBottle} resizeMode="cover" accessibilityLabel="" />
-          <AppImage source={BOWL} style={S.milkBowl} resizeMode="cover" accessibilityLabel="" />
+          <AppImage source={MILK} style={S.milkBottle} resizeMode="contain" accessibilityLabel="" />
+          <AppImage source={BOWL} style={S.milkBowl} resizeMode="contain" accessibilityLabel="" />
         </View>
       </View>
 
       {dotTotal !== undefined && dotIndex !== undefined ? (
         <View style={S.dots}>
           {Array.from({ length: dotTotal }, (_, i) => (
-            <View key={i} style={[S.dot, i === dotIndex ? S.dotActive : S.dotIdle]} />
+            <View
+              key={i}
+              style={[
+                S.dot,
+                i === dotIndex
+                  ? [S.dotActive, { backgroundColor: cardColours[i % cardColours.length].accent }]
+                  : S.dotIdle,
+              ]}
+            />
           ))}
         </View>
       ) : null}
@@ -201,12 +226,12 @@ export function SplashScreen({
         {roleOptions && roleOptions.length > 0 ? (
           <View style={S.roleOptions}>
             {roleOptionsLabel ? <Text style={S.roleOptionsLabel}>{roleOptionsLabel}</Text> : null}
-            {roleOptions.map((opt) => (
+            {roleOptions.map((opt, i) => (
               <Pressable key={opt.role} onPress={opt.onPick} accessibilityRole="button"
                 accessibilityLabel={opt.name}
                 style={({ pressed }) => [S.roleCard, pressed && S.pressed]}>
-                <View style={S.roleIconCircle}>
-                  <Ionicons name={opt.icon} size={24} color={c.primaryDeep} />
+                <View style={[S.roleIconCircle, { backgroundColor: cardColours[i % cardColours.length].fill }]}>
+                  <Ionicons name={opt.icon} size={24} color={cardColours[i % cardColours.length].onFill} />
                 </View>
                 <View style={S.roleCardText}>
                   <Text style={S.roleCardName}>{opt.name}</Text>
@@ -232,22 +257,28 @@ type Palette = ReturnType<typeof useTheme>['colors'];
 const makeStyles = (c: Palette, width: number, height: number, topInset: number, bottomInset: number, isRTL: boolean) => {
   const narrow = width < 380;
   const short = height < 700;
-  const artHeight = Math.round(Math.min(430, Math.max(short ? 230 : 280, height * 0.42)));
+  // Square artwork shown WHOLE: art box is square (contain), sized to
+  // the width but capped by height so copy + CTA always fit.
+  const artSize = Math.round(Math.min(width - 28, Math.max(200, height * 0.36)));
   const align = isRTL ? 'right' : 'left';
   return StyleSheet.create({
     root: { flex: 1, backgroundColor: c.background, overflow: 'hidden' },
     header: {
-      flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', gap: 10,
-      paddingTop: topInset + 10, paddingBottom: 16, paddingHorizontal: 18,
+      paddingTop: topInset + 10, paddingBottom: 12, paddingHorizontal: 18,
       backgroundColor: c.primaryDeep, borderBottomWidth: 4, borderBottomColor: c.secondary,
       borderBottomLeftRadius: 28, borderBottomRightRadius: 28, overflow: 'hidden',
-      shadowColor: '#173a28', shadowOpacity: 0.22, shadowRadius: 10,
+      shadowColor: c.shadow, shadowOpacity: 0.22, shadowRadius: 10,
       shadowOffset: { width: 0, height: 4 }, elevation: 5, zIndex: 2,
     },
+    headerRow: { flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', gap: 9 },
+    taglineRow: {
+      flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center',
+      justifyContent: 'space-between', gap: 10, marginTop: 7,
+    },
+    tagline: { flex: 1, fontSize: 12, fontFamily: 'BricolageGrotesque_600SemiBold', color: c.chatTint, textAlign: align },
     gloss: { position: 'absolute', top: 0, left: 0, right: 0, height: '38%', backgroundColor: c.gloss },
     topLogo: { width: 38, height: 38 },
-    brand: { fontSize: 20, fontFamily: 'BricolageGrotesque_700Bold', color: c.white },
-    divider: { width: 1, height: 24, backgroundColor: 'rgba(255,255,255,0.35)' },
+    divider: { width: 1, height: 24, backgroundColor: c.onDarkBorder },
     rolePill: {
       flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', gap: 5,
       backgroundColor: c.secondary, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 5,
@@ -256,35 +287,42 @@ const makeStyles = (c: Palette, width: number, height: number, topInset: number,
     spacer: { flex: 1 },
     skipButton: {
       paddingVertical: 8, paddingHorizontal: 14, borderRadius: 999,
-      backgroundColor: 'rgba(255,255,255,0.16)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.35)',
+      backgroundColor: c.onDarkSoft, borderWidth: 1, borderColor: c.onDarkBorder,
     },
     skipText: { fontSize: 14, fontFamily: 'BricolageGrotesque_700Bold', color: c.white },
     pressed: { opacity: 0.75 },
     artWrap: {
-      marginHorizontal: 14, marginTop: 14, height: artHeight, borderRadius: 28,
+      alignSelf: 'center', marginTop: 14, width: artSize, height: artSize, borderRadius: 28,
       overflow: 'hidden', backgroundColor: c.surfaceAlt, borderWidth: 1, borderColor: c.sectionBorder,
-      shadowColor: '#173a28', shadowOpacity: 0.16, shadowRadius: 12,
+      shadowColor: c.shadow, shadowOpacity: 0.16, shadowRadius: 12,
       shadowOffset: { width: 0, height: 6 }, elevation: 5,
     },
     artSpinner: { position: 'absolute', alignSelf: 'center', top: '45%', zIndex: 1 },
     art: { width: '100%', height: '100%' },
     artHidden: { opacity: 0 },
     artGloss: { position: 'absolute', top: 0, left: 0, right: 0, height: '18%', backgroundColor: c.gloss },
-    infoCard: {
-      position: 'absolute', top: 16, ...(isRTL ? { left: 14 } : { right: 14 }),
-      width: narrow ? 152 : 176, backgroundColor: c.card, borderRadius: 18,
-      paddingHorizontal: 14, paddingVertical: 12, borderWidth: 1, borderColor: c.sectionBorder,
-      overflow: 'hidden', shadowColor: '#173a28', shadowOpacity: 0.2, shadowRadius: 10,
-      shadowOffset: { width: 0, height: 4 }, elevation: 6,
+    badgeStrip: { paddingHorizontal: 20, paddingTop: 12, gap: 8 },
+    badgeTitle: {
+      flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', gap: 6,
+      alignSelf: isRTL ? 'flex-end' : 'flex-start',
+      backgroundColor: c.secondary, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 5,
+      shadowColor: c.shadow, shadowOpacity: 0.18, shadowRadius: 6,
+      shadowOffset: { width: 0, height: 3 }, elevation: 3,
     },
-    infoGloss: { position: 'absolute', top: 0, left: 0, right: 0, height: '22%', backgroundColor: c.gloss },
-    infoHead: { flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', gap: 6, marginBottom: 8 },
-    infoTitle: { flex: 1, fontSize: 14, fontFamily: 'BricolageGrotesque_700Bold', color: c.text, textAlign: align },
-    infoRow: { flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', gap: 6, paddingVertical: 3 },
-    infoText: { flex: 1, fontSize: 12.5, fontFamily: 'BricolageGrotesque_600SemiBold', color: c.textMuted, textAlign: align },
+    badgeTitleText: { fontSize: 13, fontFamily: 'BricolageGrotesque_700Bold', color: c.primaryDeep },
+    badgeChips: {
+      flexDirection: isRTL ? 'row-reverse' : 'row', flexWrap: 'wrap', gap: 8,
+    },
+    badgeChip: {
+      flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', gap: 6,
+      borderRadius: 999, borderWidth: 1.5, paddingHorizontal: 12, paddingVertical: 7,
+      shadowColor: c.shadow, shadowOpacity: 0.10, shadowRadius: 5,
+      shadowOffset: { width: 0, height: 2 }, elevation: 2,
+    },
+    badgeChipText: { fontSize: 13, fontFamily: 'BricolageGrotesque_700Bold' },
     copy: {
       flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'flex-end', gap: 8,
-      paddingHorizontal: 24, paddingTop: short ? 16 : 22,
+      paddingHorizontal: 24, paddingTop: short ? 12 : 16,
     },
     copyText: { flex: 1 },
     headline: {
@@ -298,11 +336,11 @@ const makeStyles = (c: Palette, width: number, height: number, topInset: number,
     milkArt: { width: 92, height: 104 },
     milkBottle: {
       position: 'absolute', right: 0, top: 0, width: 62, height: 86,
-      borderRadius: 16, borderWidth: 2, borderColor: c.card,
+      borderRadius: 16, borderWidth: 2, borderColor: c.card, backgroundColor: c.surfaceAlt,
     },
     milkBowl: {
       position: 'absolute', left: 0, bottom: 0, width: 64, height: 52,
-      borderRadius: 16, borderWidth: 2, borderColor: c.card,
+      borderRadius: 16, borderWidth: 2, borderColor: c.card, backgroundColor: c.surfaceAlt,
     },
     dots: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', marginTop: short ? 12 : 18 },
     dot: { height: 8, borderRadius: 4, marginHorizontal: 4 },
@@ -314,7 +352,7 @@ const makeStyles = (c: Palette, width: number, height: number, topInset: number,
       height: 58, borderRadius: 16, backgroundColor: c.secondary, overflow: 'hidden',
       alignItems: 'center', justifyContent: 'center', paddingHorizontal: 24,
       borderBottomWidth: 3, borderBottomColor: c.crimsonDeep,
-      shadowColor: '#173a28', shadowOpacity: 0.25, shadowRadius: 12,
+      shadowColor: c.shadow, shadowOpacity: 0.25, shadowRadius: 12,
       shadowOffset: { width: 0, height: 6 }, elevation: 6,
     },
     buttonGloss: { position: 'absolute', top: 0, left: 0, right: 0, height: '32%', backgroundColor: c.gloss },
@@ -325,7 +363,7 @@ const makeStyles = (c: Palette, width: number, height: number, topInset: number,
       flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center',
       backgroundColor: c.card, borderRadius: 20, padding: 12, paddingHorizontal: 14, gap: 12,
       borderWidth: 1, borderColor: c.sectionBorder,
-      shadowColor: '#173a28', shadowOpacity: 0.12, shadowRadius: 10,
+      shadowColor: c.shadow, shadowOpacity: 0.12, shadowRadius: 10,
       shadowOffset: { width: 0, height: 4 }, elevation: 4,
     },
     roleIconCircle: {

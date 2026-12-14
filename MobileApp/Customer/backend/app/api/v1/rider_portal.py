@@ -254,6 +254,15 @@ def ride_messages(ride_id: str, rider: dict = Depends(get_current_rider)):
         raise HTTPException(
             status_code=503, detail="Chat could not be loaded. Try again."
         ) from exc
+    # Chat exists only on an active ride: delivered AND cancelled
+    # purge it. Gate on ride + delivery status; delete leftovers.
+    closed = str(row.get("status")) in rider_service.CHAT_CLOSED_STATUSES or (
+        rider_service.chat_closed(delivery)
+    )
+    if closed:
+        if delivery and delivery.get("messages"):
+            rider_service.purge_delivery_chat(str(delivery.get("id")))
+        return {"messages": [], "chat_closed": True, "closed": True}
     messages = delivery.get("messages") if delivery else None
     normalized = []
     for m in messages if isinstance(messages, list) else []:
@@ -261,13 +270,7 @@ def ride_messages(ride_id: str, rider: dict = Depends(get_current_rider)):
             out = dict(m)
             out["created_at"] = out.get("created_at") or out.get("at")
             normalized.append(out)
-    # The chat closes on delivery and its messages are deleted at the
-    # delivered transition (2026-12-09 rule 3); chat_closed is True
-    # from then on and messages stays empty.
-    return {
-        "messages": normalized,
-        "chat_closed": str(row.get("status")) == "delivered",
-    }
+    return {"messages": normalized, "chat_closed": False, "closed": False}
 
 
 @router.post("/rides/{ride_id}/messages")
@@ -280,6 +283,12 @@ def send_ride_message(
     row = rider_portal_service._get_ride(profile["id"], ride_id)
     if row is None:
         raise HTTPException(status_code=404, detail="Ride not found.")
+    if str(row.get("status")) in rider_service.CHAT_CLOSED_STATUSES:
+        if row.get("delivery_id"):
+            rider_service.purge_delivery_chat(str(row["delivery_id"]))
+        raise HTTPException(
+            status_code=410, detail="This chat is closed. The order is finished."
+        )
     try:
         messages = rider_service.append_rider_message(
             row.get("delivery_id") or "", payload.text
@@ -288,7 +297,7 @@ def send_ride_message(
         if str(exc) == "chat_closed":
             raise HTTPException(
                 status_code=410,
-                detail="This chat is closed. The order was delivered.",
+                detail="This chat is closed. The order is finished.",
             )
         raise
     except Exception as exc:  # noqa: BLE001 - clean detail, never raw DB error

@@ -23,10 +23,10 @@ export function StateView({ kind, title, message, actionLabel, onAction }: {
     success: { icon: 'checkmark-circle-outline', bg: c.successTint, fg: c.greenText },
   }[kind];
   return (
-    <View style={[styles.wrap, { backgroundColor: c.card, borderColor: c.sectionBorder }]}>
+    <View style={[styles.wrap, { backgroundColor: c.card, borderColor: c.sectionBorder, shadowColor: c.shadow }]}>
       <View style={[styles.disc, { backgroundColor: meta.bg }]}>
         {kind === 'loading'
-          ? <ActivityIndicator color={c.primary} />
+          ? <ActivityIndicator color={c.greenText} />
           : <Ionicons name={meta.icon as never} size={30} color={meta.fg} />}
       </View>
       <Text style={[styles.title, { color: c.text }]}>{title ?? (kind === 'loading' ? t(STR.loading) : '')}</Text>
@@ -40,7 +40,7 @@ export function StateView({ kind, title, message, actionLabel, onAction }: {
   );
 }
 const styles = StyleSheet.create({
-  wrap: { alignItems: 'center', paddingHorizontal: 24, paddingVertical: 32, borderWidth: 1, borderRadius: 24, shadowColor: '#173a28', shadowOpacity: 0.08, shadowRadius: 10, shadowOffset: { width: 0, height: 4 }, elevation: 3, marginHorizontal: 16, marginVertical: 16 },
+  wrap: { alignItems: 'center', paddingHorizontal: 24, paddingVertical: 32, borderWidth: 1, borderRadius: 24, shadowOpacity: 0.08, shadowRadius: 10, shadowOffset: { width: 0, height: 4 }, elevation: 3, marginHorizontal: 16, marginVertical: 16 },
   disc: { width: 60, height: 60, borderRadius: 30, alignItems: 'center', justifyContent: 'center', marginBottom: 12 },
   title: { fontSize: 17, fontFamily: 'BricolageGrotesque_700Bold', textAlign: 'center' },
   message: { fontSize: 14, textAlign: 'center', marginTop: 6, lineHeight: 20 },

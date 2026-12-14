@@ -31,6 +31,7 @@ import {
 import { setOnUnauthorized, clearSession, getSupabaseClient } from '@shared/api/client';
 import * as Linking from 'expo-linking';
 import { ThemeProvider, useTheme } from '@shared/theme/ThemeContext';
+import { colors } from '@shared/theme/colors';
 import { LanguageProvider } from '@shared/i18n/LanguageContext';
 import { FloatingChatButton } from '@shared/components/FloatingChatButton';
 import { BootSplash } from '@shared/components/BootSplash';
@@ -116,10 +117,10 @@ function RecoveryLinkHandler() {
 /** Startup/render errors show on screen instead of a silent close. */
 export function ErrorBoundary({ error, retry }: { error: Error; retry: () => Promise<void> }) {
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: '#055634' }} contentContainerStyle={{ padding: 24, paddingTop: 64 }}>
-      <Text style={{ color: '#fff', fontSize: 20, fontWeight: '700', marginBottom: 12 }}>ApnaDairy hit a problem</Text>
-      <Text style={{ color: '#f7f1e3', fontSize: 14, marginBottom: 24 }}>{String(error?.message ?? error)}</Text>
-      <Text onPress={() => { void retry(); }} style={{ color: '#e2a93b', fontSize: 16, fontWeight: '700' }}>Tap to retry</Text>
+    <ScrollView style={{ flex: 1, backgroundColor: colors.splashGreen }} contentContainerStyle={{ padding: 24, paddingTop: 64 }}>
+      <Text style={{ color: colors.white, fontSize: 20, fontWeight: '700', marginBottom: 12 }}>ApnaDairy hit a problem</Text>
+      <Text style={{ color: colors.cream, fontSize: 14, marginBottom: 24 }}>{String(error?.message ?? error)}</Text>
+      <Text onPress={() => { void retry(); }} style={{ color: colors.amber, fontSize: 16, fontWeight: '700' }}>Tap to retry</Text>
     </ScrollView>
   );
 }

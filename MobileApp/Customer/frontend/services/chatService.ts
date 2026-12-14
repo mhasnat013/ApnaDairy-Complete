@@ -15,16 +15,22 @@ export interface ChatReply {
 /** Ask the dairy assistant. order_id optionally scopes answers to that order. */
 export async function askAssistant(message: string, order_id?: string): Promise<ChatReply> {
   try {
-    return await b2cPost<ChatReply>('/api/v1/chat/', {
+    const res = await b2cPost<ChatReply>('/api/v1/chat/', {
       message,
       order_id: order_id ?? null,
     });
+    const reply = typeof res?.reply === 'string' ? res.reply.trim() : '';
+    if (!reply) throw new Error('The assistant is temporarily unavailable. Please try again later.');
+    // demo flag passes through exactly: true only for the labelled
+    // no-key fallback, false for a real Groq answer.
+    return { reply, demo: res.demo === true };
   } catch (e) {
+    // Popup-safe: never surface a raw "POST ... failed: 503" / provider
+    // string. 401 keeps its marker so the screen can clear the dead
+    // session; everything else becomes one simple sentence.
     const msg = e instanceof Error ? e.message : '';
-    if (msg.includes('503')) {
-      throw new Error('The assistant is temporarily unavailable. Please try again later.');
-    }
-    throw e;
+    if (/failed: 401\b/.test(msg)) throw e;
+    throw new Error('The assistant is temporarily unavailable. Please try again later.');
   }
 }
 

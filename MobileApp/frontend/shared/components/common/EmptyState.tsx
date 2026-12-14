@@ -25,7 +25,7 @@ export function EmptyState({ title, message, mark, actionLabel, onAction }: Prop
   const messageText = typeof message === 'string' ? message : '';
   const markText = typeof mark === 'string' && mark ? mark : '!';
   return (
-    <View style={[styles.wrap, { backgroundColor: colors.card, borderColor: colors.sectionBorder }]}>
+    <View style={[styles.wrap, { backgroundColor: colors.card, borderColor: colors.sectionBorder, shadowColor: colors.shadow }]}>
       <View style={[styles.disc, { backgroundColor: colors.accentTint, borderWidth: 2, borderColor: colors.secondary }]}>
         <Text style={[styles.discMark, { color: colors.accentText }]}>{markText}</Text>
       </View>
@@ -43,7 +43,7 @@ export function EmptyState({ title, message, mark, actionLabel, onAction }: Prop
 const styles = StyleSheet.create({
   wrap: {
     alignItems: 'center', justifyContent: 'center', paddingHorizontal: 24, paddingVertical: 32,
-    borderWidth: 1, borderRadius: 24, marginHorizontal: 16, shadowColor: '#173a28', shadowOpacity: 0.08, shadowRadius: 10, shadowOffset: { width: 0, height: 4 }, elevation: 3, marginVertical: 16,
+    borderWidth: 1, borderRadius: 24, marginHorizontal: 16, shadowOpacity: 0.08, shadowRadius: 10, shadowOffset: { width: 0, height: 4 }, elevation: 3, marginVertical: 16,
   },
   disc: {
     width: 56, height: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center', marginBottom: 12,

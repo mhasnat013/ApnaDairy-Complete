@@ -24,7 +24,7 @@ export function BackButton({ fallback = '/', light }: { fallback?: string; light
       hitSlop={8}
       style={({ pressed }) => [
         styles.btn,
-        { backgroundColor: light ? 'rgba(255,255,255,0.16)' : c.primary, borderColor: c.secondary },
+        { backgroundColor: light ? c.onDarkSoft : c.primary, borderColor: c.secondary, shadowColor: c.shadow },
         pressed && { opacity: 0.75 },
       ]}
     >
@@ -36,7 +36,7 @@ const styles = StyleSheet.create({
   btn: {
     width: 44, height: 44, borderRadius: 22, borderWidth: 2,
     alignItems: 'center', justifyContent: 'center',
-    shadowColor: '#173a28', shadowOpacity: 0.25, shadowRadius: 6,
+    shadowOpacity: 0.25, shadowRadius: 6,
     shadowOffset: { width: 0, height: 3 }, elevation: 4,
   },
 });

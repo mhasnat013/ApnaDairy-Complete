@@ -25,7 +25,7 @@ from typing import Any, Optional
 from fastapi import HTTPException
 
 from app.db.supabase_client import get_mobile_client, get_web_client
-from app.services import rider_service
+from app.services import pricing_service, rider_service
 from app.services.order_service import _sync_mirror_status, customer_order_number
 
 logger = logging.getLogger(__name__)
@@ -499,6 +499,33 @@ def _delivery_address_for(row: dict[str, Any]) -> Optional[str]:
     return None
 
 
+def _item_details(order_id: Optional[str]) -> tuple[Optional[str], Optional[str]]:
+    """(items_summary, first item image URL or None) from order lines.
+    Image only when a line actually carries one — never invented; the
+    app falls back to bundled product artwork."""
+    if not order_id:
+        return None, None
+    try:
+        resp = (
+            get_mobile_client().table(_ITEMS).select("*")
+            .eq("order_id", order_id).execute()
+        )
+    except Exception as exc:  # noqa: BLE001 - display data only
+        logger.warning("item details failed for %s: %s", order_id, exc)
+        return None, None
+    parts, image = [], None
+    for r in resp.data or []:
+        name = (r.get("product_name") or "").strip()
+        if name:
+            parts.append(f"{name} x{r.get('quantity') or 1}")
+        if image is None:
+            for key in ("image_url", "photo_url", "product_image_url"):
+                if isinstance(r.get(key), str) and r[key].strip():
+                    image = r[key].strip()
+                    break
+    return (", ".join(parts) if parts else None), image
+
+
 def _order_info(order_id: Optional[str]) -> dict[str, Any]:
     """Order row fields the rider screens need, read defensively.
     Fail-open: any lookup problem returns {} (null display fields)
@@ -536,6 +563,38 @@ def _order_info(order_id: Optional[str]) -> dict[str, Any]:
     first = (customer.get("first_name") or "").strip()
     last = (customer.get("last_name") or "").strip()
     checkout = _checkout_dict(row)
+    total_amount = _as_float(row.get("total_amount") or row.get("total"))
+    payment_method = row.get("payment_method") or checkout.get("payment_method")
+    fulfilment_type = row.get("fulfilment_type") or checkout.get("fulfilment_type")
+    distance_km = _as_float_or_none(
+        row.get("distance_km")
+        if row.get("distance_km") is not None
+        else checkout.get("distance_km")
+    )
+    delivery_fee = _as_float_or_none(
+        row.get("delivery_fee")
+        if row.get("delivery_fee") is not None
+        else checkout.get("delivery_fee")
+    )
+    # Fare is ALWAYS backend-computed (Rs 100 base + Rs 10/km) — a
+    # manager never sets the ride price. Stored fee wins; else derive
+    # from stored distance; else quote shop -> customer coordinates.
+    if delivery_fee is None and fulfilment_type != "pickup":
+        if distance_km is not None:
+            try:
+                delivery_fee = pricing_service.delivery_fee_for_distance(distance_km)
+            except ValueError:
+                delivery_fee = None
+        elif row.get("area_manager_id"):
+            lat, lng = _customer_coords(order_id)
+            if lat is not None and lng is not None:
+                quote = pricing_service.quote_delivery(
+                    str(row["area_manager_id"]), lat, lng
+                )
+                distance_km = quote["distance_km"]
+                delivery_fee = quote["delivery_fee"]
+    is_cod = str(payment_method or "").lower() == "cod"
+    items_text, item_image_url = _item_details(order_id)
     return {
         "customer_id": customer_id,
         "customer_name": (f"{first} {last}".strip()) or None,
@@ -555,27 +614,26 @@ def _order_info(order_id: Optional[str]) -> dict[str, Any]:
             or row.get("customer_address")
             or _delivery_address_for(row)
         ),
-        "total_amount": _as_float(row.get("total_amount") or row.get("total")),
+        "total_amount": total_amount,
+        # Order price (goods only; fee is separate) + COD cash the
+        # rider must collect = order price + ride fare. Non-COD: 0.
+        "order_total": total_amount,
+        "is_cod": is_cod,
+        "cash_to_collect": (total_amount + (delivery_fee or 0)) if is_cod else 0,
         # payment_method lives in the checkout JSON, not a typed
         # column (order_service._order_out reads it the same way) —
         # reading only the column always gave null for COD orders.
-        "payment_method": row.get("payment_method") or checkout.get("payment_method"),
+        "payment_method": payment_method,
         # v4 fulfilment (SQL 13) + web mirror id (used by the ride flow
         # to mirror dispatched/delivered onto shop_orders). Typed
         # columns first; the checkout JSON is the fallback (orders
         # placed while the columns lagged), same as order_service.
-        "fulfilment_type": row.get("fulfilment_type")
-        or _checkout_dict(row).get("fulfilment_type"),
-        "distance_km": _as_float_or_none(
-            row.get("distance_km")
-            if row.get("distance_km") is not None
-            else _checkout_dict(row).get("distance_km")
-        ),
-        "delivery_fee": _as_float_or_none(
-            row.get("delivery_fee")
-            if row.get("delivery_fee") is not None
-            else _checkout_dict(row).get("delivery_fee")
-        ),
+        "fulfilment_type": fulfilment_type,
+        "distance_km": distance_km,
+        "delivery_fee": delivery_fee,
+        "ride_fare": delivery_fee,
+        "items_summary": items_text,
+        "item_image_url": item_image_url,
         "web_order_id": row.get("web_order_id"),
     }
 
@@ -660,6 +718,12 @@ def _ride_out(row: dict[str, Any]) -> dict[str, Any]:
         # only on incoming offers); earnings = delivery_fee.
         "distance_km": info.get("distance_km"),
         "delivery_fee": info.get("delivery_fee"),
+        "ride_fare": info.get("ride_fare"),
+        "order_total": info.get("order_total", 0),
+        "is_cod": info.get("is_cod", False),
+        "cash_to_collect": info.get("cash_to_collect", 0),
+        "items_summary": info.get("items_summary"),
+        "item_image_url": info.get("item_image_url"),
         "earnings": info.get("delivery_fee"),
         "live_latitude": None if delivered else live_latitude,
         "live_longitude": None if delivered else live_longitude,
@@ -754,8 +818,13 @@ def list_available_rides(rider_id: Optional[str] = None) -> list[dict[str, Any]]
                 "drop_address": delivery_address,
                 "distance_km": info.get("distance_km"),
                 "delivery_fee": info.get("delivery_fee"),
+                "ride_fare": info.get("ride_fare"),
+                "order_total": info.get("order_total", 0),
+                "is_cod": info.get("is_cod", False),
+                "cash_to_collect": info.get("cash_to_collect", 0),
+                "item_image_url": info.get("item_image_url"),
                 "earnings": info.get("delivery_fee"),
-                "items_summary": items_summary(row.get("order_id")),
+                "items_summary": info.get("items_summary"),
                 "total_amount": info.get("total_amount", 0),
                 "payment_method": info.get("payment_method"),
                 "created_at": row.get("assigned_at") or row.get("created_at"),
@@ -1243,6 +1312,8 @@ def update_ride_status(
                     "note": cancel_reason or "Rider cancelled the ride.",
                 }
             )
+            # Cancelled chat is purged too (delivered already above).
+            update["messages"] = []
             update.update(
                 {
                     "rider_id": None,
@@ -1370,6 +1441,7 @@ def cancel_ride(
                         "vehicle_label": None,
                         "vehicle_plate": None,
                         "events": events,
+                        "messages": [],
                     }
                 ).eq("id", delivery_id).execute()
             except Exception as exc:  # noqa: BLE001 - fail-open, logged

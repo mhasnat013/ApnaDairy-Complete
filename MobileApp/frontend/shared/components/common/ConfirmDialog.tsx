@@ -51,7 +51,7 @@ export function ConfirmDialog({
       onRequestClose={onCancel}
     >
       <Pressable
-        style={styles.backdrop}
+        style={[styles.backdrop, { backgroundColor: colors.overlay }]}
         onPress={onCancel}
       >
         {/* Inner Pressable swallows the tap so pressing the card itself
@@ -84,7 +84,6 @@ export function ConfirmDialog({
 const styles = StyleSheet.create({
   backdrop: {
     flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.5)',
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 32,

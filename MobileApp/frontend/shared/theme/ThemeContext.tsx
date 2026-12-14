@@ -1,4 +1,6 @@
-// ThemeContext — app-wide theme (light + deep-green dark mode, v4).
+// ThemeContext — app-wide theme (light + fun layered-forest dark, v1.0.8).
+// Every role (customer/farmer/rider + AI assistant) reads useTheme(),
+// so the dark redesign reaches all of them from this one provider.
 // Re-created by the v2 coordinator: the theme agent's staged files import
 // this module but the file itself never landed in staging, so it is written
 // here from the exact contract every agent was given. Single source of
@@ -7,7 +9,7 @@
 // key the v1 Profile-only dark flag used, so the saved choice carries over.
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import * as SecureStore from 'expo-secure-store';
-import { darkPalette, lightPalette, Palette } from '@shared/theme/colors';
+import { CARD_COLOURS, CARD_COLOURS_DARK, darkPalette, lightPalette, Palette } from '@shared/theme/colors';
 
 /** SecureStore key for the saved dark-mode preference (v1 key, kept). */
 export const DARK_MODE_KEY = 'apnadairy.dark_mode';
@@ -17,6 +19,9 @@ export interface ThemeContextValue {
   dark: boolean;
   /** Active palette (lightPalette or darkPalette). */
   colors: Palette;
+  /** Six fun card colours for the active mode (forest/amber + Google
+   *  blue/red/yellow/green); dark mode gets the deep-gloss tints. */
+  cardColours: typeof CARD_COLOURS | typeof CARD_COLOURS_DARK;
   /** Switch theme; persists the choice. */
   setDark: (value: boolean) => void;
   /** Flip the current theme. */
@@ -66,7 +71,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const value = useMemo<ThemeContextValue>(
-    () => ({ dark, colors: dark ? darkPalette : lightPalette, setDark, toggleDark }),
+    () => ({ dark, colors: dark ? darkPalette : lightPalette, cardColours: dark ? CARD_COLOURS_DARK : CARD_COLOURS, setDark, toggleDark }),
     [dark, setDark, toggleDark],
   );
 

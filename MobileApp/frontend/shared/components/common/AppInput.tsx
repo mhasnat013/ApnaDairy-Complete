@@ -21,7 +21,7 @@ export function AppInput({ label, error, style, ...rest }: Props) {
         placeholderTextColor={c.textMuted}
         style={[styles.input, {
           backgroundColor: c.input, color: c.text, textAlign: isRTL ? 'right' : 'left',
-          borderColor: error ? c.error : focused ? c.primary : c.border,
+          borderColor: error ? c.error : focused ? c.greenText : c.border,
           borderWidth: focused || error ? 2 : 1,
         }, style]}
       />

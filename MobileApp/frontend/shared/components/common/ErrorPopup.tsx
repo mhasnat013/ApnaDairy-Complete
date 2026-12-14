@@ -115,12 +115,12 @@ export function ErrorPopup({
       onRequestClose={dismissable ? onClose : primaryAction}
     >
       <Pressable
-        style={styles.backdrop}
+        style={[styles.backdrop, { backgroundColor: colors.overlay }]}
         onPress={dismissable ? onClose : undefined}
       >
         {/* Inner Pressable swallows the tap so pressing the card itself
             never dismisses the popup through the backdrop. */}
-        <Pressable style={[styles.card, { backgroundColor: colors.card }]} onPress={() => undefined}>
+        <Pressable style={[styles.card, { backgroundColor: colors.card, borderColor: colors.sectionBorder, shadowColor: colors.shadow }]} onPress={() => undefined}>
           <Text style={[styles.title, { color: colors.text }]}>{titleText}</Text>
           <Text style={[styles.message, { color: colors.textMuted }]}>{text}</Text>
           <View style={styles.actions}>
@@ -142,7 +142,6 @@ export function ErrorPopup({
 const styles = StyleSheet.create({
   backdrop: {
     flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.5)',
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 32,
@@ -151,7 +150,9 @@ const styles = StyleSheet.create({
     width: '100%',
     maxWidth: 420,
     borderRadius: 20,
+    borderWidth: 1,
     padding: 20,
+    shadowOpacity: 0.25, shadowRadius: 16, shadowOffset: { width: 0, height: 8 }, elevation: 8,
   },
   title: {
     fontSize: 18,

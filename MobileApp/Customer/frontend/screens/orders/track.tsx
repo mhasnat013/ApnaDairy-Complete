@@ -34,6 +34,7 @@ const STR = {
   messageRider: { en: 'Message Rider', ur: 'رائیڈر کو پیغام بھیجیں' },
   noRider: { en: 'Rider not assigned yet. The area manager will assign one soon.', ur: 'ابھی رائیڈر مقرر نہیں ہوا۔ ایریا مینیجر جلد مقرر کرے گا۔' },
   deliveredNote: { en: 'Delivered — the rider’s details are no longer shown.', ur: 'ڈیلیور ہو گیا ہے — رائیڈر کی تفصیلات اب نہیں دکھائی جاتیں۔' },
+  closedNote: { en: 'This order is closed — rider chat is no longer available.', ur: 'یہ آرڈر بند ہو گیا ہے — رائیڈر چیٹ اب دستیاب نہیں ہے۔' },
   noLiveLocation: { en: 'Rider location not available yet', ur: 'رائیڈر کی لوکیشن ابھی دستیاب نہیں ہے' },
   liveMap: { en: 'Live map', ur: 'لائیو نقشہ' },
   riderFallback: { en: 'Rider', ur: 'رائیڈر' },
@@ -130,8 +131,10 @@ export default function TrackOrderScreen() {
   // blur/unmount/terminal. Polling, not Realtime (see LEDGER-frontend.md).
   const terminalRef = useRef(false);
   terminalRef.current =
-    ['delivered', 'cancelled', 'rejected'].includes(orderStatus) ||
-    (delivery?.status != null && ['delivered', 'cancelled'].includes(delivery.status));
+    ['delivered', 'completed', 'cancelled', 'canceled', 'rejected', 'failed'].includes(orderStatus.trim().toLowerCase()) ||
+    delivery?.chat_closed === true ||
+    (delivery?.status != null &&
+      ['delivered', 'completed', 'cancelled', 'canceled', 'rejected', 'failed'].includes(delivery.status.trim().toLowerCase()));
   useFocusEffect(
     useCallback(() => {
       const id = setInterval(() => {
@@ -194,7 +197,16 @@ export default function TrackOrderScreen() {
   // also returns null rider fields for completed rides, so a null rider
   // on a delivered order is the delivered state, never "not assigned".
 
-  const isDelivered = orderStatus === 'delivered' || delivery?.status === 'delivered';
+  const normStatus = orderStatus.trim().toLowerCase();
+  const normDelivery = (delivery?.status ?? '').trim().toLowerCase();
+  const isDelivered = ['delivered', 'completed'].includes(normStatus) || ['delivered', 'completed'].includes(normDelivery);
+  // Cancelled/rejected/failed is terminal too: no rider card, no
+  // call/message buttons, no live map — never shown as an open chat.
+  const isClosed =
+    isDelivered ||
+    delivery?.chat_closed === true ||
+    ['cancelled', 'canceled', 'rejected', 'failed'].includes(normStatus) ||
+    ['cancelled', 'canceled', 'rejected', 'failed'].includes(normDelivery);
 
   return (
     <Screen title={t(STR.title)} subtitle={oid ? `Order #${orderNumber ?? oid.slice(0, 8)}` : undefined} backgroundColor={c.background}>
@@ -213,10 +225,10 @@ export default function TrackOrderScreen() {
         </Card>
 
         <Text style={[styles.sectionTitle, { color: c.text }]}>{t(STR.rider)}</Text>
-        {isDelivered ? (
-          <Card style={{ backgroundColor: c.greenTint }}>
+        {isClosed ? (
+          <Card style={{ backgroundColor: isDelivered ? c.greenTint : c.accentTint }}>
             <Text style={[styles.muted, { color: c.textMuted }]}>
-              {t(STR.deliveredNote)}
+              {t(isDelivered ? STR.deliveredNote : STR.closedNote)}
             </Text>
           </Card>
         ) : rider ? (
@@ -278,7 +290,7 @@ export default function TrackOrderScreen() {
             moves with the 5s polling). Hidden after delivery — rider
             info ends on completion (Dec 9 rule). Only real coordinates
             are drawn; LiveMap shows its honest empty card otherwise. */}
-        {!isDelivered ? (
+        {!isClosed ? (
           <>
             <Text style={[styles.sectionTitle, { color: c.text }]}>{t(STR.liveMap)}</Text>
             <LiveMap

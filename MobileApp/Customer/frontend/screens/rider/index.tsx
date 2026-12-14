@@ -32,9 +32,6 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { Logo } from '@shared/components/common/Logo';
 
-// Ink label on yellow fills (Google yellow #e2a93b) — same in both modes;
-// the palette contract has no ink token, so this local const is the label colour.
-const INK = '#14231a';
 
 
 const STR = {
@@ -53,6 +50,9 @@ const STR = {
   failedLoad: { en: 'The rider details could not be loaded.', ur: 'رائیڈر کی تفصیلات لوڈ نہیں ہو سکیں۔' },
   liveMap: { en: 'Live map', ur: 'لائیو نقشہ' },
   viewOrder: { en: 'View order', ur: 'آرڈر دیکھیں' },
+  totalToPay: { en: 'Total to pay (items + delivery)', ur: 'کل ادائیگی (سامان + ڈیلیوری)' },
+  totalToPayCod: { en: 'Cash to pay rider (items + delivery)', ur: 'رائیڈر کو نقد ادائیگی (سامان + ڈیلیوری)' },
+  itemsTotal: { en: 'Items total (delivery fee to be confirmed)', ur: 'سامان کی کل رقم (ڈیلیوری فیس کی تصدیق باقی ہے)' },
   useMyLocation: { en: 'Use my current location', ur: 'میری موجودہ لوکیشن استعمال کریں' },
   locationHint: { en: 'Allow location to see your home on the map.', ur: 'نقشے پر اپنا گھر دیکھنے کے لیے لوکیشن کی اجازت دیں۔' },
   statusPending: { en: 'Waiting for the shop to accept your order', ur: 'دکان کی منظوری کا انتظار ہے' },
@@ -116,10 +116,16 @@ export default function RiderScreen(): React.JSX.Element {
     try {
       if (!silent) setError(null);
       const { orders } = await listOrders(undefined, 1, 100);
+      // Only genuinely open orders: delivered/completed/cancelled/
+      // rejected never appear here as an active delivery or open chat.
       const active =
         orders
-          .filter((o) => ACTIVE.has(o.status))
-          .sort((a, b) => (ACTIVE_RANK[a.status] ?? 9) - (ACTIVE_RANK[b.status] ?? 9))[0] ?? null;
+          .filter((o) => ACTIVE.has((o.status ?? '').trim().toLowerCase()))
+          .sort(
+            (a, b) =>
+              (ACTIVE_RANK[(a.status ?? '').trim().toLowerCase()] ?? 9) -
+              (ACTIVE_RANK[(b.status ?? '').trim().toLowerCase()] ?? 9),
+          )[0] ?? null;
       setOrder(active);
       if (active) {
         try {
@@ -209,6 +215,23 @@ export default function RiderScreen(): React.JSX.Element {
     router.push(`/(customer)/orders/track?orderId=${encodeURIComponent(order.id)}` as never);
   }, [order]);
 
+  // A terminal delivery (sync lag: order still dispatched) closes the
+  // chat/call/code here too — completed/cancelled is never "open".
+  const deliveryStatus = (delivery?.status ?? '').trim().toLowerCase();
+  const chatClosed =
+    delivery?.chat_closed === true ||
+    ['delivered', 'completed', 'cancelled', 'canceled', 'rejected', 'failed'].includes(deliveryStatus);
+  // Payable total, same as checkout/detail/list: items + delivery fee.
+  const feeKnown =
+    typeof order?.delivery_fee === 'number'
+      ? order.delivery_fee
+      : typeof delivery?.delivery_fee === 'number'
+        ? delivery.delivery_fee
+        : order?.fulfilment_type === 'pickup'
+          ? 0
+          : null;
+  const payableTotal = (order?.total_amount ?? 0) + (feeKnown ?? 0);
+
   if (loading) {
     return (
       <View style={{ flex: 1, backgroundColor: c.background, alignItems: 'center', justifyContent: 'center' }}>
@@ -242,7 +265,7 @@ export default function RiderScreen(): React.JSX.Element {
             }}
           >
             {/* Status pill: yellow fill, ink label. */}
-            <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 12, color: INK }}>
+            <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 12, color: c.onSecondary }}>
               {statusLabel(order.status)}
             </Text>
           </View>
@@ -278,6 +301,10 @@ export default function RiderScreen(): React.JSX.Element {
               {order.manager_name}
             </Text>
           ) : null}
+          <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 14, color: c.greenText, marginTop: 8 }}>
+            {t(feeKnown == null ? STR.itemsTotal : order.payment_method === 'cod' ? STR.totalToPayCod : STR.totalToPay)}
+            {': Rs '}{payableTotal.toFixed(2)}
+          </Text>
           {/* Live map + status: always for an active order, even before
               a rider is assigned (shop/customer points still draw). */}
           {(() => {
@@ -288,7 +315,7 @@ export default function RiderScreen(): React.JSX.Element {
               </Text>
             ) : null;
           })()}
-          {delivery?.delivery_code ? (
+          {delivery?.delivery_code && !chatClosed ? (
             <View style={{ marginTop: 16, backgroundColor: c.card, borderRadius: 16, padding: 16, alignItems: 'center', borderWidth: 2, borderColor: c.accent, borderStyle: 'dashed' }}>
               <Text style={{ fontFamily: 'BricolageGrotesque_600SemiBold', fontSize: 13, color: c.textMuted }}>
                 {t(STR.deliveryCode)}
@@ -352,7 +379,7 @@ export default function RiderScreen(): React.JSX.Element {
                   ) : null}
                 </View>
               </View>
-              {delivery.rider.phone ? (
+              {delivery.rider.phone && !chatClosed ? (
                 <TouchableOpacity
                   onPress={callRider}
                   style={{
@@ -382,7 +409,7 @@ export default function RiderScreen(): React.JSX.Element {
             <View style={{ flex: 1 }}>
               <AppButton label={t(STR.trackOrder)} onPress={trackOrderPress} />
             </View>
-            {delivery?.delivery_id ? (
+            {delivery?.delivery_id && !chatClosed ? (
               <View style={{ flex: 1 }}>
                 <AppButton label={t(STR.chatRider)} onPress={messageRider} variant="outline" />
               </View>

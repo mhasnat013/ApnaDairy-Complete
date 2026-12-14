@@ -25,8 +25,8 @@ export function SearchBar({ value, onChange, onSubmit, placeholder, autoFocus }:
   const { t, isRTL } = useLanguage();
   const text = typeof value === 'string' ? value : '';
   return (
-    <View style={[styles.wrap, { backgroundColor: colors.input, borderColor: colors.primary, flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
-      <Ionicons name="search-outline" size={20} color={colors.primary} />
+    <View style={[styles.wrap, { backgroundColor: colors.input, borderColor: colors.greenText, shadowColor: colors.shadow, flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
+      <Ionicons name="search-outline" size={20} color={colors.greenText} />
       <TextInput
         style={[styles.input, { color: colors.text, textAlign: isRTL ? 'right' : 'left' }]}
         value={text}
@@ -50,7 +50,7 @@ export function SearchBar({ value, onChange, onSubmit, placeholder, autoFocus }:
 const styles = StyleSheet.create({
   wrap: {
     flexDirection: 'row', alignItems: 'center',
-    borderRadius: 999, borderWidth: 1.5, gap: 10, shadowColor: '#173a28', shadowOpacity: 0.08, shadowRadius: 8, shadowOffset: { width: 0, height: 3 }, elevation: 2,
+    borderRadius: 999, borderWidth: 1.5, gap: 10, shadowOpacity: 0.08, shadowRadius: 8, shadowOffset: { width: 0, height: 3 }, elevation: 2,
     paddingHorizontal: 18, height: 52, marginHorizontal: 20, marginVertical: 8,
   },
   input: { flex: 1, fontSize: 16, fontFamily: 'BricolageGrotesque_400Regular' },

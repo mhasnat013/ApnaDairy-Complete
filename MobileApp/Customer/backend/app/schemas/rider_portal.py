@@ -101,6 +101,12 @@ class RideOut(BaseModel):
     distance_km: Optional[float] = None
     delivery_fee: Optional[float] = None
     earnings: Optional[float] = None
+    ride_fare: Optional[float] = None
+    order_total: float = 0
+    is_cod: bool = False
+    cash_to_collect: float = 0
+    items_summary: Optional[str] = None
+    item_image_url: Optional[str] = None
     live_latitude: Optional[float] = None
     live_longitude: Optional[float] = None
     live_updated_at: Optional[str] = None
@@ -129,7 +135,12 @@ class AvailableRideOut(BaseModel):
     delivery_fee: Optional[float] = None
     # Rider earnings for accepting this offer = the delivery fee.
     earnings: Optional[float] = None
+    ride_fare: Optional[float] = None
+    order_total: float = 0
+    is_cod: bool = False
+    cash_to_collect: float = 0
     items_summary: Optional[str] = None
+    item_image_url: Optional[str] = None
     total_amount: float = 0
     payment_method: Optional[str] = None
     created_at: Optional[str] = None

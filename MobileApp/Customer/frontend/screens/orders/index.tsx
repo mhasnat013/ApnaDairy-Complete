@@ -32,9 +32,6 @@ import { ShopBadge } from '@shared/components/common/ShopBadge';
 import { clearSession } from '@shared/api/client';
 import type { Order } from '@customer/types/customerModels';
 
-// Ink label on yellow fills (Google yellow #e2a93b) — same in both modes;
-// the palette contract has no ink token, so this local const is the label colour.
-const INK = '#14231a';
 
 
 const STR = {
@@ -255,7 +252,11 @@ export default function OrdersScreen() {
             </Text>
           </View>
           <View style={styles.rightCol}>
-            <Text style={[styles.total, { color: c.text }]}>Rs {(item.total_amount ?? 0).toFixed(2)}</Text>
+            {/* Payable total, same as checkout/detail: items + delivery
+                fee (pickup fee is 0; unknown fee is never guessed). */}
+            <Text style={[styles.total, { color: c.text }]}>
+              Rs {((item.total_amount ?? 0) + (typeof item.delivery_fee === 'number' ? item.delivery_fee : 0)).toFixed(2)}
+            </Text>
             <OrderStatusChip status={item.status} />
           </View>
         </View>
@@ -274,8 +275,8 @@ export default function OrdersScreen() {
           accessibilityLabel={t(STR.cart)}
           accessibilityRole="button"
         >
-          <Ionicons name="cart-outline" size={24} color={INK} />
-          <Text style={[styles.cartLabel, { color: INK }]}>{t(STR.cart)}</Text>
+          <Ionicons name="cart-outline" size={24} color={c.onSecondary} />
+          <Text style={[styles.cartLabel, { color: c.onSecondary }]}>{t(STR.cart)}</Text>
         </Pressable>
       </View>
       <View style={styles.dashboard}>
@@ -312,7 +313,7 @@ export default function OrdersScreen() {
                   selected && { backgroundColor: c.fillYellow, borderColor: c.secondary },
                 ]}
               >
-                <Text style={[styles.filterText, { color: tone.fg }, selected && { color: INK }]}>
+                <Text style={[styles.filterText, { color: tone.fg }, selected && { color: c.onSecondary }]}>
                   {f === 'all' ? t(STR.all) : f.charAt(0).toUpperCase() + f.slice(1)}
                 </Text>
               </Pressable>

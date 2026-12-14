@@ -26,6 +26,28 @@ logger = logging.getLogger(__name__)
 
 _TABLE = "customer_deliveries"
 
+# Order chat lives only during an active delivery: delivered AND
+# cancelled both close it and purge the thread (2026-12-14 rule).
+CHAT_CLOSED_STATUSES = ("delivered", "cancelled")
+
+
+def chat_closed(row: Optional[dict[str, Any]]) -> bool:
+    return bool(row) and str(row.get("status")) in CHAT_CLOSED_STATUSES
+
+
+def purge_delivery_chat(delivery_id: str) -> None:
+    """Delete the order-chat thread on a delivery row. Best-effort:
+    callers gate reads/sends on status too, so a failed purge never
+    resurrects the chat."""
+    if not delivery_id:
+        return
+    try:
+        get_mobile_client().table(_TABLE).update({"messages": []}).eq(
+            "id", delivery_id
+        ).execute()
+    except Exception as exc:  # noqa: BLE001 - status gate still closes chat
+        logger.warning("chat purge failed for %s: %s", delivery_id, exc)
+
 
 def _now_iso() -> str:
     return datetime.now(timezone.utc).isoformat()
@@ -75,7 +97,8 @@ def append_customer_message(delivery_id: str, customer_id: str, text: str) -> Op
     row = get_delivery(delivery_id, customer_id)
     if row is None:
         return None
-    if row.get("status") == "delivered":
+    if chat_closed(row):
+        purge_delivery_chat(delivery_id)
         raise ValueError("chat_closed")
     messages = _as_list(row.get("messages"))
     messages.append(
@@ -110,7 +133,8 @@ def append_rider_message(delivery_id: str, text: str) -> Optional[list[dict[str,
     row = get_delivery_by_id(delivery_id)
     if row is None:
         return None
-    if row.get("status") == "delivered":
+    if chat_closed(row):
+        purge_delivery_chat(delivery_id)
         raise ValueError("chat_closed")
     messages = _as_list(row.get("messages"))
     messages.append(
@@ -148,7 +172,8 @@ def append_manager_message(delivery_id: str, text: str) -> Optional[list[dict[st
     row = get_delivery_by_id(delivery_id)
     if row is None:
         return None
-    if row.get("status") == "delivered":
+    if chat_closed(row):
+        purge_delivery_chat(delivery_id)
         raise ValueError("chat_closed")
     messages = _as_list(row.get("messages"))
     messages.append(

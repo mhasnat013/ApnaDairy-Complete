@@ -49,6 +49,8 @@ import {
 import { clearSession } from '@shared/api/client';
 import { LiveMap } from '@shared/components/LiveMap';
 import { RiderScreen, RiderHero, Gloss } from '@rider/components/RiderChrome';
+import { CodBreakdown } from '@rider/components/CodBreakdown';
+import { PictureImage, pickPhoto } from '@shared/components/common/PictureImage';
 
 // Ink label on fillYellow fills (theme contract; no ink token exists).
 const ON_YELLOW = '#14231a';
@@ -420,26 +422,30 @@ export default function RiderCurrentScreen(): React.JSX.Element {
           opened from Performance/history shows the same finished state. */}
       {isActive ? (
       <View style={{ backgroundColor: c.yellowTint, borderColor: c.gYellow, borderWidth: 1, borderRadius: 20, padding: 16, marginTop: 12 }}>
-        <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 17, color: c.text }}>
-          Rs {ride.total_amount}
-          {ride.payment_method === 'cod' ? ` · ${t(STR.cash)}` : ''}
-        </Text>
-        {ride.delivery_fee != null || ride.distance_km != null ? (
-          <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 14, color: c.textMuted, marginTop: 4 }}>
-            {ride.delivery_fee != null ? `${t(STR.deliveryFee)}: Rs ${ride.delivery_fee}` : ''}
-            {ride.delivery_fee != null && ride.distance_km != null ? ' · ' : ''}
-            {ride.distance_km != null ? `${t(STR.distance)}: ${ride.distance_km} km` : ''}
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+          <View style={{ width: 64, height: 64, borderRadius: 14, overflow: 'hidden' }}>
+            <PictureImage uri={pickPhoto(ride.item_image_url)} kind="milk" label={ride.items_summary ?? 'Order product'} style={{ width: 64, height: 64 }} />
+          </View>
+          <Text numberOfLines={2} style={{ flex: 1, fontFamily: 'BricolageGrotesque_700Bold', fontSize: 16, color: c.text }}>
+            {ride.items_summary ?? `Rs ${ride.total_amount}`}
           </Text>
-        ) : null}
+        </View>
+        <CodBreakdown item={ride} />
         {ride.pickup_address ? (
-          <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 14, color: c.textMuted, marginTop: 10 }}>
-            {t(STR.pickup)}: {ride.pickup_address}
-          </Text>
+          <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 10, marginTop: 12 }}>
+            <Ionicons name="storefront" size={22} color={c.blueText} />
+            <Text style={{ flex: 1, fontFamily: 'BricolageGrotesque_400Regular', fontSize: 14, color: c.textMuted }}>
+              {t(STR.pickup)}: {ride.pickup_address}
+            </Text>
+          </View>
         ) : null}
         {ride.delivery_address ? (
-          <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 14, color: c.text, marginTop: 4 }}>
-            {t(STR.deliverTo)}: {ride.delivery_address}
-          </Text>
+          <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 10, marginTop: 8 }}>
+            <Ionicons name="home" size={22} color={c.greenText} />
+            <Text style={{ flex: 1, fontFamily: 'BricolageGrotesque_700Bold', fontSize: 14, color: c.text }}>
+              {t(STR.deliverTo)}: {ride.delivery_address}
+            </Text>
+          </View>
         ) : null}
         {ride.customer_name ? (
           <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 14, color: c.textMuted, marginTop: 8 }}>

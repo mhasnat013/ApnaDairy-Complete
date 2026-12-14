@@ -26,8 +26,6 @@ import { router } from 'expo-router';
 import { askAssistant } from '@customer/services/chatService';
 import { clearSession } from '@shared/api/client';
 
-// Ink label on fillYellow fills (theme contract; no ink token exists).
-const ON_YELLOW = '#14231a';
 
 const STR = {
   title: { en: 'AI Assistant', ur: 'اے آئی اسسٹنٹ' },
@@ -135,7 +133,7 @@ export default function ChatScreen() {
         <View style={[styles.bubble, { backgroundColor: c.redTint, borderWidth: 1, borderColor: c.fillRed }]}>
           <Text style={[styles.failedText, { color: c.redText }]}>{t(STR.noResponse)}</Text>
           <Pressable onPress={retryLast} style={[styles.retryBtn, { backgroundColor: c.fillYellow }]}>
-            <Text style={[styles.retryText, { color: ON_YELLOW }]}>{t(STR.tryAgain)}</Text>
+            <Text style={[styles.retryText, { color: c.onSecondary }]}>{t(STR.tryAgain)}</Text>
           </Pressable>
         </View>
       );
@@ -144,7 +142,11 @@ export default function ChatScreen() {
     return (
       <View style={[styles.bubble, isUser ? { backgroundColor: c.primary, borderBottomRightRadius: 4, alignSelf: 'flex-end', borderWidth: 1, borderColor: c.secondary } : { backgroundColor: c.surfaceAlt, borderBottomLeftRadius: 4, borderWidth: 1, borderColor: c.border, alignSelf: 'flex-start' }]}>
         <Text style={[styles.msgText, { color: isUser ? c.white : c.text }]}>{item.text}</Text>
-        {item.demo ? <Text style={[styles.demoTag, { color: isUser ? c.white : c.textMuted }]}>{t(STR.demo)}</Text> : null}
+        {item.demo ? (
+          <View style={[styles.demoPill, { backgroundColor: c.yellowTint, borderColor: c.secondary }]}>
+            <Text style={[styles.demoTag, { color: c.yellowText }]}>{t(STR.demo)}</Text>
+          </View>
+        ) : null}
       </View>
     );
   };
@@ -207,9 +209,9 @@ export default function ChatScreen() {
             disabled={!input.trim() || sending}
           >
             {sending ? (
-              <ActivityIndicator size="small" color={ON_YELLOW} />
+              <ActivityIndicator size="small" color={c.onSecondary} />
             ) : (
-              <Text style={[styles.sendText, { color: ON_YELLOW }]}>{t(STR.send)}</Text>
+              <Text style={[styles.sendText, { color: c.onSecondary }]}>{t(STR.send)}</Text>
             )}
           </Pressable>
         </View>
@@ -228,10 +230,17 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
   },
   msgText: { fontSize: 15, lineHeight: 22, fontFamily: 'BricolageGrotesque_400Regular' },
+  demoPill: {
+    alignSelf: 'flex-start',
+    marginTop: 8,
+    borderWidth: 1,
+    borderRadius: 999,
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+  },
   demoTag: {
-    marginTop: 6,
     fontSize: 11,
-    fontStyle: 'italic',
+    fontFamily: 'BricolageGrotesque_700Bold',
   },
   failedText: { fontSize: 14 },
   retryBtn: {
