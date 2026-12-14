@@ -12,9 +12,10 @@ interface Props {
   size?: 'md' | 'sm';
   loading?: boolean;
   disabled?: boolean;
+  leftIcon?: React.ReactNode;
 }
 
-export function AppButton({ label, onPress, variant = 'primary', size = 'md', loading, disabled }: Props) {
+export function AppButton({ label, onPress, variant = 'primary', size = 'md', loading, disabled, leftIcon }: Props) {
   const { colors: c } = useTheme();
   const text = typeof label === 'string' ? label : '';
   const isDisabled = disabled || loading;
@@ -48,7 +49,10 @@ export function AppButton({ label, onPress, variant = 'primary', size = 'md', lo
     >
       <View pointerEvents="none" style={[styles.gloss, { backgroundColor: c.gloss }]} />
       {loading ? <ActivityIndicator color={v.fg} /> : (
-        <Text style={[styles.text, size === 'sm' && styles.textSmall, { color: v.fg }]}>{text}</Text>
+        <View style={styles.row}>
+          {leftIcon}
+          <Text style={[styles.text, size === 'sm' && styles.textSmall, { color: v.fg }]}>{text}</Text>
+        </View>
       )}
     </Pressable>
   );
@@ -61,6 +65,7 @@ const styles = StyleSheet.create({
   depth: { shadowColor: '#173a28', shadowOffset: { width: 0, height: 3 }, shadowOpacity: 0.28, shadowRadius: 6, elevation: 4 },
   pressed: { opacity: 0.82, transform: [{ scale: 0.99 }] },
   dim: { opacity: 0.5 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   text: { fontSize: 17, fontFamily: 'BricolageGrotesque_700Bold' },
   textSmall: { fontSize: 14 },
 });

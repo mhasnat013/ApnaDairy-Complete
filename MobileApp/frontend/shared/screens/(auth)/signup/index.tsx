@@ -24,6 +24,7 @@ import {
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { Screen } from '@shared/components/common/Screen';
 import { AppButton } from '@shared/components/common/AppButton';
+import { GoogleG } from '@shared/components/common/GoogleG';
 import { Card } from '@shared/components/common/Card';
 import { Logo } from '@shared/components/common/Logo';
 import { useTheme } from '@shared/theme/ThemeContext';
@@ -370,7 +371,7 @@ export default function SignupScreen() {
             <AppButton label={t(STR.createAccount)} onPress={handleSignup} loading={loading} />
           </View>
           <View style={S.gap}>
-            <AppButton label={t(STR.google)} variant="outline" onPress={handleGoogle} loading={googleLoading} />
+            <AppButton label={t(STR.google)} variant="outline" leftIcon={<GoogleG size={22} />} onPress={handleGoogle} loading={googleLoading} />
           </View>
 
           <Pressable onPress={() => router.push('/(auth)/login')} style={S.linkRow}>
