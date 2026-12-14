@@ -36,6 +36,8 @@ const STR = {
   skip: { en: 'Skip', ur: 'چھوڑیں' },
   next: { en: 'Next', ur: 'اگلا' },
   continue: { en: 'Continue', ur: 'جاری رکھیں' },
+  login: { en: 'Log in', ur: 'لاگ ان' },
+  haveAccount: { en: 'Already have an account?', ur: 'پہلے سے اکاؤنٹ ہے؟' },
   getStarted: { en: 'Get started', ur: 'شروع کریں' },
   welcomeH: { en: 'Welcome to ApnaDairy', ur: 'اپنا ڈیری میں خوش آمدید' },
   welcomeB: {
@@ -346,13 +348,16 @@ export default function Welcome() {
   if (!effectiveRole && !introDone) {
     return (
       <SplashScreen
-        art="cow"
+        art="welcome"
         artLabel={STR.welcomeH.en}
         headline={t(STR.welcomeH)}
         body={t(STR.welcomeB)}
         chips={STR.chips.map((chip) => t(chip))}
         buttonLabel={t(STR.continue)}
         onButton={() => setIntroDone(true)}
+        loginLabel={t(STR.login)}
+        loginPrompt={t(STR.haveAccount)}
+        onLogin={() => finish(null)}
         dotIndex={0}
         dotTotal={5}
         skipLabel={t(STR.skip)}

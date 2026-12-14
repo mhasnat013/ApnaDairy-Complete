@@ -41,6 +41,7 @@ const MILK_PAIRS = [
 ] as const;
 
 export type SplashArtKey =
+  | 'welcome'
   | 'cow'
   | 'customer-1' | 'customer-2' | 'customer-3' | 'customer-4'
   | 'farmer-1' | 'farmer-2' | 'farmer-3' | 'farmer-4'
@@ -48,6 +49,7 @@ export type SplashArtKey =
 
 // Static requires (Metro needs literal paths — no dynamic require).
 const ART: Record<string, number> = {
+  welcome: require('../../assets/welcome-farm.png'),
   cow: require('../../assets/splash-cow.png'),
   'customer-1': require('../../assets/splash-customer-1.png'),
   'customer-2': require('../../assets/splash-customer-2.png'),
@@ -101,12 +103,15 @@ export interface SplashScreenProps {
   dotTotal?: number;
   skipLabel?: string;
   onSkip?: () => void;
+  loginLabel?: string;
+  loginPrompt?: string;
+  onLogin?: () => void;
 }
 
 export function SplashScreen({
   headline, body, buttonLabel, onButton, roleOptionsLabel, roleOptions,
   art = 'cow', artLabel, eyebrow, roleIcon = 'basket', infoTitle, infoRows,
-  chips, dotIndex, dotTotal, skipLabel, onSkip,
+  chips, dotIndex, dotTotal, skipLabel, onSkip, loginLabel, loginPrompt, onLogin,
 }: SplashScreenProps): React.JSX.Element {
   const { colors: c, cardColours } = useTheme();
   const { isRTL } = useLanguage();
@@ -156,8 +161,8 @@ export function SplashScreen({
         ) : null}
         </View>
         <View style={S.taglineRow}>
-          <Text style={S.tagline} numberOfLines={1}>{TAGLINE.en} · {TAGLINE.ur}</Text>
-          <GlossDots size={8} />
+          <Text style={S.taglineUr} numberOfLines={1}>ٹیکنالوجی سے خالص دودھ — آپ کے قریب</Text>
+          <Text style={S.tagline} numberOfLines={1}>Pure Milk with Technology, Near You</Text>
         </View>
       </View>
 
@@ -168,7 +173,7 @@ export function SplashScreen({
           key={shownArt}
           source={ART[shownArt] ?? ART.cow}
           style={[S.art, !artLoaded && S.artHidden]}
-          resizeMode="contain"
+          resizeMode={shownArt === 'welcome' ? 'cover' : 'contain'}
           accessibilityLabel={artLabel ?? 'Illustration'}
           onLoad={() => { if (shownArtRef.current === shownArt) setLoadedArt(shownArt); }}
           onError={() => {
@@ -202,12 +207,18 @@ export function SplashScreen({
           ) : null}
           <View style={S.badgeChips}>
             {rows.slice(0, 4).map((row, i) => {
-              const col = cardColours[i % cardColours.length];
+              const chipPalette = [
+                { fill: '#1f4d36', on: '#ffffff', icon: 'checkmark-circle' as const },
+                { fill: '#f2b63d', on: '#173a28', icon: 'shield-checkmark' as const },
+                { fill: '#b9d9a8', on: '#1f4d36', icon: 'car' as const },
+                { fill: '#f6d9d7', on: '#7a1f2b', icon: 'checkmark-circle' as const },
+              ];
+              const col = chipPalette[i % chipPalette.length];
               return (
-                <View key={row} style={[S.badgeChip, { backgroundColor: col.fill, borderColor: col.accent }]}>
+                <View key={row} style={[S.badgeChip, { backgroundColor: col.fill, borderColor: col.fill }]}>
                   <View pointerEvents="none" style={S.chipGloss} />
-                  <Ionicons name="checkmark-circle" size={16} color={col.onFill} />
-                  <Text style={[S.badgeChipText, { color: col.onFill }]} numberOfLines={1}>{row}</Text>
+                  <Ionicons name={col.icon} size={16} color={col.on} />
+                  <Text style={[S.badgeChipText, { color: col.on }]} numberOfLines={1}>{row}</Text>
                 </View>
               );
             })}
@@ -217,14 +228,9 @@ export function SplashScreen({
 
       {/* Cream copy: title + subtitle, milk bottle/bowl at the side */}
       <View style={S.copy}>
-        <View style={S.copyText}>
-          <Text style={S.headline}>{headline}</Text>
-          <Text style={S.body}>{body}</Text>
-        </View>
-        <View style={S.milkArt} pointerEvents="none">
-          <AppImage source={milkPair[0]} style={S.milkBottle} resizeMode="contain" accessibilityLabel="" />
-          <AppImage source={milkPair[1]} style={S.milkBowl} resizeMode="contain" accessibilityLabel="" />
-        </View>
+        <Text style={S.headline}>{headline}</Text>
+        <View pointerEvents="none" style={S.headlineSwoosh} />
+        <Text style={S.body}>{body}</Text>
       </View>
 
       {dotTotal !== undefined && dotIndex !== undefined ? (
@@ -243,6 +249,7 @@ export function SplashScreen({
         </View>
       ) : null}
 
+      <AppImage source={require('../../assets/welcome-milk.png')} style={S.milkGlass} resizeMode="contain" accessibilityLabel="" />
       <View style={S.breather} />
 
       <View style={S.cta}>
@@ -265,11 +272,22 @@ export function SplashScreen({
             ))}
           </View>
         ) : buttonLabel && onButton ? (
+          <>
+          {loginLabel && onLogin ? (
+            <Pressable onPress={onLogin} accessibilityRole="button" accessibilityLabel={loginLabel}
+              style={({ pressed }) => [S.loginPill, pressed && S.pressed]}>
+              <Ionicons name="person-outline" size={22} color="#7a1f2b" />
+              <Text style={S.loginPromptText}>{loginPrompt ?? 'Already have an account?'}</Text>
+              <Text style={S.loginText}>{loginLabel}</Text>
+            </Pressable>
+          ) : null}
           <Pressable onPress={onButton} accessibilityRole="button"
             style={({ pressed }) => [S.button, pressed && S.pressed]}>
             <View pointerEvents="none" style={S.buttonGloss} />
             <Text style={S.buttonText}>{buttonLabel}</Text>
+            <Ionicons name={isRTL ? 'arrow-back' : 'arrow-forward'} size={24} color="#ffffff" />
           </Pressable>
+          </>
         ) : null}
       </View>
       </View>
@@ -299,7 +317,8 @@ const makeStyles = (c: Palette, width: number, height: number, topInset: number,
       flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center',
       justifyContent: 'space-between', gap: 10, marginTop: 7,
     },
-    tagline: { flex: 1, fontSize: 12, fontFamily: 'BricolageGrotesque_600SemiBold', color: c.chatTint, textAlign: align },
+    tagline: { flex: 1, fontSize: 11, fontFamily: 'BricolageGrotesque_700Bold', color: c.white, textAlign: 'right' },
+    taglineUr: { flex: 1, fontSize: 12, fontFamily: 'BricolageGrotesque_600SemiBold', color: '#f2b63d', textAlign: 'left' },
     gloss: { position: 'absolute', top: 0, left: 0, right: 0, height: '38%', backgroundColor: c.gloss },
     topLogo: { width: 38, height: 38 },
     divider: { width: 1, height: 24, backgroundColor: c.onDarkBorder },
@@ -338,7 +357,7 @@ const makeStyles = (c: Palette, width: number, height: number, topInset: number,
     badgeTitleText: { fontSize: 14, fontFamily: 'BricolageGrotesque_700Bold', color: c.white },
     badgeChips: {
       flexDirection: isRTL ? 'row-reverse' : 'row', flexWrap: 'wrap', gap: 8,
-      alignItems: 'center', justifyContent: isRTL ? 'flex-end' : 'flex-start',
+      alignItems: 'center', justifyContent: 'center',
     },
     badgeChip: {
       flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', gap: 6,
@@ -348,18 +367,17 @@ const makeStyles = (c: Palette, width: number, height: number, topInset: number,
     },
     chipGloss: { position: 'absolute', top: 0, left: 0, right: 0, height: '45%', backgroundColor: c.gloss },
     badgeChipText: { fontSize: 14, fontFamily: 'BricolageGrotesque_700Bold' },
-    copy: {
-      flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'flex-end', gap: 8,
-      paddingHorizontal: 24, paddingTop: short ? 12 : 16,
-    },
+    copy: { alignItems: 'center', paddingHorizontal: 28, paddingTop: short ? 10 : 14 },
+    headlineSwoosh: { width: 150, height: 6, borderRadius: 3, backgroundColor: '#f2b63d', marginTop: 6, transform: [{ rotate: '-2deg' }] },
+    milkGlass: { width: 190, height: short ? 62 : 86, alignSelf: 'center', marginTop: 4 },
     copyText: { flex: 1 },
     headline: {
-      fontSize: narrow ? 26 : 29, fontFamily: 'BricolageGrotesque_800ExtraBold',
-      color: c.text, textAlign: align, lineHeight: narrow ? 32 : 35,
+      fontFamily: 'BricolageGrotesque_800ExtraBold',
+      color: c.primary, textAlign: 'center', lineHeight: narrow ? 32 : 36, fontSize: narrow ? 30 : 34,
     },
     body: {
-      fontSize: 15, fontFamily: 'BricolageGrotesque_400Regular', color: c.textMuted,
-      textAlign: align, marginTop: 8, lineHeight: 22,
+      fontFamily: 'BricolageGrotesque_400Regular', color: c.textMuted,
+      textAlign: 'center', marginTop: 8, lineHeight: 23, fontSize: 16,
     },
     milkArt: { width: 92, height: 104 },
     milkBottle: {
@@ -376,15 +394,22 @@ const makeStyles = (c: Palette, width: number, height: number, topInset: number,
     dotIdle: { width: 8, backgroundColor: c.border },
     breather: { flex: 1, minHeight: 10 },
     cta: { paddingHorizontal: 20, paddingBottom: Math.max(bottomInset, 12) + 14 },
+    loginPill: {
+      flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
+      backgroundColor: '#fbe9e7', borderWidth: 2, borderColor: '#e8a09a', borderRadius: 999,
+      paddingVertical: 13, paddingHorizontal: 18, marginBottom: 14,
+    },
+    loginPromptText: { fontSize: 16, fontFamily: 'BricolageGrotesque_600SemiBold', color: '#7a1f2b' },
+    loginText: { fontSize: 16, fontFamily: 'BricolageGrotesque_800ExtraBold', color: '#7a1f2b', textDecorationLine: 'underline' },
     button: {
-      height: 60, borderRadius: 18, backgroundColor: c.secondary, overflow: 'hidden', borderWidth: 1.5, borderColor: c.gYellow,
+      height: 64, borderRadius: 22, backgroundColor: '#c93a3a', overflow: 'hidden', borderWidth: 2, borderColor: '#f0b3ad',
+      flexDirection: isRTL ? 'row-reverse' : 'row', gap: 14,
       alignItems: 'center', justifyContent: 'center', paddingHorizontal: 24,
-      borderBottomWidth: 3, borderBottomColor: c.crimsonDeep,
-      shadowColor: c.shadow, shadowOpacity: 0.25, shadowRadius: 12,
-      shadowOffset: { width: 0, height: 6 }, elevation: 6,
+      shadowColor: '#c93a3a', shadowOpacity: 0.35, shadowRadius: 14,
+      shadowOffset: { width: 0, height: 7 }, elevation: 7,
     },
     buttonGloss: { position: 'absolute', top: 0, left: 0, right: 0, height: '48%', backgroundColor: 'rgba(255,255,255,0.35)' },
-    buttonText: { fontSize: 18, fontFamily: 'BricolageGrotesque_700Bold', color: c.primaryDeep },
+    buttonText: { fontSize: 21, fontFamily: 'BricolageGrotesque_800ExtraBold', color: '#ffffff' },
     roleOptions: { gap: 10 },
     roleOptionsLabel: { fontSize: 15, fontFamily: 'BricolageGrotesque_700Bold', color: c.text, textAlign: 'center', marginBottom: 2 },
     roleCard: {
