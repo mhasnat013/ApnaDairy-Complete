@@ -1,5 +1,6 @@
 // Metro config for the ApnaDairy unified Expo app (Customer + Farmer + Rider).
-// withNativeWind wires the Tailwind pipeline (input: ./global.css).
+// NativeWind removed 2026-12-14 (unused — zero className in the app; its
+// css-interop/reanimated native runtime crashed Android on launch).
 //
 // Restructure (2026-12-14): the real role code lives OUTSIDE this Expo root,
 // in ../Customer/frontend, ../Farmer/frontend and ../Rider/frontend, reached
@@ -19,7 +20,6 @@
 // and delegates everything else to the default resolver unchanged.
 const path = require('path');
 const { getDefaultConfig } = require('expo/metro-config');
-const { withNativeWind } = require('nativewind/metro');
 
 const config = getDefaultConfig(__dirname);
 
@@ -30,7 +30,7 @@ config.watchFolders = [
 ];
 config.resolver.nodeModulesPaths = [path.resolve(__dirname, 'node_modules')];
 
-const wrapped = withNativeWind(config, { input: './global.css' });
+const wrapped = config;
 
 wrapped.resolver.resolveRequest = (context, moduleName, platform) => {
   if (moduleName === 'react' || moduleName.startsWith('react/')) {

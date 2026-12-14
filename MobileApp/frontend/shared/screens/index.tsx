@@ -50,7 +50,7 @@ export default function Index() {
     (async () => {
       // Logged out: splash/welcome first, always.
       let next: EntryTarget = '/welcome';
-      const sess = await getSession();
+      const sess = await getSession().catch(() => null);
       if (sess) {
         // REDESIGN v4: route by the saved session role. The farmer
         // getMe() below validates against the WEB project, so a

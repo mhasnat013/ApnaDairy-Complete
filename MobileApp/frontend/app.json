@@ -17,19 +17,21 @@
       ],
       "expo-secure-store",
       "expo-location",
-      "expo-image-picker"
+      "expo-image-picker",
+      "expo-system-ui"
     ],
     "scheme": "apnadairy",
     "slug": "apnadairy",
     "userInterfaceStyle": "light",
-    "version": "1.0.0",
+    "version": "1.0.1",
     "icon": "./assets/icon.png",
     "android": {
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#f7f1e3"
       },
-      "package": "com.hasnatfakhar.apnadairy"
+      "package": "com.hasnatfakhar.apnadairy",
+      "versionCode": 2
     },
     "web": {
       "favicon": "./assets/favicon.png"

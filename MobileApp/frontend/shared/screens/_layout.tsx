@@ -11,10 +11,9 @@
 // these (plus expo-splash-screen, expo-location major mismatch) crashed
 // the Android app instantly on launch — fixed 2026-12-14.
 import 'react-native-gesture-handler';
-import '@shared/web-shims';
-import '@/global.css';
+import 'react-native-url-polyfill/auto';
 import React, { useEffect } from 'react';
-import { View } from 'react-native';
+import { ScrollView, Text, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { Stack, useRouter, SplashScreen } from 'expo-router';
@@ -112,6 +111,17 @@ function RecoveryLinkHandler() {
     };
   }, [router]);
   return null;
+}
+
+/** Startup/render errors show on screen instead of a silent close. */
+export function ErrorBoundary({ error, retry }: { error: Error; retry: () => Promise<void> }) {
+  return (
+    <ScrollView style={{ flex: 1, backgroundColor: '#055634' }} contentContainerStyle={{ padding: 24, paddingTop: 64 }}>
+      <Text style={{ color: '#fff', fontSize: 20, fontWeight: '700', marginBottom: 12 }}>ApnaDairy hit a problem</Text>
+      <Text style={{ color: '#f7f1e3', fontSize: 14, marginBottom: 24 }}>{String(error?.message ?? error)}</Text>
+      <Text onPress={() => { void retry(); }} style={{ color: '#e2a93b', fontSize: 16, fontWeight: '700' }}>Tap to retry</Text>
+    </ScrollView>
+  );
 }
 
 export default function RootLayout() {

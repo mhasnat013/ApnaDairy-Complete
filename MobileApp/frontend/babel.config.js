@@ -1,20 +1,15 @@
 // Babel config for the ApnaDairy unified Expo app (Customer + Farmer + Rider).
-// NativeWind v4: 'nativewind/babel' is a PRESET (not a plugin) — it wires
-// the className transform (react-native-css-interop) plus the JSX runtime.
-// jsxImportSource: 'nativewind' keeps babel-preset-expo's JSX transform
-// aligned with NativeWind's runtime.
 //
-// CRASH FIX 2026-12-14: react-native-css-interop's NATIVE runtime imports
-// react-native-reanimated, which requires the Worklets Babel plugin.
-// Without it the Android app crashed instantly on launch ("closed because
-// this app has a bug") while web worked fine. The plugin must be LAST.
+// CRASH FIX 2026-12-14 (round 3): NativeWind removed entirely. No screen
+// uses className (verified: zero occurrences across Customer/Farmer/Rider/
+// shared), yet the nativewind/babel preset + jsxImportSource pulled
+// react-native-css-interop's native runtime — and through it
+// react-native-reanimated/worklets — into the Android startup path, where
+// the app crashed instantly on launch while web worked. All styling is
+// StyleSheet/theme tokens, so plain babel-preset-expo is the whole config.
 module.exports = function (api) {
   api.cache(true);
   return {
-    presets: [
-      ['babel-preset-expo', { jsxImportSource: 'nativewind' }],
-      'nativewind/babel',
-    ],
-    plugins: ['react-native-worklets/plugin'],
+    presets: ['babel-preset-expo'],
   };
 };
