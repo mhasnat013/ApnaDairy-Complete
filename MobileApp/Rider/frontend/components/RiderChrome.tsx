@@ -4,7 +4,7 @@
 // safe-area top. Mirrors shared Screen + gloss + bell slot, which the
 // shared header has no room for. All colours are theme tokens, so dark
 // mode (deep green) follows automatically.
-import React from 'react';
+import React, { useState } from 'react';
 import { Pressable, SafeAreaView, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '@shared/theme/ThemeContext';
@@ -12,6 +12,7 @@ import { useLanguage } from '@shared/i18n/LanguageContext';
 import { Logo } from '@shared/components/common/Logo';
 import { BackButton } from '@shared/components/common/BackButton';
 import { PictureImage, type PictureKind } from '@shared/components/common/PictureImage';
+import { RiderDrawer } from '@rider/components/RiderDrawer';
 
 export function GoogleDots() {
   const { colors: c } = useTheme();
@@ -41,7 +42,7 @@ export function Gloss({ radius = 20 }: { radius?: number }) {
 }
 
 export function RiderScreen({
-  title, subtitle, backFallback, onBell, bellLabel, children,
+  title, subtitle, backFallback, onBell, bellLabel, menu = true, children,
 }: {
   title: string;
   subtitle?: string;
@@ -49,10 +50,14 @@ export function RiderScreen({
   backFallback?: string;
   onBell?: () => void;
   bellLabel?: string;
+  /** Hamburger side menu (inDrive-style drawer). Tab roots only;
+   *  sub-screens keep the corner back button instead. */
+  menu?: boolean;
   children: React.ReactNode;
 }) {
   const { colors: c } = useTheme();
   const { isRTL } = useLanguage();
+  const [drawerOpen, setDrawerOpen] = useState(false);
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: c.background }}>
       <View
@@ -64,7 +69,19 @@ export function RiderScreen({
         }}
       >
         <Gloss radius={0} />
-        {backFallback ? <BackButton light fallback={backFallback} /> : null}
+        {backFallback ? (
+          <BackButton light fallback={backFallback} />
+        ) : menu ? (
+          <Pressable
+            onPress={() => setDrawerOpen(true)}
+            accessibilityRole="button"
+            accessibilityLabel="Menu"
+            hitSlop={10}
+            style={{ width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.16)', borderWidth: 1, borderColor: c.accent }}
+          >
+            <Ionicons name="menu" size={26} color={c.white} />
+          </Pressable>
+        ) : null}
         <View style={{ backgroundColor: c.white, borderRadius: 23, padding: 2 }}>
           <Logo size={42} />
         </View>
@@ -98,6 +115,7 @@ export function RiderScreen({
         ) : null}
       </View>
       <View style={{ flex: 1, paddingHorizontal: 16 }}>{children}</View>
+      <RiderDrawer visible={drawerOpen} onClose={() => setDrawerOpen(false)} />
     </SafeAreaView>
   );
 }
