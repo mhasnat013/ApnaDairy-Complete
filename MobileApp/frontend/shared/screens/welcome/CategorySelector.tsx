@@ -12,6 +12,7 @@ import { useTheme } from '@shared/theme/ThemeContext';
 import { useLanguage } from '@shared/i18n/LanguageContext';
 import { BubbleWordmark, GlossDots, TAGLINE } from '@shared/components/BubbleWordmark';
 import { ZigzagDivider } from '@shared/components/common/ZigzagDivider';
+import { GoldenSilkWaves } from '@shared/components/common/GoldenSilkWaves';
 
 const BOTTLE = require('../../../assets/boot-bottle.png');
 const ART = {
@@ -49,6 +50,7 @@ export function CategorySelector({
 
   return (
     <View style={S.root}>
+      <GoldenSilkWaves intensity={0.8} />
       <View style={S.header}>
         <View pointerEvents="none" style={S.gloss} />
         <View style={S.headerRow}>

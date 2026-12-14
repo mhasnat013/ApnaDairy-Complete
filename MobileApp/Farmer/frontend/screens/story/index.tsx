@@ -17,6 +17,7 @@ import { Logo } from '@shared/components/common/Logo';
 import { useTheme } from '@shared/theme/ThemeContext';
 import { useLanguage } from '@shared/i18n/LanguageContext';
 import { ZigzagDivider } from '@shared/components/common/ZigzagDivider';
+import { GoldenSilkWaves } from '@shared/components/common/GoldenSilkWaves';
 
 const ART = [
   require('../../../../frontend/assets/splash-farmer-1.png'),
@@ -131,8 +132,9 @@ export default function FarmerStoryScreen({ onDone }: { onDone?: () => void }) {
         {/* Zigzag/wave divider into the deep-forest text panel
             (screenshot standard; white/chatTint on splashGreen). */}
         <View style={S.panel}>
+        <GoldenSilkWaves />
         <View style={S.zigzag}>
-          <ZigzagDivider color={c.splashGreen} accent={c.secondary} />
+          <ZigzagDivider color={c.background} accent={c.secondary} />
         </View>
         {/* Title + subtitle + milk picture */}
         <View style={[S.textRow, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
@@ -146,7 +148,7 @@ export default function FarmerStoryScreen({ onDone }: { onDone?: () => void }) {
         {/* Progress dots */}
         <View style={S.dots}>
           {SLIDES.map((_, d) => (
-            <View key={d} style={[S.dot, { backgroundColor: d === i ? c.secondary : c.onDarkBorder }]} />
+            <View key={d} style={[S.dot, { backgroundColor: d === i ? c.secondary : c.border }]} />
           ))}
         </View>
 
@@ -165,7 +167,7 @@ export default function FarmerStoryScreen({ onDone }: { onDone?: () => void }) {
 }
 
 const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.create({
-  safe: { flex: 1, backgroundColor: c.splashGreen },
+  safe: { flex: 1, backgroundColor: c.background },
   header: {
     alignItems: 'center', gap: 10, backgroundColor: c.primaryDeep,
     paddingHorizontal: 16, paddingVertical: 10,
@@ -184,7 +186,7 @@ const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.crea
     overflow: 'hidden',
     backgroundColor: c.surfaceAlt,
   },
-  panel: { backgroundColor: c.splashGreen, paddingHorizontal: 20, paddingBottom: 8 },
+  panel: { backgroundColor: c.background, paddingHorizontal: 20, paddingBottom: 8, overflow: 'hidden' },
   zigzag: { marginTop: -18, marginHorizontal: -20 },
   // Square (1600x1600) art shown FULL: contain + matching aspect, never cropped.
   picture: { width: '100%', aspectRatio: 1 },
@@ -207,14 +209,14 @@ const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.crea
   infoRow: { alignItems: 'center', gap: 8 },
   infoText: { fontSize: 14, color: c.text, fontFamily: 'BricolageGrotesque_600SemiBold', flexShrink: 1 },
   textRow: { alignItems: 'center', gap: 14, marginTop: 16 },
-  title: { fontSize: 30, color: c.white, fontFamily: 'BricolageGrotesque_800ExtraBold', lineHeight: 36 },
-  subtitle: { fontSize: 16, color: c.chatTint, fontFamily: 'BricolageGrotesque_400Regular', lineHeight: 24, marginTop: 8 },
+  title: { fontSize: 30, color: c.text, fontFamily: 'BricolageGrotesque_800ExtraBold', lineHeight: 36 },
+  subtitle: { fontSize: 16, color: c.textMuted, fontFamily: 'BricolageGrotesque_400Regular', lineHeight: 24, marginTop: 8 },
   // 1920x1280 (3:2) milk picture shown full, not side-cropped.
   milk: { width: 96, height: 64, borderRadius: 18, borderWidth: 2, borderColor: c.secondary, backgroundColor: c.surfaceAlt },
   dots: { flexDirection: 'row', justifyContent: 'center', gap: 8, marginVertical: 22 },
   dot: { width: 10, height: 10, borderRadius: 5 },
   next: {
-    backgroundColor: c.secondary, borderRadius: 18, minHeight: 60,
+    backgroundColor: c.secondary, borderRadius: 18, minHeight: 60, borderWidth: 1.5, borderColor: c.gYellow, overflow: 'hidden',
     alignItems: 'center', justifyContent: 'center',
     shadowColor: c.primaryDeep, shadowOpacity: 0.18, shadowRadius: 8,
     shadowOffset: { width: 0, height: 3 }, elevation: 4,

@@ -27,6 +27,7 @@ import { useLanguage } from '@shared/i18n/LanguageContext';
 import { BubbleWordmark, GlossDots, TAGLINE } from '@shared/components/BubbleWordmark';
 import { ZigzagDivider } from '@shared/components/common/ZigzagDivider';
 import { FadeSlideIn } from '@shared/components/common/Animated';
+import { GoldenSilkWaves } from '@shared/components/common/GoldenSilkWaves';
 
 const BOTTLE = require('../../assets/boot-bottle.png');
 // Side product pair rotates per story slide (variety fix: the same
@@ -184,8 +185,9 @@ export function SplashScreen({
           Contrast: white headline / pale-mint body on splashGreen
           (8.8:1 light, 11.8:1 dark); amber CTA keeps dark label. */}
       <View style={S.panel}>
+      <GoldenSilkWaves />
       <View style={S.zigzag}>
-        <ZigzagDivider color={c.splashGreen} accent={c.secondary} />
+        <ZigzagDivider color={c.background} accent={c.secondary} />
       </View>
       {/* Info badge strip BELOW the picture (v1.0.8: badges moved
           down — never over the picture's top-right corner). Chips
@@ -194,7 +196,7 @@ export function SplashScreen({
         <View style={S.badgeStrip}>
           {infoTitle ? (
             <View style={S.badgeTitle}>
-              <Ionicons name="shield-checkmark" size={16} color={c.primaryDeep} />
+              <Ionicons name="shield-checkmark" size={16} color={c.secondary} />
               <Text style={S.badgeTitleText} numberOfLines={1}>{infoTitle}</Text>
             </View>
           ) : null}
@@ -202,9 +204,10 @@ export function SplashScreen({
             {rows.slice(0, 4).map((row, i) => {
               const col = cardColours[i % cardColours.length];
               return (
-                <View key={row} style={[S.badgeChip, { backgroundColor: col.tint, borderColor: col.accent }]}>
-                  <Ionicons name="checkmark-circle" size={15} color={col.ink} />
-                  <Text style={[S.badgeChipText, { color: col.ink }]} numberOfLines={1}>{row}</Text>
+                <View key={row} style={[S.badgeChip, { backgroundColor: col.fill, borderColor: col.accent }]}>
+                  <View pointerEvents="none" style={S.chipGloss} />
+                  <Ionicons name="checkmark-circle" size={16} color={col.onFill} />
+                  <Text style={[S.badgeChipText, { color: col.onFill }]} numberOfLines={1}>{row}</Text>
                 </View>
               );
             })}
@@ -283,7 +286,7 @@ const makeStyles = (c: Palette, width: number, height: number, topInset: number,
   const artSize = Math.round(Math.min(width - 28, Math.max(200, height * 0.36)));
   const align = isRTL ? 'right' : 'left';
   return StyleSheet.create({
-    root: { flex: 1, backgroundColor: c.splashGreen, overflow: 'hidden' },
+    root: { flex: 1, backgroundColor: c.background, overflow: 'hidden' },
     header: {
       paddingTop: topInset + 10, paddingBottom: 12, paddingHorizontal: 18,
       backgroundColor: c.primaryDeep, borderBottomWidth: 4, borderBottomColor: c.secondary,
@@ -318,7 +321,7 @@ const makeStyles = (c: Palette, width: number, height: number, topInset: number,
       alignSelf: 'stretch', height: artSize,
       overflow: 'hidden', backgroundColor: c.surfaceAlt,
     },
-    panel: { flex: 1, backgroundColor: c.splashGreen },
+    panel: { flex: 1, backgroundColor: c.background, overflow: 'hidden' },
     zigzag: { marginTop: -18 },
     artSpinner: { position: 'absolute', alignSelf: 'center', top: '45%', zIndex: 1 },
     art: { width: '100%', height: '100%' },
@@ -328,21 +331,23 @@ const makeStyles = (c: Palette, width: number, height: number, topInset: number,
     badgeTitle: {
       flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', gap: 6,
       alignSelf: isRTL ? 'flex-end' : 'flex-start',
-      backgroundColor: c.secondary, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 5,
-      shadowColor: c.shadow, shadowOpacity: 0.18, shadowRadius: 6,
+      backgroundColor: c.primary, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 7, borderWidth: 1.5, borderColor: c.secondary,
+      shadowColor: c.shadow, shadowOpacity: 0.22, shadowRadius: 6,
       shadowOffset: { width: 0, height: 3 }, elevation: 3,
     },
-    badgeTitleText: { fontSize: 13, fontFamily: 'BricolageGrotesque_700Bold', color: c.primaryDeep },
+    badgeTitleText: { fontSize: 14, fontFamily: 'BricolageGrotesque_700Bold', color: c.white },
     badgeChips: {
       flexDirection: isRTL ? 'row-reverse' : 'row', flexWrap: 'wrap', gap: 8,
+      alignItems: 'center', justifyContent: isRTL ? 'flex-end' : 'flex-start',
     },
     badgeChip: {
       flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', gap: 6,
-      borderRadius: 999, borderWidth: 1.5, paddingHorizontal: 12, paddingVertical: 7,
-      shadowColor: c.shadow, shadowOpacity: 0.10, shadowRadius: 5,
+      borderRadius: 999, borderWidth: 1.5, paddingHorizontal: 14, paddingVertical: 8, overflow: 'hidden',
+      shadowColor: c.shadow, shadowOpacity: 0.20, shadowRadius: 5,
       shadowOffset: { width: 0, height: 2 }, elevation: 2,
     },
-    badgeChipText: { fontSize: 13, fontFamily: 'BricolageGrotesque_700Bold' },
+    chipGloss: { position: 'absolute', top: 0, left: 0, right: 0, height: '45%', backgroundColor: c.gloss },
+    badgeChipText: { fontSize: 14, fontFamily: 'BricolageGrotesque_700Bold' },
     copy: {
       flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'flex-end', gap: 8,
       paddingHorizontal: 24, paddingTop: short ? 12 : 16,
@@ -350,10 +355,10 @@ const makeStyles = (c: Palette, width: number, height: number, topInset: number,
     copyText: { flex: 1 },
     headline: {
       fontSize: narrow ? 26 : 29, fontFamily: 'BricolageGrotesque_800ExtraBold',
-      color: c.white, textAlign: align, lineHeight: narrow ? 32 : 35,
+      color: c.text, textAlign: align, lineHeight: narrow ? 32 : 35,
     },
     body: {
-      fontSize: 15, fontFamily: 'BricolageGrotesque_400Regular', color: c.chatTint,
+      fontSize: 15, fontFamily: 'BricolageGrotesque_400Regular', color: c.textMuted,
       textAlign: align, marginTop: 8, lineHeight: 22,
     },
     milkArt: { width: 92, height: 104 },
@@ -368,20 +373,20 @@ const makeStyles = (c: Palette, width: number, height: number, topInset: number,
     dots: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', marginTop: short ? 12 : 18 },
     dot: { height: 8, borderRadius: 4, marginHorizontal: 4 },
     dotActive: { width: 24, backgroundColor: c.primary },
-    dotIdle: { width: 8, backgroundColor: c.onDarkBorder },
+    dotIdle: { width: 8, backgroundColor: c.border },
     breather: { flex: 1, minHeight: 10 },
     cta: { paddingHorizontal: 20, paddingBottom: Math.max(bottomInset, 12) + 14 },
     button: {
-      height: 58, borderRadius: 16, backgroundColor: c.secondary, overflow: 'hidden',
+      height: 60, borderRadius: 18, backgroundColor: c.secondary, overflow: 'hidden', borderWidth: 1.5, borderColor: c.gYellow,
       alignItems: 'center', justifyContent: 'center', paddingHorizontal: 24,
       borderBottomWidth: 3, borderBottomColor: c.crimsonDeep,
       shadowColor: c.shadow, shadowOpacity: 0.25, shadowRadius: 12,
       shadowOffset: { width: 0, height: 6 }, elevation: 6,
     },
-    buttonGloss: { position: 'absolute', top: 0, left: 0, right: 0, height: '32%', backgroundColor: c.gloss },
+    buttonGloss: { position: 'absolute', top: 0, left: 0, right: 0, height: '48%', backgroundColor: 'rgba(255,255,255,0.35)' },
     buttonText: { fontSize: 18, fontFamily: 'BricolageGrotesque_700Bold', color: c.primaryDeep },
     roleOptions: { gap: 10 },
-    roleOptionsLabel: { fontSize: 15, fontFamily: 'BricolageGrotesque_700Bold', color: c.white, textAlign: 'center', marginBottom: 2 },
+    roleOptionsLabel: { fontSize: 15, fontFamily: 'BricolageGrotesque_700Bold', color: c.text, textAlign: 'center', marginBottom: 2 },
     roleCard: {
       flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center',
       backgroundColor: c.card, borderRadius: 20, padding: 12, paddingHorizontal: 14, gap: 12,
