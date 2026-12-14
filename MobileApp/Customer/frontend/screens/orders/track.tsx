@@ -4,6 +4,7 @@ import { View, Text, StyleSheet, ScrollView, ActivityIndicator, Linking, Pressab
 import { useLocalSearchParams, useFocusEffect, useRouter } from 'expo-router';
 import { Screen } from '@shared/components/common/Screen';
 import { Card } from '@shared/components/common/Card';
+import { PictureImage, pickPhoto } from '@shared/components/common/PictureImage';
 import { AppButton } from '@shared/components/common/AppButton';
 import { useTheme } from '@shared/theme/ThemeContext';
 import { useLanguage } from '@shared/i18n/LanguageContext';
@@ -221,9 +222,11 @@ export default function TrackOrderScreen() {
         ) : rider ? (
           <Card style={{ backgroundColor: c.blueTint }}>
             <View style={styles.riderRow}>
-              <View style={[styles.avatar, { backgroundColor: c.fillBlue }]}>
-                <Text style={[styles.avatarText, { color: c.white }]}>{riderInitial}</Text>
-              </View>
+              <PictureImage
+                uri={pickPhoto((rider as any).photo_url, (rider as any).profile_photo_url, (rider as any).image_url)}
+                kind="rider" label={rider.name ?? 'Rider'}
+                style={{ width: 64, height: 64, borderRadius: 32, borderWidth: 2, borderColor: c.secondary }}
+              />
               <View style={styles.flex}>
                 <Text style={[styles.riderName, { color: c.text }]}>{rider.name ?? t(STR.riderFallback)}</Text>
                 {rider.phone ? <Text style={[styles.riderMeta, { color: c.text }]}>{rider.phone}</Text> : null}

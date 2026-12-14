@@ -21,6 +21,16 @@ export interface AreaManager {
   city: string;
   manager_name: string;
   phone: string;
+  type?: string | null;
+  shop_type?: string | null;
+  is_verified?: boolean | null;
+  has_iot_device?: boolean | null;
+  photo_url?: string | null;
+  shop_photo_url?: string | null;
+  image_url?: string | null;
+  latitude?: number | null;
+  longitude?: number | null;
+  distance_km?: number | null;
 }
 
 /** The manager attached to a registration request (backend LinkedManagerOut). */

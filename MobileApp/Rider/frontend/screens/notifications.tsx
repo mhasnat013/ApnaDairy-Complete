@@ -11,6 +11,7 @@ import {
 } from 'react-native';
 import { router } from 'expo-router';
 import { useTheme } from '@shared/theme/ThemeContext';
+import { BackButton } from '@shared/components/common/BackButton';
 import { useLanguage } from '@shared/i18n/LanguageContext';
 import { ErrorPopup } from '@shared/components/common/ErrorPopup';
 import { EmptyState } from '@shared/components/common/EmptyState';
@@ -74,6 +75,7 @@ export default function RiderNotificationsScreen(): React.JSX.Element {
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={c.blueText} />}
     >
       <ErrorPopup message={error} visible={!!error} onClose={() => setError(null)} />
+      <View style={{ alignSelf: 'flex-start', marginBottom: 12 }}><BackButton fallback="/(rider)/home" /></View>
       <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 24, color: c.text }}>
         {t(STR.title)}
       </Text>

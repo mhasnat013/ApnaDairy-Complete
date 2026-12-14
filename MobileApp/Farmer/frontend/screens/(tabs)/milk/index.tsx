@@ -106,7 +106,7 @@ export default function MilkTab() {
 
   if (loading) {
     return (
-      <Screen title={t(STR.milk)} subtitle={t(STR.sellMilk)}>
+      <Screen hideBack title={t(STR.milk)} subtitle={t(STR.sellMilk)}>
         <View style={S.center}><ActivityIndicator size="large" color={c.success} /></View>
       </Screen>
     );

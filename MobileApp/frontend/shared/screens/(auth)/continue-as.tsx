@@ -197,7 +197,7 @@ export default function ContinueAsScreen() {
 
   if (loadingUser) {
     return (
-      <Screen title={t(STR.title)} subtitle={t(STR.subtitle)}>
+      <Screen hideBack title={t(STR.title)} subtitle={t(STR.subtitle)}>
         <View style={S.center}>
           <ActivityIndicator size="large" color={c.greenText} />
         </View>

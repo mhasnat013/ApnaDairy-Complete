@@ -7,7 +7,7 @@
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 /** Icon+label row height, excluding the system nav inset. */
-export const TAB_BAR_CONTENT_HEIGHT = 58;
+export const TAB_BAR_CONTENT_HEIGHT = 66;
 /** Gap between screen content (bottom buttons) and the tab bar. */
 export const TAB_SCENE_BOTTOM_PADDING = 16;
 

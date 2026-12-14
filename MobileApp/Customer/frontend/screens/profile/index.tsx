@@ -183,7 +183,7 @@ export default function CustomerProfileScreen() {
       <View style={[styles.groupChip, { backgroundColor: tint, borderColor: hue }]}>
         <Text style={[styles.groupTitle, { color: hueText }]}>{t(title)}</Text>
       </View>
-      <Card style={[styles.groupCard, { backgroundColor: tint, borderTopColor: hue }]}>
+      <Card style={[styles.groupCard, { backgroundColor: tint, borderTopColor: hue, borderLeftWidth: 5, borderLeftColor: hue, borderWidth: 1.5 }]}>
         {items.map((item, i) => (
           <Pressable
             key={item.route + item.label.en}
@@ -203,7 +203,7 @@ export default function CustomerProfileScreen() {
   );
 
   return (
-    <Screen title={t(STR.title)} subtitle={t(STR.subtitle)} backgroundColor={c.background}>
+    <Screen hideBack title={t(STR.title)} subtitle={t(STR.subtitle)} backgroundColor={c.background}>
       {loading ? (
         <View style={styles.center}><ActivityIndicator size="large" color={c.greenText} /></View>
       ) : (

@@ -16,6 +16,10 @@ export interface ManagerOut {
   has_iot_device?: boolean | null;
   // Shop coordinates (rider v2 backend): null until the manager saves a
   // shop location — maps/fees must treat null as unknown, never guess.
+  photo_url?: string | null;
+  shop_photo_url?: string | null;
+  image_url?: string | null;
+  profile_photo_url?: string | null;
   latitude?: number | null;
   longitude?: number | null;
 }
@@ -242,6 +246,10 @@ export interface Address {
   phone: string;
   address_line: string;
   city: string;
+  photo_url?: string | null;
+  shop_photo_url?: string | null;
+  image_url?: string | null;
+  profile_photo_url?: string | null;
   latitude?: number | null;
   longitude?: number | null;
   is_default?: boolean | null;
@@ -253,6 +261,10 @@ export interface AddressInput {
   phone: string;
   address_line: string;
   city: string;
+  photo_url?: string | null;
+  shop_photo_url?: string | null;
+  image_url?: string | null;
+  profile_photo_url?: string | null;
   latitude?: number | null;
   longitude?: number | null;
   is_default?: boolean;

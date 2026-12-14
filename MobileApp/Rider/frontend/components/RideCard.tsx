@@ -7,6 +7,7 @@ import { useTheme } from '@shared/theme/ThemeContext';
 import { useLanguage } from '@shared/i18n/LanguageContext';
 import type { AvailableRide, RiderRide } from '@rider/services/riderService';
 import { AppButton } from '@shared/components/common/AppButton';
+import { PictureImage, pickPhoto } from '@shared/components/common/PictureImage';
 
 const STR = {
   pickup: { en: 'Pickup', ur: 'پک اپ' },
@@ -47,6 +48,11 @@ export function RideCard({
         marginBottom: 12,
       }}
     >
+      <PictureImage
+        uri={pickPhoto((item as any).shop_photo_url, (item as any).photo_url, (item as any).image_url)}
+        kind="shop" label="Shop"
+        style={{ width: '100%', height: 110, borderRadius: 14, marginBottom: 12 }}
+      />
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
         <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 17, color: c.text }}>
           Rs {item.total_amount}

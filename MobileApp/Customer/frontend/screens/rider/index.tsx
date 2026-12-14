@@ -19,6 +19,7 @@ import {
 import { router, useFocusEffect } from 'expo-router';
 import { listOrders, trackOrder, type Order, type Delivery } from '@customer/services/orderService';
 import { LiveMap } from '@shared/components/LiveMap';
+import { PictureImage, pickPhoto } from '@shared/components/common/PictureImage';
 import { getCustomerCoordinates } from '@customer/services/customerLocationService';
 import type { Coordinates } from '@customer/services/deliveryFee';
 import { AppButton } from '@shared/components/common/AppButton';
@@ -320,16 +321,11 @@ export default function RiderScreen(): React.JSX.Element {
           {delivery?.rider ? (
             <View style={{ marginTop: 16 }}>
               <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                <View
-                  style={{
-                    width: 56, height: 56, borderRadius: 28, backgroundColor: c.fillBlue,
-                    alignItems: 'center', justifyContent: 'center', marginRight: 14,
-                  }}
-                >
-                  <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 20, color: c.white }}>
-                    {(delivery.rider.name ?? 'R').charAt(0).toUpperCase()}
-                  </Text>
-                </View>
+                <PictureImage
+                  uri={pickPhoto((delivery.rider as any).photo_url, (delivery.rider as any).profile_photo_url, (delivery.rider as any).image_url)}
+                  kind="rider" label={delivery.rider.name ?? 'Rider'}
+                  style={{ width: 64, height: 64, borderRadius: 32, marginRight: 14, borderWidth: 2, borderColor: c.secondary }}
+                />
                 <View style={{ flex: 1 }}>
                   <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 18, color: c.text }}>
                     {delivery.rider.name ?? t(STR.riderFallback)}

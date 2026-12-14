@@ -194,7 +194,7 @@ export default function ProfileScreen() {
       <View style={[S.groupChip, { backgroundColor: tint, borderColor: hue }]}>
         <Text style={[S.groupTitle, { color: fg }]}>{title}</Text>
       </View>
-      <Card style={[S.menuCard, { backgroundColor: tint, borderTopColor: hue }]}>
+      <Card style={[S.menuCard, { backgroundColor: tint, borderTopColor: hue, borderLeftWidth: 5, borderLeftColor: hue, borderWidth: 1.5 }]}>
         {items.map((item, i) => (
           <Pressable
             key={item.route + item.key}
@@ -212,7 +212,7 @@ export default function ProfileScreen() {
   /** Loading state. */
   if (loading) {
     return (
-      <Screen title="Profile">
+      <Screen hideBack title="Profile">
         <View style={S.center}><ActivityIndicator size="large" color={c.success} /></View>
       </Screen>
     );

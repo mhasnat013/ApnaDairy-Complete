@@ -264,7 +264,7 @@ export default function OrdersScreen() {
   };
 
   return (
-    <Screen backgroundColor={c.background}>
+    <Screen hideBack backgroundColor={c.background}>
       <View style={styles.header}>
         <View style={styles.flex}>
           <Text style={[styles.title, { color: c.text }]}>{t(STR.title)}</Text>

@@ -129,8 +129,8 @@ export const lightPalette: Palette = {
   splashGreen: '#1f4d36', // deep green splash background; white text on it 8.8:1
   success: '#2e7d4f',
   danger: '#a8402b',
-  dangerTint: '#f7dcd4', // light tint for danger chips / banners
-  successTint: '#dcefe3', // light tint for success chips / badges
+  dangerTint: '#f9dedc', // light tint for danger chips / banners
+  successTint: '#ceead6', // light tint for success chips / badges
   accentTint: '#f8e7bf', // light tint for amber chips
   amberTint: '#f8e7bf',
   amberDark: '#9a6511', // dark amber for text on light tints
@@ -145,13 +145,13 @@ export const lightPalette: Palette = {
   sectionBorder: 'rgba(226, 169, 59, 0.45)', // light translucent gold border (Home section cards)
   white: '#ffffff', // text on coloured fills (see Palette.white)
   gBlue: '#4285F4', gRed: '#EA4335', gYellow: '#FBBC05', gGreen: '#34A853',
-  blueTint: '#e8f0fe', greenTint: '#e6f4ea', yellowTint: '#fef7e0', redTint: '#fce8e6',
+  blueTint: '#d3e3fd', greenTint: '#ceead6', yellowTint: '#feefc3', redTint: '#f9dedc',
   blueText: '#185abc', greenText: '#137333', redText: '#b3261e', yellowText: '#7a5c00',
   fillBlue: '#1a73e8', fillGreen: '#137333', fillRed: '#c5221f', fillYellow: '#e2a93b',
   secondary: '#e2a93b', onPrimary: '#fffcf4', onSecondary: '#173a28',
-  info: '#4285F4', infoTint: '#e8f0fe', infoText: '#185abc',
-  warning: '#FBBC05', warningTint: '#fef7e0', warningText: '#7a5c00',
-  error: '#EA4335', errorTint: '#fce8e6', errorText: '#b3261e',
+  info: '#4285F4', infoTint: '#d3e3fd', infoText: '#185abc',
+  warning: '#FBBC05', warningTint: '#feefc3', warningText: '#7a5c00',
+  error: '#EA4335', errorTint: '#f9dedc', errorText: '#b3261e',
   gloss: 'rgba(255,255,255,0.14)',
 };
 
@@ -245,8 +245,8 @@ export const colors = {
   sage: '#4d5a50', // secondary text
   success: '#2e7d4f',
   danger: '#a8402b',
-  dangerTint: '#f7dcd4',
-  successTint: '#dcefe3',
+  dangerTint: '#f9dedc',
+  successTint: '#ceead6',
   amberTint: '#f8e7bf',
   amberDark: '#9a6511',
   chatTint: '#cfe3d4',
@@ -258,13 +258,13 @@ export const colors = {
   sectionBorder: 'rgba(226, 169, 59, 0.45)', // light translucent gold border (light value)
   white: '#ffffff', // text on coloured fills (light value; same in dark)
   gBlue: '#4285F4', gRed: '#EA4335', gYellow: '#FBBC05', gGreen: '#34A853',
-  blueTint: '#e8f0fe', greenTint: '#e6f4ea', yellowTint: '#fef7e0', redTint: '#fce8e6',
+  blueTint: '#d3e3fd', greenTint: '#ceead6', yellowTint: '#feefc3', redTint: '#f9dedc',
   blueText: '#185abc', greenText: '#137333', redText: '#b3261e', yellowText: '#7a5c00',
   fillBlue: '#1a73e8', fillGreen: '#137333', fillRed: '#c5221f', fillYellow: '#e2a93b',
   secondary: '#e2a93b', onPrimary: '#fffcf4', onSecondary: '#173a28',
-  info: '#4285F4', infoTint: '#e8f0fe', infoText: '#185abc',
-  warning: '#FBBC05', warningTint: '#fef7e0', warningText: '#7a5c00',
-  error: '#EA4335', errorTint: '#fce8e6', errorText: '#b3261e',
+  info: '#4285F4', infoTint: '#d3e3fd', infoText: '#185abc',
+  warning: '#FBBC05', warningTint: '#feefc3', warningText: '#7a5c00',
+  error: '#EA4335', errorTint: '#f9dedc', errorText: '#b3261e',
   gloss: 'rgba(255,255,255,0.14)',
 };
 

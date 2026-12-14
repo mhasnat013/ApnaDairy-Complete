@@ -13,6 +13,7 @@ import {
 } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
 import { clearSession } from '@shared/api/client';
+import { BackButton } from '@shared/components/common/BackButton';
 import { getCart, updateCartItem, removeCartItem, clearCart } from '@customer/services/cartService';
 import type { Cart, CartItem } from '@customer/types/customerModels';
 import { isExpiredProduct } from '@customer/types/customerModels';
@@ -183,6 +184,7 @@ export default function CartScreen(): React.JSX.Element {
 
   return (
     <View style={{ flex: 1, backgroundColor: c.background }}>
+      <View style={{ paddingHorizontal: 16, paddingTop: 16 }}><BackButton fallback="/(customer)/home" /></View>
       <View style={{ padding: 16, margin: 16, marginBottom: 8, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: c.band, borderWidth: 1, borderColor: c.border, borderRadius: 16 }}>
         <View>
           <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 24, color: c.text }}>{t(STR.title)}</Text>

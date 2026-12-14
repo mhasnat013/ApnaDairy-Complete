@@ -16,7 +16,7 @@
 // Pick a city -> browse that city's area managers -> send a registration
 // request to ONE manager -> the manager accepts -> the farmer then sells
 // daily ONLY to that manager. The backend enforces one manager per farmer.
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Pressable,
@@ -27,7 +27,12 @@ import {
   View,
 } from 'react-native';
 import { Screen } from '@shared/components/common/Screen';
+import { PictureImage, pickPhoto } from '@shared/components/common/PictureImage';
 import { getFarmerStats } from '@farmer/services/dashboardService';
+import { getMe } from '@shared/services/authService';
+import { Chip } from '@shared/components/common/Chip';
+import { Ionicons } from '@expo/vector-icons';
+import { ScrollView as HScroll } from 'react-native';
 import { Card } from '@shared/components/common/Card';
 import { AppButton } from '@shared/components/common/AppButton';
 import { StatusBadge } from '@shared/components/common/StatusBadge';
@@ -121,6 +126,7 @@ export default function ManagersScreen() {
   // list on purpose ("View all managers"), show the pick journey as an
   // overlay on top of the linked view. Does not change the actual phase.
   const [browsing, setBrowsing] = useState(false);
+  const pickCityRef = useRef<(c: string) => Promise<void>>(async () => {});
 
   // Load the city list on its own: a failure sets citiesError (the pick
   // view shows a retry panel) instead of silently leaving cities empty.
@@ -128,7 +134,15 @@ export default function ManagersScreen() {
     setLoadingCities(true);
     setCitiesError(false);
     try {
-      setCities(await getCities());
+      const list = await getCities();
+      setCities(list);
+      // Auto-select: farmer's profile city first, else first city that
+      // actually has managers. Farmer can change it with the chips.
+      let preferred: string | null = null;
+      try { preferred = (await getMe()).farmer_profile?.city ?? null; } catch { /* profile optional */ }
+      const auto = list.find((x) => preferred && x.city.toLowerCase() === preferred.toLowerCase())
+        ?? list.find((x) => x.manager_count > 0) ?? list[0];
+      if (auto) void pickCityRef.current(auto.city);
     } catch {
       setCitiesError(true);
       setCities([]);
@@ -233,6 +247,8 @@ export default function ManagersScreen() {
     }
   }, []);
 
+  pickCityRef.current = pickCity;
+
   // Send a registration request to ONE manager.
   const sendRequest = async (m: AreaManager) => {
     setSendingId(m.id);
@@ -278,6 +294,7 @@ export default function ManagersScreen() {
           <Text style={[S.cardTitle, { color: c.greenText }]}>{t(STR.yourManager)}</Text>
           <StatusBadge status="ACCEPTED" label={t(STR.registered)} />
         </View>
+        <PictureImage uri={pickPhoto((req.manager as any)?.shop_photo_url, (req.manager as any)?.photo_url, (req.manager as any)?.image_url)} kind="manager" label={req.manager?.center_name ?? 'Area manager'} style={{ width: '100%', height: 140, borderRadius: 14, marginBottom: 12 }} />
         <Text style={S.bigName} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>{req.manager?.center_name ?? 'Area manager'}</Text>
         {req.manager?.city ? <Text style={S.sub}>{req.manager.city}</Text> : null}
         <View style={S.gap} />
@@ -309,6 +326,7 @@ export default function ManagersScreen() {
           <Text style={[S.cardTitle, { color: c.yellowText }]}>{t(STR.requestPending)}</Text>
           <StatusBadge status="PENDING" label={t(STR.pending)} />
         </View>
+        <PictureImage uri={pickPhoto((req.manager as any)?.shop_photo_url, (req.manager as any)?.photo_url, (req.manager as any)?.image_url)} kind="manager" label={req.manager?.center_name ?? 'Area manager'} style={{ width: '100%', height: 140, borderRadius: 14, marginBottom: 12 }} />
         <Text style={S.bigName}>{req.manager?.center_name ?? 'Area manager'}</Text>
         {req.manager?.city ? <Text style={S.sub}>{req.manager.city}</Text> : null}
         <View style={S.gap} />
@@ -362,16 +380,11 @@ export default function ManagersScreen() {
             <EmptyState title={t(STR.noCities)} message={t(STR.checkLater)} />
           </View>
         ) : (
-          <View style={S.cityList}>
+          <HScroll horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={S.cityChips}>
             {cities.map((ci) => (
-              <AppButton
-                key={ci.city}
-                label={cityLabel(ci)}
-                variant={city === ci.city ? 'primary' : 'outline'}
-                onPress={() => pickCity(ci.city)}
-              />
+              <Chip key={ci.city} label={cityLabel(ci)} selected={city === ci.city} onPress={() => pickCity(ci.city)} />
             ))}
-          </View>
+          </HScroll>
         )}
 
         {city ? (
@@ -388,18 +401,25 @@ export default function ManagersScreen() {
               </View>
             ) : (
               managers.map((m) => (
-                <Card key={m.id} style={[S.managerCard, { backgroundColor: c.yellowTint }]}>
+                <Card key={m.id} style={[S.managerCard, { backgroundColor: c.card }]}>
+                  <Pressable onPress={() => sendRequest(m)} disabled={sendingId !== null} accessibilityRole="button">
+                  <PictureImage
+                    uri={pickPhoto(m.shop_photo_url, m.photo_url, m.image_url)}
+                    kind="manager" label={m.center_name}
+                    style={{ width: '100%', height: 150, borderRadius: 14, marginBottom: 12 }}
+                  />
                   <View style={S.managerTop}>
-                    <View style={S.avatar}>
-                      <Text style={S.avatarText}>{initials(m.manager_name)}</Text>
-                    </View>
                     <View style={S.managerInfo}>
-                      <Text style={S.managerName}>{m.manager_name}</Text>
-                      <Text style={S.sub}>{m.center_name}</Text>
+                      <Text style={S.managerName}>{m.center_name}</Text>
+                      <Text style={S.sub}>{m.manager_name}{(m.shop_type || m.type) ? ` · ${m.shop_type || m.type}` : ''}{m.is_verified ? ' · ✓ Verified' : ''}</Text>
                     </View>
                   </View>
-                  {m.address ? <Text style={S.sub}>{m.address}</Text> : null}
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 6 }}>
+                    <Ionicons name="location-outline" size={16} color={c.error} />
+                    <Text style={[S.sub, { marginTop: 0, flex: 1 }]}>{[m.address, m.city].filter(Boolean).join(', ') || m.city}{m.distance_km != null ? ` · ${m.distance_km.toFixed(1)} km` : ''}</Text>
+                  </View>
                   {m.phone ? <Text style={S.sub}>{m.phone}</Text> : null}
+                  </Pressable>
                   <View style={S.gap} />
                   <AppButton
                     label={t(STR.sendRequest)}
@@ -428,7 +448,7 @@ export default function ManagersScreen() {
   };
 
   return (
-    <Screen title={t(STR.myManager)} subtitle={t(STR.subtitle)}>
+    <Screen hideBack title={t(STR.myManager)} subtitle={t(STR.subtitle)}>
       {phase === 'loading' ? (
         <View style={S.center}>
           <ActivityIndicator size="large" color={c.success} />
@@ -454,6 +474,7 @@ const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.crea
   sub: { fontSize: 14, color: c.textMuted, fontFamily: 'BricolageGrotesque_400Regular', marginTop: 4 },
   sectionTitle: { fontSize: 18, color: c.text, fontFamily: 'BricolageGrotesque_700Bold', marginTop: 16, marginBottom: 12 },
   cityList: { gap: 12 },
+  cityChips: { gap: 8, paddingVertical: 4 },
   heroBand: {
     borderRadius: 24, paddingHorizontal: 20, paddingVertical: 18, marginTop: 8,
     elevation: 3, shadowColor: '#000', shadowOpacity: 0.12, shadowRadius: 8,

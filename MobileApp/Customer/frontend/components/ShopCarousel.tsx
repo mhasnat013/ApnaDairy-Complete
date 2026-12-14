@@ -7,6 +7,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useTheme } from '@shared/theme/ThemeContext';
 import { useLanguage } from '@shared/i18n/LanguageContext';
 import { ShopBadge } from '@shared/components/common/ShopBadge';
+import { PictureImage, pickPhoto } from '@shared/components/common/PictureImage';
 import type { ManagerOut } from '@customer/types/customerModels';
 
 const STR = {
@@ -34,6 +35,7 @@ const makeStyles = (c: Palette) =>
       shadowRadius: 8,
       elevation: 2,
     },
+    picture: { width: '100%', height: 92, borderRadius: 14, marginBottom: 10 },
     avatar: {
       width: 48,
       height: 48,
@@ -71,12 +73,15 @@ export function ShopCarousel({ managers, onPress }: Props) {
       {list.map((m, i) => {
         const name =
           typeof m?.center_name === 'string' && m.center_name ? m.center_name : t(STR.milkShop);
-        const city = typeof m?.city === 'string' && m.city ? m.city : null;
+        const city = [m?.address, m?.city].filter((x) => typeof x === 'string' && x).join(', ') || null;
         return (
           <Pressable key={String(m.id ?? i)} onPress={() => onPress(m)} style={s.card}>
-            <View style={s.avatar}>
-              <Text style={s.avatarText}>{name.slice(0, 1).toUpperCase()}</Text>
-            </View>
+            <PictureImage
+              uri={pickPhoto(m.shop_photo_url, m.photo_url, m.image_url, m.profile_photo_url)}
+              kind="shop"
+              label={name}
+              style={s.picture}
+            />
             <View style={s.nameRow}>
               <Text style={s.name} numberOfLines={1}>
                 {name}
@@ -84,8 +89,8 @@ export function ShopCarousel({ managers, onPress }: Props) {
               <ShopBadge isVerified={m.is_verified} hasIot={m.has_iot_device} />
             </View>
             {city ? (
-              <Text style={s.city} numberOfLines={1}>
-                {city}
+              <Text style={s.city} numberOfLines={2}>
+                📍 {city}
               </Text>
             ) : null}
             <Text style={s.view}>{t(STR.viewShop)}</Text>

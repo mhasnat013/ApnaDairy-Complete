@@ -31,7 +31,7 @@ import { ShopBadge } from '@shared/components/common/ShopBadge';
 import { productImageFor } from '@customer/components/productImages';
 import { clearSession } from '@shared/api/client';
 import { AppButton } from '@shared/components/common/AppButton';
-import { Logo } from '@shared/components/common/Logo';
+import { PictureImage, pickPhoto } from '@shared/components/common/PictureImage';
 
 const STR = {
   milkShop: { en: 'Milk shop', ur: 'دودھ کی دکان' },
@@ -154,9 +154,11 @@ export default function ShopScreen(): React.JSX.Element {
                 }}
               >
                 {/* Theme: bottle logo on the shop header. */}
-                <View style={{ marginRight: 12 }}>
-                  <Logo size={56} />
-                </View>
+                <PictureImage
+                  uri={pickPhoto(manager?.shop_photo_url, manager?.photo_url, manager?.image_url, manager?.profile_photo_url, products.find((x) => x.image_url)?.image_url)}
+                  kind="shop" label={name}
+                  style={{ width: 84, height: 84, borderRadius: 16, marginRight: 12 }}
+                />
                 <View style={{ flex: 1 }}>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                     <Text style={{ flexShrink: 1, fontFamily: 'BricolageGrotesque_700Bold', fontSize: 20, color: c.text }} numberOfLines={2}>

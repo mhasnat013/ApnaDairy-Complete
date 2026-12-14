@@ -9,6 +9,7 @@ import { ActivityIndicator, ScrollView, Text, TouchableOpacity, View } from 'rea
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '@shared/theme/ThemeContext';
+import { BackButton } from '@shared/components/common/BackButton';
 import { useLanguage } from '@shared/i18n/LanguageContext';
 import { ErrorPopup } from '@shared/components/common/ErrorPopup';
 import { AppButton } from '@shared/components/common/AppButton';
@@ -122,6 +123,7 @@ export default function RiderOnboardingDocuments() {
       contentContainerStyle={{ padding: 20, paddingBottom: 32 }}
     >
       <ErrorPopup message={error} visible={!!error} onClose={() => setError(null)} />
+      <View style={{ alignSelf: 'flex-start', marginBottom: 12 }}><BackButton fallback="/(rider)/home" /></View>
       <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 24, color: c.text }}>
         {t(STR.title)}
       </Text>

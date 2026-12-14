@@ -430,6 +430,7 @@ export default function CustomerHomeScreen() {
       const entry = byId.get(m.id) ?? { manager: m, maxDiscountPct: 0, productCount: 0 };
       entry.manager = { ...entry.manager, ...m };
       entry.productCount += 1;
+      if (!entry.imageUrl && product.image_url) entry.imageUrl = product.image_url;
       entry.maxDiscountPct = Math.max(entry.maxDiscountPct, product.discount_pct ?? 0);
       byId.set(m.id, entry);
     }

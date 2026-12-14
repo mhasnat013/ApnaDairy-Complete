@@ -256,7 +256,7 @@ export default function LoginScreen() {
   };
 
   return (
-    <Screen title={t(STR.login)} subtitle={t(STR.subtitle)}>
+    <Screen hideBack title={t(STR.login)} subtitle={t(STR.subtitle)}>
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={S.flex}>
         <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
           <View style={S.brand}>

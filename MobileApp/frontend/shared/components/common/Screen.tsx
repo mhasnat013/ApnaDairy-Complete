@@ -5,10 +5,11 @@ import { SafeAreaView, View, Text, StyleSheet } from 'react-native';
 import { useTheme } from '@shared/theme/ThemeContext';
 import { useLanguage } from '@shared/i18n/LanguageContext';
 import { Logo } from '@shared/components/common/Logo';
+import { BackButton } from '@shared/components/common/BackButton';
 
-interface Props { title?: string; subtitle?: string; backgroundColor?: string; children: React.ReactNode; }
+interface Props { title?: string; subtitle?: string; backgroundColor?: string; hideBack?: boolean; backFallback?: string; children: React.ReactNode; }
 
-export function Screen({ title, subtitle, backgroundColor, children }: Props) {
+export function Screen({ title, subtitle, backgroundColor, hideBack, backFallback, children }: Props) {
   const { colors: c } = useTheme();
   const { isRTL } = useLanguage();
   const titleText = typeof title === 'string' && title ? title : undefined;
@@ -17,6 +18,7 @@ export function Screen({ title, subtitle, backgroundColor, children }: Props) {
     <SafeAreaView style={[styles.safe, { backgroundColor: backgroundColor ?? c.background }]}>
       {titleText ? (
         <View style={[styles.header, { backgroundColor: c.primaryDeep, flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
+          {!hideBack ? <BackButton light fallback={backFallback} /> : null}
           <Logo size={46} />
           <View style={styles.headerText}>
             <Text style={[styles.title, { color: c.white, textAlign: isRTL ? 'right' : 'left' }]}>{titleText}</Text>

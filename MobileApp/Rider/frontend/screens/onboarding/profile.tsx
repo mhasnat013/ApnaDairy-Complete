@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import { ScrollView, Text, TextInput, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useTheme } from '@shared/theme/ThemeContext';
+import { BackButton } from '@shared/components/common/BackButton';
 import { useLanguage } from '@shared/i18n/LanguageContext';
 import { ErrorPopup } from '@shared/components/common/ErrorPopup';
 import { AppButton } from '@shared/components/common/AppButton';
@@ -76,6 +77,7 @@ export default function RiderOnboardingProfile() {
       keyboardShouldPersistTaps="handled"
     >
       <ErrorPopup message={error} visible={!!error} onClose={() => setError(null)} />
+      <View style={{ alignSelf: 'flex-start', marginBottom: 12 }}><BackButton fallback="/(rider)/home" /></View>
       <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 24, color: c.text }}>
         {t(STR.title)}
       </Text>

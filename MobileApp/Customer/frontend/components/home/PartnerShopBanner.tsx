@@ -14,7 +14,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { CARD_COLOURS } from '@shared/theme/colors';
 import { useTheme } from '@shared/theme/ThemeContext';
 import { useLanguage } from '@shared/i18n/LanguageContext';
-import { Logo } from '@shared/components/common/Logo';
+import { PictureImage, pickPhoto } from '@shared/components/common/PictureImage';
 import { ShopBadge } from '@shared/components/common/ShopBadge';
 import type { ManagerOut } from '@customer/types/customerModels';
 
@@ -24,6 +24,8 @@ export interface PartnerShop {
   maxDiscountPct: number;
   /** How many of this shop's products are in the loaded catalogue. */
   productCount: number;
+  /** Real picture: shop photo or this shop's product image, if any. */
+  imageUrl?: string | null;
 }
 
 const STR = {
@@ -76,6 +78,7 @@ const makeStyles = (c: Palette) =>
     cardForest: { backgroundColor: c.primary, borderColor: c.primaryDeep },
     cardAmber: { backgroundColor: c.accent, borderColor: c.crimsonDeep },
     cardCream: { backgroundColor: c.card, borderColor: c.sectionBorder },
+    shopPicture: { width: 76, height: 92, borderRadius: 14, borderWidth: 2, borderColor: 'rgba(255,255,255,0.65)' },
     logoDisc: {
       width: 64,
       height: 64,
@@ -167,7 +170,7 @@ export function PartnerShopBanner({ shops, onPress }: Props) {
     const variant = index % cardStyle.length;
     const colors = ink[variant];
     const name = m.center_name?.trim() ? m.center_name : t(STR.milkShop);
-    const meta = [m.shop_type, m.city].filter(Boolean).join(' • ');
+    const meta = [m.shop_type, m.address, m.city].filter(Boolean).join(' • ');
     const discount = Math.floor(shop.maxDiscountPct);
     const pill =
       discount > 0
@@ -187,9 +190,12 @@ export function PartnerShopBanner({ shops, onPress }: Props) {
         onPressOut={() => pause(2500)}
         style={({ pressed }) => [s.card, cardStyle[variant], pressed && { opacity: 0.85 }]}
       >
-        <View style={s.logoDisc}>
-          <Logo size={56} />
-        </View>
+        <PictureImage
+          uri={pickPhoto(m.shop_photo_url, m.photo_url, m.image_url, m.profile_photo_url, shop.imageUrl)}
+          kind="shop"
+          label={name}
+          style={s.shopPicture}
+        />
         <View style={s.body}>
           <View style={s.nameRow}>
             <Text style={[s.name, { color: colors.name }]} numberOfLines={1}>
@@ -198,7 +204,7 @@ export function PartnerShopBanner({ shops, onPress }: Props) {
             <ShopBadge isVerified={m.is_verified} hasIot={m.has_iot_device} />
           </View>
           {meta ? (
-            <Text style={[s.meta, { color: colors.meta }]} numberOfLines={1}>
+            <Text style={[s.meta, { color: colors.meta }]} numberOfLines={2}>📍 
               {meta}
             </Text>
           ) : null}
