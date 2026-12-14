@@ -6,10 +6,17 @@
 // clears the session and sends the user back to login.
 // Web-only shims (dark-mode flag, etc.) must run before the global stylesheet
 // is evaluated, otherwise NativeWind's web init throws an uncaught error.
+// Gesture handler must be imported before anything else (expo-router peer);
+// GestureHandlerRootView + SafeAreaProvider wrap the tree below. Missing
+// these (plus expo-splash-screen, expo-location major mismatch) crashed
+// the Android app instantly on launch — fixed 2026-12-14.
+import 'react-native-gesture-handler';
 import '@shared/web-shims';
 import '@/global.css';
 import React, { useEffect } from 'react';
 import { View } from 'react-native';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { Stack, useRouter, SplashScreen } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import {
@@ -139,6 +146,8 @@ export default function RootLayout() {
   const fontsReady = fontsLoaded || fontError;
 
   return (
+    <GestureHandlerRootView style={{ flex: 1 }}>
+    <SafeAreaProvider>
     <ThemeProvider>
       <LanguageProvider>
         {!fontsReady ? (
@@ -176,5 +185,7 @@ export default function RootLayout() {
         )}
       </LanguageProvider>
     </ThemeProvider>
+    </SafeAreaProvider>
+    </GestureHandlerRootView>
   );
 }
