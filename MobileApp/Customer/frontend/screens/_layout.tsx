@@ -20,6 +20,7 @@ import { ColorValue } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '@shared/theme/ThemeContext';
 import { font } from '@shared/theme/theme';
+import { useTabBarMetrics, TAB_SCENE_BOTTOM_PADDING } from '@shared/utils/tabBar';
 
 function makeIcon(iconName: string, iconNameOutline: string) {
   return function TabBarIcon({ color, focused }: { color: ColorValue; focused: boolean }) {
@@ -35,13 +36,21 @@ function makeIcon(iconName: string, iconNameOutline: string) {
 
 export default function CustomerTabsLayout() {
   const { colors: c } = useTheme();
+  const { tabBarHeight, tabBarPaddingBottom } = useTabBarMetrics();
   return (
     <Tabs
       screenOptions={{
         headerShown: false,
+        // Safe-area aware: height includes the Android nav inset so the
+        // system bar never overlaps labels; scene padding keeps screen
+        // bottom buttons clear of the tab bar.
+        sceneStyle: { paddingBottom: TAB_SCENE_BOTTOM_PADDING },
         tabBarStyle: {
           backgroundColor: c.band,
           borderTopColor: c.gBlue,
+          height: tabBarHeight,
+          paddingTop: 6,
+          paddingBottom: tabBarPaddingBottom,
           // No borderTopWidth: a 2px top border clips tab labels on web.
         },
         tabBarActiveTintColor: c.blueText,

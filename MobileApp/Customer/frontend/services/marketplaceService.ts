@@ -40,6 +40,37 @@ export async function listProducts(filters: ProductFilters = {}): Promise<Produc
   };
 }
 
+/**
+ * Every product matching the filters, across all pages. The API caps
+ * page_size at 100, so a single page silently hid products past the
+ * first 50/100 on the Category tab; this walks pages until the
+ * server-reported total is collected (deduped by product id, since a
+ * shifting catalogue can repeat a row across pages). The page cap is a
+ * runaway guard only — 50 pages x 100 = 5000 products.
+ */
+export async function listAllProducts(
+  filters: Omit<ProductFilters, 'page' | 'page_size'> = {},
+): Promise<ProductList> {
+  const pageSize = 100;
+  const items: Product[] = [];
+  const seen = new Set<string>();
+  let total = 0;
+  for (let page = 1; page <= 50; page += 1) {
+    const res = await listProducts({ ...filters, page, page_size: pageSize });
+    total = res.total;
+    for (const item of res.items) {
+      const id = item.id || null;
+      if (id !== null) {
+        if (seen.has(id)) continue;
+        seen.add(id);
+      }
+      items.push(item);
+    }
+    if (res.items.length < pageSize || items.length >= total) break;
+  }
+  return { items, total: Math.max(total, items.length), page: 1, page_size: items.length };
+}
+
 /** One shop storefront: the shop plus its products. */
 export async function getShop(managerId: string): Promise<ShopDetail> {
   return b2cGet<ShopDetail>(`/api/v1/marketplace/shops/${encodeURIComponent(managerId)}`);

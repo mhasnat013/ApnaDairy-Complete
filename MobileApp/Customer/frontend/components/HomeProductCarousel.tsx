@@ -35,7 +35,7 @@ const STR = {
   ordered: { en: 'Ordered', ur: 'آرڈر ہو گیا' },
 };
 
-function formatRs(value: number | null | undefined): string {
+export function formatRs(value: number | null | undefined): string {
   if (value == null) return '—';
   return `Rs ${Number(value).toLocaleString('en-PK')}`;
 }
@@ -43,8 +43,8 @@ function formatRs(value: number | null | undefined): string {
 // Freshness in words, never "Category A/B/C". The AI freshness score
 // (0-100) decides when the milk has one; otherwise the expiry-band
 // freshness_category maps A -> Excellent, B -> Good, C -> Fair.
-type GradeKey = 'excellent' | 'good' | 'fair';
-function freshnessKey(item: Product): GradeKey | null {
+export type GradeKey = 'excellent' | 'good' | 'fair';
+export function freshnessKey(item: Product): GradeKey | null {
   const score = item.ai_reading?.freshness_score;
   if (typeof score === 'number' && Number.isFinite(score)) {
     if (score >= 90) return 'excellent';
@@ -60,7 +60,7 @@ function freshnessKey(item: Product): GradeKey | null {
 
 // Milk availability comes from listed_l, exposed by the API as
 // available_qty (stock_qty is NULL for milk rows by constraint).
-function isOutOfStock(item: Product): boolean {
+export function isOutOfStock(item: Product): boolean {
   if (item.is_available === false) return true;
   const qty = item.available_qty ?? (item.category === 'milk' ? item.listed_l : item.stock_qty);
   if (qty == null) return false;

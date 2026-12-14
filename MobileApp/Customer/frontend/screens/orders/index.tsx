@@ -50,12 +50,21 @@ const STR = {
   receipt: { en: 'Receipt', ur: 'رسید' },
   allCategories: { en: 'All categories', ur: 'تمام اقسام' },
   failedLoad: { en: 'Failed to load orders.', ur: 'آرڈرز لوڈ نہیں ہو سکے۔' },
+  currentOrders: { en: 'Current', ur: 'جاری' },
+  previousOrders: { en: 'Previous', ur: 'پچھلے' },
   timedOut: { en: 'The request timed out. Please try again.', ur: 'درخواست کا وقت ختم ہو گیا۔ براہ کرم دوبارہ کوشش کریں۔' },
 };
 
 const FILTERS = ['all', 'pending', 'accepted', 'preparing', 'dispatched', 'delivered', 'cancelled', 'rejected'] as const;
 
 const ACTIVE_STATUSES = new Set(['pending', 'accepted', 'preparing', 'dispatched']);
+
+// Section order: CURRENT orders first, most advanced first
+// (dispatched/on-the-way at the very top), then PREVIOUS orders
+// (delivered, then cancelled/rejected). A status filter shows only
+// that one status section.
+const SECTION_ORDER = ['dispatched', 'preparing', 'accepted', 'pending', 'delivered', 'cancelled', 'rejected'] as const;
+const ACTIVE_RANK: Record<string, number> = { dispatched: 0, preparing: 1, accepted: 2, pending: 3 };
 
 // v4 — product categories, same vocabulary and order as Home
 // (home.tsx CATEGORY_ORDER). The order list carries no category field of
@@ -192,17 +201,30 @@ export default function OrdersScreen() {
     [orders, category],
   );
 
-  // v4: history grouped into status sections, Home-style, in the same
-  // status order as the filter pills. A status filter shows only its own
-  // section; empty sections are omitted.
+  // Current (active) sections on top, previous below — see
+  // SECTION_ORDER. Rows inside a section are newest first regardless
+  // of API order. A status filter shows ONLY that status.
   const sections = useMemo(() => {
-    const wanted: string[] = filter === 'all' ? [...FILTERS.slice(1)] : [filter];
+    const wanted: string[] = filter === 'all' ? [...SECTION_ORDER] : [filter];
+    const newestFirst = (a: Order, b: Order) =>
+      (b.created_at ? Date.parse(b.created_at) || 0 : 0) -
+      (a.created_at ? Date.parse(a.created_at) || 0 : 0);
     return wanted
-      .map((s) => ({ title: s, data: visibleOrders.filter((o) => o.status === s) }))
+      .map((s) => ({
+        title: s,
+        current: ACTIVE_STATUSES.has(s),
+        data: visibleOrders.filter((o) => o.status === s).sort(newestFirst),
+      }))
       .filter((sec) => sec.data.length > 0);
   }, [visibleOrders, filter]);
 
-  const activeOrder = orders.find((o) => ACTIVE_STATUSES.has(o.status));
+  // Active-delivery card tracks the most advanced active order
+  // (dispatched first), not merely the newest pending one. Derived
+  // from the status-filtered rows, so a delivered/cancelled filter
+  // never shows a current card above previous orders.
+  const activeOrder = orders
+    .filter((o) => ACTIVE_STATUSES.has(o.status))
+    .sort((a, b) => (ACTIVE_RANK[a.status] ?? 9) - (ACTIVE_RANK[b.status] ?? 9))[0];
 
   // Per-customer number is the headline; the hash id only fills in when an
   // older response has no number yet.
@@ -369,6 +391,9 @@ export default function OrdersScreen() {
             renderSectionHeader={({ section }) => (
               <View style={[styles.sectionHeader, { backgroundColor: statusColors(section.title, c).bg }]}>
                 <Text style={[styles.sectionTitle, { color: statusColors(section.title, c).fg }]}>
+                  {filter === 'all'
+                    ? `${t(section.current ? STR.currentOrders : STR.previousOrders)} · `
+                    : ''}
                   {statusLabel(section.title)} · {section.data.length}
                 </Text>
               </View>

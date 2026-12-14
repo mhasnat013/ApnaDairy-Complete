@@ -115,9 +115,24 @@ export async function startLiveLocation(
 
   // Primary path: expo-location (native GPS, browser geolocation on web).
   try {
-    const { status } = await Location.requestForegroundPermissionsAsync();
-    if (status !== 'granted') {
-      callbacks.onUnavailable?.('Location permission denied');
+    // Native: GPS toggle off or a permanent denial must surface as an
+    // honest reason, not a watcher that never delivers a fix.
+    const servicesOn = await Location.hasServicesEnabledAsync().catch(() => true);
+    if (!servicesOn) {
+      callbacks.onUnavailable?.('Location is off — turn on device location (GPS)');
+      stopLiveLocation();
+      return;
+    }
+    let permission = await Location.getForegroundPermissionsAsync();
+    if (permission.status !== 'granted' && permission.canAskAgain) {
+      permission = await Location.requestForegroundPermissionsAsync();
+    }
+    if (permission.status !== 'granted') {
+      callbacks.onUnavailable?.(
+        permission.canAskAgain
+          ? 'Location permission denied'
+          : 'Location permission blocked — allow it in Settings',
+      );
       stopLiveLocation();
       return;
     }

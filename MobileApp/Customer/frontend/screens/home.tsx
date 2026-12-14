@@ -1,9 +1,12 @@
 // Customer home screen — the landing tab after customer login/signup.
-// Storefront layout: compact header, search, category chips, red
-// discount hero banner, product carousels (Fresh today, Value picks,
-// Discount offers, one section per category), nearby shops. No brand
-// block, no profile data dump and no log out here — email/phone and
-// log out live on the Profile tab (app/(customer)/profile/index.tsx).
+// Marham-style storefront: compact header, search, category chips,
+// quick-action tiles, amber hero banner, auto-scrolling partner-shop
+// banner carousel, then VARIED product sections — never one repeated
+// card: Fresh today is a horizontal rail, Value picks a two-column
+// tile grid, Discount offers a vertical row list, and the per-category
+// sections rotate rail / list / grid. Nearby shops closes the page.
+// No brand block, no profile data dump and no log out here — email/
+// phone and log out live on the Profile tab.
 //
 // Loading is partial, not full-screen: profile and feed load
 // independently, so the feed renders while the profile is still
@@ -12,23 +15,19 @@
 // only a failed feed with nothing to show renders the error card
 // with Retry.
 //
-// Google-colours retheme: each Home section carries its own identity —
-// Fresh today green, Value picks yellow, Discount offers red, category
-// sections rotate blue/yellow/green/red, Nearby shops blue — tint
-// background + pure-hue top border per section. The hero/deal banner
-// itself is HomeHeroCard (src/components, theme worker). Visual only:
-// the v3 data rules are kept EXACTLY — full-catalogue feed
-// (listProducts page_size 50 + getHomeFeed in parallel, feed-only
-// fallback), Fresh today = ALL same-day products with the rail
-// previewing the first 8, "See all" opens section.tsx ON Home (never
-// Categories), no product repeats across sections, and stock is never
-// faked (available_qty / listed_l for milk, stock_qty otherwise,
-// is_available === false = out of stock). Section order unchanged:
-// Fresh today → Value picks → Discount offers → category sections →
-// Nearby shops. New in v4: each section header carries an accent
-// bar + item-count subtitle, "See all" is a pill, the
-// category sections sit together in one tinted band under a
-// "Shop by category" heading, and the search bar carries the blue accent.
+// Forest/amber theme throughout (original palette; the Google-colours
+// retheme is dead). Data rules kept: full catalogue (listAllProducts —
+// every page, so no product or partner shop is hidden by a page cap)
+// + getHomeFeed in parallel, feed-only fallback, Fresh today = ALL
+// same-day products with the rail previewing the first 8, "See all"
+// opens section.tsx ON Home (never Categories), no product repeats
+// across sections, stock never faked (available_qty / listed_l for
+// milk, stock_qty otherwise, is_available === false = out of stock).
+// Partner-shop banner cards are real managers only (feed
+// nearby_managers + managers embedded on catalogue products); an
+// offer pill appears only for a real discount_pct on that shop's
+// products. Section order: hero → partner shops → Fresh today →
+// Value picks → Discount offers → category sections → Nearby shops.
 import React, { useCallback, useState } from 'react';
 import {
   View,
@@ -50,11 +49,13 @@ import { CompactHeader } from '@customer/components/CompactHeader';
 import { HomeHeroCard } from '@customer/components/HomeHeroCard';
 import { HomeProductCarousel } from '@customer/components/HomeProductCarousel';
 import { ShopCarousel } from '@customer/components/ShopCarousel';
+import { PartnerShopBanner, type PartnerShop } from '@customer/components/home/PartnerShopBanner';
+import { HomeProductGrid, HomeProductList } from '@customer/components/home/HomeProductLayouts';
 import { ErrorPopup } from '@shared/components/common/ErrorPopup';
 import { clearSession } from '@shared/api/client';
 import { getMyProfile } from '@customer/services/authService';
 import { getHomeFeed } from '@customer/services/homeService';
-import { listProducts } from '@customer/services/marketplaceService';
+import { listAllProducts } from '@customer/services/marketplaceService';
 import type { CustomerProfile, HomeFeed, Product } from '@customer/types/customerModels';
 
 const STR = {
@@ -78,6 +79,10 @@ const STR = {
   catYogurt: { en: 'Yogurt', ur: 'دہی' },
   catCream: { en: 'Cream', ur: 'کریم' },
   catLassi: { en: 'Lassi', ur: 'لسی' },
+  quickCategories: { en: 'Categories', ur: 'زمرے' },
+  quickSearch: { en: 'Search', ur: 'تلاش' },
+  quickWishlist: { en: 'Wishlist', ur: 'پسندیدہ' },
+  quickOrders: { en: 'My orders', ur: 'میرے آرڈرز' },
 };
 
 // Chip label -> marketplace DB enum value (marketplace/index.tsx
@@ -212,9 +217,9 @@ const makeStyles = (c: Palette) =>
       paddingBottom: 4,
       gap: 12,
     },
-    skeletonMark: { width: 44, height: 44, borderRadius: 12, backgroundColor: c.blueTint },
-    skeletonLine: { flex: 1, height: 20, borderRadius: 10, backgroundColor: c.greenTint },
-    skeletonBlock: { borderRadius: 20, backgroundColor: c.yellowTint, marginHorizontal: 20 },
+    skeletonMark: { width: 44, height: 44, borderRadius: 12, backgroundColor: c.successTint },
+    skeletonLine: { flex: 1, height: 20, borderRadius: 10, backgroundColor: c.amberTint },
+    skeletonBlock: { borderRadius: 20, backgroundColor: c.amberTint, marginHorizontal: 20 },
     heroSkeleton: { height: 148, marginTop: 16 },
     cardsSkeleton: { height: 220, marginTop: 16 },
     searchWrap: { paddingHorizontal: 20, marginTop: 12 },
@@ -225,16 +230,16 @@ const makeStyles = (c: Palette) =>
       backgroundColor: c.input,
       borderRadius: 12,
       borderWidth: 1.5,
-      // Google blue search outline + blue icon.
-      borderColor: c.gBlue,
+      // Forest search outline + forest icon.
+      borderColor: c.primary,
       minHeight: 48,
       paddingHorizontal: 18,
       gap: 10,
     },
     searchText: { fontSize: 15, color: c.textMuted },
-    // Google retheme: every Home section is a tinted card with a thick
-    // pure-hue top border in its own colour identity (overrides below /
-    // inline per category) — no two neighbouring sections look alike.
+    // Forest/amber: every Home section is a tinted card with a thick
+    // top border in its own identity (overrides below / inline per
+    // category) — no two neighbouring sections look alike.
     section: {
       marginTop: 12,
       marginHorizontal: 12,
@@ -246,10 +251,10 @@ const makeStyles = (c: Palette) =>
       paddingBottom: 12,
       overflow: 'hidden',
     },
-    sectionFresh: { backgroundColor: c.greenTint, borderTopColor: c.gGreen },
-    sectionValue: { backgroundColor: c.yellowTint, borderTopColor: c.gYellow },
-    sectionDiscount: { backgroundColor: c.redTint, borderTopColor: c.gRed },
-    sectionShops: { backgroundColor: c.blueTint, borderTopColor: c.gBlue },
+    sectionFresh: { backgroundColor: c.successTint, borderTopColor: c.primary },
+    sectionValue: { backgroundColor: c.amberTint, borderTopColor: c.accent },
+    sectionDiscount: { backgroundColor: c.crimsonTint, borderTopColor: c.crimsonDeep },
+    sectionShops: { backgroundColor: c.band, borderTopColor: c.primaryDeep },
     // The in-depth category sections sit together in one tinted
     // band so Home reads as Fresh → Value → Discount → categories.
     categoryBand: {
@@ -263,12 +268,41 @@ const makeStyles = (c: Palette) =>
     },
     categoryBandTitle: {
       fontSize: 13,
-      color: c.blueText,
+      color: c.greenText,
       fontFamily: 'BricolageGrotesque_700Bold',
       paddingHorizontal: 20,
       marginTop: 16,
       textTransform: 'uppercase',
       letterSpacing: 1,
+    },
+    quickRow: {
+      flexDirection: 'row',
+      paddingHorizontal: 20,
+      marginTop: 12,
+      gap: 10,
+    },
+    quickTile: {
+      flex: 1,
+      alignItems: 'center',
+      gap: 6,
+      backgroundColor: c.card,
+      borderWidth: 1,
+      borderColor: c.border,
+      borderRadius: 16,
+      paddingVertical: 12,
+    },
+    quickIcon: {
+      width: 40,
+      height: 40,
+      borderRadius: 20,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    quickLabel: {
+      fontSize: 11,
+      color: c.text,
+      fontFamily: 'BricolageGrotesque_600SemiBold',
+      textAlign: 'center',
     },
   });
 
@@ -313,10 +347,11 @@ export default function CustomerHomeScreen() {
       })
       .finally(() => setFeedLoaded(true));
 
-    // Full catalogue for the Home sections (same listProducts call the
-    // marketplace makes: page_size 50, newest first). A failure here
-    // must not break Home: the feed-only sections below still render.
-    const catalogueP = listProducts({ page_size: 50, sort: 'newest' })
+    // Full catalogue for the Home sections (listAllProducts: every
+    // page, newest first — a page cap would hide products and partner
+    // shops). A failure here must not break Home: the feed-only
+    // sections below still render.
+    const catalogueP = listAllProducts({ sort: 'newest' })
       .then((res) => {
         setCatalogue(res.items ?? []);
       })
@@ -388,6 +423,30 @@ export default function CustomerHomeScreen() {
   const nearbyManagers = feed?.nearby_managers ?? [];
   const testedToday = countTestedToday(pool);
 
+  // Partner-shop banner data: REAL managers only — the feed's nearby
+  // managers plus every manager embedded on a catalogue product,
+  // merged by id (catalogue copy wins: it carries shop_type/badges).
+  // maxDiscountPct / productCount come from that shop's real catalogue
+  // products; shops with a real discount lead the carousel.
+  const partnerShops: PartnerShop[] = (() => {
+    const byId = new Map<string, PartnerShop>();
+    for (const m of nearbyManagers) {
+      if (m?.id) byId.set(m.id, { manager: m, maxDiscountPct: 0, productCount: 0 });
+    }
+    for (const product of pool) {
+      const m = product.manager;
+      if (!m?.id) continue;
+      const entry = byId.get(m.id) ?? { manager: m, maxDiscountPct: 0, productCount: 0 };
+      entry.manager = { ...entry.manager, ...m };
+      entry.productCount += 1;
+      entry.maxDiscountPct = Math.max(entry.maxDiscountPct, product.discount_pct ?? 0);
+      byId.set(m.id, entry);
+    }
+    return [...byId.values()].sort(
+      (a, b) => b.maxDiscountPct - a.maxDiscountPct || b.productCount - a.productCount,
+    );
+  })();
+
   const openProduct = (id: string | null | undefined) => {
     if (id) router.push(`/(customer)/marketplace/${encodeURIComponent(id)}` as never);
   };
@@ -436,15 +495,15 @@ export default function CustomerHomeScreen() {
   // from the bundled EN/UR words above — no new data, just depth.
   const countText = (n: number, word: keyof typeof STR) => `${n} ${t(STR[word])}`;
 
-  // Category section colour identity, rotating the four Google hues in
-  // CATEGORY_ORDER (milk blue, ghee yellow, cheese green, butter red,
-  // yogurt blue, cream yellow, lassi green): tint card + hue top border.
+  // Category section colour identity, rotating forest/amber tints in
+  // CATEGORY_ORDER: tint card + top border, paired with the rotating
+  // rail / list / grid layout below so no two sections look alike.
   const categoryTint = (key: string) => {
     const tints = [
-      { backgroundColor: c.blueTint, borderTopColor: c.gBlue },
-      { backgroundColor: c.yellowTint, borderTopColor: c.gYellow },
-      { backgroundColor: c.greenTint, borderTopColor: c.gGreen },
-      { backgroundColor: c.redTint, borderTopColor: c.gRed },
+      { backgroundColor: c.successTint, borderTopColor: c.primary },
+      { backgroundColor: c.amberTint, borderTopColor: c.accent },
+      { backgroundColor: c.band, borderTopColor: c.primaryDeep },
+      { backgroundColor: c.crimsonTint, borderTopColor: c.crimsonDeep },
     ];
     const i = CATEGORY_ORDER.indexOf(key);
     return tints[(i < 0 ? 0 : i) % tints.length];
@@ -455,7 +514,7 @@ export default function CustomerHomeScreen() {
       <ScrollView
         showsVerticalScrollIndicator={false}
         contentContainerStyle={s.scroll}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={c.fillBlue} />}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={c.primary} />}
       >
         <View style={s.wide}>
         {profileLoaded ? (
@@ -471,12 +530,37 @@ export default function CustomerHomeScreen() {
 
         <View style={s.searchWrap}>
           <Pressable style={s.searchBar} onPress={() => router.push('/(customer)/search')}>
-            <Ionicons name="search-outline" size={20} color={c.blueText} />
+            <Ionicons name="search-outline" size={20} color={c.greenText} />
             <Text style={s.searchText}>{t(STR.searchProducts)}</Text>
           </Pressable>
         </View>
 
         <CategoryChips selected="" onSelect={openCategory} />
+
+        {/* Marham-style quick-action tiles: real routes only. */}
+        <View style={s.quickRow}>
+          {(
+            [
+              { key: 'quickCategories', icon: 'grid-outline', route: '/(customer)/marketplace', bg: c.successTint, fg: c.greenText },
+              { key: 'quickSearch', icon: 'search-outline', route: '/(customer)/search', bg: c.amberTint, fg: c.yellowText },
+              { key: 'quickWishlist', icon: 'heart-outline', route: '/(customer)/wishlist', bg: c.crimsonTint, fg: c.crimsonDeep },
+              { key: 'quickOrders', icon: 'receipt-outline', route: '/(customer)/orders', bg: c.band, fg: c.greenText },
+            ] as const
+          ).map((tile) => (
+            <Pressable
+              key={tile.key}
+              style={({ pressed }) => [s.quickTile, pressed && { opacity: 0.7 }]}
+              onPress={() => router.push(tile.route as never)}
+            >
+              <View style={[s.quickIcon, { backgroundColor: tile.bg }]}>
+                <Ionicons name={tile.icon} size={20} color={tile.fg} />
+              </View>
+              <Text style={s.quickLabel} numberOfLines={1}>
+                {t(STR[tile.key])}
+              </Text>
+            </Pressable>
+          ))}
+        </View>
 
         {!feedLoaded ? (
           <>
@@ -489,6 +573,8 @@ export default function CustomerHomeScreen() {
               testedToday={testedToday}
               onShopPress={() => openCategory('Milk')}
             />
+
+            <PartnerShopBanner shops={partnerShops} onPress={(m) => openShop(m.id)} />
 
             {freshRail.length ? (
               <View style={[s.section, s.sectionFresh]}>
@@ -514,7 +600,7 @@ export default function CustomerHomeScreen() {
                   actionLabel={t(STR.seeAll)}
                   onAction={() => openSection('value-picks')}
                 />
-                <HomeProductCarousel
+                <HomeProductGrid
                   products={valuePicks}
                   onPress={(p) => openProduct(p.id)}
                   onOrder={handleOrder}
@@ -530,7 +616,7 @@ export default function CustomerHomeScreen() {
                   actionLabel={t(STR.seeAll)}
                   onAction={() => openSection('discount-offers')}
                 />
-                <HomeProductCarousel
+                <HomeProductList
                   products={discountOffers}
                   onPress={(p) => openProduct(p.id)}
                   onOrder={handleOrder}
@@ -541,7 +627,7 @@ export default function CustomerHomeScreen() {
             {categorySections.length ? (
               <View style={s.categoryBand}>
                 <Text style={s.categoryBandTitle}>{t(STR.shopByCategory)}</Text>
-                {categorySections.map((section) => (
+                {categorySections.map((section, sectionIndex) => (
                   <View style={[s.section, categoryTint(section.key)]} key={section.key}>
                     <SectionHeader
                       title={t(STR[CATEGORY_LABELS[section.key]])}
@@ -549,11 +635,25 @@ export default function CustomerHomeScreen() {
                       actionLabel={t(STR.seeAll)}
                       onAction={() => openSection(`category:${section.key}`)}
                     />
-                    <HomeProductCarousel
-                      products={section.products}
-                      onPress={(p) => openProduct(p.id)}
-                      onOrder={handleOrder}
-                    />
+                    {sectionIndex % 3 === 1 ? (
+                      <HomeProductList
+                        products={section.products}
+                        onPress={(p) => openProduct(p.id)}
+                        onOrder={handleOrder}
+                      />
+                    ) : sectionIndex % 3 === 2 ? (
+                      <HomeProductGrid
+                        products={section.products}
+                        onPress={(p) => openProduct(p.id)}
+                        onOrder={handleOrder}
+                      />
+                    ) : (
+                      <HomeProductCarousel
+                        products={section.products}
+                        onPress={(p) => openProduct(p.id)}
+                        onOrder={handleOrder}
+                      />
+                    )}
                   </View>
                 ))}
               </View>

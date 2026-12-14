@@ -67,6 +67,10 @@ const STR = {
   notFound: { en: 'Order not found.', ur: 'آرڈر نہیں ملا۔' },
   tryAgain: { en: 'Try again.', ur: 'دوبارہ کوشش کریں۔' },
   chatManager: { en: 'Chat with manager', ur: 'مینجر سے بات کریں' },
+  itemsSubtotal: { en: 'Items subtotal', ur: 'اشیاء کی رقم' },
+  totalToPayCod: { en: 'Total to pay on delivery', ur: 'ڈیلیوری پر ادا کرنے والی کل رقم' },
+  totalWithFee: { en: 'Total (including delivery fee)', ur: 'کل رقم (ڈیلیوری فیس شامل)' },
+  feeManagerConfirm: { en: 'Delivery fee not available yet — the area manager will confirm it. The total above does not include it yet.', ur: 'ڈیلیوری فیس ابھی دستیاب نہیں — ایریا مینیجر اس کی تصدیق کرے گا۔ اوپر والی کل رقم میں یہ ابھی شامل نہیں ہے۔' },
 };
 
 
@@ -273,11 +277,22 @@ export default function OrderDetailScreen() {
   const distanceKm =
     typeof fulfilmentFields.distance_km === 'number'
       ? fulfilmentFields.distance_km
-      : null;
+      : typeof delivery?.distance_km === 'number'
+        ? delivery.distance_km
+        : null;
+  // Fee from the order record, falling back to the delivery payload.
   const deliveryFee =
     typeof fulfilmentFields.delivery_fee === 'number'
       ? fulfilmentFields.delivery_fee
-      : null;
+      : typeof delivery?.delivery_fee === 'number'
+        ? delivery.delivery_fee
+        : null;
+  // Payable total: server total_amount is items only, so a known
+  // delivery fee is added for the amount the customer actually pays
+  // (COD: cash to hand the rider). Unknown fee is never guessed.
+  const itemsSubtotal = order.total_amount ?? 0;
+  const payableTotal = itemsSubtotal + (deliveryFee ?? (fulfilmentType === 'pickup' ? 0 : 0));
+  const isCod = order.payment_method === 'cod';
 
   return (
     <Screen
@@ -288,7 +303,7 @@ export default function OrderDetailScreen() {
         <Card style={[styles.headCard, statusCardStyle(order.status, c)]}>
           <View style={styles.row}>
             <OrderStatusChip status={order.status} />
-            <Text style={[styles.total, { color: c.greenText }]}>Rs {(order.total_amount ?? 0).toFixed(2)}</Text>
+            <Text style={[styles.total, { color: c.greenText }]}>Rs {payableTotal.toFixed(2)}</Text>
           </View>
           <Text style={[styles.meta, { color: c.textMuted }]}>
             {t(STR.placed)} {order.created_at ? new Date(order.created_at).toLocaleString() : '—'}
@@ -351,6 +366,9 @@ export default function OrderDetailScreen() {
                   : t(STR.notSet)}
             </Text>
           </View>
+          {fulfilmentType !== 'pickup' && deliveryFee == null ? (
+            <Text style={[styles.muted, { color: c.textMuted }]}>{t(STR.feeManagerConfirm)}</Text>
+          ) : null}
         </Card>
 
         <Text style={[styles.sectionTitle, { color: c.text }]}>{t(STR.items)}</Text>
@@ -366,8 +384,24 @@ export default function OrderDetailScreen() {
           ))}
           <View style={[styles.divider, { backgroundColor: c.line }]} />
           <View style={styles.lineRow}>
-            <Text style={[styles.totalLabel, { color: c.text }]}>{t(STR.total)}</Text>
-            <Text style={[styles.totalAmount, { color: c.greenText }]}>Rs {(order.total_amount ?? 0).toFixed(2)}</Text>
+            <Text style={[styles.muted, { color: c.textMuted }]}>{t(STR.itemsSubtotal)}</Text>
+            <Text style={[styles.lineAmount, { color: c.text }]}>Rs {itemsSubtotal.toFixed(2)}</Text>
+          </View>
+          <View style={styles.lineRow}>
+            <Text style={[styles.muted, { color: c.textMuted }]}>{t(STR.deliveryFee)}</Text>
+            <Text style={[styles.lineAmount, { color: c.text }]}>
+              {deliveryFee != null
+                ? `Rs ${deliveryFee.toFixed(2)}`
+                : fulfilmentType === 'pickup'
+                  ? 'Rs 0'
+                  : t(STR.notSet)}
+            </Text>
+          </View>
+          <View style={styles.lineRow}>
+            <Text style={[styles.totalLabel, { color: c.text }]}>
+              {isCod ? t(STR.totalToPayCod) : t(STR.totalWithFee)}
+            </Text>
+            <Text style={[styles.totalAmount, { color: c.greenText }]}>Rs {payableTotal.toFixed(2)}</Text>
           </View>
         </Card>
 

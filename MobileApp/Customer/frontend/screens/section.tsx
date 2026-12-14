@@ -6,7 +6,7 @@
 // nearby-shops | category:<enum>.
 //
 // Items come from the same sources as Home: the home feed plus the
-// full catalogue (listProducts, page_size 50, the same call the
+// full catalogue (listAllProducts, every page, the same call the
 // marketplace makes), so the list is never capped at the feed's
 // ~6-item pool. "Today" means made_on == the device's local date;
 // ai_reading.tested_at only stamps when the milk was AI-tested and
@@ -40,7 +40,7 @@ import { ShopBadge } from '@shared/components/common/ShopBadge';
 import { productImageFor } from '@customer/components/productImages';
 import { ErrorPopup } from '@shared/components/common/ErrorPopup';
 import { getHomeFeed } from '@customer/services/homeService';
-import { listProducts } from '@customer/services/marketplaceService';
+import { listAllProducts } from '@customer/services/marketplaceService';
 import type { ManagerOut, Product } from '@customer/types/customerModels';
 import { isExpiredProduct } from '@customer/types/customerModels';
 
@@ -293,7 +293,7 @@ export default function CustomerHomeSectionScreen() {
     try {
       const [homeFeed, catalogue] = await Promise.all([
         getHomeFeed(),
-        listProducts({ page_size: 50, sort: 'newest' }),
+        listAllProducts({ sort: 'newest' }),
       ]);
       setProducts(
         dedupeProducts([

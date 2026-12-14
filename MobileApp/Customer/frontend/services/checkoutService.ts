@@ -48,7 +48,9 @@ export async function checkout(
 // ---------------------------------------------------------------------------
 // Delivery quote (rider v2 contract, 2026-12-13):
 //   POST /api/v1/checkout/delivery-quote {manager_id, latitude, longitude}
-//     -> {distance_km, delivery_fee, basis: 'google'|'estimated'|'unavailable'}
+//     -> {distance_km, delivery_fee, basis: 'road'|'estimated'|'unavailable'}
+// ('road' = Google road distance; 'google' accepted as a legacy alias.
+// Mapping 'road' to unavailable hid every real quoted fee.)
 // 'unavailable' (or a 404/503 while the backend is not deployed yet)
 // means the fee cannot be quoted here — callers show the honest
 // "manager will confirm the fee" state, never a guessed fee.
@@ -56,7 +58,7 @@ export async function checkout(
 export interface DeliveryQuote {
   distance_km: number | null;
   delivery_fee: number | null;
-  basis: 'google' | 'estimated' | 'unavailable';
+  basis: 'road' | 'estimated' | 'unavailable';
 }
 
 export async function getDeliveryQuote(
@@ -69,11 +71,18 @@ export async function getDeliveryQuote(
     latitude,
     longitude,
   });
+  const rawBasis = res?.basis as string | undefined;
   const basis =
-    res?.basis === 'google' || res?.basis === 'estimated' ? res.basis : 'unavailable';
+    rawBasis === 'road' || rawBasis === 'google'
+      ? 'road'
+      : rawBasis === 'estimated'
+        ? 'estimated'
+        : 'unavailable';
   return {
-    distance_km: typeof res?.distance_km === 'number' ? res.distance_km : null,
-    delivery_fee: typeof res?.delivery_fee === 'number' ? res.delivery_fee : null,
+    distance_km:
+      basis !== 'unavailable' && typeof res?.distance_km === 'number' ? res.distance_km : null,
+    delivery_fee:
+      basis !== 'unavailable' && typeof res?.delivery_fee === 'number' ? res.delivery_fee : null,
     basis,
   };
 }

@@ -2,7 +2,7 @@
 // post-login app screen (all roles, tab screens and stack pages).
 // Renders once in the root layout, next to the Stack, so it floats above
 // every screen. Positioned bottom-right; sits ABOVE the tab bar on tab
-// screens (tab-bar height 64 + 16) and 24 above the bottom edge on
+// screens (tab-bar height + inset + 16) and 24 above the bottom edge on
 // full-screen stack pages. Hidden on pre-app screens (boot/index,
 // welcome, auth, onboarding, verification) and on ANY chat screen, so it
 // can never sit on top of a chat input / Send button. Opens the top-level
@@ -11,11 +11,10 @@ import React from 'react';
 import { Image, Pressable, StyleSheet, View } from 'react-native';
 import { useRouter, useSegments } from 'expo-router';
 import { useTheme } from '@shared/theme/ThemeContext';
+import { useTabBarMetrics } from '@shared/utils/tabBar';
 
-// Tab-bar height used by the (tabs)/(customer)/(rider) layouts.
-const TAB_BAR_HEIGHT = 64;
-const ABOVE_TAB_BAR = TAB_BAR_HEIGHT + 16;
-const ABOVE_BOTTOM_EDGE = 24;
+// Tab-bar metrics shared with the (tabs)/(customer)/(rider) layouts
+// (content height + Android nav inset).
 
 // First segments of routes where the button must NOT appear.
 const HIDDEN_FIRST_SEGMENTS = new Set([
@@ -34,6 +33,7 @@ export function FloatingChatButton() {
   const { colors: c } = useTheme();
   const router = useRouter();
   const segments = useSegments();
+  const { tabBarHeight, bottomInset } = useTabBarMetrics();
 
   // Boot/index screen has no segments yet — nothing to float over.
   if (!segments[0]) return null;
@@ -47,7 +47,7 @@ export function FloatingChatButton() {
   if (segments.includes('chat') || segments.includes('chats') || segments.includes('manager-chat') || segments.includes('assistant')) return null;
 
   const inTabs = TAB_GROUPS.has(segments[0]);
-  const bottom = inTabs ? ABOVE_TAB_BAR : ABOVE_BOTTOM_EDGE;
+  const bottom = inTabs ? tabBarHeight + 16 : bottomInset + 24;
 
   return (
     <View

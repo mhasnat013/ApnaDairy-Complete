@@ -16,7 +16,7 @@ import {
 import { getCart } from '@customer/services/cartService';
 import { getProduct } from '@customer/services/marketplaceService';
 import { checkout, getDeliveryQuote, type DeliveryQuote } from '@customer/services/checkoutService';
-import * as Location from 'expo-location';
+import { getCustomerCoordinates, openLocationSettings } from '@customer/services/customerLocationService';
 import { createPayment } from '@customer/services/paymentService';
 import {
   coordinatesFromAddress,
@@ -59,6 +59,13 @@ const STR = {
   locationNeeded: { en: 'Your location is needed to calculate the delivery fee.', ur: 'ڈیلیوری فیس کے حساب کے لیے آپ کی لوکیشن درکار ہے۔' },
   useMyLocation: { en: 'Use my current location', ur: 'میری موجودہ لوکیشن استعمال کریں' },
   locationDenied: { en: 'Location permission was not given, so the fee cannot be calculated. The area manager will confirm the fee.', ur: 'لوکیشن کی اجازت نہیں ملی، اس لیے فیس حساب نہیں ہو سکتی۔ ایریا مینیجر فیس کی تصدیق کرے گا۔' },
+  locationBlocked: { en: 'Location is blocked for this app. Open Settings to allow it, or the area manager will confirm the fee.', ur: 'اس ایپ کے لیے لوکیشن بند ہے۔ اجازت کے لیے سیٹنگز کھولیں، ورنہ ایریا مینیجر فیس کی تصدیق کرے گا۔' },
+  locationServicesOff: { en: 'Device location (GPS) is off, so the fee cannot be calculated. Turn it on, or the area manager will confirm the fee.', ur: 'ڈیوائس لوکیشن (GPS) بند ہے، اس لیے فیس حساب نہیں ہو سکتی۔ اسے آن کریں، ورنہ ایریا مینیجر فیس کی تصدیق کرے گا۔' },
+  openSettings: { en: 'Open Settings', ur: 'سیٹنگز کھولیں' },
+  itemsSubtotal: { en: 'Items subtotal', ur: 'اشیاء کی رقم' },
+  totalToPayCod: { en: 'Total to pay on delivery', ur: 'ڈیلیوری پر ادا کرنے والی کل رقم' },
+  totalWithFee: { en: 'Total (including delivery fee)', ur: 'کل رقم (ڈیلیوری فیس شامل)' },
+  totalPlusFeeTbc: { en: 'Total + delivery fee (to be confirmed)', ur: 'کل رقم + ڈیلیوری فیس (تصدیق باقی)' },
   deliveryOptions: { en: 'Delivery options', ur: 'ڈیلیوری کے طریقے' },
   now: { en: 'Now', ur: 'ابھی' },
   nowHint: { en: 'Delivered as soon as possible', ur: 'جلد از جلد پہنچایا جائے گا' },
@@ -165,7 +172,7 @@ export default function CheckoutScreen() {
   // basis 'unavailable' / endpoint 404-503 => honest "manager will
   // confirm the fee", never a guessed fee.
   const [deviceCoords, setDeviceCoords] = useState<Coordinates | null>(null);
-  const [locationState, setLocationState] = useState<'idle' | 'asking' | 'denied' | 'unavailable'>('idle');
+  const [locationState, setLocationState] = useState<'idle' | 'asking' | 'denied' | 'blocked' | 'services_off' | 'unavailable'>('idle');
   const addressCoords = coordinatesFromAddress(selectedAddressObj);
   const customerCoords: Coordinates | null = addressCoords ?? deviceCoords;
   const [quote, setQuote] = useState<DeliveryQuote | null>(null);
@@ -198,22 +205,14 @@ export default function CheckoutScreen() {
 
   const captureLocation = useCallback(async () => {
     setLocationState('asking');
-    try {
-      const { status } = await Location.requestForegroundPermissionsAsync();
-      if (status !== 'granted') {
-        setLocationState('denied');
-        return;
-      }
-      const pos = await Location.getCurrentPositionAsync({
-        accuracy: Location.Accuracy.Balanced,
-      });
-      setDeviceCoords({
-        latitude: pos.coords.latitude,
-        longitude: pos.coords.longitude,
-      });
+    const res = await getCustomerCoordinates();
+    if (res.ok) {
+      setDeviceCoords(res.coords);
       setLocationState('idle');
-    } catch {
-      setLocationState('unavailable');
+    } else {
+      // 'blocked' = permanent denial (Settings is the only way back);
+      // 'services_off' = GPS toggle off. Both render honestly below.
+      setLocationState(res.reason);
     }
   }, []);
 
@@ -367,15 +366,19 @@ export default function CheckoutScreen() {
               // itself; client-quoted fee fields stay null for delivery.
               latitude: fulfilment === 'delivery' ? customerCoords?.latitude ?? null : null,
               longitude: fulfilment === 'delivery' ? customerCoords?.longitude ?? null : null,
-              distance_km: null,
-              delivery_fee: fulfilment === 'pickup' ? 0 : null,
+              // Quoted values ride as the server's fallback: it recomputes
+              // from shop+address pins when it can, and keeps these when
+              // only the device pin was known — so the stored fee matches
+              // the fee shown here instead of dropping to manager-confirm.
+              distance_km: fulfilment === 'delivery' ? feeDistanceKm : null,
+              delivery_fee: fulfilment === 'pickup' ? 0 : feeAmount,
               items: [{ product_id: directProductId, quantity: directQty }] }
           : { address_id: selectedAddress, payment_method: payment, note: deliveryNote(),
               fulfilment_type: fulfilment,
               latitude: fulfilment === 'delivery' ? customerCoords?.latitude ?? null : null,
               longitude: fulfilment === 'delivery' ? customerCoords?.longitude ?? null : null,
-              distance_km: null,
-              delivery_fee: fulfilment === 'pickup' ? 0 : null },
+              distance_km: fulfilment === 'delivery' ? feeDistanceKm : null,
+              delivery_fee: fulfilment === 'pickup' ? 0 : feeAmount },
         idempotencyKey.current,
       );
       const orders = res.orders ?? [];
@@ -412,7 +415,9 @@ export default function CheckoutScreen() {
           orderId: first ? first.id : '',
           orderNumber: first?.order_number != null ? String(first.order_number) : '',
           count: String(orders.length),
-          total: String(orders.reduce((s, o) => s + (o.total_amount ?? 0), 0)),
+          // Payable total: items + delivery fee (server total_amount is
+          // items only; the fee is its own field on each order).
+          total: String(orders.reduce((s, o) => s + (o.total_amount ?? 0) + (o.delivery_fee ?? 0), 0)),
         },
       });
     } catch (e) {
@@ -421,13 +426,24 @@ export default function CheckoutScreen() {
     } finally {
       setPlacing(false);
     }
-  }, [selectedAddress, payment, receipt, cart, direct, directProduct, directProductId, directQty, deliveryNote, orderComment, fulfilment, customerCoords, t]);
+  }, [selectedAddress, payment, receipt, cart, direct, directProduct, directProductId, directQty, deliveryNote, orderComment, fulfilment, customerCoords, feeAmount, feeDistanceKm, t]);
 
   // Delivery-fee rows for the order summary, shown BEFORE Place Order in
-  // both cart and direct mode. Pickup is Rs 0; a delivery fee shows with
-  // its distance; an uncomputable fee says so honestly (never guessed).
-  // The fee is NOT added to the server total here — the server prices the
-  // order and does not know the fee until the backend patch lands.
+  // both cart and direct mode. Pickup is Rs 0; a quoted delivery fee
+  // shows with its distance AND is included in the payable total below
+  // (server total_amount is items only). An uncomputable fee — e.g. the
+  // shop pin is missing — says so honestly (never guessed) and the
+  // total is labelled "+ delivery fee (to be confirmed)".
+  const itemsSubtotal = direct
+    ? (((directProduct?.final_price ?? directProduct?.price) ?? 0) * directQty)
+    : (cart?.total_amount ?? 0);
+  const payableTotal = itemsSubtotal + (feeAmount ?? 0);
+  const totalLabel =
+    fulfilment === 'delivery' && feeAmount == null
+      ? t(STR.totalPlusFeeTbc)
+      : payment === 'cod'
+        ? t(STR.totalToPayCod)
+        : t(STR.totalWithFee);
   const feeRows = (
     <>
       <View style={styles.lineRow}>
@@ -452,20 +468,33 @@ export default function CheckoutScreen() {
         <>
           <Text style={[styles.muted, { color: c.textMuted }]}>
             {!customerCoords
-              ? locationState === 'denied' || locationState === 'unavailable'
-                ? t(STR.locationDenied)
-                : t(STR.locationNeeded)
+              ? locationState === 'blocked'
+                ? t(STR.locationBlocked)
+                : locationState === 'services_off'
+                  ? t(STR.locationServicesOff)
+                  : locationState === 'denied' || locationState === 'unavailable'
+                    ? t(STR.locationDenied)
+                    : t(STR.locationNeeded)
               : t(STR.deliveryFeeUnavailableHint)}
           </Text>
-          {!addressCoords ? (
+          {!customerCoords ? (
             <View style={{ marginTop: 8 }}>
-              <AppButton
-                label={t(STR.useMyLocation)}
-                variant="outline"
-                size="sm"
-                loading={locationState === 'asking'}
-                onPress={() => { askedLocationRef.current = true; void captureLocation(); }}
-              />
+              {locationState === 'blocked' || locationState === 'services_off' ? (
+                <AppButton
+                  label={t(STR.openSettings)}
+                  variant="outline"
+                  size="sm"
+                  onPress={openLocationSettings}
+                />
+              ) : (
+                <AppButton
+                  label={t(STR.useMyLocation)}
+                  variant="outline"
+                  size="sm"
+                  loading={locationState === 'asking'}
+                  onPress={() => { askedLocationRef.current = true; void captureLocation(); }}
+                />
+              )}
             </View>
           ) : null}
         </>
@@ -679,12 +708,16 @@ export default function CheckoutScreen() {
                     {t(STR.orderComment)}: {orderComment}
                   </Text>
                 ) : null}
+                <View style={styles.lineRow}>
+                  <Text style={[styles.lineName, { color: c.text }]}>{t(STR.itemsSubtotal)}</Text>
+                  <Text style={[styles.lineAmount, { color: c.text }]}>Rs {itemsSubtotal.toFixed(2)}</Text>
+                </View>
                 {feeRows}
                 <View style={[styles.divider, { backgroundColor: c.line }]} />
                 <View style={styles.lineRow}>
-                  <Text style={[styles.totalLabel, { color: c.text }]}>{t(STR.totalServer)}</Text>
+                  <Text style={[styles.totalLabel, { color: c.text }]}>{totalLabel}</Text>
                   <Text style={[styles.totalAmount, { color: c.greenText }]}>
-                    Rs {(((directProduct.final_price ?? directProduct.price) ?? 0) * directQty).toFixed(2)}
+                    Rs {payableTotal.toFixed(2)}
                   </Text>
                 </View>
                 <Text style={[styles.muted, { color: c.textMuted }]}>{t(STR.serverNote)}</Text>
@@ -700,11 +733,15 @@ export default function CheckoutScreen() {
                   <Text style={[styles.lineAmount, { color: c.text }]}>Rs {it.line_total.toFixed(2)}</Text>
                 </View>
               ))}
+              <View style={styles.lineRow}>
+                <Text style={[styles.lineName, { color: c.text }]}>{t(STR.itemsSubtotal)}</Text>
+                <Text style={[styles.lineAmount, { color: c.text }]}>Rs {itemsSubtotal.toFixed(2)}</Text>
+              </View>
               {feeRows}
               <View style={[styles.divider, { backgroundColor: c.line }]} />
               <View style={styles.lineRow}>
-                <Text style={[styles.totalLabel, { color: c.text }]}>{t(STR.totalServer)}</Text>
-                <Text style={[styles.totalAmount, { color: c.greenText }]}>Rs {(cart?.total_amount ?? 0).toFixed(2)}</Text>
+                <Text style={[styles.totalLabel, { color: c.text }]}>{totalLabel}</Text>
+                <Text style={[styles.totalAmount, { color: c.greenText }]}>Rs {payableTotal.toFixed(2)}</Text>
               </View>
               <Text style={[styles.muted, { color: c.textMuted }]}>{t(STR.serverNote)}</Text>
             </>

@@ -1,11 +1,11 @@
 // app/(customer)/rider/index.tsx
-// Rider screen (hidden route, reached from Orders): shows the active
-// delivery (latest non-delivered order) with rider details. Tracking
-// lives in orders/track (delivery card + timeline); chat lives in
-// orders/[id]/chat.
-// Data: GET /orders/ + GET /rider/order/{id} via orderService.
-// Live location / chat UI only — the backend for live updates comes later;
-// existing service calls are kept, no new endpoints are invented.
+// Customer Rider tab: live map (shared LiveMap: shop + customer +
+// rider points) with order/delivery status and rider details for the
+// active delivery. Chat lives in orders/[id]/chat.
+// Data: GET /orders/ + GET /rider/order/{id} via orderService, polled
+// every 5s while focused so the rider marker/status stay live. Only
+// real coordinates are drawn; LiveMap shows its honest empty/fallback
+// card when a point is missing (native has no embedded map).
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -17,7 +17,10 @@ import {
   View,
 } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
-import { fetchOrders, trackOrder, type Order, type Delivery } from '@customer/services/orderService';
+import { listOrders, trackOrder, type Order, type Delivery } from '@customer/services/orderService';
+import { LiveMap } from '@shared/components/LiveMap';
+import { getCustomerCoordinates } from '@customer/services/customerLocationService';
+import type { Coordinates } from '@customer/services/deliveryFee';
 import { AppButton } from '@shared/components/common/AppButton';
 import { RiderLiveLine } from '@customer/components/RiderLiveLine';
 import { clearSession } from '@shared/api/client';
@@ -42,9 +45,23 @@ const STR = {
   noRider: { en: 'A rider has not been assigned yet.', ur: 'ابھی رائیڈر مقرر نہیں ہوا۔' },
   riderFallback: { en: 'Rider', ur: 'رائیڈر' },
   failedLoad: { en: 'The rider details could not be loaded.', ur: 'رائیڈر کی تفصیلات لوڈ نہیں ہو سکیں۔' },
+  liveMap: { en: 'Live map', ur: 'لائیو نقشہ' },
+  viewOrder: { en: 'View order', ur: 'آرڈر دیکھیں' },
+  useMyLocation: { en: 'Use my current location', ur: 'میری موجودہ لوکیشن استعمال کریں' },
+  locationHint: { en: 'Allow location to see your home on the map.', ur: 'نقشے پر اپنا گھر دیکھنے کے لیے لوکیشن کی اجازت دیں۔' },
+  statusPending: { en: 'Waiting for the shop to accept your order', ur: 'دکان کی منظوری کا انتظار ہے' },
+  statusAccepted: { en: 'Shop accepted — rider is being assigned', ur: 'دکان نے منظور کر لیا — رائیڈر مقرر کیا جا رہا ہے' },
+  statusPreparing: { en: 'Your order is being prepared', ur: 'آپ کا آرڈر تیار کیا جا رہا ہے' },
+  statusPickedUp: { en: 'Order picked up by the rider', ur: 'رائیڈر نے آرڈر لے لیا ہے' },
+  statusOnWay: { en: 'Rider is on the way to you', ur: 'رائیڈر آپ کی طرف آ رہا ہے' },
+  statusDispatched: { en: 'Rider is on the way to you', ur: 'رائیڈر آپ کی طرف آ رہا ہے' },
 };
 
 const ACTIVE = new Set(['pending', 'accepted', 'preparing', 'dispatched']);
+
+// Most advanced active order first: a dispatched delivery outranks a
+// newer pending order, so the tab always tracks the live ride.
+const ACTIVE_RANK: Record<string, number> = { dispatched: 0, preparing: 1, accepted: 2, pending: 3 };
 
 
 // 401 after the client's silent token-refresh retry means the session is
@@ -58,6 +75,24 @@ function statusLabel(status: string): string {
   return status.charAt(0).toUpperCase() + status.slice(1);
 }
 
+// Human status line: the delivery (ride) status wins when present
+// (picked_up / on_the_way), else the order status.
+function deliveryStatusEntry(orderStatus: string, deliveryStatus: string | null | undefined) {
+  switch (deliveryStatus) {
+    case 'picked_up': return STR.statusPickedUp;
+    case 'on_the_way': return STR.statusOnWay;
+    case 'accepted': return STR.statusAccepted;
+    default: break;
+  }
+  switch (orderStatus) {
+    case 'pending': return STR.statusPending;
+    case 'accepted': return STR.statusAccepted;
+    case 'preparing': return STR.statusPreparing;
+    case 'dispatched': return STR.statusDispatched;
+    default: return null;
+  }
+}
+
 export default function RiderScreen(): React.JSX.Element {
   const { colors: c } = useTheme();
   const { t } = useLanguage();
@@ -66,12 +101,19 @@ export default function RiderScreen(): React.JSX.Element {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Customer pin for the map when the delivery payload has none:
+  // silent (already-granted only) on load, explicit button to prompt.
+  const [deviceCoords, setDeviceCoords] = useState<Coordinates | null>(null);
+  const [locating, setLocating] = useState(false);
 
   const load = useCallback(async (silent = false) => {
     try {
       if (!silent) setError(null);
-      const orders = await fetchOrders();
-      const active = orders.find((o) => ACTIVE.has(o.status)) ?? null;
+      const { orders } = await listOrders(undefined, 1, 100);
+      const active =
+        orders
+          .filter((o) => ACTIVE.has(o.status))
+          .sort((a, b) => (ACTIVE_RANK[a.status] ?? 9) - (ACTIVE_RANK[b.status] ?? 9))[0] ?? null;
       setOrder(active);
       if (active) {
         try {
@@ -92,6 +134,24 @@ export default function RiderScreen(): React.JSX.Element {
   useEffect(() => {
     load().finally(() => setLoading(false));
   }, [load]);
+
+  useEffect(() => {
+    let alive = true;
+    void getCustomerCoordinates({ requestPermission: false }).then((res) => {
+      if (alive && res.ok) setDeviceCoords(res.coords);
+    });
+    return () => { alive = false; };
+  }, []);
+
+  const captureLocation = useCallback(async () => {
+    setLocating(true);
+    try {
+      const res = await getCustomerCoordinates();
+      if (res.ok) setDeviceCoords(res.coords);
+    } finally {
+      setLocating(false);
+    }
+  }, []);
 
   // Live status: poll every 5s while focused and an active delivery
   // exists. Stops on blur/unmount/no-active-delivery. Polling, not
@@ -131,6 +191,12 @@ export default function RiderScreen(): React.JSX.Element {
       },
     });
   }, [order, delivery]);
+
+  // "View order" opens THIS active order's detail, not the list.
+  const viewOrderPress = useCallback(() => {
+    if (!order) return;
+    router.push(`/(customer)/orders/${order.id}` as never);
+  }, [order]);
 
   const trackOrderPress = useCallback(() => {
     if (!order) return;
@@ -198,6 +264,44 @@ export default function RiderScreen(): React.JSX.Element {
               {order.manager_name}
             </Text>
           ) : null}
+          {/* Live map + status: always for an active order, even before
+              a rider is assigned (shop/customer points still draw). */}
+          {(() => {
+            const entry = deliveryStatusEntry(order.status, delivery?.status);
+            return entry ? (
+              <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 15, color: c.text, marginTop: 12 }}>
+                {t(entry)}
+              </Text>
+            ) : null;
+          })()}
+          <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 15, color: c.text, marginTop: 16, marginBottom: 8 }}>
+            {t(STR.liveMap)}
+          </Text>
+          <LiveMap
+            shop={
+              delivery?.shop_latitude != null && delivery?.shop_longitude != null
+                ? { latitude: delivery.shop_latitude, longitude: delivery.shop_longitude }
+                : null
+            }
+            customer={
+              delivery?.customer_latitude != null && delivery?.customer_longitude != null
+                ? { latitude: delivery.customer_latitude, longitude: delivery.customer_longitude }
+                : deviceCoords
+            }
+            rider={
+              delivery && delivery.live.latitude != null && delivery.live.longitude != null
+                ? { latitude: delivery.live.latitude, longitude: delivery.live.longitude }
+                : null
+            }
+          />
+          {delivery?.customer_latitude == null && !deviceCoords ? (
+            <View style={{ marginTop: 10 }}>
+              <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 13, color: c.textMuted, marginBottom: 8 }}>
+                {t(STR.locationHint)}
+              </Text>
+              <AppButton label={t(STR.useMyLocation)} variant="outline" size="sm" loading={locating} onPress={() => void captureLocation()} />
+            </View>
+          ) : null}
           {delivery?.rider ? (
             <View style={{ marginTop: 16 }}>
               <View style={{ flexDirection: 'row', alignItems: 'center' }}>
@@ -239,35 +343,35 @@ export default function RiderScreen(): React.JSX.Element {
                   </Text>
                 </TouchableOpacity>
               ) : null}
-              {delivery ? (
-                <RiderLiveLine
-                  latitude={delivery.live.latitude}
-                  longitude={delivery.live.longitude}
-                  updatedAt={delivery.live_updated_at}
-                />
-              ) : null}
-              <View style={{ flexDirection: 'row', columnGap: 10, marginTop: 16 }}>
-                <View style={{ flex: 1 }}>
-                  <AppButton label={t(STR.trackOrder)} onPress={trackOrderPress} />
-                </View>
-                {delivery?.delivery_id ? (
-                  <View style={{ flex: 1 }}>
-                    <AppButton label={t(STR.chatRider)} onPress={messageRider} variant="outline" />
-                  </View>
-                ) : null}
-              </View>
             </View>
           ) : (
             <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 14, color: c.textMuted, marginTop: 12 }}>
-              {t(STR.noRider)}
+              {delivery?.message ?? t(STR.noRider)}
             </Text>
           )}
+          {delivery ? (
+            <RiderLiveLine
+              latitude={delivery.live.latitude}
+              longitude={delivery.live.longitude}
+              updatedAt={delivery.live_updated_at}
+            />
+          ) : null}
+          <View style={{ flexDirection: 'row', columnGap: 10, marginTop: 16 }}>
+            <View style={{ flex: 1 }}>
+              <AppButton label={t(STR.trackOrder)} onPress={trackOrderPress} />
+            </View>
+            {delivery?.delivery_id ? (
+              <View style={{ flex: 1 }}>
+                <AppButton label={t(STR.chatRider)} onPress={messageRider} variant="outline" />
+              </View>
+            ) : null}
+          </View>
           <TouchableOpacity
-            onPress={() => router.push('/(customer)/orders')}
+            onPress={viewOrderPress}
             style={{ marginTop: 14, alignItems: 'center', minHeight: 44, justifyContent: 'center' }}
           >
             <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 15, color: c.greenText }}>
-              {t(STR.viewOrders)} →
+              {t(STR.viewOrder)} →
             </Text>
           </TouchableOpacity>
         </View>

@@ -12,17 +12,14 @@
 //   THAT role's 4 story screens, then signup with that role preselected.
 //   Quitting mid-flow shows the category screen again next cold start
 //   (the flag is set only on finish or Skip).
-//   RETURNING (flag set, no role): the single generic welcome screen
-//   (cow) with "Continue as" — Customer / Farmer / Rider cards. The
-//   person picks their role THEMSELVES; tapping one plays that role's
-//   4 story screens, then signup with that role preselected. Skip to
-//   login.
-//   ROLE (?role=customer|farmer, from the signup role cards): the story
-//   screens are skipped when the flag is already set (they were seen on
-//   first install) — straight to the signup form with the role
-//   pre-selected. If the flag is unset, the role's 4 screens show first.
-//   RIDER (?role=rider): always its 4 screens — they are not part of the
-//   first-install category flow.
+//   RETURNING (flag set): story/welcome NEVER shows again — redirect
+//   straight to login (or signup with the role pre-selected when the
+//   signup role cards sent us here with ?next=signup).
+//   ROLE (?role=customer|farmer|rider, from the signup role cards): the
+//   story screens are skipped when the flag is already set (they were
+//   seen on first install, rider included) — straight to the signup
+//   form with the role pre-selected. If the flag is unset, the role's
+//   4 screens show first (that one time).
 // Returning users never see the story flow again (the flag); login/signup
 // behaviour is unchanged.
 import React, { useEffect, useState } from 'react';
@@ -218,16 +215,21 @@ export default function Welcome() {
     };
   }, []);
 
-  // Role flow already finished on first install: skip the story screens
-  // and go straight to the signup form with the role pre-selected. Rider
-  // keeps its 4 screens (they are not part of the first-install category
-  // flow).
-  const bypassRole = role !== null && role !== 'rider' && seen === true;
+  // Story already finished/skipped once: NEVER show category, generic
+  // welcome, or story screens again (any role, rider included). Go
+  // straight to signup (came from the signup role cards) or login.
+  const bypass = seen === true;
   useEffect(() => {
-    if (bypassRole && role) {
-      router.replace({ pathname: '/(auth)/signup', params: { role } });
+    if (!bypass) return;
+    if (params.next === 'signup') {
+      if (role) router.replace({ pathname: '/(auth)/signup', params: { role } });
+      else router.replace('/(auth)/signup');
+    } else if (role) {
+      router.replace({ pathname: '/(auth)/login', params: { role } });
+    } else {
+      router.replace('/(auth)/login');
     }
-  }, [bypassRole, role, router]);
+  }, [bypass, role, params.next, router]);
 
   // LOGIN FIX 2026-12-04: preload the NEXT splash art while the current
   // one shows, so no screen ever sits on blank green waiting for its PNG.
@@ -279,7 +281,7 @@ export default function Welcome() {
 
   // Flag still loading, or the role bypass redirect is running: blank
   // deep-blue splash + spinner, never flash the wrong flow.
-  if (seen === null || bypassRole) {
+  if (seen === null || bypass) {
     return (
       <View style={[S.loading, { backgroundColor: c.splashGreen }]}>
         <ActivityIndicator size="large" color={c.white} />
@@ -287,57 +289,21 @@ export default function Welcome() {
     );
   }
 
-  // No role yet: first install shows the category selector; returning
-  // users get the single generic welcome screen.
+  // No role yet + story unseen (first install): category selector.
+  // (Seen users were redirected above — no generic welcome replay.)
   if (!effectiveRole) {
-    if (seen === false) {
-      const cards: CategoryCard[] = [
-        { role: 'customer', icon: 'basket', name: t(STR.roleCustomer.name), desc: t(STR.roleCustomer.desc) },
-        { role: 'farmer', icon: 'leaf', name: t(STR.roleFarmer.name), desc: t(STR.roleFarmer.desc) },
-        { role: 'rider', icon: 'bicycle', name: t(STR.roleRider.name), desc: t(STR.roleRider.desc) },
-      ];
-      return (
-        <CategorySelector
-          headline={t(STR.categoryH)}
-          body={t(STR.categoryB)}
-          cards={cards}
-          skipLabel={t(STR.skip)}
-          onPick={(r: CategoryRole) => pickRole(r)}
-          onSkip={() => finish(null)}
-        />
-      );
-    }
+    const cards: CategoryCard[] = [
+      { role: 'customer', icon: 'basket', name: t(STR.roleCustomer.name), desc: t(STR.roleCustomer.desc) },
+      { role: 'farmer', icon: 'leaf', name: t(STR.roleFarmer.name), desc: t(STR.roleFarmer.desc) },
+      { role: 'rider', icon: 'bicycle', name: t(STR.roleRider.name), desc: t(STR.roleRider.desc) },
+    ];
     return (
-      <SplashScreen
-        art="cow"
-        artLabel="Cow"
-        headline={t(STR.welcomeH)}
-        body={t(STR.welcomeB)}
-        roleOptionsLabel={t(STR.continueAs)}
-        roleOptions={[
-          {
-            role: 'customer',
-            icon: 'basket',
-            name: t(STR.roleCustomer.name),
-            desc: t(STR.roleCustomerShort),
-            onPick: () => pickRole('customer'),
-          },
-          {
-            role: 'farmer',
-            icon: 'leaf',
-            name: t(STR.roleFarmer.name),
-            desc: t(STR.roleFarmerShort),
-            onPick: () => pickRole('farmer'),
-          },
-          {
-            role: 'rider',
-            icon: 'bicycle',
-            name: t(STR.roleRider.name),
-            desc: t(STR.roleRiderShort),
-            onPick: () => pickRole('rider'),
-          },
-        ]}
+      <CategorySelector
+        headline={t(STR.categoryH)}
+        body={t(STR.categoryB)}
+        cards={cards}
         skipLabel={t(STR.skip)}
+        onPick={(r: CategoryRole) => pickRole(r)}
         onSkip={() => finish(null)}
       />
     );

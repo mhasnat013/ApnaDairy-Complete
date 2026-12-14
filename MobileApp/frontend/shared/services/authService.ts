@@ -74,6 +74,11 @@ export function getWebSupabaseClient(): SupabaseClient {
       autoRefreshToken: true,
       persistSession: true,
       detectSessionInUrl: false, // native: the callback route owns the URL, not supabase-js
+      // PKCE is REQUIRED for native OAuth: supabase-js defaults to the
+      // implicit flow (#access_token=... fragment, no ?code=), so the
+      // deep-link return carried no code to exchange and Google sign-in
+      // always failed on Android.
+      flowType: 'pkce',
     },
   });
   return _web;

@@ -212,8 +212,7 @@ export async function clearPendingAuthRole(): Promise<void> {
  *  in both Supabase projects (Authentication -> URL Configuration ->
  *  Redirect URLs).
  *
- *  This is the same URI googleRedirectUri() builds with makeRedirectUri
- *  on native. */
+ *  googleRedirectUri() returns exactly this URI. */
 export function getAuthCallbackUrl(): string {
   if (Platform.OS === 'web' && typeof window !== 'undefined' && window.location?.origin) {
     return `${window.location.origin}/auth/callback`;
@@ -307,6 +306,11 @@ function supabaseClient(): SupabaseClient {
       autoRefreshToken: true,
       persistSession: true,
       detectSessionInUrl: false, // native: the callback route owns the URL, not supabase-js
+      // PKCE is REQUIRED for native OAuth: supabase-js defaults to the
+      // implicit flow (#access_token=... fragment, no ?code=), so the
+      // deep-link return carried no code to exchange and Google sign-in
+      // always failed on Android.
+      flowType: 'pkce',
     },
   });
   return _sb;

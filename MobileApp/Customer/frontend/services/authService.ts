@@ -13,7 +13,6 @@
 // approval changes it. This file never imports or calls the KYC
 // verification services.
 import * as WebBrowser from 'expo-web-browser';
-import { makeRedirectUri } from 'expo-auth-session';
 import { Platform } from 'react-native';
 import { b2cPost, getB2CBaseUrl } from '@shared/api/b2cClient';
 import {
@@ -35,25 +34,32 @@ import type { CustomerProfile } from '@customer/types/customerModels';
 WebBrowser.maybeCompleteAuthSession();
 
 /** The exact redirect URI Supabase returns to after Google consent.
- *  Native: the apnadairy:// deep link, built with makeRedirectUri
- *  (unchanged). Web: this deployment's origin + /auth/callback, so the
+ *  Native: the literal apnadairy://auth/callback deep link. Web: this
+ *  deployment's origin + /auth/callback, so the
  *  browser lands back in the app. The web origin must be allowlisted in
  *  the mobile Supabase project (Authentication -> URL Configuration ->
  *  Redirect URLs). */
 function customerRedirectUri(): string {
-  if (Platform.OS === 'web') return getAuthCallbackUrl();
-  return makeRedirectUri({ scheme: 'apnadairy', path: 'auth/callback' });
+  // Literal callback (native: apnadairy://auth/callback) — see
+  // googleAuth.googleRedirectUri for why makeRedirectUri is not used.
+  return getAuthCallbackUrl();
 }
 
-/** Pull the PKCE `code` out of the redirect URL Supabase sent us to. */
+/** Pull the PKCE `code` out of the redirect URL Supabase sent us to.
+ *  Provider errors (?error=...&error_description=..., query or fragment)
+ *  throw their readable description instead of a generic "no code". */
 function extractCode(url: string): string | null {
-  try {
-    const query = url.split('?')[1] ?? '';
-    const params = new URLSearchParams(query);
-    return params.get('code');
-  } catch {
-    return null;
+  const query = url.split('?')[1]?.split('#')[0] ?? '';
+  const fragment = url.split('#')[1] ?? '';
+  const params = new URLSearchParams(query);
+  const fragParams = new URLSearchParams(fragment);
+  const errorDescription =
+    params.get('error_description') ?? fragParams.get('error_description');
+  const error = params.get('error') ?? fragParams.get('error');
+  if (errorDescription || error) {
+    throw new Error(errorDescription || 'Google sign-in failed. Please try again.');
   }
+  return params.get('code') ?? fragParams.get('code');
 }
 
 const PROFILE_CHECK_TIMEOUT_MS = 15000;

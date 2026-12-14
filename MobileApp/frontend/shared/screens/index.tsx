@@ -5,7 +5,8 @@
 //
 // LOGIN FIX 2026-12-04: a logged-out user opening the app must SEE the
 // splash/welcome screens FIRST — never be thrown straight to /login.
-//   no session               -> /welcome (ALWAYS, welcome flag no longer read)
+//   no session, story unseen -> /welcome (ONE TIME, first install only)
+//   no session, story seen   -> /(auth)/login (story never replays)
 //   session, rider           -> /(rider)/home
 //   session, customer        -> /(customer)/home
 //   session, farmer, no profile -> /onboarding/personal (onboarding incomplete)
@@ -25,6 +26,7 @@ import { Redirect } from 'expo-router';
 import { getSession } from '@shared/api/client';
 import { getMe } from '@shared/services/authService';
 import { BootSplash } from '@shared/components/BootSplash';
+import { isWelcomeSeen } from '@shared/utils/welcomeSeen';
 
 type EntryTarget =
   | '/welcome'
@@ -48,8 +50,11 @@ export default function Index() {
   useEffect(() => {
     let alive = true;
     (async () => {
-      // Logged out: splash/welcome first, always.
-      let next: EntryTarget = '/welcome';
+      // Logged out: story/welcome screens ONE TIME only (first install).
+      // Once finished/skipped (persisted flag), go straight to login.
+      let next: EntryTarget = (await isWelcomeSeen().catch(() => false))
+        ? '/(auth)/login'
+        : '/welcome';
       const sess = await getSession().catch(() => null);
       if (sess) {
         // REDESIGN v4: route by the saved session role. The farmer

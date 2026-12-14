@@ -35,6 +35,7 @@ import { signupRider } from '@rider/services/riderService';
 import { signInWithGoogle as signInWithGoogleFarmer } from '@shared/api/googleAuth';
 import { signInWithGoogle as signInWithGoogleCustomer } from '@customer/services/authService';
 import { getSession, isEmailNotConfirmedText } from '@shared/api/client';
+import { isWelcomeSeen, markWelcomeSeen } from '@shared/utils/welcomeSeen';
 
 // User-visible strings (English + Urdu) for this screen.
 const STR = {
@@ -115,8 +116,10 @@ export default function SignupScreen() {
     params.role === 'rider' ? 'rider' : initialRole,
   );
   /** Arrived with a role already chosen (welcome/category flow): the
-   *  role step is skipped — the cards below are hidden. */
-  const preselected = pickedRole !== null;
+   *  role step is skipped — the cards below are hidden. Picking a card
+   *  on this screen (story already seen) keeps the cards visible so the
+   *  role can still be changed. */
+  const [preselected] = useState(pickedRole !== null);
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
@@ -130,11 +133,14 @@ export default function SignupScreen() {
   /** Pick a role card: play that role's splash screens, then come back
    *  here with the role pre-selected. The splash route returns with
    *  ?role= so this screen re-mounts with pickedRole set. */
-  const handleRolePick = (r: PickedRole) => {
+  const handleRolePick = async (r: PickedRole) => {
     if (r === pickedRole) return; // already selected — do not replay the splash
     setPickedRole(r);
     setError(null);
     if (r !== 'rider') setRole(r);
+    // Story screens show ONE TIME only: once seen, stay on this form
+    // with the role selected — never bounce back through /welcome.
+    if (await isWelcomeSeen().catch(() => false)) return;
     router.replace({ pathname: '/welcome', params: { role: r, next: 'signup' } });
   };
 
@@ -177,7 +183,8 @@ export default function SignupScreen() {
         // UNCONFIRMED until the email is verified, so route to the
         // verify-email screen (role='rider') instead of signing in.
         await signupRider(name.trim(), email.trim(), password);
-        router.push({
+        await markWelcomeSeen();
+        router.replace({
           pathname: '/(auth)/verify-customer-email',
           params: { email: email.trim(), role: 'rider' },
         });
@@ -194,7 +201,8 @@ export default function SignupScreen() {
           phone: digits,
           password,
         });
-        router.push({
+        await markWelcomeSeen();
+        router.replace({
           pathname: '/(auth)/verify-customer-email',
           params: { email: email.trim() },
         });
@@ -210,7 +218,8 @@ export default function SignupScreen() {
         return;
       }
       await signupWithSupabase(name.trim(), email.trim(), digits, password, role);
-      router.push('/onboarding/personal');
+      await markWelcomeSeen();
+      router.replace('/onboarding/personal');
     } catch (e) {
       const msg = e instanceof Error ? e.message : 'Signup failed. Please try again.';
       if (role === 'farmer' && isEmailNotConfirmedText(msg)) {
@@ -218,7 +227,8 @@ export default function SignupScreen() {
         // backend creates the user UNCONFIRMED, so the sign-in after
         // signup fails here. Route to the farmer verify screen (link or
         // code) instead of showing a signup failure.
-        router.push({ pathname: '/(auth)/verify-email', params: { email: email.trim() } });
+        await markWelcomeSeen();
+        router.replace({ pathname: '/(auth)/verify-email', params: { email: email.trim() } });
         return;
       }
       setError(msg);
@@ -249,11 +259,14 @@ export default function SignupScreen() {
       } else {
         await signInWithGoogleFarmer();
       }
+      await markWelcomeSeen();
       const sess = await getSession();
-      if (sess) {
+      // Only a session for THIS role counts — a stale other-role session
+      // must not route a brand-new Google user to the wrong home.
+      if (sess && sess.role === role) {
         router.replace(role === 'customer' ? '/(customer)/home' : '/(tabs)/home');
       } else {
-        router.push('/(auth)/continue-as');
+        router.replace('/(auth)/continue-as');
       }
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Google signup failed.');

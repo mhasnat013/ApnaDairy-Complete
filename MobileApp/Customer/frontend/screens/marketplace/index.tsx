@@ -1,6 +1,9 @@
 // app/(customer)/marketplace/index.tsx
-// Category tab: search, category circles, quality/date filters, and one
-// product per shop. Data: GET /marketplace/products/ via marketplaceService.
+// Category tab: search, category circles, quality/date filters, and
+// EVERY product matching the filters — all pages (listAllProducts), and
+// no one-product-per-shop dedupe: a shop with ten products shows all
+// ten. Only the user's own search/category/quality/date/price filters
+// narrow the list. Data: GET /marketplace/products/ via marketplaceService.
 // Each row shows the product image, name, shop name + verified blue tick +
 // IoT badge, price per litre, the AI test line, and the grade WORD
 // (Excellent / Good / Fair) — never "Category A/B/C", never "AI price:".
@@ -23,7 +26,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useTheme } from '@shared/theme/ThemeContext';
 import { useGradient } from '@shared/theme/gradient';
 import { useLanguage } from '@shared/i18n/LanguageContext';
-import { listProducts } from '@customer/services/marketplaceService';
+import { listAllProducts } from '@customer/services/marketplaceService';
 import type { Product } from '@customer/types/customerModels';
 import { isExpiredProduct } from '@customer/types/customerModels';
 import { productImageFor, productImages } from '@customer/components/productImages';
@@ -36,7 +39,7 @@ import { ShopBadge } from '@shared/components/common/ShopBadge';
 import { FilterDrawer, type MarketplaceFilters } from '@customer/components/marketplace/FilterDrawer';
 import { clearSession } from '@shared/api/client';
 
-// Ink label on yellow fills (Google yellow #e2a93b) — same in both modes;
+// Ink label on amber fills (#e2a93b) — same in both modes;
 // the palette contract has no ink token, so this local const is the label colour.
 const INK = '#14231a';
 
@@ -74,6 +77,7 @@ const STR = {
   freshness: { en: 'Freshness', ur: 'تازگی' },
   aiTested: { en: 'AI tested', ur: 'AI سے جانچا گیا' },
   product: { en: 'Product', ur: 'مصنوعات' },
+  productsCount: { en: 'products', ur: 'مصنوعات' },
 };
 
 function formatRs(value: number | null | undefined): string {
@@ -221,10 +225,10 @@ function ProductRow({ item, onPress, onShopPress }: { item: Product; onPress: ()
   // Grade chip: tint background + strong text (readable on light and true-black dark).
   const gradeChip =
     word === 'Excellent'
-      ? { bg: c.greenTint, text: c.greenText }
+      ? { bg: c.successTint, text: c.greenText }
       : word === 'Good'
-        ? { bg: c.yellowTint, text: c.yellowText }
-        : { bg: c.redTint, text: c.redText };
+        ? { bg: c.amberTint, text: c.yellowText }
+        : { bg: c.dangerTint, text: c.redText };
   const gradeText = word === 'Excellent' ? t(STR.excellent) : word === 'Good' ? t(STR.good) : t(STR.fair);
   // Price per litre first; the unit is per litre for milk, otherwise
   // the product's own unit.
@@ -233,7 +237,7 @@ function ProductRow({ item, onPress, onShopPress }: { item: Product; onPress: ()
     <TouchableOpacity
       onPress={onPress}
       style={{
-        backgroundColor: c.blueTint, borderRadius: 16, padding: 12, borderTopWidth: 4, borderTopColor: c.gBlue,
+        backgroundColor: c.successTint, borderRadius: 16, padding: 12, borderTopWidth: 4, borderTopColor: c.primary,
         marginBottom: 12, flexDirection: 'row', gap: 12,
         borderWidth: 1, borderColor: c.border,
         shadowColor: '#000', shadowOpacity: 0.06, shadowRadius: 8,
@@ -242,7 +246,7 @@ function ProductRow({ item, onPress, onShopPress }: { item: Product; onPress: ()
     >
       <View
         style={{
-          width: 96, height: 96, borderRadius: 14, backgroundColor: c.greenTint,
+          width: 96, height: 96, borderRadius: 14, backgroundColor: c.successTint,
           alignItems: 'center', justifyContent: 'center', overflow: 'hidden',
         }}
       >
@@ -285,9 +289,9 @@ function ProductRow({ item, onPress, onShopPress }: { item: Product; onPress: ()
             </Text>
           ) : null}
           {hasDiscount ? (
-            <View style={{ backgroundColor: c.fillRed, borderRadius: 8, paddingHorizontal: 8, paddingVertical: 2, marginLeft: 8 }}>
-              {/* Deal badge: Google red fill, white label. */}
-              <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 11, color: c.white }}>
+            <View style={{ backgroundColor: c.accent, borderRadius: 8, paddingHorizontal: 8, paddingVertical: 2, marginLeft: 8 }}>
+              {/* Deal badge: amber fill, dark forest label. */}
+              <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 11, color: c.primaryDeep }}>
                 -{item.discount_pct}%
               </Text>
             </View>
@@ -311,14 +315,14 @@ function ProductRow({ item, onPress, onShopPress }: { item: Product; onPress: ()
             </View>
           ) : null}
           {outOfStock ? (
-            <View style={{ backgroundColor: c.redTint, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 3 }}>
+            <View style={{ backgroundColor: c.dangerTint, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 3 }}>
               <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 11, color: c.redText }}>
                 {t(STR.outOfStock)}
               </Text>
             </View>
           ) : null}
           {expired ? (
-            <View style={{ backgroundColor: c.redTint, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 3 }}>
+            <View style={{ backgroundColor: c.dangerTint, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 3 }}>
               <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 11, color: c.redText }}>
                 {t(STR.expired)}
               </Text>
@@ -379,14 +383,13 @@ export default function MarketplaceScreen(): React.JSX.Element {
       setError(null);
       const min = minPrice.trim() === '' ? undefined : Number(minPrice);
       const max = maxPrice.trim() === '' ? undefined : Number(maxPrice);
-      const res = await listProducts({
+      const res = await listAllProducts({
         q: debouncedQuery.trim() || undefined,
         category: category !== '' ? category : undefined,
         city: city.trim() || undefined,
         min_price: min !== undefined && Number.isFinite(min) && min >= 0 ? min : undefined,
         max_price: max !== undefined && Number.isFinite(max) && max >= 0 ? max : undefined,
         sort,
-        page_size: 50,
       });
       // Only apply if this is still the latest request.
       if (seq === requestSeq.current) {
@@ -438,32 +441,29 @@ export default function MarketplaceScreen(): React.JSX.Element {
   }, []);
 
   // Client-side filtering on the fetched list: shop-name search (the
-  // server search covers product names), quality grade word, and date.
-  // Then one product per shop: first product of each area manager.
+  // server search covers product name/description, so those matches are
+  // kept too), quality grade word, and date. NO per-shop dedupe — every
+  // product from every shop stays listed.
   const visibleItems = useMemo(() => {
     const q = query.trim().toLowerCase();
-    const seen = new Set<string>();
-    const out: Product[] = [];
-    for (const item of items) {
+    return items.filter((item) => {
       if (q) {
-        const name = (item.name ?? '').toLowerCase();
-        const shop = (item.manager?.center_name ?? '').toLowerCase();
-        if (!name.includes(q) && !shop.includes(q)) continue;
+        const haystack = [item.name, item.description, item.manager?.center_name]
+          .filter(Boolean)
+          .join(' ')
+          .toLowerCase();
+        if (!haystack.includes(q)) return false;
       }
-      if (quality !== 'all' && gradeWord(item) !== quality) continue;
+      if (quality !== 'all' && gradeWord(item) !== quality) return false;
       if (dateFilter !== 'all') {
         const age = daysSinceMade(item);
         if (age != null) {
-          if (dateFilter === 'today' && age !== 0) continue;
-          if (dateFilter === '2days' && age > 1) continue;
+          if (dateFilter === 'today' && age !== 0) return false;
+          if (dateFilter === '2days' && age > 1) return false;
         }
       }
-      const shopKey = item.manager?.id ?? item.manager?.center_name ?? `no-shop-${item.id ?? ''}`;
-      if (seen.has(shopKey)) continue;
-      seen.add(shopKey);
-      out.push(item);
-    }
-    return out;
+      return true;
+    });
   }, [items, query, quality, dateFilter]);
 
   return (
@@ -490,13 +490,13 @@ export default function MarketplaceScreen(): React.JSX.Element {
             onPress={() => setFilterVisible(true)}
             accessibilityLabel="Open filters"
             style={{
-              width: 48, height: 48, borderRadius: 8, backgroundColor: c.fillYellow,
+              width: 48, height: 48, borderRadius: 8, backgroundColor: c.accent,
               alignItems: 'center', justifyContent: 'center',
             }}
           >
             <Ionicons name="options" size={22} color={INK} />
             {activeFilterCount > 0 ? (
-              <View style={{ position: 'absolute', top: -4, right: -4, minWidth: 20, height: 20, borderRadius: 10, backgroundColor: c.yellowTint, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4, borderWidth: 1, borderColor: c.border }}>
+              <View style={{ position: 'absolute', top: -4, right: -4, minWidth: 20, height: 20, borderRadius: 10, backgroundColor: c.amberTint, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4, borderWidth: 1, borderColor: c.border }}>
                 <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 11, color: c.text }}>{activeFilterCount}</Text>
               </View>
             ) : null}
@@ -519,21 +519,21 @@ export default function MarketplaceScreen(): React.JSX.Element {
                 <View
                   style={{
                     width: 56, height: 56, borderRadius: 28, overflow: 'hidden',
-                    backgroundColor: active ? c.fillBlue : c.blueTint,
-                    borderWidth: active ? 2 : 1, borderColor: active ? c.gYellow : c.border,
+                    backgroundColor: active ? c.primary : c.successTint,
+                    borderWidth: active ? 2 : 1, borderColor: active ? c.accent : c.border,
                     alignItems: 'center', justifyContent: 'center',
                   }}
                 >
                   {picture ? (
                     <Image source={picture} style={{ width: '100%', height: '100%' }} resizeMode="cover" />
                   ) : (
-                    <Ionicons name="grid" size={24} color={active ? c.white : c.blueText} />
+                    <Ionicons name="grid" size={24} color={active ? c.white : c.greenText} />
                   )}
                 </View>
                 <Text
                   style={{
                     fontFamily: active ? 'BricolageGrotesque_700Bold' : 'BricolageGrotesque_400Regular',
-                    fontSize: 11, color: active ? c.blueText : c.text,
+                    fontSize: 11, color: active ? c.greenText : c.text,
                     marginTop: 4, textAlign: 'center',
                   }}
                   numberOfLines={1}
@@ -556,9 +556,9 @@ export default function MarketplaceScreen(): React.JSX.Element {
                 key={opt.value}
                 onPress={() => setQuality(opt.value)}
                 style={{
-                  backgroundColor: active ? c.fillYellow : c.surface,
+                  backgroundColor: active ? c.accent : c.surface,
                   borderRadius: 8, paddingHorizontal: 14, paddingVertical: 8,
-                  borderWidth: 1, borderColor: active ? c.gYellow : c.border,
+                  borderWidth: 1, borderColor: active ? c.accent : c.border,
                 }}
               >
                 <Text style={{ fontFamily: 'BricolageGrotesque_600SemiBold', fontSize: 12, color: active ? INK : c.text }}>
@@ -576,9 +576,9 @@ export default function MarketplaceScreen(): React.JSX.Element {
                 key={opt.value}
                 onPress={() => setDateFilter(opt.value)}
                 style={{
-                  backgroundColor: active ? c.fillYellow : c.surface,
+                  backgroundColor: active ? c.accent : c.surface,
                   borderRadius: 8, paddingHorizontal: 14, paddingVertical: 8,
-                  borderWidth: 1, borderColor: active ? c.gYellow : c.border,
+                  borderWidth: 1, borderColor: active ? c.accent : c.border,
                 }}
               >
                 <Text style={{ fontFamily: 'BricolageGrotesque_600SemiBold', fontSize: 12, color: active ? INK : c.text }}>
@@ -597,9 +597,18 @@ export default function MarketplaceScreen(): React.JSX.Element {
       ) : (
         <FlatList
           data={visibleItems}
+          initialNumToRender={12}
+          windowSize={7}
+          ListHeaderComponent={
+            visibleItems.length ? (
+              <Text style={{ fontFamily: 'BricolageGrotesque_600SemiBold', fontSize: 13, color: c.textMuted, marginBottom: 10 }}>
+                {visibleItems.length} {t(STR.productsCount)}
+              </Text>
+            ) : null
+          }
           keyExtractor={(item, i) => String(item.id ?? i)}
           contentContainerStyle={{ padding: 16, paddingTop: 8, paddingBottom: 32 }}
-          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={c.fillBlue} />}
+          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={c.primary} />}
           renderItem={({ item }) => <ProductRow item={item} onPress={() => openProduct(item.id ?? null)} onShopPress={() => openShop(item.manager?.id)} />}
           ListEmptyComponent={
             <EmptyState title={t(STR.noProducts)} message={t(STR.subtitle)} />

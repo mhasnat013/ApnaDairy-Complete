@@ -12,6 +12,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '@shared/theme/ThemeContext';
 import { useLanguage } from '@shared/i18n/LanguageContext';
 import { STR_COMMON } from '@shared/i18n/common';
+import { useTabBarMetrics, TAB_SCENE_BOTTOM_PADDING } from '@shared/utils/tabBar';
 
 // Tab titles (English + Urdu).
 const STR = {
@@ -34,16 +35,21 @@ function makeIcon(iconName: string, iconNameOutline: string) {
 export default function TabsLayout() {
   const { colors: c } = useTheme();
   const { t } = useLanguage();
+  const { tabBarHeight, tabBarPaddingBottom } = useTabBarMetrics();
   return (
     <Tabs
       screenOptions={{
         headerShown: false,
+        // Safe-area aware (see customer layout): no Android nav overlap,
+        // screen bottom buttons clear of the bar.
+        sceneStyle: { paddingBottom: TAB_SCENE_BOTTOM_PADDING },
         tabBarStyle: {
           backgroundColor: c.surface,
           borderTopColor: c.border,
           borderTopWidth: 1,
-          height: 64,
-          paddingBottom: 8,
+          height: tabBarHeight,
+          paddingTop: 6,
+          paddingBottom: tabBarPaddingBottom,
           elevation: 8,
           shadowColor: '#000',
           shadowOpacity: 0.08,

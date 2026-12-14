@@ -196,10 +196,12 @@ export default function LoginScreen() {
     try {
       await signInWithGoogleCustomer();
       const sess = await getSession();
-      if (sess) {
-        router.replace(sess.role === 'customer' ? '/(customer)/home' : '/(tabs)/home');
+      // Customer lane saves role='customer' only; a stale other-role
+      // session means this Google user still needs Continue-as.
+      if (sess && sess.role === 'customer') {
+        router.replace('/(customer)/home');
       } else {
-        router.push('/(auth)/continue-as');
+        router.replace('/(auth)/continue-as');
       }
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Google sign-in failed.');

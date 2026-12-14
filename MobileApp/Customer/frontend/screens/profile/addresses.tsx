@@ -9,7 +9,7 @@ import { useTheme } from '@shared/theme/ThemeContext';
 import { useLanguage, type LangEntry } from '@shared/i18n/LanguageContext';
 import { STR_COMMON } from '@shared/i18n/common';
 import { ErrorPopup, friendlyErrorMessage } from '@shared/components/common/ErrorPopup';
-import * as Location from 'expo-location';
+import { getCustomerCoordinates } from '@customer/services/customerLocationService';
 import {
   listAddresses, createAddress, updateAddress, deleteAddress, setDefaultAddress,
   type Address, type AddressForm,
@@ -49,6 +49,8 @@ const STR: Record<string, LangEntry> = {
   locationSaved: { en: 'Location captured', ur: 'لوکیشن محفوظ ہو گئی' },
   locationHint: { en: 'Save your exact location with this address so the delivery fee can be calculated.', ur: 'اس پتے کے ساتھ اپنی درست لوکیشن محفوظ کریں تاکہ ڈیلیوری فیس حساب ہو سکے۔' },
   locationDenied: { en: 'Location permission was not given. You can still save the address without a location.', ur: 'لوکیشن کی اجازت نہیں ملی۔ آپ بغیر لوکیشن کے بھی پتہ محفوظ کر سکتے ہیں۔' },
+  locationBlocked: { en: 'Location is blocked for this app — allow it in Settings to save a pin. You can still save the address without a location.', ur: 'اس ایپ کے لیے لوکیشن بند ہے — پن محفوظ کرنے کے لیے سیٹنگز میں اجازت دیں۔ آپ بغیر لوکیشن کے بھی پتہ محفوظ کر سکتے ہیں۔' },
+  locationServicesOff: { en: 'Device location (GPS) is off. Turn it on to save a pin, or save the address without a location.', ur: 'ڈیوائس لوکیشن (GPS) بند ہے۔ پن کے لیے اسے آن کریں، یا بغیر لوکیشن کے پتہ محفوظ کریں۔' },
   locationOnFile: { en: 'Location saved with this address', ur: 'اس پتے کے ساتھ لوکیشن محفوظ ہے' },
 };
 
@@ -105,15 +107,16 @@ export default function AddressesScreen() {
   const captureLocation = async () => {
     setCapturing(true);
     try {
-      const { status } = await Location.requestForegroundPermissionsAsync();
-      if (status !== 'granted') {
-        setError(t(STR.locationDenied));
+      const res = await getCustomerCoordinates();
+      if (!res.ok) {
+        setError(t(
+          res.reason === 'blocked' ? STR.locationBlocked
+            : res.reason === 'services_off' ? STR.locationServicesOff
+              : STR.locationDenied,
+        ));
         return;
       }
-      const pos = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
-      setForm((f) => ({ ...f, latitude: pos.coords.latitude, longitude: pos.coords.longitude }));
-    } catch {
-      setError(t(STR.locationDenied));
+      setForm((f) => ({ ...f, latitude: res.coords.latitude, longitude: res.coords.longitude }));
     } finally {
       setCapturing(false);
     }

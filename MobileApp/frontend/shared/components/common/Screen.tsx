@@ -45,5 +45,5 @@ const styles = StyleSheet.create({
   headerText: { flex: 1 },
   title: { fontSize: 24, fontFamily: 'BricolageGrotesque_700Bold' },
   subtitle: { fontSize: 14, marginTop: 4 },
-  body: { flex: 1, paddingHorizontal: 20 },
+  body: { flex: 1, paddingHorizontal: 20, paddingBottom: 16 },
 });
