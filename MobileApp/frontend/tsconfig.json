@@ -1,0 +1,43 @@
+{
+  "compilerOptions": {
+    "paths": {
+      "@/*": [
+        "./*"
+      ],
+      "@customer/*": [
+        "../Customer/frontend/*"
+      ],
+      "@farmer/*": [
+        "../Farmer/frontend/*"
+      ],
+      "@rider/*": [
+        "../Rider/frontend/*"
+      ],
+      "@shared/*": [
+        "./shared/*"
+      ],
+      "*": [
+        "./node_modules/@types/*",
+        "./node_modules/*"
+      ]
+    },
+    "strict": true
+  },
+  "extends": "expo/tsconfig.base",
+  "include": [
+    "app/**/*.ts",
+    "app/**/*.tsx",
+    "shared/**/*.ts",
+    "shared/**/*.tsx",
+    "../Customer/frontend/**/*.ts",
+    "../Customer/frontend/**/*.tsx",
+    "../Farmer/frontend/**/*.ts",
+    "../Farmer/frontend/**/*.tsx",
+    "../Rider/frontend/**/*.ts",
+    "../Rider/frontend/**/*.tsx",
+    "nativewind-env.d.ts",
+    "nativewind.d.ts",
+    ".expo/types/**/*.ts",
+    "expo-env.d.ts"
+  ]
+}
