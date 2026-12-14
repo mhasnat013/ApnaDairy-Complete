@@ -20,11 +20,14 @@ import { StatusBadge } from '@shared/components/common/StatusBadge';
 import { useTheme } from '@shared/theme/ThemeContext';
 import { useLanguage } from '@shared/i18n/LanguageContext';
 import { ErrorPopup } from '@shared/components/common/ErrorPopup';
+import { AiDecisionBanner } from '@farmer/components/AiDecision';
+import type { AiDecision } from '@farmer/types/farmerModels';
 import {
   acceptSale,
   getSaleOffer,
   listSales,
   refuseSale,
+  requestRetest,
   type SaleOffer,
   type SaleRecord,
 } from '@farmer/services/salesService';
@@ -64,6 +67,20 @@ const STR = {
   reason1: { en: 'The price is too low', ur: 'قیمت بہت کم ہے' },
   reason2: { en: 'I do not have time', ur: 'میرے پاس وقت نہیں ہے' },
   reason3: { en: 'Another reason', ur: 'کوئی اور وجہ' },
+  iotResult: { en: 'IoT test result', ur: 'آئی او ٹی جانچ کا نتیجہ' },
+  temperature: { en: 'Temperature', ur: 'درجہ حرارت' },
+  device: { en: 'Testing device', ur: 'جانچ کا آلہ' },
+  quality: { en: 'Quality grade', ur: 'معیار کا درجہ' },
+  adulteration: { en: 'Adulteration risk', ur: 'ملاوٹ کا خطرہ' },
+  spoilage: { en: 'Spoilage risk', ur: 'خراب ہونے کا خطرہ' },
+  staysFresh: { en: 'Stays fresh about', ur: 'تقریباً تازہ رہے گا' },
+  hours: { en: 'hours', ur: 'گھنٹے' },
+  notTested: { en: 'Not tested yet — your manager will run the IoT test.', ur: 'ابھی جانچ نہیں ہوئی — آپ کا مینیجر آئی او ٹی جانچ کرے گا۔' },
+  requestRetest: { en: 'Request retest', ur: 'دوبارہ جانچ کی درخواست' },
+  retestTitle: { en: 'Request a retest?', ur: 'دوبارہ جانچ کی درخواست کریں؟' },
+  retestMsg: { en: 'Your manager will be notified to test this milk again. This offer stays open.', ur: 'آپ کے مینیجر کو اس دودھ کی دوبارہ جانچ کی اطلاع مل جائے گی۔ یہ آفر کھلی رہے گی۔' },
+  retestSent: { en: 'Retest requested — your manager has been notified.', ur: 'دوبارہ جانچ کی درخواست بھیج دی گئی — مینیجر کو اطلاع مل گئی ہے۔' },
+  yesRetest: { en: 'Yes, request retest', ur: 'جی ہاں، درخواست بھیجیں' },
 };
 
 /** The offer as shown on this screen (from the sales endpoints). */
@@ -77,6 +94,16 @@ interface OfferView {
   status: string;
   managerName: string | null;
   receiptNo: string | null;
+  aiDecision: AiDecision | null;
+  temperatureC: number | null;
+  ph: number | null;
+  ecMs: number | null;
+  tdsPpm: number | null;
+  quality: string | null;
+  adulterationRisk: string | null;
+  spoilageRisk: string | null;
+  freshnessHours: number | null;
+  deviceSerial: string | null;
 }
 
 // Refusal reasons shown as chips on the decline dialog (STR keys).
@@ -93,6 +120,9 @@ function fromOffer(o: SaleOffer): OfferView {
     status: 'offered',
     managerName: null,
     receiptNo: null,
+    aiDecision: null, temperatureC: null, ph: null, ecMs: null, tdsPpm: null,
+    quality: null, adulterationRisk: null, spoilageRisk: null,
+    freshnessHours: null, deviceSerial: null,
   };
 }
 
@@ -108,6 +138,16 @@ function fromSaleRow(s: SaleRecord): OfferView {
     status: s.status,
     managerName: s.manager_name,
     receiptNo: s.receipt_no,
+    aiDecision: s.ai_decision ?? null,
+    temperatureC: s.temperature_c ?? null,
+    ph: s.ph ?? null,
+    ecMs: s.ec_ms ?? null,
+    tdsPpm: s.tds_ppm ?? null,
+    quality: s.quality ?? null,
+    adulterationRisk: s.adulteration_risk ?? null,
+    spoilageRisk: s.spoilage_risk ?? null,
+    freshnessHours: s.freshness_hours ?? null,
+    deviceSerial: s.device_serial ?? null,
   };
 }
 
@@ -152,6 +192,8 @@ export default function OfferDetailScreen() {
   const [error, setError] = useState<string | null>(null);
   const [showConfirm, setShowConfirm] = useState(false);
   const [showRefuse, setShowRefuse] = useState(false);
+  const [showRetest, setShowRetest] = useState(false);
+  const [retestSent, setRetestSent] = useState(false);
   const [reason, setReason] = useState<string | null>(null);
   const [acting, setActing] = useState(false);
   const [receipt, setReceipt] = useState<string | null>(null);
@@ -207,6 +249,22 @@ export default function OfferDetailScreen() {
       setShowRefuse(false);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'The offer could not be declined');
+    } finally {
+      setActing(false);
+    }
+  }
+
+  // Request a retest: manager is notified, the offer stays open.
+  async function handleRetest() {
+    if (!offer) return;
+    setActing(true);
+    setError(null);
+    try {
+      await requestRetest(offer.id);
+      setRetestSent(true);
+      setShowRetest(false);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'The retest could not be requested');
     } finally {
       setActing(false);
     }
@@ -301,6 +359,29 @@ export default function OfferDetailScreen() {
           </View>
         </Card>
 
+        {/* Aqsa web parity: ONE AI decision for this tested sale */}
+        <AiDecisionBanner decision={offer.aiDecision} />
+
+        {/* Aqsa web parity: real IoT readings from the manager's device test */}
+        <Card style={[S.cardBorder, { backgroundColor: c.surfaceAlt, borderColor: c.gBlue }]}>
+          <Text style={S.cardTitle}>{t(STR.iotResult)}</Text>
+          {offer.temperatureC == null && offer.ph == null && offer.ecMs == null && offer.tdsPpm == null ? (
+            <Text style={S.sub}>{t(STR.notTested)}</Text>
+          ) : (
+            <>
+              {offer.temperatureC != null ? <Text style={S.reading}>{t(STR.temperature)}: {offer.temperatureC} °C</Text> : null}
+              {offer.ph != null ? <Text style={S.reading}>pH: {offer.ph}</Text> : null}
+              {offer.ecMs != null ? <Text style={S.reading}>EC: {offer.ecMs} mS/cm</Text> : null}
+              {offer.tdsPpm != null ? <Text style={S.reading}>TDS: {offer.tdsPpm} ppm</Text> : null}
+              {offer.quality ? <Text style={S.reading}>{t(STR.quality)}: {offer.quality}</Text> : null}
+              {offer.adulterationRisk ? <Text style={S.reading}>{t(STR.adulteration)}: {offer.adulterationRisk}</Text> : null}
+              {offer.spoilageRisk ? <Text style={S.reading}>{t(STR.spoilage)}: {offer.spoilageRisk}</Text> : null}
+              {offer.freshnessHours != null ? <Text style={S.reading}>{t(STR.staysFresh)} {offer.freshnessHours} {t(STR.hours)}</Text> : null}
+              {offer.deviceSerial ? <Text style={S.reading}>{t(STR.device)}: {offer.deviceSerial}</Text> : null}
+            </>
+          )}
+        </Card>
+
         {/* (c) AI price — yellow deal card: the number the farmer decides on */}
         <Card style={[S.priceCard, { backgroundColor: c.yellowTint, borderColor: c.gYellow }]}>
           <Text style={S.cardTitle}>{t(STR.aiPrice)}</Text>
@@ -341,6 +422,10 @@ export default function OfferDetailScreen() {
             <Pressable onPress={() => setShowRefuse(true)} style={S.declineBtn}>
               <Text style={S.declineText}>{t(STR.decline)}</Text>
             </Pressable>
+            <View style={{ height: 12 }} />
+            <Pressable onPress={() => setShowRetest(true)} disabled={retestSent} style={[S.decisionBtn, { backgroundColor: c.fillBlue }, retestSent && S.btnDim]}>
+              <Text style={S.decisionText}>{retestSent ? t(STR.retestSent) : t(STR.requestRetest)}</Text>
+            </Pressable>
           </View>
         ) : (
           decidedMessage(offer.status, t) ? (
@@ -356,7 +441,7 @@ export default function OfferDetailScreen() {
       </ScrollView>
 
       {/* Accept confirmation dialog */}
-      <Modal visible={showConfirm} transparent animationType="fade" onRequestClose={() => setShowConfirm(false)}>
+      <Modal visible={showConfirm} transparent animationType="none" onRequestClose={() => setShowConfirm(false)}>
         <View style={S.overlay}>
           <View style={S.dialog}>
             <Text style={S.dialogTitle}>{t(STR.acceptOffer)}</Text>
@@ -375,7 +460,7 @@ export default function OfferDetailScreen() {
       </Modal>
 
       {/* Decline dialog with reason chips */}
-      <Modal visible={showRefuse} transparent animationType="fade" onRequestClose={() => setShowRefuse(false)}>
+      <Modal visible={showRefuse} transparent animationType="none" onRequestClose={() => setShowRefuse(false)}>
         <View style={S.overlay}>
           <View style={S.dialog}>
             <Text style={S.dialogTitle}>{t(STR.declineReason)}</Text>
@@ -395,6 +480,20 @@ export default function OfferDetailScreen() {
             </Pressable>
             <View style={{ height: 8 }} />
             <AppButton label={t(STR.backBtn)} variant="outline" onPress={() => setShowRefuse(false)} />
+          </View>
+        </View>
+      </Modal>
+      {/* Retest confirmation dialog (no animation, per app rule) */}
+      <Modal visible={showRetest} transparent animationType="none" onRequestClose={() => setShowRetest(false)}>
+        <View style={S.overlay}>
+          <View style={S.dialog}>
+            <Text style={S.dialogTitle}>{t(STR.retestTitle)}</Text>
+            <Text style={S.dialogText}>{t(STR.retestMsg)}</Text>
+            <Pressable onPress={handleRetest} disabled={acting} style={[S.decisionBtn, { backgroundColor: c.fillBlue }, acting && S.btnDim]}>
+              {acting ? <ActivityIndicator color={c.white} /> : <Text style={S.decisionText}>{t(STR.yesRetest)}</Text>}
+            </Pressable>
+            <View style={{ height: 8 }} />
+            <AppButton label={t(STR.backBtn)} variant="outline" onPress={() => setShowRetest(false)} />
           </View>
         </View>
       </Modal>
@@ -429,6 +528,7 @@ const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.crea
   rate: { fontSize: 32, color: c.yellowText, fontFamily: 'BricolageGrotesque_700Bold' },
   perLitre: { fontSize: 15, fontWeight: '400', color: c.textMuted },
   total: { fontSize: 24, color: c.text, fontFamily: 'BricolageGrotesque_700Bold', marginTop: 6 },
+  reading: { fontSize: 16, color: c.text, fontFamily: 'BricolageGrotesque_600SemiBold', marginTop: 6 },
   discount: { fontSize: 13, color: c.yellowText, marginTop: 8, fontWeight: '700' },
   receiptCard: { borderWidth: 1 },
   cardBorder: { borderWidth: 1, borderColor: c.border },

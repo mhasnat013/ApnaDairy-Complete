@@ -101,3 +101,26 @@ class SaleListItem(BaseModel):
     receipt_no: Optional[str] = None
     farmer_name: Optional[str] = None
     manager_name: Optional[str] = None
+    # Aqsa web parity (additive): IoT readings + AI grading fields already
+    # stored on milk_collections, now visible to farmer/manager on mobile.
+    temperature_c: Optional[float] = None
+    ph: Optional[float] = None
+    ec_ms: Optional[float] = None
+    tds_ppm: Optional[float] = None
+    quality: Optional[str] = None
+    freshness_hours: Optional[float] = None
+    adulteration_risk: Optional[str] = None
+    spoilage_risk: Optional[str] = None
+    ai_price_per_l: Optional[float] = None
+    device_serial: Optional[str] = None
+    payment: Optional[str] = None
+    reading_at: Optional[str] = None
+    # One AI decision: accept | process_soon | hold | retest | reject.
+    ai_decision: Optional[str] = None
+
+
+class RetestRequestResponse(BaseModel):
+    """Farmer asked the manager to retest this sale's milk."""
+
+    sale_id: str
+    status: str

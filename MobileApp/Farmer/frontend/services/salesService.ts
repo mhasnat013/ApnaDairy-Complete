@@ -49,6 +49,20 @@ export interface SaleRecord {
   receipt_no: string | null;
   farmer_name: string | null;
   manager_name: string | null;
+  // Aqsa web parity (additive backend fields; null until tested).
+  temperature_c?: number | null;
+  ph?: number | null;
+  ec_ms?: number | null;
+  tds_ppm?: number | null;
+  quality?: string | null;
+  freshness_hours?: number | null;
+  adulteration_risk?: string | null;
+  spoilage_risk?: string | null;
+  ai_price_per_l?: number | null;
+  device_serial?: string | null;
+  payment?: string | null;
+  reading_at?: string | null;
+  ai_decision?: 'accept' | 'process_soon' | 'hold' | 'retest' | 'reject' | null;
 }
 
 /** Start a new sale. MANAGER-ONLY on the backend (the manager opens the sale
@@ -124,4 +138,10 @@ export async function acceptOffer(saleId: string): Promise<AcceptSaleResult> {
 /** Refuse the manager's offer (optional reason shown to the manager). */
 export async function refuseOffer(saleId: string, reason?: string): Promise<void> {
   return refuseSale(saleId, reason);
+}
+
+/** Ask the manager to retest this sale's milk. Offer stays open. */
+export async function requestRetest(saleId: string): Promise<void> {
+  if (!saleId) throw new Error('The sale is not identified. Please start again.');
+  await post<unknown>(`/api/v1/farmer/sales/${encodeURIComponent(saleId)}/retest-request`, {});
 }

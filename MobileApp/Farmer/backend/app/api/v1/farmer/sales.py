@@ -19,6 +19,7 @@ from app.schemas.farmer.sales import (
     OfferSummary,
     RefuseRequest,
     RefuseResponse,
+    RetestRequestResponse,
     SaleListItem,
     SaleStartRequest,
     SaleStartResponse,
@@ -164,6 +165,16 @@ def refuse_sale(
         return sales_service.refuse_sale(
             farmer_id, sale_id, payload.reason, caller_profile_id
         )
+    except ValueError as exc:
+        raise _service_error(exc)
+
+
+@router.post("/{sale_id}/retest-request", response_model=RetestRequestResponse)
+def request_retest(sale_id: str, ctx=Depends(current_farmer)) -> dict:
+    """Farmer requests a milk retest; the manager is notified, offer stays open."""
+    farmer_id, caller_profile_id = _farmer_identity(ctx)
+    try:
+        return sales_service.request_retest(farmer_id, sale_id, caller_profile_id)
     except ValueError as exc:
         raise _service_error(exc)
 

@@ -18,6 +18,7 @@ import { StatusBadge } from '@shared/components/common/StatusBadge';
 import { EmptyState } from '@shared/components/common/EmptyState';
 import { ErrorRetry } from '@shared/components/common/ErrorRetry';
 import { FarmerBanner, FarmerThumb } from '@farmer/components/FarmerBits';
+import { aiDecisionLabel } from '@farmer/components/AiDecision';
 import { useTheme } from '@shared/theme/ThemeContext';
 import { useLanguage } from '@shared/i18n/LanguageContext';
 import type { MilkRequest } from '@farmer/types/farmerModels';
@@ -28,7 +29,9 @@ import { listSales, type SaleRecord } from '@farmer/services/salesService';
 const STR = {
   milk: { en: 'Milk', ur: 'دودھ' },
   sellMilk: { en: 'Sell your milk', ur: 'اپنا دودھ بیچیں' },
-  mySales: { en: 'My milk sales', ur: 'میری دودھ کی فروخت' },
+  mySales: { en: 'My milk sales (collection history)', ur: 'میری دودھ کی فروخت (کلیکشن کی تاریخ)' },
+  payments: { en: 'Payments / billing', ur: 'ادائیگیاں / بلنگ' },
+  payment: { en: 'Payment', ur: 'ادائیگی' },
   myOffers: { en: 'My offers', ur: 'میری آفرز' },
   noSales: { en: 'No milk sales yet', ur: 'ابھی تک کوئی دودھ فروخت نہیں ہوا' },
   noSalesMsg: { en: 'Take your milk to your manager — they will test it and send you an offer here.', ur: 'اپنا دودھ اپنے مینیجر کے پاس لے جائیں — وہ اس کی جانچ کر کے یہاں آفر بھیجیں گے۔' },
@@ -148,6 +151,8 @@ export default function MilkTab() {
                       <StatusBadge status={r.status} label={requestStatusLabel(r.status, t)} />
                     </View>
                     <Text style={S.sub}>{[r.managerName, formatDate(r.createdAt)].filter(Boolean).join(' · ')}</Text>
+                    {r.aiDecision ? <Text style={[S.hint, { color: c.blueText }]}>{aiDecisionLabel(r.aiDecision, t)}</Text> : null}
+                    {r.totalAmount != null ? <Text style={S.sub}>{t(STR.total)}: {formatRs(r.totalAmount)}{r.payment ? ` · ${t(STR.payment)}: ${r.payment}` : ''}</Text> : null}
                     <Text style={[S.hint, { color: c.blueText }]}>{t(STR.tapDetails)}</Text>
                     </View></View>
                   </Card>
@@ -190,6 +195,8 @@ export default function MilkTab() {
             )}
             <View style={S.allOffers}>
               <AppButton label={t(STR.viewAll)} variant="yellow" onPress={() => router.push('/milk/offers')} />
+              <View style={{ height: 12 }} />
+              <AppButton label={t(STR.payments)} variant="success" onPress={() => router.push('/payments')} />
             </View>
           </>
         )}

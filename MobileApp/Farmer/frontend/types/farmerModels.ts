@@ -14,9 +14,13 @@ export interface Manager {
   id: string; name: string; shopName: string; phone: string; distanceKm: number;
 }
 
+export type AiDecision = 'accept' | 'process_soon' | 'hold' | 'retest' | 'reject';
+
 export interface MilkRequest {
   id: string; litres: number; managerId: string; managerName: string;
   status: RequestStatus; createdAt: string;
+  aiDecision?: AiDecision | null; payment?: string | null;
+  totalAmount?: number | null; freshnessScore?: number | null;
 }
 
 export interface Offer {
@@ -25,6 +29,11 @@ export interface Offer {
   aiScore: number; aiCategory: 'A' | 'B' | 'C';
   pricePerLitre: number; totalAmount: number;
   status: OfferStatus; expiresAt: string;
+  // Aqsa web parity: real IoT/AI fields when the backend returns them.
+  aiDecision?: AiDecision | null; quality?: string | null;
+  adulterationRisk?: string | null; spoilageRisk?: string | null;
+  freshnessHours?: number | null; deviceSerial?: string | null;
+  payment?: string | null;
 }
 
 export interface Payment {

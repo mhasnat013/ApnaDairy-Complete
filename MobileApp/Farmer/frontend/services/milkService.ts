@@ -11,11 +11,9 @@
 //
 // Backend JSON is snake_case — mappers below convert to the mobile shapes.
 //
-// GAPS (flagged, not fabricated):
-// - The v2 farmer API does not return raw sensor readings (temperature, pH,
-//   TDS, EC) or an AI category on any farmer-visible endpoint. Those Offer
-//   fields are set to 0 / a display-only band (see toCategory) until a
-//   farmer-visible endpoint returns them.
+// Aqsa web parity: the sales list now also returns the real IoT readings
+// (temperature, pH, TDS, EC), AI decision, quality/risks and device serial
+// stored on milk_collections. Fields stay null/0 when not tested yet.
 // - There is no farmer-initiated "new request" endpoint in v2: sales are
 //   started by the area manager.
 import { apiGet } from '@shared/api/client';
@@ -36,6 +34,17 @@ interface SaleListItem {
   receipt_no: string | null;
   farmer_name: string | null;
   manager_name: string | null;
+  temperature_c?: number | null;
+  ph?: number | null;
+  ec_ms?: number | null;
+  tds_ppm?: number | null;
+  quality?: string | null;
+  freshness_hours?: number | null;
+  adulteration_risk?: string | null;
+  spoilage_risk?: string | null;
+  device_serial?: string | null;
+  payment?: string | null;
+  ai_decision?: 'accept' | 'process_soon' | 'hold' | 'retest' | 'reject' | null;
 }
 
 /** Backend sale status -> mobile RequestStatus. */
@@ -81,6 +90,10 @@ function mapRequest(s: SaleListItem): MilkRequest {
     managerName: s.manager_name ?? '',
     status: toRequestStatus(s.status),
     createdAt: s.collected_at ?? s.decided_at ?? '',
+    aiDecision: s.ai_decision ?? null,
+    payment: s.payment ?? null,
+    totalAmount: s.total_amount,
+    freshnessScore: s.freshness_score,
   };
 }
 
@@ -91,18 +104,24 @@ function mapOffer(s: SaleListItem): Offer {
     requestId: s.id,
     managerName: s.manager_name ?? '',
     litres: s.quantity_l,
-    // Raw sensor readings are not returned by any farmer-visible v2
-    // endpoint (see the header note) — left at 0, not fabricated.
-    temperature: 0,
-    ph: 0,
-    tds: 0,
-    ec: 0,
+    // Real IoT readings from the sale row; 0 only when not tested yet.
+    temperature: s.temperature_c ?? 0,
+    ph: s.ph ?? 0,
+    tds: s.tds_ppm ?? 0,
+    ec: s.ec_ms ?? 0,
     aiScore: s.freshness_score ?? 0,
     aiCategory: toCategory(s.freshness_score),
     pricePerLitre: s.price_per_l ?? 0,
     totalAmount: s.total_amount ?? 0,
     status: toOfferStatus(s.status),
     expiresAt: '—',
+    aiDecision: s.ai_decision ?? null,
+    quality: s.quality ?? null,
+    adulterationRisk: s.adulteration_risk ?? null,
+    spoilageRisk: s.spoilage_risk ?? null,
+    freshnessHours: s.freshness_hours ?? null,
+    deviceSerial: s.device_serial ?? null,
+    payment: s.payment ?? null,
   };
 }
 

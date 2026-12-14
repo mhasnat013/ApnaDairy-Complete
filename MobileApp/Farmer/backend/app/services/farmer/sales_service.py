@@ -104,7 +104,8 @@ def compute_ai_price(
 _SALE_COLUMNS = (
     "id,area_manager_id,farmer_id,quantity_l,temperature_c,ph,ec_ms,tds_ppm,"
     "freshness_score,ai_price_per_l,ai_notes,price_per_l,total_amount,status,"
-    "decided_at,reject_reason,receipt_no,collected_at,reading_at,payout_id"
+    "decided_at,reject_reason,receipt_no,collected_at,reading_at,payout_id,"
+    "quality,freshness_hours,adulteration_risk,spoilage_risk,device_serial,payment"
 )
 
 
@@ -235,6 +236,33 @@ def _names_for(sales: list[dict]) -> tuple[dict, dict]:
     return farmers, centers
 
 
+def ai_decision(sale: dict) -> str | None:
+    """One AI decision for a tested sale (Aqsa web parity).
+
+    Derived only from the real stored test result (freshness score +
+    adulteration/spoilage risk) — never invented. None until tested.
+    accept >=85, process_soon 75-84, hold 65-74, retest 50-64,
+    reject <50 or high adulteration risk.
+    """
+    score = sale.get("freshness_score")
+    if score is None and sale.get("reading_at") is None:
+        return None
+    if str(sale.get("adulteration_risk") or "").lower() == "high":
+        return "reject"
+    if score is None:
+        return "retest"
+    score = float(score)
+    if score >= 85:
+        return "accept"
+    if score >= 75:
+        return "process_soon"
+    if score >= 65:
+        return "hold"
+    if score >= 50:
+        return "retest"
+    return "reject"
+
+
 def _sale_out(sale: dict, farmers: dict, centers: dict) -> dict:
     """Shape one sale row for list responses."""
     return {
@@ -249,6 +277,19 @@ def _sale_out(sale: dict, farmers: dict, centers: dict) -> dict:
         "receipt_no": sale.get("receipt_no"),
         "farmer_name": farmers.get(sale.get("farmer_id") or ""),
         "manager_name": centers.get(sale.get("area_manager_id") or ""),
+        "temperature_c": sale.get("temperature_c"),
+        "ph": sale.get("ph"),
+        "ec_ms": sale.get("ec_ms"),
+        "tds_ppm": sale.get("tds_ppm"),
+        "quality": sale.get("quality"),
+        "freshness_hours": sale.get("freshness_hours"),
+        "adulteration_risk": sale.get("adulteration_risk"),
+        "spoilage_risk": sale.get("spoilage_risk"),
+        "ai_price_per_l": sale.get("ai_price_per_l"),
+        "device_serial": sale.get("device_serial"),
+        "payment": sale.get("payment"),
+        "reading_at": iso(sale.get("reading_at")),
+        "ai_decision": ai_decision(sale),
     }
 
 
@@ -432,3 +473,38 @@ def list_sales_for_center(center_id: str) -> list[dict]:
     sales = res.data or []
     farmers, centers = _names_for(sales)
     return [_sale_out(s, farmers, centers) for s in sales]
+
+
+def request_retest(
+    farmer_id: str, sale_id: str, caller_profile_id: str | None = None
+) -> dict:
+    """Farmer asks his manager to retest this sale (RetestSheet parity).
+
+    The offer stays open; a real notification row is written for the
+    manager (notifications.user_id = area_managers.user_id). No sale
+    column is touched, so nothing is fabricated or overwritten.
+    """
+    sale = _require_offered(_get_sale(sale_id))
+    farmer = _check_farmer_owns_sale(farmer_id, sale, caller_profile_id)
+    center = first_row(
+        table("area_managers")
+        .select("id,user_id,center_name")
+        .eq("id", sale.get("area_manager_id"))
+        .limit(1)
+        .execute()
+    )
+    if not center or not center.get("user_id"):
+        raise ValueError("Your manager could not be notified. Please call your manager.")
+    table("notifications").insert(
+        {
+            "user_id": center["user_id"],
+            "kind": "retest_request",
+            "title": "Milk retest requested",
+            "body": (
+                f"{farmer.get('full_name') or 'A farmer'} requested a retest "
+                f"for sale {sale_id} ({sale.get('quantity_l')} L)."
+            ),
+            "link": f"/collections/{sale_id}",
+        }
+    ).execute()
+    return {"sale_id": sale_id, "status": "retest_requested"}
