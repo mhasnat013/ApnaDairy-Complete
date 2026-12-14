@@ -15,6 +15,8 @@ import { StatusBadge } from '@shared/components/common/StatusBadge';
 import { useTheme } from '@shared/theme/ThemeContext';
 import { useLanguage } from '@shared/i18n/LanguageContext';
 import { ErrorPopup } from '@shared/components/common/ErrorPopup';
+import { EmptyState } from '@shared/components/common/EmptyState';
+import { FarmerBanner, FarmerThumb } from '@farmer/components/FarmerBits';
 import { listSales, type SaleRecord } from '@farmer/services/salesService';
 
 // User-visible strings (English + Urdu) for this screen.
@@ -28,6 +30,8 @@ const STR = {
   accepted: { en: 'Accepted', ur: 'قبول کر لی گئی' },
   declined: { en: 'Declined', ur: 'مسترد کر دی گئی' },
   completed: { en: 'Completed', ur: 'مکمل ہو گئی' },
+  yourManager: { en: 'Your manager', ur: 'آپ کا مینیجر' },
+  noOffersMsg: { en: 'New price offers from your manager will appear here.', ur: 'آپ کے مینیجر کی نئی قیمت کی آفرز یہاں نظر آئیں گی۔' },
 };
 
 
@@ -116,10 +120,9 @@ export default function OffersScreen() {
         showsVerticalScrollIndicator={false}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={c.primary} />}
       >
+        <FarmerBanner kind="milk" title={t(STR.myOffers)} subtitle={t(STR.subtitle)} height={120} />
         {sales.length === 0 ? (
-          <View style={[S.emptyPanel, { backgroundColor: c.yellowTint }]}>
-            <Text style={[S.empty, { color: c.yellowText }]}>{t(STR.noOffers)}</Text>
-          </View>
+          <EmptyState title={t(STR.noOffers)} message={t(STR.noOffersMsg)} />
         ) : (
           sales.map((s) => {
             const badge = saleBadge(s, t);
@@ -134,8 +137,9 @@ export default function OffersScreen() {
               <Pressable key={s.id} onPress={() => router.push(`/milk/offer-detail?id=${s.id}`)}>
                 <Card style={[s.status === 'offered' ? S.offerCard : S.card, { backgroundColor: idn.tint, borderColor: idn.hue }]}>
                   <View style={S.rowBetween}>
-                    <View style={S.left}>
-                      <Text style={S.manager}>{s.manager_name ?? 'Your manager'}</Text>
+                    <FarmerThumb kind="milk" size={56} />
+                    <View style={[S.left, { marginLeft: 12 }]}>
+                      <Text style={S.manager}>{s.manager_name ?? t(STR.yourManager)}</Text>
                       <Text style={S.sub}>
                         {s.quantity_l} L
                         {s.price_per_l != null ? ` · ${formatRs(s.price_per_l)}/L` : ''}

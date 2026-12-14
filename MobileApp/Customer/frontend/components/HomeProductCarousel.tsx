@@ -83,7 +83,7 @@ const makeStyles = (c: Palette) =>
       backgroundColor: c.card,
       borderRadius: 20,
       padding: 12,
-      borderWidth: 1, borderColor: c.border,
+      borderWidth: 1, borderColor: c.sectionBorder,
       // v4: amber top accent + deeper shadow for depth.
       borderTopWidth: 3,
       borderTopColor: c.accent,
@@ -147,7 +147,7 @@ const makeStyles = (c: Palette) =>
     aiLine: { flex: 1 },
     addButton: {
       backgroundColor: c.crimson,
-      borderRadius: 8,
+      borderRadius: 12,
       minHeight: 38,
       alignItems: 'center',
       justifyContent: 'center',

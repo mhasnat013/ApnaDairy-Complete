@@ -1,7 +1,9 @@
-// Screen — themed background, safe area, forest header band with the
-// new bottle logo + Google dots, RTL-aware header row for Urdu.
+// Screen — cream background, safe area, rounded forest header band
+// (screenshot standard: bottle logo + title, amber curve, gloss),
+// RTL-aware header row for Urdu.
 import React from 'react';
-import { SafeAreaView, View, Text, StyleSheet } from 'react-native';
+import { View, Text, StyleSheet } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTheme } from '@shared/theme/ThemeContext';
 import { useLanguage } from '@shared/i18n/LanguageContext';
 import { Logo } from '@shared/components/common/Logo';
@@ -15,20 +17,19 @@ export function Screen({ title, subtitle, backgroundColor, hideBack, backFallbac
   const titleText = typeof title === 'string' && title ? title : undefined;
   const subtitleText = typeof subtitle === 'string' && subtitle ? subtitle : undefined;
   return (
-    <SafeAreaView style={[styles.safe, { backgroundColor: backgroundColor ?? c.background }]}>
+    <SafeAreaView edges={['top', 'left', 'right']} style={[styles.safe, { backgroundColor: backgroundColor ?? c.background }]}>
       {titleText ? (
-        <View style={[styles.header, { backgroundColor: c.primaryDeep, flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
+        <View style={[styles.header, { backgroundColor: c.primaryDeep, borderBottomColor: c.secondary, flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
+          <View pointerEvents="none" style={[styles.gloss, { backgroundColor: c.gloss }]} />
           {!hideBack ? <BackButton light fallback={backFallback} /> : null}
-          <Logo size={46} />
+          <View style={[styles.logoDisc, { backgroundColor: c.surface }]}>
+            <Logo size={40} />
+          </View>
           <View style={styles.headerText}>
-            <Text style={[styles.title, { color: c.white, textAlign: isRTL ? 'right' : 'left' }]}>{titleText}</Text>
-            {subtitleText ? <Text style={[styles.subtitle, { color: c.chatTint, textAlign: isRTL ? 'right' : 'left' }]}>{subtitleText}</Text> : null}
+            <Text numberOfLines={1} style={[styles.title, { color: c.white, textAlign: isRTL ? 'right' : 'left' }]}>{titleText}</Text>
+            {subtitleText ? <Text numberOfLines={2} style={[styles.subtitle, { color: c.chatTint, textAlign: isRTL ? 'right' : 'left' }]}>{subtitleText}</Text> : null}
           </View>
-          <View style={styles.dots}>
-            {[c.gBlue, c.gRed, c.gYellow, c.gGreen].map((d) => (
-              <View key={d} style={[styles.dot, { backgroundColor: d }]} />
-            ))}
-          </View>
+          <View style={[styles.amberDot, { backgroundColor: c.secondary }]} />
         </View>
       ) : null}
       <View style={styles.body}>{children}</View>
@@ -37,11 +38,12 @@ export function Screen({ title, subtitle, backgroundColor, hideBack, backFallbac
 }
 const styles = StyleSheet.create({
   safe: { flex: 1 },
-  header: { alignItems: 'center', gap: 12, paddingHorizontal: 20, paddingTop: 12, paddingBottom: 14, borderBottomWidth: 3, borderBottomColor: '#e2a93b' },
+  header: { alignItems: 'center', gap: 12, paddingHorizontal: 18, paddingTop: 12, paddingBottom: 16, borderBottomWidth: 4, borderBottomLeftRadius: 28, borderBottomRightRadius: 28, overflow: 'hidden', shadowColor: '#173a28', shadowOpacity: 0.22, shadowRadius: 10, shadowOffset: { width: 0, height: 4 }, elevation: 5 },
+  gloss: { position: 'absolute', top: 0, left: 0, right: 0, height: '38%' },
+  logoDisc: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   headerText: { flex: 1 },
-  title: { fontSize: 24, fontFamily: 'BricolageGrotesque_700Bold' },
-  subtitle: { fontSize: 14, marginTop: 4 },
-  dots: { flexDirection: 'row', gap: 5 },
-  dot: { width: 9, height: 9, borderRadius: 5 },
-  body: { flex: 1, paddingHorizontal: 20, paddingBottom: 16 },
+  title: { fontSize: 23, fontFamily: 'BricolageGrotesque_700Bold' },
+  subtitle: { fontSize: 13, marginTop: 3, fontFamily: 'BricolageGrotesque_400Regular' },
+  amberDot: { width: 10, height: 10, borderRadius: 5 },
+  body: { flex: 1, paddingHorizontal: 18, paddingBottom: 16 },
 });

@@ -12,7 +12,7 @@ import type { ManagerOut } from '@customer/types/customerModels';
 
 const STR = {
   milkShop: { en: 'Milk shop', ur: 'دودھ کی دکان' },
-  viewShop: { en: 'View shop ›', ur: 'دکان دیکھیں ›' },
+  viewShop: { en: 'View shop', ur: 'دکان دیکھیں' },
 };
 
 interface Props {
@@ -29,13 +29,13 @@ const makeStyles = (c: Palette) =>
       backgroundColor: c.card,
       borderRadius: 20,
       padding: 14,
-      borderWidth: 1, borderColor: c.border,
+      borderWidth: 1, borderColor: c.sectionBorder,
       shadowColor: '#000',
       shadowOpacity: 0.05,
       shadowRadius: 8,
       elevation: 2,
     },
-    picture: { width: '100%', height: 92, borderRadius: 14, marginBottom: 10 },
+    picture: { width: '100%', height: 92, borderRadius: 16, marginBottom: 10 },
     avatar: {
       width: 48,
       height: 48,
@@ -90,7 +90,7 @@ export function ShopCarousel({ managers, onPress }: Props) {
             </View>
             {city ? (
               <Text style={s.city} numberOfLines={2}>
-                📍 {city}
+                {city}
               </Text>
             ) : null}
             <Text style={s.view}>{t(STR.viewShop)}</Text>

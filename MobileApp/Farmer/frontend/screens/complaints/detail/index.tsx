@@ -5,6 +5,7 @@ import React, { useCallback, useState } from 'react';
 import { View, Text, ScrollView, StyleSheet, ActivityIndicator } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import { Screen } from '@shared/components/common/Screen';
+import { FarmerBanner } from '@farmer/components/FarmerBits';
 import { Card } from '@shared/components/common/Card';
 import { StatusBadge } from '@shared/components/common/StatusBadge';
 import { ErrorRetry } from '@shared/components/common/ErrorRetry';
@@ -122,6 +123,7 @@ export default function ComplaintDetailScreen() {
   return (
     <Screen title={t(STR.complaintDetails)}>
       <ScrollView contentContainerStyle={S.body}>
+        <FarmerBanner kind="shop" title={t(STR.complaintDetails)} height={110} />
         <Card style={S.cardBorder}>
           <View style={S.rowTop}>
             <Text style={S.category}>{complaint.category}</Text>

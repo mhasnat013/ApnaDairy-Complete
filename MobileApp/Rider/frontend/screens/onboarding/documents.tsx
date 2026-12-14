@@ -9,7 +9,7 @@ import { ActivityIndicator, ScrollView, Text, TouchableOpacity, View } from 'rea
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '@shared/theme/ThemeContext';
-import { BackButton } from '@shared/components/common/BackButton';
+import { RiderScreen, RiderHero } from '@rider/components/RiderChrome';
 import { useLanguage } from '@shared/i18n/LanguageContext';
 import { ErrorPopup } from '@shared/components/common/ErrorPopup';
 import { AppButton } from '@shared/components/common/AppButton';
@@ -118,18 +118,13 @@ export default function RiderOnboardingDocuments() {
   }
 
   return (
+    <RiderScreen title={t(STR.title)} subtitle={t(STR.subtitle)} backFallback="/(rider)/home">
     <ScrollView
       style={{ flex: 1, backgroundColor: c.background }}
-      contentContainerStyle={{ padding: 20, paddingBottom: 32 }}
+      contentContainerStyle={{ paddingBottom: 32 }}
     >
       <ErrorPopup message={error} visible={!!error} onClose={() => setError(null)} />
-      <View style={{ alignSelf: 'flex-start', marginBottom: 12 }}><BackButton fallback="/(rider)/home" /></View>
-      <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 24, color: c.text }}>
-        {t(STR.title)}
-      </Text>
-      <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 14, color: c.textMuted, marginTop: 4 }}>
-        {t(STR.subtitle)}
-      </Text>
+      <RiderHero heading={t(STR.title)} sub={t(STR.subtitle)} height={120} />
       {RIDER_DOC_TYPES.map((kind, i) => {
         const done = !!uploaded[kind];
         const busy = busyKind === kind;
@@ -173,5 +168,6 @@ export default function RiderOnboardingDocuments() {
         <AppButton label={t(STR.submit)} onPress={() => void submit()} loading={submitting} />
       </View>
     </ScrollView>
+    </RiderScreen>
   );
 }

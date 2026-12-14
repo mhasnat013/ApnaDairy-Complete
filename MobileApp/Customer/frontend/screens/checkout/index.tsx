@@ -1,6 +1,7 @@
 // Customer checkout: address selector, payment method, server-priced summary.
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AppImage } from '@shared/components/common/AppImage';
+import { productImageFor } from '@customer/components/productImages';
 import { View, Text, StyleSheet, ScrollView, Pressable, ActivityIndicator } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Screen } from '@shared/components/common/Screen';
@@ -562,7 +563,7 @@ export default function CheckoutScreen() {
 
         <Text style={[styles.sectionTitle, { color: c.text }]}>{t(STR.address)}</Text>
         {addresses.length === 0 ? (
-          <Card style={{ backgroundColor: c.blueTint }}>
+          <Card style={{ backgroundColor: c.card }}>
             <Text style={[styles.muted, { color: c.textMuted }]}>{t(STR.noAddress)}</Text>
           </Card>
         ) : (
@@ -570,10 +571,10 @@ export default function CheckoutScreen() {
             const active = a.id === selectedAddress;
             return (
               <Pressable key={a.id} onPress={() => setSelectedAddress(a.id)}>
-                <Card style={[styles.addrCard, { backgroundColor: c.blueTint }, active && { borderWidth: 2, borderColor: c.fillBlue }]}>
+                <Card style={[styles.addrCard, { backgroundColor: c.card }, active && { borderWidth: 2, borderColor: c.primary }]}>
                   <View style={styles.row}>
-                    <View style={[styles.radio, { borderColor: c.textMuted }, active && { borderColor: c.fillBlue }]}>
-                      {active ? <View style={[styles.radioDot, { backgroundColor: c.fillBlue }]} /> : null}
+                    <View style={[styles.radio, { borderColor: c.textMuted }, active && { borderColor: c.primary }]}>
+                      {active ? <View style={[styles.radioDot, { backgroundColor: c.primary }]} /> : null}
                     </View>
                     <View style={styles.flex}>
                       <Text style={[styles.addrLabel, { color: c.text }]}>
@@ -608,10 +609,10 @@ export default function CheckoutScreen() {
           const active = fulfilment === opt.value;
           return (
             <Pressable key={opt.value} onPress={() => setFulfilment(opt.value)}>
-              <Card style={[styles.addrCard, { backgroundColor: c.greenTint }, active && { borderWidth: 2, borderColor: c.fillBlue }]}>
+              <Card style={[styles.addrCard, { backgroundColor: c.card }, active && { borderWidth: 2, borderColor: c.primary }]}>
                 <View style={styles.row}>
-                  <View style={[styles.radio, { borderColor: c.textMuted }, active && { borderColor: c.fillBlue }]}>
-                    {active ? <View style={[styles.radioDot, { backgroundColor: c.fillBlue }]} /> : null}
+                  <View style={[styles.radio, { borderColor: c.textMuted }, active && { borderColor: c.primary }]}>
+                    {active ? <View style={[styles.radioDot, { backgroundColor: c.primary }]} /> : null}
                   </View>
                   <View style={styles.flex}>
                     <Text style={[styles.addrLabel, { color: c.text }]}>{opt.label}</Text>
@@ -645,13 +646,13 @@ export default function CheckoutScreen() {
               {active ? (
                 <View style={[styles.addrCard, styles.optActive, { backgroundColor: c.primaryDeep }]}>{content}</View>
               ) : (
-                <Card style={[styles.addrCard, { backgroundColor: c.greenTint }]}>{content}</Card>
+                <Card style={[styles.addrCard, { backgroundColor: c.card }]}>{content}</Card>
               )}
             </Pressable>
           );
         })}
         {delivery === 'schedule' ? (
-          <Card style={{ backgroundColor: c.yellowTint }}>
+          <Card style={{ backgroundColor: c.accentTint }}>
             <Text style={[styles.subLabel, { color: c.text }]}>{t(STR.date)}</Text>
             <View style={styles.chipRow}>
               {scheduleDates.map((d) => {
@@ -660,7 +661,7 @@ export default function CheckoutScreen() {
                   <Pressable
                     key={d.iso}
                     onPress={() => setScheduleDate(d.iso)}
-                    style={[styles.chip, { backgroundColor: c.blueTint, borderColor: c.border }, active && { backgroundColor: c.fillYellow, borderColor: c.gYellow }]}
+                    style={[styles.chip, { backgroundColor: c.card, borderColor: c.border }, active && { backgroundColor: c.fillYellow, borderColor: c.secondary }]}
                   >
                     <Text style={[styles.chipText, { color: c.text }, active && { color: INK }]}>{d.label}</Text>
                   </Pressable>
@@ -675,7 +676,7 @@ export default function CheckoutScreen() {
                   <Pressable
                     key={slot}
                     onPress={() => setScheduleSlot(slot)}
-                    style={[styles.chip, { backgroundColor: c.blueTint, borderColor: c.border }, active && { backgroundColor: c.fillYellow, borderColor: c.gYellow }]}
+                    style={[styles.chip, { backgroundColor: c.card, borderColor: c.border }, active && { backgroundColor: c.fillYellow, borderColor: c.secondary }]}
                   >
                     <Text style={[styles.chipText, { color: c.text }, active && { color: INK }]}>{slot}</Text>
                   </Pressable>
@@ -690,10 +691,10 @@ export default function CheckoutScreen() {
           const active = payment === opt.value;
           return (
             <Pressable key={opt.value} onPress={() => setPayment(opt.value)}>
-              <Card style={[styles.addrCard, { backgroundColor: c.blueTint }, active && { borderWidth: 2, borderColor: c.fillBlue }]}>
+              <Card style={[styles.addrCard, { backgroundColor: c.card }, active && { borderWidth: 2, borderColor: c.primary }]}>
                 <View style={styles.row}>
-                  <View style={[styles.radio, { borderColor: c.textMuted }, active && { borderColor: c.fillBlue }]}>
-                    {active ? <View style={[styles.radioDot, { backgroundColor: c.fillBlue }]} /> : null}
+                  <View style={[styles.radio, { borderColor: c.textMuted }, active && { borderColor: c.primary }]}>
+                    {active ? <View style={[styles.radioDot, { backgroundColor: c.primary }]} /> : null}
                   </View>
                   <View style={styles.flex}>
                     <Text style={[styles.addrLabel, { color: c.text }]}>{opt.label}</Text>
@@ -706,7 +707,7 @@ export default function CheckoutScreen() {
         })}
 
         {payment === 'bank_transfer' ? (
-          <Card style={{ backgroundColor: c.redTint }}>
+          <Card style={{ backgroundColor: c.card }}>
             <Text style={[styles.addrLabel, { color: c.text }]}>{t(STR.receiptTitle)}</Text>
             <Text style={[styles.muted, { color: c.textMuted }]}>{t(STR.receiptHint)}</Text>
             {receipt ? (
@@ -779,8 +780,9 @@ export default function CheckoutScreen() {
           ) : (
             <>
               {(cart?.items ?? []).map((it, i) => (
-                <View key={i} style={styles.lineRow}>
-                  <Text style={[styles.lineName, { color: c.text }]}>
+                <View key={i} style={[styles.lineRow, { alignItems: 'center', gap: 10 }]}>
+                  <AppImage source={productImageFor({ name: it.product_name })} style={{ width: 44, height: 44, borderRadius: 12 }} resizeMode="cover" accessibilityLabel={it.product_name} />
+                  <Text style={[styles.lineName, { color: c.text, flex: 1 }]}>
                     {it.product_name} × {it.quantity}
                   </Text>
                   <Text style={[styles.lineAmount, { color: c.text }]}>Rs {it.line_total.toFixed(2)}</Text>
@@ -836,7 +838,7 @@ const styles = StyleSheet.create({
   subLabel: { fontSize: 14, fontFamily: 'BricolageGrotesque_700Bold', marginTop: 8, marginBottom: 8 },
   chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 8 },
   chip: {
-    borderRadius: 8, paddingHorizontal: 14, paddingVertical: 8,
+    borderRadius: 12, paddingHorizontal: 14, paddingVertical: 8,
     borderWidth: 1, minHeight: 36,
   },
   chipText: { fontSize: 13, fontWeight: '600' },

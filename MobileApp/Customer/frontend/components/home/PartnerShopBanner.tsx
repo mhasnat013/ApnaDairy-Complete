@@ -36,10 +36,12 @@ const STR = {
   },
   milkShop: { en: 'Milk shop', ur: 'دودھ کی دکان' },
   partnerShop: { en: 'Partner shop', ur: 'شراکت دار دکان' },
+  offerTitle: { en: 'Partner Shop Offer', ur: 'شراکت دار دکان کی پیشکش' },
+  specialOffer: { en: 'Special Offer', ur: 'خصوصی پیشکش' },
   viewShop: { en: 'View shop ›', ur: 'دکان دیکھیں ›' },
 };
 
-const CARD_WIDTH = 272;
+const CARD_WIDTH = 330;
 const CARD_GAP = 12;
 const SPEED_PX_PER_MS = 0.045; // gentle marquee, readable while moving
 
@@ -62,23 +64,16 @@ const makeStyles = (c: Palette) =>
     },
     track: { flexDirection: 'row', paddingHorizontal: 20, gap: CARD_GAP },
     card: {
-      width: CARD_WIDTH,
-      borderRadius: 20,
-      padding: 16,
-      flexDirection: 'row',
-      gap: 12,
-      borderWidth: 1,
-      shadowColor: '#000',
-      shadowOpacity: 0.12,
-      shadowRadius: 10,
-      shadowOffset: { width: 0, height: 4 },
-      elevation: 4,
+      width: CARD_WIDTH, borderRadius: 18, flexDirection: 'row', overflow: 'hidden',
+      backgroundColor: c.card, borderWidth: 1, borderColor: c.sectionBorder,
+      shadowColor: '#000', shadowOpacity: 0.12, shadowRadius: 10,
+      shadowOffset: { width: 0, height: 4 }, elevation: 4,
     },
     // Ad-card colour rotation, forest/amber family only.
     cardForest: { backgroundColor: c.primary, borderColor: c.primaryDeep },
     cardAmber: { backgroundColor: c.accent, borderColor: c.crimsonDeep },
     cardCream: { backgroundColor: c.card, borderColor: c.sectionBorder },
-    shopPicture: { width: 76, height: 92, borderRadius: 14, borderWidth: 2, borderColor: 'rgba(255,255,255,0.65)' },
+    shopPicture: { width: 118, alignSelf: 'stretch', minHeight: 104 },
     logoDisc: {
       width: 64,
       height: 64,
@@ -88,7 +83,7 @@ const makeStyles = (c: Palette) =>
       justifyContent: 'center',
       overflow: 'hidden',
     },
-    body: { flex: 1, minWidth: 0 },
+    body: { flex: 1, minWidth: 0, padding: 12, justifyContent: 'center' },
     nameRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
     name: { flexShrink: 1, fontSize: 16, fontFamily: 'BricolageGrotesque_700Bold' },
     meta: { fontSize: 12, fontFamily: 'BricolageGrotesque_400Regular', marginTop: 2 },
@@ -158,11 +153,11 @@ export function PartnerShopBanner({ shops, onPress }: Props) {
 
   if (!list.length) return null;
 
-  const cardStyle = CARD_COLOURS.map((col) => ({ backgroundColor: col.fill, borderColor: col.fill, borderTopWidth: 6, borderTopColor: col.accent }));
+  const cardStyle = CARD_COLOURS.map((col) => ({ borderTopWidth: 4, borderTopColor: col.accent }));
   // Text/pill colours per card variant, contrast-checked pairings:
   // white on forest, primaryDeep on amber, forest/ink on cream.
   const ink = CARD_COLOURS.map((col) => ({
-    name: col.onFill, meta: col.onFill, pillBg: col.tint, pillText: col.ink, view: col.onFill,
+    name: c.text, meta: c.textMuted, pillBg: c.accent, pillText: c.primaryDeep, view: c.greenText,
   }));
 
   const renderCard = (shop: PartnerShop, key: string, index: number) => {
@@ -208,8 +203,9 @@ export function PartnerShopBanner({ shops, onPress }: Props) {
               {meta}
             </Text>
           ) : null}
+          <Text style={[s.meta, { color: c.redText, fontFamily: 'BricolageGrotesque_700Bold' }]} numberOfLines={1}>{t(STR.specialOffer)}  {pill}</Text>
           <View style={[s.pill, { backgroundColor: colors.pillBg }]}>
-            <Text style={[s.pillText, { color: colors.pillText }]}>{pill}</Text>
+            <Text style={[s.pillText, { color: colors.pillText }]}>{t(STR.offerTitle)}</Text>
           </View>
           <Text style={[s.view, { color: colors.view }]}>{t(STR.viewShop)}</Text>
         </View>
@@ -219,10 +215,6 @@ export function PartnerShopBanner({ shops, onPress }: Props) {
 
   return (
     <View style={s.wrap}>
-      <View style={s.header}>
-        <Text style={s.title}>{t(STR.title)}</Text>
-        <Text style={s.subtitle}>{t(STR.subtitle)}</Text>
-      </View>
       <ScrollView
         ref={scrollRef}
         horizontal

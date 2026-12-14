@@ -11,7 +11,8 @@ import {
 } from 'react-native';
 import { router } from 'expo-router';
 import { useTheme } from '@shared/theme/ThemeContext';
-import { BackButton } from '@shared/components/common/BackButton';
+import { RiderScreen, Gloss } from '@rider/components/RiderChrome';
+import { Ionicons } from '@expo/vector-icons';
 import { useLanguage } from '@shared/i18n/LanguageContext';
 import { ErrorPopup } from '@shared/components/common/ErrorPopup';
 import { EmptyState } from '@shared/components/common/EmptyState';
@@ -69,16 +70,13 @@ export default function RiderNotificationsScreen(): React.JSX.Element {
   }
 
   return (
+    <RiderScreen title={t(STR.title)} backFallback="/(rider)/home">
     <ScrollView
       style={{ flex: 1, backgroundColor: c.background }}
-      contentContainerStyle={{ padding: 16, paddingBottom: 32 }}
+      contentContainerStyle={{ paddingBottom: 32 }}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={c.blueText} />}
     >
       <ErrorPopup message={error} visible={!!error} onClose={() => setError(null)} />
-      <View style={{ alignSelf: 'flex-start', marginBottom: 12 }}><BackButton fallback="/(rider)/home" /></View>
-      <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 24, color: c.text }}>
-        {t(STR.title)}
-      </Text>
       {items.length === 0 ? (
         <EmptyState title={t(STR.empty)} message={t(STR.emptyBody)} />
       ) : (
@@ -86,19 +84,27 @@ export default function RiderNotificationsScreen(): React.JSX.Element {
           <View
             key={n.id}
             style={{
-              backgroundColor: [c.blueTint, c.greenTint, c.yellowTint, c.redTint][i % 4], borderColor: c.border, borderWidth: 1,
-              borderRadius: 20, padding: 16, marginTop: 12,
+              backgroundColor: [c.blueTint, c.greenTint, c.yellowTint, c.redTint][i % 4], borderColor: c.sectionBorder, borderWidth: 1,
+              borderRadius: 20, padding: 16, marginTop: 12, overflow: 'hidden',
+              flexDirection: 'row', gap: 12,
             }}
           >
+            <Gloss />
+            <View style={{ width: 46, height: 46, borderRadius: 23, backgroundColor: [c.fillBlue, c.fillGreen, c.fillYellow, c.fillRed][i % 4], alignItems: 'center', justifyContent: 'center' }}>
+              <Ionicons name="notifications" size={22} color={i % 4 === 2 ? c.primaryDeep : c.white} />
+            </View>
+            <View style={{ flex: 1 }}>
             <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 16, color: c.text }}>
               {n.title}
             </Text>
             <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 14, color: c.textMuted, marginTop: 4 }}>
               {n.message}
             </Text>
+            </View>
           </View>
         ))
       )}
     </ScrollView>
+    </RiderScreen>
   );
 }

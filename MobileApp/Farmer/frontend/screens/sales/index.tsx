@@ -21,6 +21,7 @@ import {
 import { useFocusEffect } from 'expo-router';
 import { shouldRefetch } from '@shared/utils/focusCache';
 import { Screen } from '@shared/components/common/Screen';
+import { FarmerBanner } from '@farmer/components/FarmerBits';
 import { Card } from '@shared/components/common/Card';
 import { ErrorRetry } from '@shared/components/common/ErrorRetry';
 import { EmptyState } from '@shared/components/common/EmptyState';
@@ -48,6 +49,8 @@ const STR = {
   aiPriceL: { en: 'AI price per litre', ur: 'اے آئی قیمت فی لیٹر' },
   accept: { en: 'Accept', ur: 'قبول کریں' },
   refuse: { en: 'Refuse', ur: 'مسترد کریں' },
+  receipt: { en: 'Receipt', ur: 'رسید' },
+  total: { en: 'Total', ur: 'کل' },
   amountHint: { en: 'The amount will appear in your payments.', ur: 'یہ رقم آپ کی ادائیگیوں میں نظر آئے گی۔' },
 };
 
@@ -174,15 +177,14 @@ export default function FarmerSaleScreen(): React.JSX.Element {
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={c.primary} />
         }
       >
+        <FarmerBanner kind="milk" title={t(STR.todaySale)} height={120} />
         {/* Accepted confirmation */}
         {accepted && (
           <Card style={[S.resultCard, { backgroundColor: c.greenTint, borderColor: c.gGreen }]}>
             <Text style={S.resultTitle}>{t(STR.saleCompleted)}</Text>
             <Text style={S.resultAmount}>Rs {formatRs(accepted.total_amount)}</Text>
-            <Text style={S.resultSub}>Receipt {accepted.receipt_no}</Text>
-            <Text style={S.resultHint}>
-              The amount will appear in your payments.
-            </Text>
+            <Text style={S.resultSub}>{t(STR.receipt)} {accepted.receipt_no}</Text>
+            <Text style={S.resultHint}>{t(STR.amountHint)}</Text>
           </Card>
         )}
 
@@ -190,9 +192,7 @@ export default function FarmerSaleScreen(): React.JSX.Element {
         {refused && (
           <Card style={[S.resultCard, { backgroundColor: c.redTint, borderColor: c.gRed }]}>
             <Text style={[S.resultTitle, { color: c.redText }]}>{t(STR.offerRefused)}</Text>
-            <Text style={S.resultHint}>
-              The manager has been informed. You can talk to your manager about the price.
-            </Text>
+            <Text style={S.resultHint}>{t(STR.refusedHint)}</Text>
           </Card>
         )}
 
@@ -220,7 +220,7 @@ export default function FarmerSaleScreen(): React.JSX.Element {
               <View style={[S.priceBlock, { backgroundColor: c.yellowTint, borderColor: c.gYellow }]}>
                 <Text style={S.priceLabel}>{t(STR.aiPriceL)}</Text>
                 <Text style={S.price}>Rs {formatRs(offer.price_per_l)}</Text>
-                <Text style={S.total}>Total Rs {formatRs(offer.total_amount)}</Text>
+                <Text style={S.total}>{t(STR.total)} Rs {formatRs(offer.total_amount)}</Text>
               </View>
             </Card>
 
@@ -331,7 +331,7 @@ const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.crea
   },
   hugeBtn: {
     minHeight: 72,
-    borderRadius: 8,
+    borderRadius: 18,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 12,

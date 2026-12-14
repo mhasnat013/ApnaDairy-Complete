@@ -36,7 +36,7 @@ export default function LanguageScreen() {
   return (
     <Screen title={t(STR.title)} subtitle={t(STR.subtitle)} backgroundColor={c.background}>
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scroll}>
-        <Card style={[styles.card, { backgroundColor: c.blueTint }]}>
+        <Card style={[styles.card, { backgroundColor: c.card }]}>
           {OPTIONS.map((o, i) => {
             const selected = lang === o.lang;
             return (
@@ -76,14 +76,14 @@ function makeStyles(c: ReturnType<typeof useTheme>['colors']) {
       paddingVertical: 16, paddingHorizontal: 12, minHeight: 56,
     },
     // Selected language: yellow fill, ink text (both modes).
-    rowSelected: { backgroundColor: c.fillYellow, borderRadius: 8 },
+    rowSelected: { backgroundColor: c.fillYellow, borderRadius: 12 },
     divider: { borderBottomWidth: 1, borderBottomColor: c.border },
     label: { fontSize: 16, color: c.text, fontFamily: 'BricolageGrotesque_700Bold' },
     labelSelected: { color: INK },
     hint: { fontSize: 13, color: c.textMuted, marginTop: 2 },
     hintSelected: { color: INK },
     check: { fontSize: 22, color: INK, fontWeight: '700' },
-    noteBox: { backgroundColor: c.yellowTint, borderWidth: 1, borderColor: c.border, borderRadius: 16, padding: 14, marginTop: 12 },
+    noteBox: { backgroundColor: c.accentTint, borderWidth: 1, borderColor: c.border, borderRadius: 16, padding: 14, marginTop: 12 },
     note: { fontSize: 14, color: c.yellowText, lineHeight: 20 },
   });
 }

@@ -287,14 +287,14 @@ export default function LoginScreen() {
               style={S.passwordInput}
               value={password}
               onChangeText={setPassword}
-              placeholder="Enter your password"
+              placeholder={t(STR.password)}
               placeholderTextColor={c.textMuted}
               secureTextEntry={!showPassword}
               autoComplete="password"
               textContentType="password"
             />
             <Pressable onPress={() => setShowPassword((s) => !s)} style={S.eye}>
-              <Text style={S.eyeText}>{showPassword ? 'Hide' : 'Show'}</Text>
+              <Text style={S.eyeText}>{showPassword ? t({ en: 'Hide', ur: 'چھپائیں' }) : t({ en: 'Show', ur: 'دکھائیں' })}</Text>
             </Pressable>
           </View>
 
@@ -362,7 +362,7 @@ const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.crea
   },
   passwordInput: { flex: 1, height: 56, paddingHorizontal: 16, fontSize: 16, color: c.text },
   eye: { paddingHorizontal: 8, paddingVertical: 12 },
-  eyeText: { color: c.blueText, fontWeight: '700', fontSize: 14 },
+  eyeText: { color: c.accentText, fontWeight: '700', fontSize: 14 },
   error: { color: c.redText, backgroundColor: c.redTint, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 10, overflow: 'hidden', fontSize: 14, marginTop: 12, fontWeight: '600' },
   info: { color: c.greenText, backgroundColor: c.greenTint, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 10, overflow: 'hidden', fontSize: 14, marginTop: 12, fontWeight: '600', textAlign: 'center' },
   panel: { marginTop: 16 },
@@ -371,8 +371,8 @@ const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.crea
   timer: { color: c.textMuted, fontSize: 14, fontWeight: '600', textAlign: 'center', marginTop: 12 },
   gap: { marginTop: 12 },
   brand: { alignItems: 'center', marginTop: 8, marginBottom: 8 },
-  brandName: { fontSize: 30, fontFamily: 'BricolageGrotesque_700Bold', color: c.blueText, marginTop: 10 },
+  brandName: { fontSize: 30, fontFamily: 'BricolageGrotesque_700Bold', color: c.accentText, marginTop: 10 },
   brandTag: { fontSize: 14, color: c.textMuted, marginTop: 4 },
   linkRow: { alignItems: 'center', marginTop: 16, marginBottom: 24 },
-  link: { color: c.blueText, fontWeight: '700', fontSize: 15 },
+  link: { color: c.accentText, fontWeight: '700', fontSize: 15 },
 });

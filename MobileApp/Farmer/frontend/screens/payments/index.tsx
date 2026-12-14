@@ -18,6 +18,7 @@ import {
 } from 'react-native';
 import { router } from 'expo-router';
 import { Screen } from '@shared/components/common/Screen';
+import { FarmerBanner, FarmerThumb } from '@farmer/components/FarmerBits';
 import { Card } from '@shared/components/common/Card';
 import { StatCard } from '@shared/components/common/StatCard';
 import { StatusBadge } from '@shared/components/common/StatusBadge';
@@ -83,8 +84,9 @@ function PaymentCard({ payment }: { payment: PaymentRecord }): React.JSX.Element
   return (
     <Pressable onPress={openDetail} style={S.cardPress}>
       <Card style={S.card}>
-        <View style={S.rowBetween}>
-          <Text style={S.ref}>{payment.purchaseRef}</Text>
+        <View style={{ flexDirection: 'row', gap: 12, alignItems: 'center', marginBottom: 8 }}>
+          <FarmerThumb kind="milk" size={52} />
+          <Text style={[S.ref, { flex: 1 }]}>{payment.purchaseRef}</Text>
           <StatusBadge status={payment.status} label={statusLabel(payment.status, t)} />
         </View>
         <Text style={S.sub}>
@@ -179,6 +181,7 @@ export default function FarmerPaymentsScreen(): React.JSX.Element {
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={c.fillBlue} />
         }
       >
+        <FarmerBanner kind="shop" title={t(STR.payments)} height={120} />
         {/* Summary cards on a sand band: total received + pending */}
         <View style={S.summaryBand}>
           <View style={S.summaryRow}>
@@ -241,7 +244,7 @@ const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.crea
   summaryRow: { flexDirection: 'row', gap: 12, marginBottom: 4 },
   chips: { flexDirection: 'row', gap: 8, marginVertical: 12 },
   chip: {
-    borderRadius: 8,
+    borderRadius: 999,
     paddingHorizontal: 20,
     minHeight: 44,
     alignItems: 'center',
@@ -258,7 +261,7 @@ const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.crea
     backgroundColor: c.yellowTint,
     borderLeftWidth: 4,
     borderLeftColor: c.gBlue,
-    borderRadius: 12,
+    borderRadius: 999,
     paddingHorizontal: 14,
     paddingVertical: 10,
     marginTop: 4,

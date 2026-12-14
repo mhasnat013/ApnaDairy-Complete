@@ -13,6 +13,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import { Screen } from '@shared/components/common/Screen';
+import { FarmerBanner } from '@farmer/components/FarmerBits';
 import { AppButton } from '@shared/components/common/AppButton';
 import { Card } from '@shared/components/common/Card';
 import { StatusBadge } from '@shared/components/common/StatusBadge';
@@ -32,6 +33,9 @@ const INK = '#14231a';
 
 // User-visible strings (English + Urdu) for this screen.
 const STR = {
+  pendingBody: { en: 'The SuperAdmin is reviewing your details. This may take 24-48 hours. You will be notified as soon as you are approved.', ur: 'سپر ایڈمن آپ کی تفصیلات کا جائزہ لے رہا ہے۔ اس میں 24 سے 48 گھنٹے لگ سکتے ہیں۔ منظوری پر آپ کو اطلاع ملے گی۔' },
+  verifiedBody: { en: 'Your verification is complete. Now choose the area manager you will sell your milk to.', ur: 'آپ کی تصدیق مکمل ہو گئی ہے۔ اب وہ ایریا مینیجر منتخب کریں جسے آپ دودھ بیچیں گے۔' },
+  rejectedBody: { en: 'Your details were not approved. Please check them and submit again.', ur: 'آپ کی تفصیلات منظور نہیں ہوئیں۔ براہ کرم انہیں چیک کر کے دوبارہ جمع کرائیں۔' },
   verificationStatus: { en: 'Verification status', ur: 'تصدیق کی صورتحال' },
   pleaseWait: { en: 'Please wait', ur: 'براہ کرم انتظار کریں' },
   waitText: { en: 'The SuperAdmin is reviewing your details. This may take 24-48 hours. You will be notified as soon as you are approved.', ur: 'سپر ایڈمن آپ کی تفصیلات کا جائزہ لے رہا ہے۔ اس میں 24 سے 48 گھنٹے لگ سکتے ہیں۔ منظوری ملتے ہی آپ کو اطلاع دی جائے گی۔' },
@@ -169,6 +173,7 @@ export default function VerificationStatusScreen(): React.JSX.Element {
 
   return (
     <Screen title={t(STR.verificationStatus)}>
+      <FarmerBanner kind="farm" title={t(STR.verificationStatus)} height={120} />
       <View style={S.trackerBand}>
         <StageTracker active={stageIndexFor(result.status)} />
       </View>
@@ -180,10 +185,7 @@ export default function VerificationStatusScreen(): React.JSX.Element {
             <StatusBadge status={badgeStatus} label={badgeLabel} />
           </View>
           <Text style={S.cardTitle}>{t(STR.pleaseWait)}</Text>
-          <Text style={S.cardText}>
-            The SuperAdmin is reviewing your details. This may take 24-48 hours.
-            You will be notified as soon as you are approved.
-          </Text>
+          <Text style={S.cardText}>{t(STR.pendingBody)}</Text>
           <View style={S.action}>
             <AppButton label={t(STR.refreshStatus)} onPress={refresh} loading={refreshing} variant="outline" />
           </View>
@@ -196,9 +198,7 @@ export default function VerificationStatusScreen(): React.JSX.Element {
             <StatusBadge status={badgeStatus} label={badgeLabel} />
           </View>
           <Text style={S.cardTitle}>{t(STR.congratulations)}</Text>
-          <Text style={S.cardText}>
-            Your verification is complete. Now choose the area manager you will sell your milk to.
-          </Text>
+          <Text style={S.cardText}>{t(STR.verifiedBody)}</Text>
           <View style={S.action}>
             <AppButton label={t(STR.selectManager)} onPress={() => router.replace('/(tabs)/managers')} />
           </View>
@@ -217,7 +217,7 @@ export default function VerificationStatusScreen(): React.JSX.Element {
           <Text style={S.cardText}>
             {result.rejection_reason?.trim()
               ? result.rejection_reason
-              : 'Your details were not approved. Please check them and submit again.'}
+              : t(STR.rejectedBody)}
           </Text>
           <View style={S.action}>
             <AppButton label={t(STR.resubmit)} onPress={() => router.push('/onboarding/personal')} />

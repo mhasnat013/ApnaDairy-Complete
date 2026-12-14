@@ -5,7 +5,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, ScrollView, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import { useTheme } from '@shared/theme/ThemeContext';
-import { BackButton } from '@shared/components/common/BackButton';
+import { RiderScreen, RiderHero, Gloss } from '@rider/components/RiderChrome';
 import { useLanguage } from '@shared/i18n/LanguageContext';
 import { ErrorPopup } from '@shared/components/common/ErrorPopup';
 import { AppButton } from '@shared/components/common/AppButton';
@@ -75,11 +75,12 @@ export default function RiderVerificationScreen(): React.JSX.Element {
   const cardHue = status === 'approved' ? c.gGreen : status === 'rejected' ? c.gRed : c.gYellow;
 
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: c.background }} contentContainerStyle={{ padding: 20, paddingBottom: 32 }}>
+    <RiderScreen title={t(STR.title)} backFallback="/(rider)/profile">
+    <ScrollView style={{ flex: 1, backgroundColor: c.background }} contentContainerStyle={{ paddingBottom: 32 }}>
       <ErrorPopup message={error} visible={!!error} onClose={() => setError(null)} />
-      <View style={{ alignSelf: 'flex-start', marginBottom: 12 }}><BackButton fallback="/(rider)/home" /></View>
-      <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 24, color: c.text }}>{t(STR.title)}</Text>
-      <View style={{ backgroundColor: cardTint, borderColor: c.border, borderWidth: 1, borderLeftWidth: 4, borderLeftColor: cardHue, borderRadius: 20, padding: 16, marginTop: 16 }}>
+      <RiderHero heading={title} sub={body} height={140} />
+      <View style={{ backgroundColor: cardTint, borderColor: c.border, borderWidth: 1, borderLeftWidth: 4, borderLeftColor: cardHue, borderRadius: 20, padding: 16, marginTop: 16, overflow: 'hidden' }}>
+        <Gloss />
         <View style={{ alignSelf: 'flex-start', backgroundColor: chipBg, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 5 }}>
           <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 13, color: chipTextColor }}>{title}</Text>
         </View>
@@ -99,5 +100,6 @@ export default function RiderVerificationScreen(): React.JSX.Element {
         ) : null}
       </View>
     </ScrollView>
+    </RiderScreen>
   );
 }

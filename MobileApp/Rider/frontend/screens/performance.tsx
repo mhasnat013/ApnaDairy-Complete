@@ -23,7 +23,7 @@ import {
   type RiderRide,
 } from '@rider/services/riderService';
 import { clearSession } from '@shared/api/client';
-import { Logo } from '@shared/components/common/Logo';
+import { RiderScreen, SectionTitle, Gloss } from '@rider/components/RiderChrome';
 
 const STR = {
   title: { en: 'Performance', ur: 'کارکردگی' },
@@ -55,10 +55,11 @@ function StatCard({ label, value, color, tint }: { label: string; value: string;
   return (
     <View
       style={{
-        flex: 1, backgroundColor: tint, borderColor: c.border, borderWidth: 1,
-        borderRadius: 20, padding: 14, alignItems: 'center',
+        flex: 1, backgroundColor: tint, borderColor: c.sectionBorder, borderWidth: 1,
+        borderRadius: 20, padding: 14, alignItems: 'center', overflow: 'hidden',
       }}
     >
+      <Gloss />
       <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 22, color }}>{value}</Text>
       <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 13, color: c.textMuted, marginTop: 4, textAlign: 'center' }}>
         {label}
@@ -130,21 +131,13 @@ export default function RiderPerformanceScreen(): React.JSX.Element {
   const earningsTotal = deliveredWithFee.reduce((sum, r) => sum + (r.delivery_fee ?? 0), 0);
 
   return (
+    <RiderScreen title={t(STR.title)} subtitle={t(STR.subtitle)}>
     <ScrollView
       style={{ flex: 1, backgroundColor: c.background }}
-      contentContainerStyle={{ padding: 16, paddingBottom: 32 }}
+      contentContainerStyle={{ paddingBottom: 32 }}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={c.blueText} />}
     >
       <ErrorPopup message={error} visible={!!error} onClose={() => setError(null)} />
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-        <Logo size={40} />
-        <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 24, color: c.text }}>
-          {t(STR.title)}
-        </Text>
-      </View>
-      <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 14, color: c.textMuted, marginTop: 2 }}>
-        {t(STR.subtitle)}
-      </Text>
 
       <View style={{ flexDirection: 'row', gap: 12, marginTop: 16 }}>
         <StatCard label={t(STR.delivered)} value={String(perf?.delivered_count ?? 0)} color={c.greenText} tint={c.greenTint} />
@@ -189,9 +182,7 @@ export default function RiderPerformanceScreen(): React.JSX.Element {
         )}
       </View>
 
-      <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 18, color: c.text, marginTop: 20, marginBottom: 10 }}>
-        {t(STR.history)}
-      </Text>
+      <SectionTitle>{t(STR.history)}</SectionTitle>
       {history.length === 0 ? (
         <EmptyState title={t(STR.noHistory)} message={t(STR.noHistoryBody)} />
       ) : (
@@ -205,5 +196,6 @@ export default function RiderPerformanceScreen(): React.JSX.Element {
         ))
       )}
     </ScrollView>
+    </RiderScreen>
   );
 }

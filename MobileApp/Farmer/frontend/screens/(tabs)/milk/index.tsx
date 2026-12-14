@@ -17,6 +17,7 @@ import { AppButton } from '@shared/components/common/AppButton';
 import { StatusBadge } from '@shared/components/common/StatusBadge';
 import { EmptyState } from '@shared/components/common/EmptyState';
 import { ErrorRetry } from '@shared/components/common/ErrorRetry';
+import { FarmerBanner, FarmerThumb } from '@farmer/components/FarmerBits';
 import { useTheme } from '@shared/theme/ThemeContext';
 import { useLanguage } from '@shared/i18n/LanguageContext';
 import type { MilkRequest } from '@farmer/types/farmerModels';
@@ -38,6 +39,8 @@ const STR = {
   tapDecide: { en: 'Tap to accept or refuse', ur: 'قبول یا مسترد کرنے کے لیے تھپتھپائیں' },
   pricePending: { en: 'Price pending', ur: 'قیمت زیر التوا' },
   awaiting: { en: 'Awaiting decision', ur: 'فیصلے کا انتظار' },
+  yourManager: { en: 'Your manager', ur: 'آپ کا مینیجر' },
+  total: { en: 'Total', ur: 'کل' },
 };
 
 
@@ -113,12 +116,13 @@ export default function MilkTab() {
   }
 
   return (
-    <Screen title={t(STR.milk)} subtitle={t(STR.sellMilk)}>
+    <Screen hideBack title={t(STR.milk)} subtitle={t(STR.sellMilk)}>
       <ScrollView
         showsVerticalScrollIndicator={false}
         contentContainerStyle={S.list}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[c.primary]} />}
       >
+        <FarmerBanner kind="milk" title={t(STR.mySales)} subtitle={t(STR.sellMilk)} height={120} />
         {error ? (
           <ErrorRetry message={error} onRetry={load} />
         ) : (
@@ -138,12 +142,14 @@ export default function MilkTab() {
               requests.map((r) => (
                 <Pressable key={r.id} onPress={() => router.push(`/milk/request-detail?id=${r.id}`)}>
                   <Card style={[S.card, { backgroundColor: c.blueTint }]}>
+                    <View style={S.thumbRow}><FarmerThumb kind="milk" size={56} /><View style={{flex:1}}>
                     <View style={S.rowTop}>
                       <Text style={S.litres}>{r.litres} L</Text>
                       <StatusBadge status={r.status} label={requestStatusLabel(r.status, t)} />
                     </View>
                     <Text style={S.sub}>{[r.managerName, formatDate(r.createdAt)].filter(Boolean).join(' · ')}</Text>
                     <Text style={[S.hint, { color: c.blueText }]}>{t(STR.tapDetails)}</Text>
+                    </View></View>
                   </Card>
                 </Pressable>
               ))
@@ -166,16 +172,16 @@ export default function MilkTab() {
                   <Card style={[S.offerCard, { backgroundColor: c.yellowTint }]}>
                     <View style={S.rowTop}>
                       <Text style={S.litres}>
-                        {o.quantity_l} L · {o.price_per_l != null ? `${formatRs(o.price_per_l)}/L` : 'Price pending'}
+                        {o.quantity_l} L · {o.price_per_l != null ? `${formatRs(o.price_per_l)}/L` : t(STR.pricePending)}
                       </Text>
                       <StatusBadge status="OFFERED" label={t(STR.awaiting)} />
                     </View>
                     <Text style={S.sub}>
-                      {o.manager_name ?? 'Your manager'}
+                      {o.manager_name ?? t(STR.yourManager)}
                       {o.freshness_score != null ? ` · AI score ${Math.round(o.freshness_score)}` : ''}
                     </Text>
                     {o.total_amount != null ? (
-                      <Text style={S.total}>Total: {formatRs(o.total_amount)}</Text>
+                      <Text style={S.total}>{t(STR.total)}: {formatRs(o.total_amount)}</Text>
                     ) : null}
                     <Text style={[S.hint, { color: c.yellowText }]}>{t(STR.tapDecide)}</Text>
                   </Card>
@@ -197,7 +203,7 @@ const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.crea
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   sectionBand: {
     borderLeftWidth: 4,
-    borderRadius: 12,
+    borderRadius: 16,
     paddingHorizontal: 14,
     paddingVertical: 10,
     marginTop: 16,
@@ -211,6 +217,7 @@ const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.crea
   },
   card: { borderWidth: 1, borderColor: c.gBlue },
   offerCard: { borderWidth: 2, borderColor: c.gYellow },
+  thumbRow: { flexDirection: 'row', gap: 12, alignItems: 'center' },
   rowTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
   litres: { fontSize: 26, color: c.text, fontFamily: 'BricolageGrotesque_800ExtraBold', flexShrink: 1 },
   sub: { fontSize: 14, color: c.textMuted, fontFamily: 'BricolageGrotesque_400Regular', marginTop: 6 },

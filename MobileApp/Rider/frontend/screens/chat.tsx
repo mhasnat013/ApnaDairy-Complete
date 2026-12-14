@@ -178,7 +178,7 @@ export default function RiderChatScreen() {
   }
 
   return (
-    <Screen title={t(STR.title)}>
+    <Screen title={t(STR.title)} backFallback="/(rider)/chats">
       <ErrorPopup message={error} visible={!!error} onClose={() => setError(null)} />
       <KeyboardAvoidingView
         style={{ flex: 1 }}
@@ -241,7 +241,7 @@ const styles = StyleSheet.create({
   bubbleRow: { flexDirection: 'row', marginVertical: 4, paddingHorizontal: 4 },
   mineRow: { justifyContent: 'flex-end' },
   theirsRow: { justifyContent: 'flex-start' },
-  bubble: { maxWidth: '78%', borderRadius: 16, borderWidth: 1, paddingHorizontal: 14, paddingVertical: 10 },
+  bubble: { maxWidth: '78%', borderRadius: 18, borderWidth: 1, paddingHorizontal: 14, paddingVertical: 10 },
   bubbleText: { fontSize: 15, fontFamily: 'BricolageGrotesque_400Regular' },
   inputRow: {
     flexDirection: 'row', alignItems: 'center', gap: 8,
@@ -252,6 +252,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16, paddingVertical: 10, fontSize: 15,
     fontFamily: 'BricolageGrotesque_400Regular', maxHeight: 110,
   },
-  sendButton: { height: 48, borderRadius: 8, paddingHorizontal: 18, alignItems: 'center', justifyContent: 'center' },
+  sendButton: { height: 48, borderRadius: 14, paddingHorizontal: 18, alignItems: 'center', justifyContent: 'center' },
   sendText: { fontSize: 15, fontFamily: 'BricolageGrotesque_700Bold' },
 });

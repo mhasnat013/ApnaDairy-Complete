@@ -152,6 +152,55 @@ const STR = {
     en: 'Message your customer right from the app — confirm the address, the time, anything.',
     ur: 'ایپ سے ہی اپنے گاہک کو پیغام بھیجیں — پتہ، وقت، کچھ بھی تصدیق کریں۔',
   },
+  // Info-card overlay rows (screenshot story standard) — real features
+  // only, no invented numbers/earnings.
+  infoCustomer: [
+    { title: { en: 'AI Milk Test', ur: 'AI دودھ جانچ' }, rows: [
+      { en: 'Freshness checked', ur: 'تازگی جانچی گئی' },
+      { en: 'Purity checked', ur: 'خالص پن جانچا گیا' },
+      { en: 'Grade shown to you', ur: 'درجہ آپ کو دکھایا جاتا ہے' }] },
+    { title: { en: 'Verified Shops', ur: 'تصدیق شدہ دکانیں' }, rows: [
+      { en: 'Local area manager', ur: 'مقامی ایریا مینیجر' },
+      { en: 'Fresh today', ur: 'آج کی تازہ اشیاء' },
+      { en: 'Milk, ghee and more', ur: 'دودھ، گھی اور مزید' }] },
+    { title: { en: 'Easy Order', ur: 'آسان آرڈر' }, rows: [
+      { en: 'Pick your shop', ur: 'اپنی دکان منتخب کریں' },
+      { en: 'Order in a few taps', ur: 'چند ٹیپ میں آرڈر کریں' },
+      { en: 'Track your delivery', ur: 'اپنی ڈیلیوری دیکھیں' }] },
+    { title: { en: 'Fair Price', ur: 'منصفانہ قیمت' }, rows: [
+      { en: 'AI grade price', ur: 'AI درجے کی قیمت' },
+      { en: 'Price per litre shown', ur: 'فی لیٹر قیمت دکھائی جاتی ہے' },
+      { en: 'Cash on delivery', ur: 'ڈیلیوری پر نقد ادائیگی' }] },
+  ],
+  infoFarmer: [
+    { title: { en: 'Daily Sale', ur: 'روزانہ فروخت' }, rows: [
+      { en: 'Your area manager', ur: 'آپ کا ایریا مینیجر' },
+      { en: 'Sell every day', ur: 'روزانہ فروخت کریں' }] },
+    { title: { en: 'AI Test', ur: 'AI جانچ' }, rows: [
+      { en: 'IoT device test', ur: 'IoT آلے کی جانچ' },
+      { en: 'Score shown to you', ur: 'اسکور آپ کو دکھایا جاتا ہے' }] },
+    { title: { en: 'Your Sales', ur: 'آپ کی فروخت' }, rows: [
+      { en: 'Litres sold', ur: 'فروخت شدہ لیٹر' },
+      { en: 'Daily record', ur: 'روزانہ ریکارڈ' }] },
+    { title: { en: 'Ledger', ur: 'کھاتا' }, rows: [
+      { en: 'Every payment noted', ur: 'ہر ادائیگی درج' },
+      { en: 'Day by day', ur: 'روز بروز' }] },
+  ],
+  infoRider: [
+    { title: { en: 'Rider', ur: 'رائیڈر' }, rows: [
+      { en: 'Deliver near you', ur: 'قریب ڈیلیوری کریں' },
+      { en: 'Earn per ride', ur: 'ہر رائیڈ پر کمائیں' }] },
+    { title: { en: 'Verification', ur: 'تصدیق' }, rows: [
+      { en: 'CNIC', ur: 'شناختی کارڈ' },
+      { en: 'Bike papers', ur: 'بائیک کاغذات' },
+      { en: 'Selfie', ur: 'سیلفی' }] },
+    { title: { en: 'One Ride', ur: 'ایک رائیڈ' }, rows: [
+      { en: 'One delivery at a time', ur: 'ایک وقت میں ایک ڈیلیوری' },
+      { en: 'Earnings grow', ur: 'کمائی بڑھتی ہے' }] },
+    { title: { en: 'Chat', ur: 'چیٹ' }, rows: [
+      { en: 'Message customer', ur: 'گاہک کو پیغام بھیجیں' },
+      { en: 'Confirm address', ur: 'پتہ تصدیق کریں' }] },
+  ],
 };
 
 type Role = 'customer' | 'farmer' | 'rider';
@@ -324,6 +373,9 @@ export default function Welcome() {
       art={copy.art}
       artLabel={copy.headline.en}
       eyebrow={t(roleName.name)}
+      roleIcon={effectiveRole === 'customer' ? 'basket' : effectiveRole === 'farmer' ? 'leaf' : 'bicycle'}
+      infoTitle={t((effectiveRole === 'customer' ? STR.infoCustomer : effectiveRole === 'farmer' ? STR.infoFarmer : STR.infoRider)[Math.min(step, 3)].title)}
+      infoRows={(effectiveRole === 'customer' ? STR.infoCustomer : effectiveRole === 'farmer' ? STR.infoFarmer : STR.infoRider)[Math.min(step, 3)].rows.map((r) => t(r))}
       headline={t(copy.headline)}
       body={t(copy.body)}
       buttonLabel={t(last ? STR.getStarted : STR.next)}

@@ -144,8 +144,8 @@ export default function ManagerChatScreen(): React.JSX.Element {
           style={[
             styles.bubble,
             mine
-              ? { backgroundColor: c.fillBlue, borderBottomRightRadius: 4 }
-              : { backgroundColor: c.greenTint, borderBottomLeftRadius: 4, borderWidth: 1, borderColor: c.border },
+              ? { backgroundColor: c.primary, borderBottomRightRadius: 4 }
+              : { backgroundColor: c.card, borderBottomLeftRadius: 4, borderWidth: 1, borderColor: c.border },
           ]}
         >
           <Text style={[styles.role, { color: mine ? c.white : c.yellowText }]}>
@@ -185,7 +185,7 @@ export default function ManagerChatScreen(): React.JSX.Element {
       >
         <ErrorPopup visible={!!error} message={error} onClose={() => setError(null)} />
         {unavailable && messages.length === 0 ? (
-          <View testID="manager-chat-unavailable" style={[styles.center, { backgroundColor: c.yellowTint, borderWidth: 1, borderColor: c.border, borderRadius: 20, margin: 16 }]}>
+          <View testID="manager-chat-unavailable" style={[styles.center, { backgroundColor: c.accentTint, borderWidth: 1, borderColor: c.border, borderRadius: 20, margin: 16 }]}>
             <Text style={[styles.emptyTitle, { color: c.text }]}>{t(STR.unavailable)}</Text>
             <Text style={[styles.emptyText, { color: c.textMuted, marginTop: 8 }]}>
               {t(STR.unavailableBody)}
@@ -204,7 +204,7 @@ export default function ManagerChatScreen(): React.JSX.Element {
               contentContainerStyle={styles.list}
               onContentSizeChange={() => listRef.current?.scrollToEnd({ animated: false })}
               ListEmptyComponent={
-                <View style={[styles.center, { backgroundColor: c.yellowTint, borderWidth: 1, borderColor: c.border, borderRadius: 20, margin: 16 }]}>
+                <View style={[styles.center, { backgroundColor: c.accentTint, borderWidth: 1, borderColor: c.border, borderRadius: 20, margin: 16 }]}>
                   <Text style={[styles.emptyText, { color: c.textMuted }]}>{t(STR.empty)}</Text>
                 </View>
               }
@@ -263,7 +263,7 @@ const styles = StyleSheet.create({
   },
   // Rectangular yellow send button (radius 8), ink label.
   sendBtn: {
-    borderRadius: 8, paddingHorizontal: 18, paddingVertical: 10,
+    borderRadius: 12, paddingHorizontal: 18, paddingVertical: 10,
     marginLeft: 8, justifyContent: 'center', minHeight: 44,
   },
   sendBtnDim: { opacity: 0.5 },

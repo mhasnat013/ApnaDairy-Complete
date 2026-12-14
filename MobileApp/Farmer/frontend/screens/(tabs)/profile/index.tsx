@@ -17,6 +17,7 @@ import { StatusBadge } from '@shared/components/common/StatusBadge';
 import { AppButton } from '@shared/components/common/AppButton';
 import { ConfirmDialog } from '@shared/components/common/ConfirmDialog';
 import { ErrorRetry } from '@shared/components/common/ErrorRetry';
+import { FarmerBanner, FarmerIconDisc } from '@farmer/components/FarmerBits';
 import { useTheme } from '@shared/theme/ThemeContext';
 import { useLanguage } from '@shared/i18n/LanguageContext';
 import { signOutReal } from '@shared/services/authService';
@@ -29,6 +30,7 @@ import type { Farmer } from '@farmer/types/farmerModels';
 
 // User-visible strings (English + Urdu) for this screen.
 const STR = {
+  profile: { en: 'Profile', ur: 'پروفائل' },
   account: { en: 'Account', ur: 'اکاؤنٹ' },
   settings: { en: 'Settings & Preferences', ur: 'ترتیبات اور ترجیحات' },
   support: { en: 'Support', ur: 'مدد' },
@@ -61,6 +63,8 @@ const STR = {
 
 
 /** Hub menu rows and their routes, grouped. `key` is a STR key. */
+const MENU_ICONS: Record<string, string> = { personal: 'person-outline', farm: 'leaf-outline', myDocs: 'document-text-outline', payments: 'wallet-outline', notifications: 'notifications-outline', language: 'language-outline', security: 'shield-checkmark-outline', darkMode: 'moon-outline', changePassword: 'key-outline', complaints: 'chatbubble-ellipses-outline', helpCenter: 'help-circle-outline', reportBug: 'bug-outline' };
+
 const ACCOUNT: Array<{ key: string; route: string }> = [
   { key: 'personal', route: '/profile/edit-personal' },
   { key: 'farm', route: '/profile/edit-farm' },
@@ -201,7 +205,7 @@ export default function ProfileScreen() {
             onPress={() => router.push(item.route as never)}
             style={[S.menuRow, i < items.length - 1 && S.menuDivider, dark && { borderBottomColor: c.border }]}
           >
-            <Text style={S.menuLabel}>{t(STR[item.key as 'personal'])}</Text>
+            <View style={S.menuLeft}><FarmerIconDisc name={MENU_ICONS[item.key] ?? 'ellipse-outline'} size={40} /><Text style={S.menuLabel}>{t(STR[item.key as 'personal'])}</Text></View>
             <Text style={[S.chevron, { color: fg }]}>›</Text>
           </Pressable>
         ))}
@@ -212,7 +216,7 @@ export default function ProfileScreen() {
   /** Loading state. */
   if (loading) {
     return (
-      <Screen hideBack title="Profile">
+      <Screen hideBack title={t(STR.profile)}>
         <View style={S.center}><ActivityIndicator size="large" color={c.success} /></View>
       </Screen>
     );
@@ -221,15 +225,16 @@ export default function ProfileScreen() {
   /** Error state with retry. */
   if (error || !farmer) {
     return (
-      <Screen title="Profile">
+      <Screen hideBack title={t(STR.profile)}>
         <ErrorRetry message={error ?? 'Something went wrong.'} onRetry={load} />
       </Screen>
     );
   }
 
   return (
-    <Screen title="Profile" backgroundColor={dark ? c.background : undefined}>
+    <Screen hideBack title={t(STR.profile)} backgroundColor={dark ? c.background : undefined}>
         <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={S.list}>
+          <FarmerBanner kind="farm" title={farmer.name} subtitle={t(STR.verifiedFarmer)} height={120} />
           {/* Identity header card */}
           <Card style={[S.headerCard, { backgroundColor: c.primaryDeep }]}>
             <View style={S.headerRow}>
@@ -340,6 +345,7 @@ const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.crea
     paddingHorizontal: 0, paddingVertical: 16, minHeight: 56,
   },
   menuDivider: { borderBottomWidth: 1, borderBottomColor: c.line },
+  menuLeft: { flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1 },
   menuLabel: { fontSize: 16, color: c.text, fontFamily: 'BricolageGrotesque_500Medium' },
   chevron: { fontSize: 24, fontFamily: 'BricolageGrotesque_400Regular' },
   logoutWrap: { width: '100%' },

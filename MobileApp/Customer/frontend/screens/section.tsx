@@ -39,6 +39,10 @@ import { AiMilkReading } from '@customer/components/AiMilkReading';
 import { ShopBadge } from '@shared/components/common/ShopBadge';
 import { productImageFor } from '@customer/components/productImages';
 import { ErrorPopup } from '@shared/components/common/ErrorPopup';
+import { BackButton } from '@shared/components/common/BackButton';
+import { EmptyState } from '@shared/components/common/EmptyState';
+import { PictureImage, pickPhoto } from '@shared/components/common/PictureImage';
+import { ActivityIndicator } from 'react-native';
 import { getHomeFeed } from '@customer/services/homeService';
 import { listAllProducts } from '@customer/services/marketplaceService';
 import type { ManagerOut, Product } from '@customer/types/customerModels';
@@ -168,10 +172,16 @@ const makeStyles = (c: Palette) =>
     header: {
       flexDirection: 'row',
       alignItems: 'center',
-      paddingHorizontal: 20,
+      paddingHorizontal: 18,
       paddingTop: 12,
-      paddingBottom: 4,
+      paddingBottom: 18,
       gap: 12,
+      backgroundColor: c.primaryDeep,
+      borderBottomWidth: 4,
+      borderBottomColor: c.secondary,
+      borderBottomLeftRadius: 28,
+      borderBottomRightRadius: 28,
+      overflow: 'hidden',
     },
     backButton: {
       width: 40,
@@ -184,17 +194,17 @@ const makeStyles = (c: Palette) =>
       alignItems: 'center',
       justifyContent: 'center',
     },
-    title: { flex: 1, fontSize: 20, color: c.text, fontFamily: 'BricolageGrotesque_700Bold' },
+    title: { flex: 1, fontSize: 22, color: c.white, fontFamily: 'BricolageGrotesque_700Bold' },
     // v4: item-count line under the title ("22 products").
-    countText: { paddingHorizontal: 20, marginTop: 2, fontSize: 12, color: c.textMuted, fontFamily: 'BricolageGrotesque_400Regular' },
+    countText: { paddingHorizontal: 20, marginTop: 12, fontSize: 13, color: c.textMuted, fontFamily: 'BricolageGrotesque_400Regular' },
     list: { paddingHorizontal: 20, paddingTop: 12, gap: 12 },
     card: {
       backgroundColor: c.card,
       borderRadius: 20,
       padding: 12,
       borderWidth: 1,
-      borderColor: c.border,
-      // v4: amber left accent + deeper shadow for depth.
+      borderColor: c.sectionBorder,
+      // amber left accent + deeper shadow for depth.
       borderLeftWidth: 3,
       borderLeftColor: c.accent,
       shadowColor: '#000',
@@ -239,8 +249,8 @@ const makeStyles = (c: Palette) =>
     stockText: { fontSize: 11, color: c.danger, fontFamily: 'BricolageGrotesque_700Bold' },
     orderButton: {
       backgroundColor: c.crimson,
-      borderRadius: 8,
-      minHeight: 38,
+      borderRadius: 12,
+      minHeight: 42,
       alignItems: 'center',
       justifyContent: 'center',
       marginTop: 10,
@@ -260,10 +270,10 @@ const makeStyles = (c: Palette) =>
       flexDirection: 'row',
       alignItems: 'center',
       backgroundColor: c.card,
-      borderRadius: 16,
+      borderRadius: 20,
       borderWidth: 1,
-      borderColor: c.border,
-      paddingHorizontal: 16,
+      borderColor: c.sectionBorder,
+      paddingHorizontal: 12,
       paddingVertical: 14,
       gap: 8,
     },
@@ -376,14 +386,7 @@ export default function CustomerHomeSectionScreen() {
       >
         <View style={s.wide}>
           <View style={s.header}>
-            <Pressable
-              style={s.backButton}
-              onPress={() => router.back()}
-              accessibilityLabel="Back"
-              accessibilityRole="button"
-            >
-              <Ionicons name="chevron-back" size={22} color={c.text} />
-            </Pressable>
+<BackButton light fallback="/(customer)/home" />
             <Text style={s.title} numberOfLines={1}>
               {title}
             </Text>
@@ -396,7 +399,8 @@ export default function CustomerHomeSectionScreen() {
 
           {!loaded ? (
             <View style={s.center}>
-              <Text style={s.centerText}>{t(STR.loading)}</Text>
+              <ActivityIndicator size="large" color={c.primary} />
+              <Text style={[s.centerText, { marginTop: 12 }]}>{t(STR.loading)}</Text>
             </View>
           ) : section === 'nearby-shops' ? (
             <View style={s.list}>
@@ -407,6 +411,7 @@ export default function CustomerHomeSectionScreen() {
                     style={s.shopRow}
                     onPress={() => openShop(m.id)}
                   >
+                    <PictureImage uri={pickPhoto(m.shop_photo_url, m.photo_url, m.image_url)} kind="shop" label={m.center_name ?? undefined} style={{ width: 56, height: 56, borderRadius: 16 }} />
                     <View style={{ flex: 1 }}>
                       <Text style={s.shopName} numberOfLines={1}>
                         {m.center_name ?? 'Shop'}
@@ -418,9 +423,7 @@ export default function CustomerHomeSectionScreen() {
                   </Pressable>
                 ))
               ) : (
-                <View style={s.center}>
-                  <Text style={s.centerText}>{t(STR.empty)}</Text>
-                </View>
+                <EmptyState title={t(STR.empty)} />
               )}
             </View>
           ) : items.length ? (

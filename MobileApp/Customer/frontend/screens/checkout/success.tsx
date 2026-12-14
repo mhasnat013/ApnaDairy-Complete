@@ -7,6 +7,8 @@ import { Card } from '@shared/components/common/Card';
 import { AppButton } from '@shared/components/common/AppButton';
 import { useTheme } from '@shared/theme/ThemeContext';
 import { useLanguage } from '@shared/i18n/LanguageContext';
+import { Ionicons } from '@expo/vector-icons';
+import { PictureImage } from '@shared/components/common/PictureImage';
 
 const STR = {
   title: { en: 'Order placed', ur: 'آرڈر مکمل ہو گیا' },
@@ -39,9 +41,10 @@ export default function CheckoutSuccessScreen() {
   return (
     <Screen title={t(STR.title)} backgroundColor={c.background}>
       <View style={styles.wrap}>
-        <Card style={[styles.card, { backgroundColor: c.greenTint }]}>
-          <View style={[styles.check, { backgroundColor: c.fillGreen }]}>
-            <Text style={[styles.checkMark, { color: c.white }]}>✓</Text>
+        <Card style={[styles.card, { backgroundColor: c.card }]}>
+          <PictureImage kind="milk" label={t(STR.title)} style={styles.picture} />
+          <View style={[styles.check, { backgroundColor: c.primary, borderWidth: 3, borderColor: c.secondary }]}>
+            <Ionicons name="checkmark" size={34} color={c.white} />
           </View>
           <Text style={[styles.heading, { color: c.greenText }]}>{t(STR.heading)}</Text>
           <Text style={[styles.body, { color: c.text }]}>
@@ -50,7 +53,7 @@ export default function CheckoutSuccessScreen() {
               : t(STR.bodyFallback)}
           </Text>
           {hasOrderNumber ? (
-            <View style={[styles.idBox, { backgroundColor: c.greenTint, borderWidth: 1, borderColor: c.border }]}>
+            <View style={[styles.idBox, { backgroundColor: c.accentTint, borderWidth: 1, borderColor: c.sectionBorder }]}>
               <Text style={[styles.idLabel, { color: c.textMuted }]}>{t(STR.orderNumber)}</Text>
               <Text style={[styles.idValue, { color: c.text }]} selectable>Order #{orderNumberRaw}</Text>
             </View>
@@ -82,9 +85,10 @@ export default function CheckoutSuccessScreen() {
 
 const styles = StyleSheet.create({
   wrap: { flex: 1, justifyContent: 'center' },
-  card: { alignItems: 'center', paddingVertical: 28 },
+  card: { alignItems: 'center', paddingVertical: 20, overflow: 'hidden' },
+  picture: { width: '100%', height: 150, borderRadius: 20, marginBottom: -32 },
   check: {
-    width: 64, height: 64, borderRadius: 32,
+    width: 64, height: 64, borderRadius: 32, marginTop: 0,
     alignItems: 'center', justifyContent: 'center', marginBottom: 16,
   },
   checkMark: { fontSize: 32, fontFamily: 'BricolageGrotesque_700Bold' },

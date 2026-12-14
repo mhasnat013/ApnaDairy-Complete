@@ -1,6 +1,7 @@
 // Order detail: items, totals, payment status, timeline, cancel / reorder / track.
 import React, { useCallback, useEffect, useState } from 'react';
 import { AppImage } from '@shared/components/common/AppImage';
+import { productImageFor } from '@customer/components/productImages';
 import { View, Text, StyleSheet, ScrollView, ActivityIndicator, Alert } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Screen } from '@shared/components/common/Screen';
@@ -324,7 +325,7 @@ export default function OrderDetailScreen() {
         {receiptUrl ? (
           <>
             <Text style={[styles.sectionTitle, { color: c.text }]}>{t(STR.paymentReceipt)}</Text>
-            <Card style={{ backgroundColor: c.blueTint }}>
+            <Card style={{ backgroundColor: c.card }}>
               <AppImage
                 source={{ uri: receiptUrl }}
                 style={styles.receiptImage}
@@ -337,7 +338,7 @@ export default function OrderDetailScreen() {
 
         {/* v4: fulfilment — type, distance, fee, from the order record. */}
         <Text style={[styles.sectionTitle, { color: c.text }]}>{t(STR.fulfilment)}</Text>
-        <Card style={{ backgroundColor: c.greenTint }}>
+        <Card style={{ backgroundColor: c.card }}>
           <View style={styles.lineRow}>
             <Text style={[styles.itemName, { color: c.text }]}>
               {fulfilmentType === 'pickup'
@@ -373,9 +374,10 @@ export default function OrderDetailScreen() {
         </Card>
 
         <Text style={[styles.sectionTitle, { color: c.text }]}>{t(STR.items)}</Text>
-        <Card style={{ backgroundColor: c.yellowTint }}>
+        <Card style={{ backgroundColor: c.card }}>
           {(order.items ?? []).map((it) => (
-            <View key={it.id} style={styles.lineRow}>
+            <View key={it.id} style={[styles.lineRow, { alignItems: 'center', gap: 10 }]}>
+              <AppImage source={productImageFor({ name: it.product_name })} style={{ width: 48, height: 48, borderRadius: 14 }} resizeMode="cover" accessibilityLabel={it.product_name || t(STR.product)} />
               <View style={styles.flex}>
                 <Text style={[styles.itemName, { color: c.text }]}>{it.product_name || t(STR.product)}</Text>
                 <Text style={[styles.muted, { color: c.textMuted }]}>{t(STR.qty)} {it.quantity ?? 0} × Rs {(it.unit_price ?? 0).toFixed(2)}</Text>
@@ -411,7 +413,7 @@ export default function OrderDetailScreen() {
             with no data yet show "Not yet", never a fake time. The raw
             events stay below as Updates, with their real timestamps. */}
         <Text style={[styles.sectionTitle, { color: c.text }]}>{t(STR.timeline)}</Text>
-        <Card style={{ backgroundColor: c.blueTint }}>
+        <Card style={{ backgroundColor: c.card }}>
           <DeliveryTimeline
             status={order.status}
             events={[...(order.timeline ?? []), ...(delivery?.events ?? [])]}
@@ -422,13 +424,13 @@ export default function OrderDetailScreen() {
         {(order.timeline ?? []).length > 0 || (delivery?.events ?? []).length > 0 ? (
           <>
             <Text style={[styles.sectionTitle, { color: c.text }]}>{t(STR.updates)}</Text>
-            <Card style={{ backgroundColor: c.greenTint }}>
+            <Card style={{ backgroundColor: c.card }}>
               {(order.timeline ?? []).map((ev, i) => {
                 const label = timelineLabel(ev) || statusLabel(order.status);
                 const dateLabel = timelineDateLabel(ev);
                 return (
                   <View key={`order-${i}`} style={styles.timelineRow}>
-                    <View style={[styles.dot, { backgroundColor: c.fillGreen, borderWidth: 2, borderColor: c.gYellow }]} />
+                    <View style={[styles.dot, { backgroundColor: c.fillGreen, borderWidth: 2, borderColor: c.secondary }]} />
                     <View style={styles.flex}>
                       <Text style={[styles.timelineMsg, { color: c.text }]}>{label}</Text>
                       {dateLabel ? <Text style={[styles.muted, { color: c.textMuted }]}>{dateLabel}</Text> : null}
@@ -441,7 +443,7 @@ export default function OrderDetailScreen() {
                 const dateLabel = timelineDateLabel(ev);
                 return (
                   <View key={`delivery-${i}`} style={styles.timelineRow}>
-                    <View style={[styles.dot, { backgroundColor: c.fillGreen, borderWidth: 2, borderColor: c.gYellow }]} />
+                    <View style={[styles.dot, { backgroundColor: c.fillGreen, borderWidth: 2, borderColor: c.secondary }]} />
                     <View style={styles.flex}>
                       <Text style={[styles.timelineMsg, { color: c.text }]}>{label}</Text>
                       {dateLabel ? <Text style={[styles.muted, { color: c.textMuted }]}>{dateLabel}</Text> : null}
@@ -494,7 +496,7 @@ export default function OrderDetailScreen() {
         {order.status === 'delivered' && deliveryId ? (
           <>
             <Text style={[styles.sectionTitle, { color: c.text }]}>{t(STR.rateDelivery)}</Text>
-            <Card style={{ backgroundColor: c.redTint }}>
+            <Card style={{ backgroundColor: c.card }}>
               <RateDelivery deliveryId={deliveryId} />
             </Card>
           </>

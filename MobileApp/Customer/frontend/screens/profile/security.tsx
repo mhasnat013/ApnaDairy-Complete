@@ -3,6 +3,7 @@
 // customers use the auth forgot-password flow, farmers use their existing
 // change-password screen (role=farmer param from the farmer Profile tab).
 import React, { useCallback, useState } from 'react';
+import { Ionicons } from '@expo/vector-icons';
 import { View, Text, StyleSheet, Pressable, ScrollView, ActivityIndicator, Alert } from 'react-native';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { Screen } from '@shared/components/common/Screen';
@@ -53,7 +54,7 @@ export default function SecurityScreen() {
   const { role } = useLocalSearchParams<{ role?: string }>();
   const isFarmer = role === 'farmer';
   const { colors: c } = useTheme();
-  const { t } = useLanguage();
+  const { t, isRTL } = useLanguage();
   const [status, setStatus] = useState<string | null>(null);
   const [statusEntry, setStatusEntry] = useState<LangEntry | null>(null);
   const [signedInAs, setSignedInAs] = useState<string | null>(null);
@@ -97,7 +98,7 @@ export default function SecurityScreen() {
                 <Text style={styles.label}>{t(STR.changePassword)}</Text>
                 <Text style={styles.hint}>{t(isFarmer ? STR.changeHintFarmer : STR.changeHintCustomer)}</Text>
               </View>
-              <Text style={styles.chevron}>›</Text>
+              <Ionicons name={isRTL ? 'chevron-back' : 'chevron-forward'} size={22} color={c.accentText} />
             </Pressable>
           </Card>
 

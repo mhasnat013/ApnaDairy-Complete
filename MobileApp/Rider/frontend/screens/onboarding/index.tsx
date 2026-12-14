@@ -7,7 +7,7 @@ import React, { useState } from 'react';
 import { ScrollView, Text, TextInput, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useTheme } from '@shared/theme/ThemeContext';
-import { BackButton } from '@shared/components/common/BackButton';
+import { RiderScreen, RiderHero } from '@rider/components/RiderChrome';
 import { useLanguage } from '@shared/i18n/LanguageContext';
 import { ErrorPopup } from '@shared/components/common/ErrorPopup';
 import { AppButton } from '@shared/components/common/AppButton';
@@ -61,19 +61,14 @@ export default function RiderOnboardingNumbers() {
   };
 
   return (
+    <RiderScreen title={t(STR.title)} subtitle={t(STR.subtitle)} backFallback="/(rider)/home">
     <ScrollView
       style={{ flex: 1, backgroundColor: c.background }}
-      contentContainerStyle={{ padding: 20, paddingBottom: 32 }}
+      contentContainerStyle={{ paddingBottom: 32 }}
       keyboardShouldPersistTaps="handled"
     >
       <ErrorPopup message={error} visible={!!error} onClose={() => setError(null)} />
-      <View style={{ alignSelf: 'flex-start', marginBottom: 12 }}><BackButton fallback="/(rider)/home" /></View>
-      <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 24, color: c.text }}>
-        {t(STR.title)}
-      </Text>
-      <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 14, color: c.textMuted, marginTop: 4 }}>
-        {t(STR.subtitle)}
-      </Text>
+      <RiderHero heading={t(STR.title)} sub={t(STR.subtitle)} height={120} />
       <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 15, color: c.text, marginTop: 20, marginBottom: 8 }}>
         {t(STR.whatsapp)}
       </Text>
@@ -105,5 +100,6 @@ export default function RiderOnboardingNumbers() {
         <AppButton label={t(STR.next)} onPress={() => void next()} loading={loading} />
       </View>
     </ScrollView>
+    </RiderScreen>
   );
 }

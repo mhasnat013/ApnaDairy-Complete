@@ -3,6 +3,7 @@ import React, { useCallback, useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, ActivityIndicator, Alert, TouchableOpacity } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
 import { Screen } from '@shared/components/common/Screen';
+import { EmptyState } from '@shared/components/common/EmptyState';
 import { Card } from '@shared/components/common/Card';
 import { useTheme } from '@shared/theme/ThemeContext';
 import { useLanguage, type LangEntry } from '@shared/i18n/LanguageContext';
@@ -123,7 +124,7 @@ export default function PaymentsScreen() {
       ) : (
         <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scroll}>
           {dues && (dues.total_dues ?? 0) > 0 && (
-            <Card style={[styles.card, { backgroundColor: c.yellowTint }, styles.duesCard]}>
+            <Card style={[styles.card, { backgroundColor: c.accentTint }, styles.duesCard]}>
               <Text style={styles.duesTitle}>{t(STR.duesTitle)}</Text>
               <Text style={styles.duesAmount}>{fmt(dues.total_dues ?? 0)}</Text>
               <Text style={styles.duesHint}>
@@ -150,7 +151,7 @@ export default function PaymentsScreen() {
 
           <Text style={styles.section}>{t(STR.history)}</Text>
           {history.map((p) => (
-            <Card key={p.id} style={[styles.card, { backgroundColor: c.greenTint }, styles.historyCard]}>
+            <Card key={p.id} style={[styles.card, { backgroundColor: c.card }, styles.historyCard]}>
               <View style={styles.row}>
                 <View style={styles.info}>
                   <Text style={styles.amount}>{fmt(p.amount ?? 0)}</Text>
@@ -164,7 +165,7 @@ export default function PaymentsScreen() {
             </Card>
           ))}
           {history.length === 0 && (
-            <Text style={styles.empty}>{t(STR.empty)}</Text>
+            <EmptyState title={t(STR.empty)} />
           )}
         </ScrollView>
       )}
@@ -178,8 +179,8 @@ function makeStyles(c: ReturnType<typeof useTheme>['colors']) {
     scroll: { paddingBottom: 32 },
     card: { marginBottom: 16, borderWidth: 1, borderColor: c.border },
     // History rows carry a green left edge over the green tint card.
-    historyCard: { borderLeftWidth: 4, borderLeftColor: c.gGreen },
-    duesCard: { borderWidth: 2, borderColor: c.gYellow },
+    historyCard: { borderLeftWidth: 4, borderLeftColor: c.success },
+    duesCard: { borderWidth: 2, borderColor: c.secondary },
     duesTitle: { fontSize: 15, fontWeight: '600', color: c.text },
     duesAmount: { fontSize: 32, color: c.redText, fontFamily: 'BricolageGrotesque_700Bold', marginTop: 4 },
     duesHint: { fontSize: 14, color: c.textMuted, marginTop: 8 },
@@ -189,7 +190,7 @@ function makeStyles(c: ReturnType<typeof useTheme>['colors']) {
     orderDetail: { fontSize: 13, color: c.textMuted, marginTop: 2 },
     // The Pay button is yellow with ink text (same
     // button language as everywhere); radius 8, never pill.
-    payBtn: { backgroundColor: c.fillYellow, borderRadius: 8, paddingHorizontal: 18, paddingVertical: 10, minHeight: 44, justifyContent: 'center' },
+    payBtn: { backgroundColor: c.fillYellow, borderRadius: 12, paddingHorizontal: 18, paddingVertical: 10, minHeight: 44, justifyContent: 'center' },
     payBtnDisabled: { opacity: 0.6 },
     // Text on the filled yellow Pay button: ink; white on yellow
     // must never be used.

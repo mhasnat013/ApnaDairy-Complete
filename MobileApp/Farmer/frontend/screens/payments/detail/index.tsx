@@ -12,6 +12,7 @@ import { Screen } from '@shared/components/common/Screen';
 import { Card } from '@shared/components/common/Card';
 import { StatusBadge } from '@shared/components/common/StatusBadge';
 import { ErrorRetry } from '@shared/components/common/ErrorRetry';
+import { FarmerBanner } from '@farmer/components/FarmerBits';
 import { useTheme } from '@shared/theme/ThemeContext';
 import { useLanguage } from '@shared/i18n/LanguageContext';
 import { PaymentRecord, getPayment } from '@farmer/services/paymentService';
@@ -124,7 +125,7 @@ export default function PaymentDetailScreen(): React.JSX.Element {
 
   if (loading) {
     return (
-      <Screen>
+      <Screen title={t(STR.paymentDetail)}>
         <View style={S.center}>
           <ActivityIndicator size="large" color={c.success} />
         </View>
@@ -134,7 +135,7 @@ export default function PaymentDetailScreen(): React.JSX.Element {
 
   if (error || !payment) {
     return (
-      <Screen>
+      <Screen title={t(STR.paymentDetail)}>
         <ErrorRetry
           message={error ?? 'This payment was not found.'}
           onRetry={() => {
@@ -152,15 +153,9 @@ export default function PaymentDetailScreen(): React.JSX.Element {
     payment.status === 'PAID' ? 'done' : payment.status === 'PARTIALLY_PAID' ? 'current' : 'todo';
 
   return (
-    <Screen>
+    <Screen title={t(STR.paymentDetail)} subtitle={payment.purchaseRef}>
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={S.list}>
-        {/* Back + title */}
-        <View style={S.headerRow}>
-          <Pressable onPress={() => router.back()} style={S.backBtn}>
-            <Text style={S.backArrow}>←</Text>
-          </Pressable>
-          <Text style={S.title}>{t(STR.paymentDetail)}</Text>
-        </View>
+        <FarmerBanner kind="milk" title={`Rs ${formatRs(payment.amount)}`} subtitle={t(STR.totalAmount)} height={130} />
 
         {/* Detail card */}
         <Card style={S.card}>
@@ -189,9 +184,7 @@ export default function PaymentDetailScreen(): React.JSX.Element {
         {/* Pending note: reassurance while waiting */}
         {payment.status === 'PENDING' && (
           <View style={S.note}>
-            <Text style={S.noteText}>
-              Payment will arrive soon — the manager has confirmed the purchase.
-            </Text>
+            <Text style={S.noteText}>{t(STR.pendingNote)}</Text>
           </View>
         )}
       </ScrollView>

@@ -44,7 +44,7 @@ export default function TabsLayout() {
         // screen bottom buttons clear of the bar.
         sceneStyle: { paddingBottom: TAB_SCENE_BOTTOM_PADDING },
         tabBarStyle: {
-          backgroundColor: c.surface,
+          backgroundColor: c.background,
           borderTopColor: c.secondary,
           borderTopWidth: 2,
           height: tabBarHeight,
@@ -55,8 +55,9 @@ export default function TabsLayout() {
           shadowOpacity: 0.08,
           shadowRadius: 8,
         },
-        tabBarActiveTintColor: c.primary,
-        tabBarActiveBackgroundColor: c.accentTint,
+        tabBarActiveTintColor: c.primaryDeep,
+        tabBarActiveBackgroundColor: c.secondary,
+        tabBarItemStyle: { borderRadius: 16, marginHorizontal: 4, marginVertical: 4 },
         tabBarInactiveTintColor: c.textMuted,
         tabBarLabelStyle: {
           fontFamily: 'BricolageGrotesque_600SemiBold',

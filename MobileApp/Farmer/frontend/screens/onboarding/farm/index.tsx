@@ -24,6 +24,7 @@ import {
 import { router, useLocalSearchParams } from 'expo-router';
 import * as ImagePicker from 'expo-image-picker';
 import { Screen } from '@shared/components/common/Screen';
+import { FarmerBanner } from '@farmer/components/FarmerBits';
 import { Card } from '@shared/components/common/Card';
 import { AppButton } from '@shared/components/common/AppButton';
 import { useTheme } from '@shared/theme/ThemeContext';
@@ -37,6 +38,10 @@ import { uploadDocument } from '@farmer/services/documentsService';
 const ON_YELLOW = '#14231a';
 
 const STR = {
+  farmPhotoHint: { en: 'A clear photo of your farm', ur: 'اپنے فارم کی صاف تصویر' },
+  cityPh: { en: 'E.g. Islamabad', ur: 'مثلاً اسلام آباد' },
+  farmNamePh: { en: 'E.g. Ramzan Dairy Farm', ur: 'مثلاً رمضان ڈیری فارم' },
+  farmWherePh: { en: 'Where is your farm?', ur: 'آپ کا فارم کہاں ہے؟' },
   title: { en: 'Farm information', ur: 'فارم کی معلومات' },
   subtitle: { en: 'Step 2 of 2 — farm details', ur: 'مرحلہ 2 از 2 — فارم کی تفصیلات' },
   farmDetails: { en: 'Farm details', ur: 'فارم کی تفصیلات' },
@@ -187,9 +192,10 @@ export default function FarmDetailsScreen(): React.JSX.Element {
   return (
     <Screen title={t(STR.title)} subtitle={t(STR.subtitle)}>
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={S.scrollBody}>
+        <FarmerBanner kind="farm" title={t(STR.title)} subtitle={t(STR.subtitle)} height={120} />
         <StepIndicator current={2} />
 
-        <Card style={S.card}>
+        <Card accent="secondary" style={S.card}>
           <Text style={S.cardTitle}>{t(STR.farmDetails)}</Text>
           <View style={S.field}>
             <Text style={S.label}>{t(STR.city)}</Text>
@@ -197,7 +203,7 @@ export default function FarmDetailsScreen(): React.JSX.Element {
               style={S.input}
               value={city}
               onChangeText={setCity}
-              placeholder="E.g. Islamabad"
+              placeholder={t(STR.cityPh)}
               placeholderTextColor={c.textMuted}
               autoCapitalize="words"
             />
@@ -208,7 +214,7 @@ export default function FarmDetailsScreen(): React.JSX.Element {
               style={S.input}
               value={farmName}
               onChangeText={setFarmName}
-              placeholder="E.g. Ramzan Dairy Farm"
+              placeholder={t(STR.farmNamePh)}
               placeholderTextColor={c.textMuted}
             />
           </View>
@@ -218,7 +224,7 @@ export default function FarmDetailsScreen(): React.JSX.Element {
               style={S.input}
               value={farmAddress}
               onChangeText={setFarmAddress}
-              placeholder="Where is your farm?"
+              placeholder={t(STR.farmWherePh)}
               placeholderTextColor={c.textMuted}
             />
           </View>
@@ -258,7 +264,7 @@ export default function FarmDetailsScreen(): React.JSX.Element {
             <Pressable style={S.photoBox} onPress={pickFarmPhoto}>
               <Text style={S.photoPlus}>+</Text>
               <Text style={S.photoLabel}>{t(STR.attachFarm)}</Text>
-              <Text style={S.photoHint}>A clear photo of your farm</Text>
+              <Text style={S.photoHint}>{t(STR.farmPhotoHint)}</Text>
             </Pressable>
           )}
         </Card>
@@ -309,7 +315,7 @@ const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.crea
   stepperBtn: {
     width: 64,
     height: 64,
-    borderRadius: 8,
+    borderRadius: 16,
     backgroundColor: c.fillYellow,
     alignItems: 'center',
     justifyContent: 'center',

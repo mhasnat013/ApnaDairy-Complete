@@ -28,7 +28,7 @@ export function AppButton({ label, onPress, variant = 'primary', size = 'md', lo
     success: { bg: c.fillGreen, fg: c.white },
     error: { bg: c.fillRed, fg: c.white },
     danger: { bg: c.fillRed, fg: c.white },
-    outline: { bg: c.surface, fg: c.primary, border: c.primary },
+    outline: { bg: c.surface, fg: c.accentText, border: c.secondary }, // dark-safe: primary on deep-green surface failed contrast
   };
   const v = fills[variant] ?? fills.primary;
   return (
@@ -55,7 +55,7 @@ export function AppButton({ label, onPress, variant = 'primary', size = 'md', lo
 }
 
 const styles = StyleSheet.create({
-  base: { height: 56, borderRadius: 10, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 24, overflow: 'hidden' },
+  base: { height: 56, borderRadius: 14, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 24, overflow: 'hidden' },
   small: { height: 40, paddingHorizontal: 14 },
   gloss: { position: 'absolute', top: 0, left: 0, right: 0, height: '18%' },
   depth: { shadowColor: '#173a28', shadowOffset: { width: 0, height: 3 }, shadowOpacity: 0.28, shadowRadius: 6, elevation: 4 },

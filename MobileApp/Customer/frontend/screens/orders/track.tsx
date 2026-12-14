@@ -220,7 +220,7 @@ export default function TrackOrderScreen() {
             </Text>
           </Card>
         ) : rider ? (
-          <Card style={{ backgroundColor: c.blueTint }}>
+          <Card style={{ backgroundColor: c.card }}>
             <View style={styles.riderRow}>
               <PictureImage
                 uri={pickPhoto((rider as any).photo_url, (rider as any).profile_photo_url, (rider as any).image_url)}
@@ -267,7 +267,7 @@ export default function TrackOrderScreen() {
             ) : null}
           </Card>
         ) : (
-          <Card style={{ backgroundColor: c.yellowTint }}>
+          <Card style={{ backgroundColor: c.accentTint }}>
             <Text style={[styles.muted, { color: c.textMuted }]}>
               {delivery?.message ?? t(STR.noRider)}
             </Text>
@@ -306,7 +306,7 @@ export default function TrackOrderScreen() {
             with no data yet show "Not yet", never a fake time. The rider
             card above only renders when real rider data exists. */}
         <Text style={[styles.sectionTitle, { color: c.text }]}>{t(STR.journey)}</Text>
-        <Card style={{ backgroundColor: c.blueTint }}>
+        <Card style={{ backgroundColor: c.card }}>
           <DeliveryTimeline
             status={orderStatus}
             events={[...orderTimeline, ...(delivery?.events ?? [])]}
@@ -317,12 +317,12 @@ export default function TrackOrderScreen() {
         {delivery && (delivery.events ?? []).length > 0 ? (
           <>
             <Text style={[styles.sectionTitle, { color: c.text }]}>{t(STR.updates)}</Text>
-            <Card style={{ backgroundColor: c.greenTint }}>
+            <Card style={{ backgroundColor: c.card }}>
               {(delivery.events ?? []).map((ev, i) => {
                 const dateLabel = timelineDateLabel(ev);
                 return (
                   <View key={i} style={styles.timelineRow}>
-                    <View style={[styles.dot, { backgroundColor: c.fillGreen, borderWidth: 2, borderColor: c.gYellow }]} />
+                    <View style={[styles.dot, { backgroundColor: c.fillGreen, borderWidth: 2, borderColor: c.secondary }]} />
                     <View style={styles.flex}>
                       <Text style={[styles.timelineMsg, { color: c.text }]}>{timelineLabel(ev)}</Text>
                       {dateLabel ? (
@@ -339,7 +339,7 @@ export default function TrackOrderScreen() {
         {orderStatus === 'delivered' && delivery?.delivery_id ? (
           <>
             <Text style={[styles.sectionTitle, { color: c.text }]}>{t(STR.rateDelivery)}</Text>
-            <Card style={{ backgroundColor: c.redTint }}>
+            <Card style={{ backgroundColor: c.card }}>
               <RateDelivery deliveryId={delivery.delivery_id} />
             </Card>
           </>

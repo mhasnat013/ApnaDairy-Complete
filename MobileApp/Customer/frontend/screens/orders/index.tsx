@@ -20,6 +20,7 @@ import { View, Text, StyleSheet, FlatList, SectionList, Pressable, ActivityIndic
 import { router, useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { Screen } from '@shared/components/common/Screen';
+import { EmptyState } from '@shared/components/common/EmptyState';
 import { Card } from '@shared/components/common/Card';
 import { AppButton } from '@shared/components/common/AppButton';
 import { useTheme } from '@shared/theme/ThemeContext';
@@ -264,17 +265,13 @@ export default function OrdersScreen() {
   };
 
   return (
-    <Screen hideBack backgroundColor={c.background}>
-      <View style={styles.header}>
-        <View style={styles.flex}>
-          <Text style={[styles.title, { color: c.text }]}>{t(STR.title)}</Text>
-          <Text style={[styles.subtitle, { color: c.textMuted }]}>{t(STR.subtitle)}</Text>
-        </View>
+    <Screen hideBack title={t(STR.title)} subtitle={t(STR.subtitle)} backgroundColor={c.background}>
+      <View style={[styles.header, { justifyContent: 'flex-end' }]}>
         <Pressable
           onPress={() => router.push('/(customer)/cart' as never)}
           // Cart is a Google-yellow button with an ink label.
           style={[styles.cartButton, { backgroundColor: c.fillYellow }]}
-          accessibilityLabel="Open cart"
+          accessibilityLabel={t(STR.cart)}
           accessibilityRole="button"
         >
           <Ionicons name="cart-outline" size={24} color={INK} />
@@ -286,11 +283,11 @@ export default function OrdersScreen() {
           <Text style={[styles.statValue, { color: c.white }]}>{stats.total}</Text>
           <Text style={[styles.statLabel, { color: c.white }]}>{t(STR.totalOrders)}</Text>
         </View>
-        <Card style={[styles.statCard, { backgroundColor: c.yellowTint }]}>
+        <Card style={[styles.statCard, { backgroundColor: c.accentTint }]}>
           <Text style={[styles.statValue, { color: c.yellowText }]}>{stats.pending}</Text>
           <Text style={[styles.statLabel, { color: c.yellowText }]}>{t(STR.pending)}</Text>
         </Card>
-        <Card style={[styles.statCard, { backgroundColor: c.greenTint }]}>
+        <Card style={[styles.statCard, { backgroundColor: c.card }]}>
           <Text style={[styles.statValue, { color: c.greenText }]}>{stats.paid}</Text>
           <Text style={[styles.statLabel, { color: c.greenText }]}>{t(STR.paid)}</Text>
         </Card>
@@ -312,7 +309,7 @@ export default function OrdersScreen() {
                   { backgroundColor: tone.bg, borderColor: tone.fg },
                   // Selected status filter: yellow fill + ink label (the status
                   // tone still shows on the unselected pill).
-                  selected && { backgroundColor: c.fillYellow, borderColor: c.gYellow },
+                  selected && { backgroundColor: c.fillYellow, borderColor: c.secondary },
                 ]}
               >
                 <Text style={[styles.filterText, { color: tone.fg }, selected && { color: INK }]}>
@@ -337,14 +334,14 @@ export default function OrdersScreen() {
                   onPress={() => setCategory(cat)}
                   style={[
                     styles.filterPill,
-                    { backgroundColor: c.blueTint, borderColor: c.gBlue },
-                    selected && { backgroundColor: c.fillBlue, borderColor: c.gBlue },
+                    { backgroundColor: c.card, borderColor: c.secondary },
+                    selected && { backgroundColor: c.primary, borderColor: c.secondary },
                   ]}
                 >
                   <Text
                     style={[
                       styles.filterText,
-                      { color: c.blueText },
+                      { color: c.accentText },
                       selected && { color: c.white },
                     ]}
                   >
@@ -399,12 +396,8 @@ export default function OrdersScreen() {
               </View>
             )}
             contentContainerStyle={styles.list}
-            refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={c.fillBlue} />}
-            ListEmptyComponent={
-              <View style={styles.center}>
-                <Text style={[styles.muted, { color: c.textMuted }]}>{t(STR.noOrders)}</Text>
-              </View>
-            }
+            refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={c.primary} />}
+            ListEmptyComponent={<EmptyState title={t(STR.noOrders)} actionLabel={t({ en: 'Browse products', ur: 'مصنوعات دیکھیں' })} onAction={() => router.push('/(customer)/marketplace' as never)} />}
           />
         </>
       )}
@@ -424,7 +417,7 @@ const styles = StyleSheet.create({
   subtitle: { fontSize: 14, marginTop: 4 },
   cartButton: {
     flexDirection: 'row', alignItems: 'center', gap: 6,
-    borderRadius: 8, paddingHorizontal: 14, paddingVertical: 10, minHeight: 44,
+    borderRadius: 12, paddingHorizontal: 14, paddingVertical: 10, minHeight: 44,
   },
   cartLabel: { fontSize: 14, fontWeight: '600' },
   dashboard: { flexDirection: 'row', gap: 8, marginTop: 8 },
@@ -439,7 +432,7 @@ const styles = StyleSheet.create({
   },
   sectionTitle: { fontSize: 15, fontFamily: 'BricolageGrotesque_700Bold' },
   filterPill: {
-    borderRadius: 8, paddingHorizontal: 14, paddingVertical: 10,
+    borderRadius: 12, paddingHorizontal: 14, paddingVertical: 10,
     marginRight: 8, borderWidth: 1, minHeight: 40, justifyContent: 'center',
   },
   filterText: { fontSize: 13, fontWeight: '600' },

@@ -257,6 +257,6 @@ const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.crea
   resendRow: { alignItems: 'center', marginTop: 16 },
   divider: { fontSize: 14, fontFamily: 'BricolageGrotesque_400Regular', color: c.textMuted, textAlign: 'center', marginTop: 20 },
   timer: { color: c.textMuted, fontSize: 14, fontFamily: 'BricolageGrotesque_400Regular' },
-  link: { color: c.blueText, fontFamily: 'BricolageGrotesque_700Bold', fontSize: 15 },
+  link: { color: c.accentText, fontFamily: 'BricolageGrotesque_700Bold', fontSize: 15 },
   linkDisabled: { color: c.textMuted },
 });

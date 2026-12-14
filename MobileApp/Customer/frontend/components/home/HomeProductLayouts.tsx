@@ -30,7 +30,7 @@ const STR = {
   fair: { en: 'Fair', ur: 'مناسب' },
   outOfStock: { en: 'Out of stock', ur: 'اسٹاک ختم' },
   expired: { en: 'Expired', ur: 'میعاد ختم' },
-  order: { en: 'Order', ur: 'آرڈر کریں' },
+  order: { en: 'Add to Cart', ur: 'ٹوکری میں ڈالیں' },
   product: { en: 'Product', ur: 'مصنوعات' },
 };
 
@@ -70,7 +70,7 @@ const makeStyles = (c: Palette) =>
       shadowOffset: { width: 0, height: 3 },
       elevation: 3,
     },
-    tileThumb: { height: 104, borderRadius: 12, overflow: 'hidden', marginBottom: 8 },
+    tileThumb: { height: 118, borderRadius: 12, overflow: 'hidden', marginBottom: 8 },
     // Vertical list rows
     list: { paddingHorizontal: 20, paddingVertical: 4, gap: 10 },
     rowCard: {

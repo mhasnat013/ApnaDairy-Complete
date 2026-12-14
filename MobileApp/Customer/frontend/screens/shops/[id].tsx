@@ -32,6 +32,10 @@ import { productImageFor } from '@customer/components/productImages';
 import { clearSession } from '@shared/api/client';
 import { AppButton } from '@shared/components/common/AppButton';
 import { PictureImage, pickPhoto } from '@shared/components/common/PictureImage';
+import { BackButton } from '@shared/components/common/BackButton';
+import { EmptyState } from '@shared/components/common/EmptyState';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { Ionicons } from '@expo/vector-icons';
 
 const STR = {
   milkShop: { en: 'Milk shop', ur: 'دودھ کی دکان' },
@@ -127,28 +131,22 @@ export default function ShopScreen(): React.JSX.Element {
   const products = shop.products ?? [];
 
   return (
-    <View style={{ flex: 1, backgroundColor: c.background, alignItems: 'center' }}>
+    <SafeAreaView edges={['top', 'left', 'right']} style={{ flex: 1, backgroundColor: c.background, alignItems: 'center' }}>
       <View style={{ flex: 1, width: '100%', maxWidth: 1024 }}>
         <FlatList
           data={products}
           keyExtractor={(item, i) => String(item.id ?? i)}
           contentContainerStyle={{ padding: 16, paddingBottom: 32 }}
-          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={c.fillBlue} />}
+          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={c.primary} />}
           ListHeaderComponent={
             <View>
-              <TouchableOpacity
-                onPress={() => router.back()}
-                accessibilityLabel="Back"
-                style={{ alignSelf: 'flex-start', paddingVertical: 8, paddingRight: 12 }}
-              >
-                <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 15, color: c.blueText }}>‹ {t(STR_COMMON.back)}</Text>
-              </TouchableOpacity>
+<View style={{ alignSelf: 'flex-start', marginBottom: 12 }}><BackButton fallback="/(customer)/home" /></View>
               <View
                 style={{
-                  backgroundColor: c.blueTint, borderRadius: 20, padding: 16,
+                  backgroundColor: c.primaryDeep, borderRadius: 24, padding: 16,
                   flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderColor: c.border,
                   // Google yellow top accent on the blue shop header card.
-                  borderTopWidth: 3, borderTopColor: c.gYellow,
+                  borderBottomWidth: 4, borderBottomColor: c.secondary,
                   shadowColor: '#000', shadowOpacity: 0.06, shadowRadius: 8,
                   shadowOffset: { width: 0, height: 2 }, elevation: 2,
                 }}
@@ -157,22 +155,22 @@ export default function ShopScreen(): React.JSX.Element {
                 <PictureImage
                   uri={pickPhoto(manager?.shop_photo_url, manager?.photo_url, manager?.image_url, manager?.profile_photo_url, products.find((x) => x.image_url)?.image_url)}
                   kind="shop" label={name}
-                  style={{ width: 84, height: 84, borderRadius: 16, marginRight: 12 }}
+                  style={{ width: 84, height: 84, borderRadius: 20, marginRight: 12, borderWidth: 2, borderColor: c.secondary }}
                 />
                 <View style={{ flex: 1 }}>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                    <Text style={{ flexShrink: 1, fontFamily: 'BricolageGrotesque_700Bold', fontSize: 20, color: c.text }} numberOfLines={2}>
+                    <Text style={{ flexShrink: 1, fontFamily: 'BricolageGrotesque_700Bold', fontSize: 20, color: c.white }} numberOfLines={2}>
                       {name}
                     </Text>
                     <ShopBadge isVerified={manager?.is_verified} hasIot={manager?.has_iot_device} size="large" />
                   </View>
                   {infoLine ? (
-                    <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 13, color: c.textMuted, marginTop: 4 }}>
+                    <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 13, color: c.chatTint, marginTop: 4 }}>
                       {infoLine}
                     </Text>
                   ) : null}
                   {manager?.address ? (
-                    <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 13, color: c.textMuted, marginTop: 2 }}>
+                    <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 13, color: c.chatTint, marginTop: 2 }}>
                       {manager.address}
                     </Text>
                   ) : null}
@@ -204,13 +202,7 @@ export default function ShopScreen(): React.JSX.Element {
           renderItem={({ item }: { item: Product }) => (
             <ShopProductRow item={item} onPress={() => openProduct(item.id)} />
           )}
-          ListEmptyComponent={
-            <View style={{ alignItems: 'center', marginTop: 32 }}>
-              <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 15, color: c.textMuted }}>
-                {t(STR.noProducts)}
-              </Text>
-            </View>
-          }
+          ListEmptyComponent={<EmptyState title={t(STR.noProducts)} />}
         />
       </View>
       <ErrorPopup
@@ -219,7 +211,7 @@ export default function ShopScreen(): React.JSX.Element {
         onClose={() => setError(null)}
         onRetry={() => { setLoading(true); load(); }}
       />
-    </View>
+    </SafeAreaView>
   );
 }
 
@@ -234,15 +226,15 @@ function ShopProductRow({ item, onPress }: { item: Product; onPress: () => void 
     <TouchableOpacity
       onPress={onPress}
       style={{
-        flexDirection: 'row', alignItems: 'center', backgroundColor: c.greenTint,
-        borderRadius: 16, padding: 12, marginBottom: 10, borderWidth: 1, borderColor: c.border, borderLeftWidth: 4, borderLeftColor: c.gGreen,
+        flexDirection: 'row', alignItems: 'center', backgroundColor: c.card,
+        borderRadius: 20, padding: 12, marginBottom: 10, borderWidth: 1, borderColor: c.sectionBorder, borderLeftWidth: 4, borderLeftColor: c.secondary,
         shadowColor: '#000', shadowOpacity: 0.05, shadowRadius: 6,
         shadowOffset: { width: 0, height: 2 }, elevation: 1,
       }}
     >
       <View
         style={{
-          width: 64, height: 64, borderRadius: 12, backgroundColor: c.yellowTint,
+          width: 64, height: 64, borderRadius: 16, backgroundColor: c.surfaceAlt,
           alignItems: 'center', justifyContent: 'center', overflow: 'hidden', marginRight: 12,
         }}
       >
@@ -271,7 +263,7 @@ function ShopProductRow({ item, onPress }: { item: Product; onPress: () => void 
           </View>
         ) : null}
       </View>
-      <Text style={{ fontSize: 20, color: c.textMuted, marginLeft: 8 }}>›</Text>
+      <Ionicons name="chevron-forward" size={20} color={c.textMuted} style={{ marginLeft: 8 }} />
     </TouchableOpacity>
   );
 }

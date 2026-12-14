@@ -290,21 +290,21 @@ export default function SignupScreen() {
               <Text style={S.label}>{t(STR.whoAreYou)}</Text>
               <View style={S.list}>
                 <RoleCard
-                  tint={c.greenTint} hue={c.gGreen} titleColor={c.greenText}
+                  tint={c.card} hue={c.primary} titleColor={c.text}
                   title={t(STR.farmer)}
                   desc={t(STR.farmerDesc)}
                   selected={pickedRole === 'farmer'}
                   onPress={() => handleRolePick('farmer')}
                 />
                 <RoleCard
-                  tint={c.blueTint} hue={c.gBlue} titleColor={c.blueText}
+                  tint={c.card} hue={c.secondary} titleColor={c.text}
                   title={t(STR.customer)}
                   desc={t(STR.customerDesc)}
                   selected={pickedRole === 'customer'}
                   onPress={() => handleRolePick('customer')}
                 />
                 <RoleCard
-                  tint={c.yellowTint} hue={c.gYellow} titleColor={c.yellowText}
+                  tint={c.card} hue={c.secondary} titleColor={c.text}
                   title={t(STR.rider)}
                   desc={t(STR.riderDesc)}
                   selected={pickedRole === 'rider'}
@@ -345,7 +345,7 @@ export default function SignupScreen() {
 
           <Text style={S.label}>{t(STR.password)}</Text>
           <TextInput
-            style={S.input} value={password} onChangeText={setPassword} placeholder="Password"
+            style={S.input} value={password} onChangeText={setPassword} placeholder={t(STR.password)}
             placeholderTextColor={c.textMuted} secureTextEntry
             autoComplete="new-password" textContentType="newPassword"
           />
@@ -387,13 +387,13 @@ const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.crea
   label: { fontSize: 15, fontWeight: '700', color: c.text, marginTop: 16, marginBottom: 8 },
   list: { marginTop: 8 },
   card: {
-    minHeight: 84, backgroundColor: c.blueTint, borderRadius: 20, padding: 16,
+    minHeight: 84, backgroundColor: c.card, borderRadius: 20, padding: 16,
     marginTop: 12, borderWidth: 2, borderColor: c.line,
     justifyContent: 'center',
   },
   cardTitle: { fontSize: 20, fontWeight: '700', color: c.text },
   cardDesc: { fontSize: 15, color: c.textMuted, marginTop: 4 },
-  hint: { marginTop: 12, borderLeftWidth: 4, borderLeftColor: c.gYellow, backgroundColor: c.yellowTint },
+  hint: { marginTop: 12, borderLeftWidth: 4, borderLeftColor: c.secondary, backgroundColor: c.accentTint },
   hintText: { fontSize: 14, color: c.text, lineHeight: 20 },
   input: {
     height: 56, backgroundColor: c.input, borderRadius: 20, paddingHorizontal: 16,
@@ -401,17 +401,17 @@ const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.crea
   },
   termsRow: { flexDirection: 'row', alignItems: 'center', marginTop: 16 },
   checkbox: {
-    width: 26, height: 26, borderRadius: 8, borderWidth: 2, borderColor: c.fillBlue,
+    width: 26, height: 26, borderRadius: 12, borderWidth: 2, borderColor: c.secondary,
     alignItems: 'center', justifyContent: 'center', marginRight: 10,
   },
-  checkboxOn: { backgroundColor: c.fillBlue },
+  checkboxOn: { backgroundColor: c.primary },
   check: { color: c.white, fontWeight: '700' },
   termsText: { fontSize: 14, color: c.text, flex: 1 },
   error: { color: c.redText, backgroundColor: c.redTint, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 10, overflow: 'hidden', fontSize: 14, marginTop: 12, fontWeight: '600' },
   gap: { marginTop: 12 },
   brand: { alignItems: 'center', marginTop: 8, marginBottom: 8 },
-  brandName: { fontSize: 30, fontFamily: 'BricolageGrotesque_700Bold', color: c.blueText, marginTop: 10 },
+  brandName: { fontSize: 30, fontFamily: 'BricolageGrotesque_700Bold', color: c.accentText, marginTop: 10 },
   brandTag: { fontSize: 14, color: c.textMuted, marginTop: 4 },
   linkRow: { alignItems: 'center', marginTop: 16, marginBottom: 24 },
-  link: { color: c.blueText, fontWeight: '700', fontSize: 15 },
+  link: { color: c.accentText, fontWeight: '700', fontSize: 15 },
 });

@@ -32,6 +32,6 @@ export function AppInput({ label, error, style, ...rest }: Props) {
 const styles = StyleSheet.create({
   wrap: { marginBottom: 14 },
   label: { fontSize: 14, fontFamily: 'BricolageGrotesque_600SemiBold', marginBottom: 6 },
-  input: { minHeight: 54, borderRadius: 12, paddingHorizontal: 16, fontSize: 16, fontFamily: 'BricolageGrotesque_400Regular' },
+  input: { minHeight: 54, borderRadius: 16, paddingHorizontal: 16, fontSize: 16, fontFamily: 'BricolageGrotesque_400Regular' },
   error: { fontSize: 13, marginTop: 6, fontFamily: 'BricolageGrotesque_400Regular' },
 });

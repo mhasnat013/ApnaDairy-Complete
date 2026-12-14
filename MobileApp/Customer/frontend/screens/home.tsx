@@ -37,14 +37,14 @@ import {
   ScrollView,
   RefreshControl,
   SafeAreaView,
+  Image,
 } from 'react-native';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { cardColour } from '@shared/theme/colors';
 import { useTheme } from '@shared/theme/ThemeContext';
 import { useLanguage } from '@shared/i18n/LanguageContext';
 import { shouldRefetch } from '@shared/utils/focusCache';
-import { CategoryChips } from '@customer/components/CategoryChips';
+import { productImages } from '@customer/components/productImages';
 import { SectionHeader } from '@customer/components/SectionHeader';
 import { CompactHeader } from '@customer/components/CompactHeader';
 import { HomeHeroCard } from '@customer/components/HomeHeroCard';
@@ -64,7 +64,11 @@ const STR = {
     en: 'fresh milk, AI-tested and ready for you today',
     ur: 'تازہ دودھ، AI سے جانچا ہوا، آج آپ کے لیے تیار ہے',
   },
-  searchProducts: { en: 'Search products...', ur: 'مصنوعات تلاش کریں...' },
+  searchProducts: { en: 'Search for milk, yogurt, ghee and more...', ur: 'دودھ، دہی، گھی اور مزید تلاش کریں...' },
+  salaam: { en: 'Assalam-o-Alaikum', ur: 'السلام علیکم' },
+  welcomeMarket: { en: 'Welcome to ApnaDairy, your trusted dairy marketplace.', ur: 'ApnaDairy میں خوش آمدید، آپ کا قابل اعتماد ڈیری بازار۔' },
+  featured: { en: 'Featured Products', ur: 'نمایاں مصنوعات' },
+  viewAll: { en: 'View All', ur: 'سب دیکھیں' },
   freshToday: { en: 'Fresh today', ur: 'آج کی تازہ اشیاء' },
   valuePicks: { en: 'Value picks', ur: 'بہترین انتخاب' },
   discountOffers: { en: 'Discount offers', ur: 'رعایتی پیشکشیں' },
@@ -79,6 +83,7 @@ const STR = {
   catButter: { en: 'Butter', ur: 'مکھن' },
   catYogurt: { en: 'Yogurt', ur: 'دہی' },
   catCream: { en: 'Cream', ur: 'کریم' },
+  catGheeShort: { en: 'Ghee', ur: 'گھی' },
   catLassi: { en: 'Lassi', ur: 'لسی' },
   quickCategories: { en: 'Categories', ur: 'زمرے' },
   quickCart: { en: 'Cart', ur: 'ٹوکری' },
@@ -96,6 +101,8 @@ const CHIP_TO_ENUM: Record<string, string> = {
   Cheese: 'cheese',
   Butter: 'butter',
   Yogurt: 'yogurt',
+  Cream: 'cream',
+  Ghee: 'ghee',
 };
 
 // 401 after the client's silent token-refresh retry means the session is
@@ -224,13 +231,22 @@ const makeStyles = (c: Palette) =>
     skeletonBlock: { borderRadius: 20, backgroundColor: c.amberTint, marginHorizontal: 20 },
     heroSkeleton: { height: 148, marginTop: 16 },
     cardsSkeleton: { height: 220, marginTop: 16 },
-    searchWrap: { paddingHorizontal: 20, marginTop: 12 },
-    greetingSub: { paddingHorizontal: 20, marginTop: 4, fontSize: 14, color: c.textMuted },
+    searchWrap: { paddingHorizontal: 16, marginTop: 12 },
+    greetingWrap: { paddingHorizontal: 16, marginTop: 14 },
+    salaam: { fontSize: 24, color: c.text, fontFamily: 'BricolageGrotesque_700Bold' },
+    greetingSub: { marginTop: 2, fontSize: 13, color: c.textMuted, fontFamily: 'BricolageGrotesque_400Regular' },
+    dots: { flexDirection: 'row', gap: 4, position: 'absolute', right: 16, top: 6 },
+    dot: { width: 7, height: 7, borderRadius: 4 },
+    circlesRow: { flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 24, marginTop: 18 },
+    circleWrap: { alignItems: 'center', gap: 6, width: 72 },
+    circle: { width: 66, height: 66, borderRadius: 33, backgroundColor: c.amberTint, borderWidth: 1, borderColor: c.sectionBorder, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
+    circleImg: { width: '100%', height: '100%' },
+    circleLabel: { fontSize: 13, color: c.text, fontFamily: 'BricolageGrotesque_600SemiBold' },
     searchBar: {
       flexDirection: 'row',
       alignItems: 'center',
       backgroundColor: c.input,
-      borderRadius: 12,
+      borderRadius: 999,
       borderWidth: 1.5,
       // Forest search outline + forest icon.
       borderColor: c.primary,
@@ -399,16 +415,18 @@ export default function CustomerHomeScreen() {
     ...(feed?.featured ?? []),
     ...(feed?.value_picks ?? []),
   ]);
-  const freshAll = orderFreshToday(pool.filter(isMadeToday));
+  const featured = dedupeProducts([...(feed?.featured ?? []), ...pool]).slice(0, 4);
+  const featuredIds = new Set(featured.map((p) => p.id).filter(Boolean));
+  const freshAll = orderFreshToday(pool.filter((p) => isMadeToday(p) && (!p.id || !featuredIds.has(p.id))));
   const freshRail = freshAll.slice(0, FRESH_RAIL_LIMIT);
   const freshRailIds = new Set(freshRail.map((p) => p.id).filter(Boolean));
   const valuePicks = dedupeProducts([
     ...(feed?.value_picks ?? []),
     ...pool.filter((p) => (p.discount_pct ?? 0) > 0),
-  ]).filter((p) => !p.id || !freshRailIds.has(p.id));
+  ]).filter((p) => !p.id || (!freshRailIds.has(p.id) && !featuredIds.has(p.id)));
   const valueIds = new Set(valuePicks.map((p) => p.id).filter(Boolean));
   const discountOffers = dedupeProducts(pool).filter(
-    (p) => isLowerGrade(p) && (!p.id || (!freshRailIds.has(p.id) && !valueIds.has(p.id))),
+    (p) => isLowerGrade(p) && (!p.id || (!freshRailIds.has(p.id) && !valueIds.has(p.id) && !featuredIds.has(p.id))),
   );
   const discountIds = new Set(discountOffers.map((p) => p.id).filter(Boolean));
   const nearbyManagers = feed?.nearby_managers ?? [];
@@ -496,7 +514,7 @@ export default function CustomerHomeScreen() {
       >
         <View style={s.wide}>
         {profileLoaded ? (
-          <CompactHeader name={displayName} isVerified={isVerified} />
+          <CompactHeader name={displayName} isVerified={isVerified} city={nearbyManagers[0]?.city ?? 'Islamabad'} onLocation={() => router.push('/(customer)/profile/addresses' as never)} onBell={() => router.push('/(customer)/profile/notifications' as never)} />
         ) : (
           <View style={s.headerSkeleton}>
             <View style={s.skeletonMark} />
@@ -504,7 +522,11 @@ export default function CustomerHomeScreen() {
           </View>
         )}
 
-        <Text style={s.greetingSub}>{greetingSub}</Text>
+        <View style={s.greetingWrap}>
+          <Text style={s.salaam}>{t(STR.salaam)}{firstName ? `, ${firstName}` : ''}</Text>
+          <Text style={s.greetingSub}>{t(STR.welcomeMarket)}</Text>
+          <View style={s.dots}>{[c.gBlue, c.gRed, c.gYellow, c.gGreen].map((d) => <View key={d} style={[s.dot, { backgroundColor: d }]} />)}</View>
+        </View>
 
         <View style={s.searchWrap}>
           <Pressable style={s.searchBar} onPress={() => router.push('/(customer)/search')}>
@@ -514,27 +536,18 @@ export default function CustomerHomeScreen() {
           </Pressable>
         </View>
 
-        {/* Marham-style quick-action tiles: real routes only. */}
-        <View style={s.quickRow}>
-          {(
-            [
-              { key: 'quickCart', icon: 'cart-outline', route: '/(customer)/cart', bg: cardColour(0).tint, fg: cardColour(0).fill },
-              { key: 'quickSearch', icon: 'search-outline', route: '/(customer)/search', bg: cardColour(1).tint, fg: cardColour(1).ink },
-              { key: 'quickWishlist', icon: 'heart-outline', route: '/(customer)/wishlist', bg: cardColour(3).tint, fg: cardColour(3).fill },
-              { key: 'quickOrders', icon: 'receipt-outline', route: '/(customer)/orders', bg: cardColour(2).tint, fg: cardColour(2).fill },
-            ] as const
-          ).map((tile) => (
-            <Pressable
-              key={tile.key}
-              style={({ pressed }) => [s.quickTile, pressed && { opacity: 0.7 }]}
-              onPress={() => router.push(tile.route as never)}
-            >
-              <View style={[s.quickIcon, { backgroundColor: tile.bg }]}>
-                <Ionicons name={tile.icon} size={20} color={tile.fg} />
-              </View>
-              <Text style={s.quickLabel} numberOfLines={1}>
-                {t(STR[tile.key])}
-              </Text>
+        <HomeHeroCard testedToday={testedToday} onShopPress={() => openSection('fresh-today')} />
+
+        <View style={s.circlesRow}>
+          {([
+            { label: 'Milk', str: 'catMilk', img: productImages.milk },
+            { label: 'Yogurt', str: 'catYogurt', img: productImages.yogurt },
+            { label: 'Cream', str: 'catCream', img: productImages.cream },
+            { label: 'Ghee', str: 'catGheeShort', img: productImages.ghee },
+          ] as const).map((cat) => (
+            <Pressable key={cat.label} style={({ pressed }) => [s.circleWrap, pressed && { opacity: 0.7 }]} onPress={() => openCategory(cat.label)}>
+              <View style={s.circle}><Image source={cat.img} style={s.circleImg} resizeMode="cover" accessibilityLabel={cat.label} /></View>
+              <Text style={s.circleLabel}>{t(STR[cat.str])}</Text>
             </Pressable>
           ))}
         </View>
@@ -546,12 +559,14 @@ export default function CustomerHomeScreen() {
           </>
         ) : (
           <>
-            <HomeHeroCard
-              testedToday={testedToday}
-              onShopPress={() => openSection('fresh-today')}
-            />
-
             <PartnerShopBanner shops={partnerShops} onPress={(m) => openShop(m.id)} />
+
+            {featured.length ? (
+              <View style={[s.section, s.sectionValue]}>
+                <SectionHeader title={t(STR.featured)} subtitle={countText(featured.length, 'productsWord')} actionLabel={t(STR.viewAll)} onAction={() => router.push('/(customer)/marketplace')} />
+                <HomeProductGrid products={featured} onPress={(p) => openProduct(p.id)} onOrder={handleOrder} />
+              </View>
+            ) : null}
 
             {freshRail.length ? (
               <View style={[s.section, s.sectionFresh]}>

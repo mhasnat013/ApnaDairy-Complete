@@ -133,7 +133,7 @@ const makeStyles = (c: Palette) =>
     docInfo: { flex: 1 },
     docLabel: { fontSize: 15, fontWeight: '600', color: c.text },
     docOk: { fontSize: 13, color: c.greenText, marginTop: 2 },
-    pickBtn: { backgroundColor: c.fillYellow, borderRadius: 8, paddingHorizontal: 18, paddingVertical: 10 },
+    pickBtn: { backgroundColor: c.fillYellow, borderRadius: 12, paddingHorizontal: 18, paddingVertical: 10 },
     pickText: { color: INK, fontSize: 14, fontWeight: '700' },
     dim: { opacity: 0.5 },
   });
@@ -260,7 +260,7 @@ export default function VerificationScreen() {
 
     if (s === 'approved') {
       return (
-        <Card style={{ backgroundColor: c.blueTint }}>
+        <Card style={{ backgroundColor: c.successTint }}>
           <StatusBadge status="APPROVED" label={t(STR.verified)} />
           <Text style={styles.title}>{t(STR.accountVerified)}</Text>
           <Text style={styles.body}>
@@ -273,7 +273,7 @@ export default function VerificationScreen() {
 
     if (s === 'rejected') {
       return (
-        <Card style={{ backgroundColor: c.greenTint }}>
+        <Card style={{ backgroundColor: c.dangerTint }}>
           <StatusBadge status="REJECTED" label={t(STR.rejected)} />
           <Text style={styles.title}>{t(STR.verificationRejected)}</Text>
           {status.rejection_reason ? (
@@ -295,7 +295,7 @@ export default function VerificationScreen() {
     // the old code fell through to the form in that case.
     if (status.submitted_at || s === 'submitted' || s === 'in_review') {
       return (
-        <Card style={{ backgroundColor: c.yellowTint }}>
+        <Card style={{ backgroundColor: c.accentTint }}>
           <StatusBadge status="PENDING" label={t(STR.pending)} />
           <Text style={styles.title}>{t(STR.underReview)}</Text>
           <Text style={styles.body}>
@@ -309,14 +309,14 @@ export default function VerificationScreen() {
     // No submission yet — show the form.
     return (
       <>
-        <Card style={{ backgroundColor: c.redTint }}>
+        <Card style={{ backgroundColor: c.card }}>
           <Text style={styles.title}>{t(STR.verifyAccount)}</Text>
           <Text style={styles.body}>
             {t(STR.verifyIntro)}
           </Text>
         </Card>
 
-        <Card style={{ backgroundColor: c.blueTint }}>
+        <Card style={{ backgroundColor: c.card }}>
           <Text style={styles.label}>{t(STR.fullName)}</Text>
           <TextInput style={styles.input} value={fullName} onChangeText={setFullName}
             placeholder="Muhammad Ali" placeholderTextColor={c.textMuted} />
@@ -328,7 +328,7 @@ export default function VerificationScreen() {
             placeholder="House, street, area, city" placeholderTextColor={c.textMuted} multiline />
         </Card>
 
-        <Card style={{ backgroundColor: c.greenTint }}>
+        <Card style={{ backgroundColor: c.card }}>
           <Text style={styles.title}>{t(STR.documents)}</Text>
           {DOCS.map((d) => {
             const st = docs[d.key];

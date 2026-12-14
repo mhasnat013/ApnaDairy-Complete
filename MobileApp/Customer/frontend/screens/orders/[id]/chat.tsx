@@ -157,13 +157,13 @@ export default function RiderChatScreen() {
     return (
       <View style={[styles.bubbleRow, mine ? styles.mineRow : styles.theirsRow]}>
         {!mine ? (
-          <View style={[styles.avatar, { backgroundColor: role === 'manager' ? c.fillYellow : c.fillBlue }]}>
+          <View style={[styles.avatar, { backgroundColor: role === 'manager' ? c.fillYellow : c.primary }]}>
             <Text style={[styles.avatarText, { color: role === 'manager' ? INK : c.white }]}>
               {role === 'manager' ? 'M' : (rider ?? 'R').charAt(0).toUpperCase()}
             </Text>
           </View>
         ) : null}
-        <View style={[styles.bubble, mine ? { backgroundColor: c.fillBlue, borderBottomRightRadius: 4 } : { backgroundColor: c.greenTint, borderBottomLeftRadius: 4, borderWidth: 1, borderColor: c.border }]}>
+        <View style={[styles.bubble, mine ? { backgroundColor: c.primary, borderBottomRightRadius: 4 } : { backgroundColor: c.card, borderBottomLeftRadius: 4, borderWidth: 1, borderColor: c.border }]}>
           <Text style={[styles.roleText, { color: mine ? c.white : c.yellowText }]}>{roleLabel}</Text>
           <Text style={[styles.msgText, { color: mine ? c.white : c.text }]}>
             {item.text}
@@ -218,8 +218,8 @@ export default function RiderChatScreen() {
         />
 
         {rider && !chatClosed ? (
-          <View style={[styles.headerCard, { backgroundColor: c.blueTint, borderColor: c.border }]}>
-            <View style={[styles.headerAvatar, { backgroundColor: c.fillBlue }]}>
+          <View style={[styles.headerCard, { backgroundColor: c.card, borderColor: c.border }]}>
+            <View style={[styles.headerAvatar, { backgroundColor: c.primary }]}>
               <Text style={[styles.headerAvatarText, { color: c.white }]}>{rider.charAt(0).toUpperCase()}</Text>
             </View>
             <View style={{ flex: 1 }}>
@@ -233,7 +233,7 @@ export default function RiderChatScreen() {
         ) : null}
 
         {chatClosed ? (
-          <View testID="chat-closed" style={[styles.center, { backgroundColor: c.yellowTint, borderWidth: 1, borderColor: c.border, borderRadius: 20, margin: 16 }]}>
+          <View testID="chat-closed" style={[styles.center, { backgroundColor: c.accentTint, borderWidth: 1, borderColor: c.border, borderRadius: 20, margin: 16 }]}>
             <Text style={[styles.emptyText, { color: c.text, fontFamily: 'BricolageGrotesque_700Bold', fontSize: 16 }]}>
               {t(STR.chatClosed)}
             </Text>
@@ -251,7 +251,7 @@ export default function RiderChatScreen() {
               contentContainerStyle={styles.list}
               onContentSizeChange={() => listRef.current?.scrollToEnd({ animated: false })}
               ListEmptyComponent={
-                <View style={[styles.center, { backgroundColor: c.yellowTint, borderWidth: 1, borderColor: c.border, borderRadius: 20, margin: 16 }]}>
+                <View style={[styles.center, { backgroundColor: c.accentTint, borderWidth: 1, borderColor: c.border, borderRadius: 20, margin: 16 }]}>
                   <Text style={[styles.emptyText, { color: c.textMuted }]}>
                     {t(STR.empty)}
                   </Text>
@@ -343,7 +343,7 @@ const styles = StyleSheet.create({
     maxHeight: 100,
   },
   sendBtn: {
-    borderRadius: 8,
+    borderRadius: 12,
     paddingHorizontal: 18,
     paddingVertical: 10,
     marginLeft: 8,

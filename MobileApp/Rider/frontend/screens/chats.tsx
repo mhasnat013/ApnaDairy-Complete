@@ -24,7 +24,7 @@ import {
   type RiderRide,
 } from '@rider/services/riderService';
 import { clearSession } from '@shared/api/client';
-import { Logo } from '@shared/components/common/Logo';
+import { RiderScreen, Gloss } from '@rider/components/RiderChrome';
 
 // Ink label on fillYellow fills (theme contract; no ink token exists).
 const ON_YELLOW = '#14231a';
@@ -58,10 +58,11 @@ function ChatRow({ ride, active, index }: { ride: RiderRide; active: boolean; in
       onPress={() => router.push({ pathname: '/(rider)/chat', params: { rideId: ride.id } })}
       style={{
         backgroundColor: cardTint, borderColor: c.border, borderWidth: 1,
-        borderRadius: 20, padding: 16, marginBottom: 12,
+        borderRadius: 20, padding: 16, marginBottom: 12, overflow: 'hidden',
         flexDirection: 'row', alignItems: 'center',
       }}
     >
+      <Gloss />
       <View
         style={{
           width: 48, height: 48, borderRadius: 24, backgroundColor: avatarFill,
@@ -138,21 +139,13 @@ export default function RiderChatsScreen(): React.JSX.Element {
   }
 
   return (
+    <RiderScreen title={t(STR.title)} subtitle={t(STR.subtitle)}>
     <ScrollView
       style={{ flex: 1, backgroundColor: c.background }}
-      contentContainerStyle={{ padding: 16, paddingBottom: 32 }}
+      contentContainerStyle={{ paddingBottom: 32 }}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={c.blueText} />}
     >
       <ErrorPopup message={error} visible={!!error} onClose={() => setError(null)} />
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-        <Logo size={40} />
-        <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 24, color: c.text }}>
-          {t(STR.title)}
-        </Text>
-      </View>
-      <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 14, color: c.textMuted, marginTop: 2 }}>
-        {t(STR.subtitle)}
-      </Text>
       <View style={{ marginTop: 16 }}>
         {rides.length === 0 ? (
           <EmptyState title={t(STR.noChats)} message={t(STR.noChatsBody)} />
@@ -163,5 +156,6 @@ export default function RiderChatsScreen(): React.JSX.Element {
         )}
       </View>
     </ScrollView>
+    </RiderScreen>
   );
 }

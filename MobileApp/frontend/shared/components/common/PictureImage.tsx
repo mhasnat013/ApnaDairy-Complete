@@ -3,7 +3,8 @@
 // back to bundled male-only dairy artwork (honest generic picture,
 // never presented as that person's/shop's own photo).
 import React from 'react';
-import { Image, StyleProp, ImageStyle } from 'react-native';
+import { StyleProp, ImageStyle } from 'react-native';
+import { AppImage } from './AppImage';
 
 const ART = {
   shop: require('../../../assets/splash-farmer-1.png'),
@@ -29,7 +30,7 @@ export function PictureImage({ uri, kind = 'shop', style, label }: {
 }) {
   const real = typeof uri === 'string' && uri.trim() ? uri.trim() : null;
   return (
-    <Image
+    <AppImage
       source={real ? { uri: real } : ART[kind]}
       style={style}
       resizeMode="cover"

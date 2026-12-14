@@ -181,7 +181,7 @@ export function LiveMap({ shop, customer, rider, height = 260 }: LiveMapProps): 
           if (lineRef.current) lineRef.current.setLatLngs(latlngs);
           else {
             lineRef.current = L.polyline(latlngs, {
-              color: fillBlue, weight: 3, dashArray: '6 6', opacity: 0.8,
+              color: c.primary, weight: 3, dashArray: '6 6', opacity: 0.8,
             }).addTo(map);
           }
         } else if (lineRef.current) {

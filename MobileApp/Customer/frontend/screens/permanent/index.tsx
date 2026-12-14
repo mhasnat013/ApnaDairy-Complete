@@ -156,11 +156,11 @@ export default function PermanentScreen() {
     if (status === 'none') {
       return (
         <>
-          <Card style={{ backgroundColor: c.blueTint }}>
+          <Card style={{ backgroundColor: c.card }}>
             <Text style={styles.title}>{t(STR.becomeTitle)}</Text>
             <Text style={styles.body}>{t(STR.becomeBody)}</Text>
           </Card>
-          <Card style={{ backgroundColor: c.greenTint }}>
+          <Card style={{ backgroundColor: c.card }}>
             <Text style={styles.label}>{t(STR.billingCycle)}</Text>
             <View style={styles.cycleRow}>
               {(['15', '30'] as Cycle[]).map((cy) => (
@@ -191,8 +191,8 @@ export default function PermanentScreen() {
     if (status === 'pending') {
       const r = req as PermanentRequest;
       return (
-        <Card style={{ backgroundColor: c.yellowTint }}>
-          <StatusBadge status="PENDING" label="Pending approval" />
+        <Card style={{ backgroundColor: c.accentTint }}>
+          <StatusBadge status="PENDING" label={t({ en: 'Pending approval', ur: 'منظوری زیر التوا' })} />
           <Text style={styles.title}>{t(STR.pendingTitle)}</Text>
           <Text style={styles.body}>
             {r.cycle}-day cycle, {r.daily_quantity_l ?? '—'} L/day, starting {fmtDate(r.start_date)}.
@@ -207,7 +207,7 @@ export default function PermanentScreen() {
       const r = req as PermanentRequest;
       return (
         <Card style={{ backgroundColor: c.redTint }}>
-          <StatusBadge status="REJECTED" label="Rejected" />
+          <StatusBadge status="REJECTED" label={t({ en: 'Rejected', ur: 'مسترد' })} />
           <Text style={styles.title}>{t(STR.rejectedTitle)}</Text>
           {r.rejection_reason ? <Text style={styles.body}>{t(STR.reason)}: {r.rejection_reason}</Text> : null}
           <AppButton label={t(STR_COMMON.back)} onPress={() => router.back()} variant="outline" />
@@ -224,7 +224,7 @@ export default function PermanentScreen() {
     const subscriptionTitle = status === 'approved' ? t(STR.approvedTitle) : status === 'cancelled' ? t(STR.cancelledTitle) : t(STR.pausedTitle);
     return (
       <>
-        <Card style={{ backgroundColor: c.blueTint }}>
+        <Card style={{ backgroundColor: c.card }}>
           <StatusBadge status={badgeStatus} label={badgeLabel} />
           <Text style={styles.title}>{subscriptionTitle}</Text>
           <Text style={styles.body}>
@@ -244,7 +244,7 @@ export default function PermanentScreen() {
           ) : null}
         </Card>
 
-        <Card style={{ backgroundColor: c.greenTint }}>
+        <Card style={{ backgroundColor: c.card }}>
           <Text style={styles.title}>{t(STR.monthlyLedger)}</Text>
           {ledger && (ledger.entries ?? []).length ? (
             (ledger.entries ?? []).map((e) => (
@@ -288,10 +288,10 @@ function makeStyles(c: ReturnType<typeof useTheme>['colors']) {
     },
     cycleRow: { flexDirection: 'row', gap: 10 },
     cycleBtn: {
-      flex: 1, borderRadius: 8, borderWidth: 2, borderColor: c.border,
-      paddingVertical: 12, alignItems: 'center', backgroundColor: c.yellowTint,
+      flex: 1, borderRadius: 12, borderWidth: 2, borderColor: c.border,
+      paddingVertical: 12, alignItems: 'center', backgroundColor: c.accentTint,
     },
-    cycleActive: { borderColor: c.gYellow, backgroundColor: c.fillYellow },
+    cycleActive: { borderColor: c.secondary, backgroundColor: c.fillYellow },
     cycleText: { fontSize: 16, fontWeight: '600', color: c.textMuted },
     cycleTextActive: { color: INK },
     balanceRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 8, paddingTop: 12, borderTopWidth: 1, borderTopColor: c.border },

@@ -9,6 +9,7 @@ import {
 } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Screen } from '@shared/components/common/Screen';
+import { FarmerBanner } from '@farmer/components/FarmerBits';
 import { Card } from '@shared/components/common/Card';
 import { AppButton } from '@shared/components/common/AppButton';
 import { StatusBadge } from '@shared/components/common/StatusBadge';
@@ -117,15 +118,12 @@ export default function RequestDetailScreen() {
   return (
     <Screen title={t(STR.requestDetails)} subtitle={`Request ${request.id}`}>
       <ScrollView showsVerticalScrollIndicator={false}>
-        <Pressable onPress={() => router.back()} hitSlop={12}>
-          <Text style={S.back}>{t(STR.back)}</Text>
-        </Pressable>
-
+        <FarmerBanner kind="milk" title={t(STR.requestDetails)} height={120} />
         {/* Request info card (blue tint) */}
         <Card style={[S.cardBorder, { backgroundColor: c.blueTint, borderColor: c.gBlue }]}>
           <View style={S.rowBetween}>
             <View>
-              <Text style={S.litres}>{request.litres} litre</Text>
+              <Text style={S.litres}>{request.litres} L</Text>
               <Text style={S.sub}>{request.managerName} • {request.createdAt}</Text>
             </View>
             <StatusBadge status={request.status} label={statusLabel(request.status, t)} />

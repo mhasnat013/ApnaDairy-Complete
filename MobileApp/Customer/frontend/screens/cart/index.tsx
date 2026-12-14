@@ -21,6 +21,10 @@ import { AppButton } from '@shared/components/common/AppButton';
 import { useTheme } from '@shared/theme/ThemeContext';
 import { useLanguage } from '@shared/i18n/LanguageContext';
 import { ErrorPopup } from '@shared/components/common/ErrorPopup';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { Ionicons } from '@expo/vector-icons';
+import { AppImage } from '@shared/components/common/AppImage';
+import { productImageFor } from '@customer/components/productImages';
 
 // Ink label on yellow fills (Google yellow #e2a93b) — same in both modes;
 // the palette contract has no ink token, so this local const is the label colour.
@@ -65,7 +69,7 @@ function QtyStepper({ qty, onChange, small, colors }: {
         onPress={() => onChange(qty - 1)}
         accessibilityLabel="Decrease quantity"
         style={{
-          width: size, height: size, borderRadius: 8, backgroundColor: c.fillBlue,
+          width: size, height: size, borderRadius: 12, backgroundColor: c.primary,
           alignItems: 'center', justifyContent: 'center',
         }}
       >
@@ -78,11 +82,11 @@ function QtyStepper({ qty, onChange, small, colors }: {
         onPress={() => onChange(qty + 1)}
         accessibilityLabel="Increase quantity"
         style={{
-          width: size, height: size, borderRadius: 8, backgroundColor: c.fillGreen,
+          width: size, height: size, borderRadius: 12, backgroundColor: c.secondary,
           alignItems: 'center', justifyContent: 'center',
         }}
       >
-        <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 18, color: c.white }}>+</Text>
+        <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 18, color: c.primaryDeep }}>+</Text>
       </TouchableOpacity>
     </View>
   );
@@ -183,26 +187,27 @@ export default function CartScreen(): React.JSX.Element {
   const hasExpired = (cart?.items ?? []).some((item) => isExpiredProduct(item));
 
   return (
-    <View style={{ flex: 1, backgroundColor: c.background }}>
-      <View style={{ paddingHorizontal: 16, paddingTop: 16 }}><BackButton fallback="/(customer)/home" /></View>
-      <View style={{ padding: 16, margin: 16, marginBottom: 8, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: c.band, borderWidth: 1, borderColor: c.border, borderRadius: 16 }}>
-        <View>
-          <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 24, color: c.text }}>{t(STR.title)}</Text>
-          <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 13, color: c.textMuted, marginTop: 2 }}>
+    <SafeAreaView edges={['top', 'left', 'right']} style={{ flex: 1, backgroundColor: c.background }}>
+      <View style={{ paddingHorizontal: 18, paddingTop: 12, paddingBottom: 18, flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: c.primaryDeep, borderBottomWidth: 4, borderBottomColor: c.secondary, borderBottomLeftRadius: 28, borderBottomRightRadius: 28, overflow: 'hidden' }}>
+        <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, height: '38%', backgroundColor: c.gloss }} />
+        <BackButton light fallback="/(customer)/home" />
+        <View style={{ flex: 1 }}>
+          <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 24, color: c.white }}>{t(STR.title)}</Text>
+          <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 13, color: c.chatTint, marginTop: 2 }}>
             {cart?.total_items ?? 0} {(cart?.total_items ?? 0) === 1 ? t(STR.item) : t(STR.items)}
           </Text>
         </View>
         {!empty ? (
-          <TouchableOpacity onPress={handleClear} style={{ minHeight: 44, justifyContent: 'center' }}>
-            <Text style={{ fontFamily: 'BricolageGrotesque_600SemiBold', fontSize: 13, color: c.redText }}>{t(STR.clearCart)}</Text>
+          <TouchableOpacity onPress={handleClear} style={{ minHeight: 44, justifyContent: 'center', backgroundColor: c.secondary, borderRadius: 999, paddingHorizontal: 14 }}>
+            <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 13, color: c.primaryDeep }}>{t(STR.clearCart)}</Text>
           </TouchableOpacity>
         ) : null}
       </View>
 
 
       {empty ? (
-        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 32, margin: 16, backgroundColor: c.yellowTint, borderWidth: 1, borderColor: c.border, borderRadius: 20 }}>
-          <View style={{ width: 56, height: 56, borderRadius: 28, backgroundColor: c.fillYellow, alignItems: 'center', justifyContent: 'center', marginBottom: 12 }}><Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 28, color: INK }}>!</Text></View>
+        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 32, margin: 16, backgroundColor: c.card, borderWidth: 1, borderColor: c.sectionBorder, borderRadius: 24 }}>
+          <View style={{ width: 64, height: 64, borderRadius: 32, backgroundColor: c.accentTint, borderWidth: 2, borderColor: c.secondary, alignItems: 'center', justifyContent: 'center', marginBottom: 12 }}><Ionicons name="cart-outline" size={30} color={c.accentText} /></View>
           <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 18, color: c.text }}>{t(STR.emptyTitle)}</Text>
           <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 14, color: c.textMuted, marginTop: 8, textAlign: 'center' }}>
             {t(STR.emptyBody)}
@@ -217,19 +222,20 @@ export default function CartScreen(): React.JSX.Element {
             data={cart?.items ?? []}
             keyExtractor={(item) => item.id}
             contentContainerStyle={{ padding: 16, paddingTop: 8, paddingBottom: 16 }}
-            refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={c.fillBlue} />}
+            refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={c.primary} />}
             renderItem={({ item }) => {
               const expired = isExpiredProduct(item);
               return (
               <View
                 style={{
-                  backgroundColor: c.blueTint, borderWidth: 1, borderColor: c.border,
-                  borderRadius: 20, padding: 14,
+                  backgroundColor: c.card, borderWidth: 1, borderColor: c.sectionBorder,
+                  borderRadius: 20, padding: 12,
                   marginBottom: 12, flexDirection: 'row', alignItems: 'center',
                   shadowColor: '#000', shadowOpacity: 0.05, shadowRadius: 6,
                   shadowOffset: { width: 0, height: 2 }, elevation: 1,
                 }}
               >
+                <AppImage source={productImageFor({ name: item.product_name })} style={{ width: 64, height: 64, borderRadius: 16, marginRight: 12 }} resizeMode="cover" accessibilityLabel={item.product_name} />
                 <View style={{ flex: 1, marginRight: 8 }}>
                   <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 15, color: c.text }} numberOfLines={2}>
                     {item.product_name}
@@ -261,8 +267,8 @@ export default function CartScreen(): React.JSX.Element {
           {/* Totals + checkout */}
           <View
             style={{
-              backgroundColor: c.band, borderTopLeftRadius: 24, borderTopRightRadius: 24,
-              padding: 20, paddingBottom: 28, borderWidth: 1, borderBottomWidth: 0, borderColor: c.border,
+              backgroundColor: c.card, borderTopLeftRadius: 24, borderTopRightRadius: 24,
+              padding: 20, paddingBottom: 28, borderWidth: 1, borderBottomWidth: 0, borderColor: c.sectionBorder, borderTopWidth: 4, borderTopColor: c.secondary,
             }}
           >
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 6 }}>
@@ -292,6 +298,6 @@ export default function CartScreen(): React.JSX.Element {
         onClose={() => setError(null)}
         onRetry={() => void load()}
       />
-    </View>
+    </SafeAreaView>
   );
 }

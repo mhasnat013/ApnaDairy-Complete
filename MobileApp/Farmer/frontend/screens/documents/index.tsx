@@ -16,6 +16,7 @@ import {
 } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { Screen } from '@shared/components/common/Screen';
+import { FarmerBanner } from '@farmer/components/FarmerBits';
 import { Card } from '@shared/components/common/Card';
 import { StatusBadge } from '@shared/components/common/StatusBadge';
 import { ErrorRetry } from '@shared/components/common/ErrorRetry';
@@ -157,6 +158,7 @@ export default function DocumentsScreen(): React.JSX.Element {
       subtitle={t(STR.subtitle)}
     >
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={S.list}>
+        <FarmerBanner kind="farm" title={t(STR.documents)} subtitle={t(STR.subtitle)} height={120} />
         {uploadError ? (
           <View style={S.errorBanner}>
             <Text style={S.errorBannerText}>{uploadError}</Text>
@@ -333,7 +335,7 @@ const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.crea
   badgeWrap: { marginTop: 8, alignItems: 'flex-start' },
   uploadBtn: {
     backgroundColor: c.fillBlue,
-    borderRadius: 8,
+    borderRadius: 16,
     paddingHorizontal: 24,
     minHeight: 48,
     alignItems: 'center',

@@ -3,6 +3,7 @@ import React, { useCallback, useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, ActivityIndicator, Alert, TextInput, Switch, Modal } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
 import { Screen } from '@shared/components/common/Screen';
+import { EmptyState } from '@shared/components/common/EmptyState';
 import { Card } from '@shared/components/common/Card';
 import { AppButton } from '@shared/components/common/AppButton';
 import { useTheme } from '@shared/theme/ThemeContext';
@@ -179,7 +180,7 @@ export default function AddressesScreen() {
       ) : (
         <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scroll}>
           {addresses.map((a) => (
-            <Card key={a.id} style={[styles.card, { backgroundColor: c.blueTint }, a.is_default && styles.defaultCard]}>
+            <Card key={a.id} style={[styles.card, { backgroundColor: c.card }, a.is_default && styles.defaultCard]}>
               <View style={styles.row}>
                 <View style={styles.info}>
                   <View style={styles.labelRow}>
@@ -216,7 +217,7 @@ export default function AddressesScreen() {
             </Card>
           ))}
           {addresses.length === 0 && (
-            <Text style={styles.empty}>{t(STR.empty)}</Text>
+            <EmptyState title={t(STR.empty)} />
           )}
           <AppButton label={t(STR.addAddress)} onPress={openAdd} />
         </ScrollView>
@@ -251,7 +252,7 @@ export default function AddressesScreen() {
               <Switch
                 value={!!form.is_default}
                 onValueChange={(v) => set('is_default', v)}
-                trackColor={{ true: c.fillGreen, false: c.border }}
+                trackColor={{ true: c.primary, false: c.border }}
               />
             </View>
             <AppButton label={editing ? t(STR_COMMON.save) : t(STR_COMMON.add)} onPress={save} loading={saving} />
@@ -271,7 +272,7 @@ function makeStyles(c: ReturnType<typeof useTheme>['colors']) {
     scroll: { paddingBottom: 32 },
     card: { marginBottom: 16, borderWidth: 1, borderColor: c.border },
     // Default address: blue left edge + yellow Default pill.
-    defaultCard: { borderLeftWidth: 4, borderLeftColor: c.gBlue },
+    defaultCard: { borderLeftWidth: 4, borderLeftColor: c.secondary },
     row: { flexDirection: 'row' },
     info: { flex: 1 },
     labelRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
@@ -284,7 +285,7 @@ function makeStyles(c: ReturnType<typeof useTheme>['colors']) {
     empty: { textAlign: 'center', color: c.textMuted, marginVertical: 24, fontSize: 15 },
     overlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.4)', justifyContent: 'flex-end' },
     sheet: { borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 20, paddingBottom: 32, borderWidth: 1, borderBottomWidth: 0, borderColor: c.border },
-    accentBar: { backgroundColor: c.gBlue, borderRadius: 4, height: 8, width: 64, marginBottom: 12 },
+    accentBar: { backgroundColor: c.secondary, borderRadius: 4, height: 8, width: 64, marginBottom: 12 },
     sheetTitle: { fontSize: 20, color: c.text, fontFamily: 'BricolageGrotesque_700Bold', marginBottom: 16 },
     input: {
       backgroundColor: c.greenTint, borderRadius: 16, padding: 14, marginBottom: 10,

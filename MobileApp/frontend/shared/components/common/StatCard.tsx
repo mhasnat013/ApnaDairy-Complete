@@ -14,7 +14,7 @@ export function StatCard({ label, value, caption }: { label: string; value: stri
   return (
     <Card style={styles.card}>
       <Text style={[styles.label, { color: colors.textMuted }]}>{labelText}</Text>
-      <Text style={[styles.value, { color: colors.blueText }]}>{valueText}</Text>
+      <Text style={[styles.value, { color: colors.accentText }]}>{valueText}</Text>
       {captionText ? <Text style={[styles.caption, { color: colors.textMuted }]}>{captionText}</Text> : null}
     </Card>
   );

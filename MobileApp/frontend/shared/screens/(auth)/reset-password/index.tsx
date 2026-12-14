@@ -162,7 +162,7 @@ export default function ResetPasswordScreen() {
             style={S.input}
             value={confirm}
             onChangeText={setConfirm}
-            placeholder="Confirm password"
+            placeholder={t(STR.confirmPw)}
             placeholderTextColor={c.textMuted}
             secureTextEntry
           />

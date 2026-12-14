@@ -28,6 +28,9 @@ import { clearSession } from '@shared/api/client';
 import { useTheme } from '@shared/theme/ThemeContext';
 import { useLanguage } from '@shared/i18n/LanguageContext';
 import { ErrorPopup } from '@shared/components/common/ErrorPopup';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { Ionicons } from '@expo/vector-icons';
+import { Logo } from '@shared/components/common/Logo';
 
 // Ink label on yellow fills (Google yellow #e2a93b) — same in both modes;
 // the palette contract has no ink token, so this local const is the label colour.
@@ -215,16 +218,22 @@ export default function RiderScreen(): React.JSX.Element {
   }
 
   return (
+    <SafeAreaView edges={['top', 'left', 'right']} style={{ flex: 1, backgroundColor: c.background }}>
     <ScrollView
       style={{ flex: 1, backgroundColor: c.background }}
-      contentContainerStyle={{ padding: 16, paddingBottom: 32 }}
-      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={c.fillBlue} />}
+      contentContainerStyle={{ paddingBottom: 32 }}
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={c.primary} />}
     >
-      <View style={[{ borderRadius: 20, padding: 20, marginBottom: 16, backgroundColor: c.primaryDeep }]}>
-        <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 24, color: c.white }}>{t(STR.title)}</Text>
-        <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 13, color: c.white, marginTop: 2 }}>
-          {t(STR.subtitle)}
-        </Text>
+      <View style={{ paddingHorizontal: 18, paddingTop: 14, paddingBottom: 20, marginBottom: 16, backgroundColor: c.primaryDeep, borderBottomWidth: 4, borderBottomColor: c.secondary, borderBottomLeftRadius: 28, borderBottomRightRadius: 28, overflow: 'hidden' }}>
+        <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, height: '38%', backgroundColor: c.gloss }} />
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+          <View style={{ width: 48, height: 48, borderRadius: 24, backgroundColor: c.surface, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}><Logo size={40} /></View>
+          <View style={{ flex: 1 }}>
+            <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 24, color: c.white }}>{t(STR.title)}</Text>
+            <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 13, color: c.chatTint, marginTop: 2 }}>{t(STR.subtitle)}</Text>
+          </View>
+          <Ionicons name="bicycle" size={28} color={c.secondary} />
+        </View>
         {order ? (
           <View
             style={{
@@ -240,8 +249,10 @@ export default function RiderScreen(): React.JSX.Element {
         ) : null}
       </View>
 
+      <View style={{ paddingHorizontal: 16 }}>
       {!order ? (
-        <View style={{ backgroundColor: c.yellowTint, borderRadius: 20, padding: 24, alignItems: 'center', borderWidth: 1, borderColor: c.border, shadowColor: '#000', shadowOpacity: 0.06, shadowRadius: 8, shadowOffset: { width: 0, height: 2 }, elevation: 2 }}>
+        <View style={{ backgroundColor: c.card, borderRadius: 24, padding: 24, alignItems: 'center', borderWidth: 1, borderColor: c.sectionBorder, shadowColor: '#000', shadowOpacity: 0.06, shadowRadius: 8, shadowOffset: { width: 0, height: 2 }, elevation: 2 }}>
+          <View style={{ width: 64, height: 64, borderRadius: 32, backgroundColor: c.accentTint, borderWidth: 2, borderColor: c.secondary, alignItems: 'center', justifyContent: 'center', marginBottom: 12 }}><Ionicons name="bicycle-outline" size={30} color={c.accentText} /></View>
           <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 17, color: c.text }}>
             {t(STR.noActive)}
           </Text>
@@ -253,7 +264,7 @@ export default function RiderScreen(): React.JSX.Element {
           </View>
         </View>
       ) : (
-        <View style={{ backgroundColor: c.greenTint, borderRadius: 20, padding: 20, borderWidth: 1, borderColor: c.border, shadowColor: '#000', shadowOpacity: 0.06, shadowRadius: 8, shadowOffset: { width: 0, height: 2 }, elevation: 2 }}>
+        <View style={{ backgroundColor: c.card, borderRadius: 24, padding: 20, borderWidth: 1, borderColor: c.sectionBorder, shadowColor: '#000', shadowOpacity: 0.06, shadowRadius: 8, shadowOffset: { width: 0, height: 2 }, elevation: 2 }}>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
             <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 15, color: c.text }}>
               Order #{order.order_number ?? order.id.slice(0, 8)}
@@ -345,7 +356,7 @@ export default function RiderScreen(): React.JSX.Element {
                 <TouchableOpacity
                   onPress={callRider}
                   style={{
-                    backgroundColor: c.fillGreen, borderRadius: 8, marginTop: 16,
+                    backgroundColor: c.primary, borderRadius: 14, marginTop: 16,
                     minHeight: 52, alignItems: 'center', justifyContent: 'center',
                   }}
                 >
@@ -382,11 +393,12 @@ export default function RiderScreen(): React.JSX.Element {
             style={{ marginTop: 14, alignItems: 'center', minHeight: 44, justifyContent: 'center' }}
           >
             <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 15, color: c.greenText }}>
-              {t(STR.viewOrder)} →
+              {t(STR.viewOrder)}
             </Text>
           </TouchableOpacity>
         </View>
       )}
+      </View>
       <ErrorPopup
         visible={!!error}
         message={error}
@@ -394,5 +406,6 @@ export default function RiderScreen(): React.JSX.Element {
         onRetry={() => void load()}
       />
     </ScrollView>
+    </SafeAreaView>
   );
 }

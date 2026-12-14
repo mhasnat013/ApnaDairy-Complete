@@ -5,6 +5,7 @@ import React, { useState } from 'react';
 import { View, Text, TextInput, Pressable, ScrollView, StyleSheet } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Screen } from '@shared/components/common/Screen';
+import { FarmerBanner } from '@farmer/components/FarmerBits';
 import { AppButton } from '@shared/components/common/AppButton';
 import { useTheme } from '@shared/theme/ThemeContext';
 import { useLanguage } from '@shared/i18n/LanguageContext';
@@ -17,6 +18,7 @@ const INK = '#14231a';
 
 // User-visible strings (English + Urdu) for this screen.
 const STR = {
+  placeholder: { en: 'Describe the issue in detail...', ur: 'مسئلہ تفصیل سے بیان کریں…' },
   newComplaint: { en: 'New complaint', ur: 'نئی شکایت' },
   subtitle: { en: 'We will hear you out', ur: 'ہم آپ کی بات سنیں گے' },
   selectCategory: { en: 'Select a category', ur: 'زمرہ منتخب کریں' },
@@ -72,6 +74,7 @@ export default function NewComplaintScreen() {
   return (
     <Screen title={t(STR.newComplaint)} subtitle={t(STR.subtitle)}>
       <ScrollView contentContainerStyle={S.body} keyboardShouldPersistTaps="handled">
+        <FarmerBanner kind="shop" title={t(STR.newComplaint)} subtitle={t(STR.subtitle)} height={110} />
         <Text style={S.label}>{t(STR.selectCategory)}</Text>
         <View style={S.chips}>
           {CATEGORIES.map((ck) => (
@@ -91,7 +94,7 @@ export default function NewComplaintScreen() {
           style={S.input}
           multiline
           numberOfLines={5}
-          placeholder="Describe the issue in detail..."
+          placeholder={t(STR.placeholder)}
           placeholderTextColor={c.textMuted}
           value={message}
           onChangeText={setMessage}
@@ -129,7 +132,7 @@ const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.crea
   chip: {
     borderWidth: 2,
     borderColor: c.line,
-    borderRadius: 8,
+    borderRadius: 999,
     paddingHorizontal: 20,
     minHeight: 48,
     alignItems: 'center',

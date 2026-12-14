@@ -19,6 +19,7 @@ import { Tabs } from 'expo-router';
 import { ColorValue } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '@shared/theme/ThemeContext';
+import { useLanguage } from '@shared/i18n/LanguageContext';
 import { font } from '@shared/theme/theme';
 import { useTabBarMetrics, TAB_SCENE_BOTTOM_PADDING } from '@shared/utils/tabBar';
 
@@ -36,6 +37,7 @@ function makeIcon(iconName: string, iconNameOutline: string) {
 
 export default function CustomerTabsLayout() {
   const { colors: c } = useTheme();
+  const { t } = useLanguage();
   const { tabBarHeight, tabBarPaddingBottom } = useTabBarMetrics();
   return (
     <Tabs
@@ -47,14 +49,18 @@ export default function CustomerTabsLayout() {
         sceneStyle: { paddingBottom: TAB_SCENE_BOTTOM_PADDING },
         tabBarStyle: {
           backgroundColor: c.surface,
-          borderTopColor: c.secondary,
-          borderTopWidth: 2,
+          borderTopColor: c.sectionBorder,
+          borderTopWidth: 1,
+          borderTopLeftRadius: 24,
+          borderTopRightRadius: 24,
+          shadowColor: '#173a28', shadowOpacity: 0.12, shadowRadius: 10,
+          shadowOffset: { width: 0, height: -3 }, elevation: 8,
           height: tabBarHeight,
           paddingTop: 6,
           paddingBottom: tabBarPaddingBottom,
           // No borderTopWidth: a 2px top border clips tab labels on web.
         },
-        tabBarActiveTintColor: c.primary,
+        tabBarActiveTintColor: c.accentText,
         tabBarActiveBackgroundColor: c.accentTint,
         tabBarInactiveTintColor: c.textMuted,
         tabBarLabelStyle: {
@@ -66,35 +72,35 @@ export default function CustomerTabsLayout() {
       <Tabs.Screen
         name="home"
         options={{
-          title: 'Home',
+          title: t({ en: 'Home', ur: 'ہوم' }),
           tabBarIcon: makeIcon('home', 'home-outline'),
         }}
       />
       <Tabs.Screen
         name="marketplace"
         options={{
-          title: 'Category',
+          title: t({ en: 'Category', ur: 'زمرہ' }),
           tabBarIcon: makeIcon('grid', 'grid-outline'),
         }}
       />
       <Tabs.Screen
         name="orders"
         options={{
-          title: 'Order',
+          title: t({ en: 'Orders', ur: 'آرڈرز' }),
           tabBarIcon: makeIcon('receipt', 'receipt-outline'),
         }}
       />
       <Tabs.Screen
         name="rider"
         options={{
-          title: 'Rider',
+          title: t({ en: 'Rider', ur: 'رائیڈر' }),
           tabBarIcon: makeIcon('bicycle', 'bicycle-outline'),
         }}
       />
       <Tabs.Screen
         name="profile"
         options={{
-          title: 'Profile',
+          title: t({ en: 'Profile', ur: 'پروفائل' }),
           tabBarIcon: makeIcon('person', 'person-outline'),
         }}
       />

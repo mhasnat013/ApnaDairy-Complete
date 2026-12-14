@@ -75,13 +75,13 @@ const makeStyles = (c: Palette) =>
   StyleSheet.create({
     list: { paddingBottom: 24, gap: 12 },
     card: {
-      backgroundColor: c.redTint, borderLeftWidth: 4, borderLeftColor: c.gRed,
+      backgroundColor: c.card, borderLeftWidth: 4, borderLeftColor: c.secondary,
       marginBottom: 4, shadowColor: '#000', shadowOpacity: 0.06, shadowRadius: 8,
       shadowOffset: { width: 0, height: 2 }, elevation: 2,
     },
     row: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between' },
     thumb: {
-      width: 56, height: 56, borderRadius: 16, backgroundColor: c.redTint,
+      width: 64, height: 64, borderRadius: 16, backgroundColor: c.surfaceAlt,
       alignItems: 'center', justifyContent: 'center', marginRight: 12, overflow: 'hidden',
     },
     thumbImage: { width: '100%', height: '100%' },
@@ -226,7 +226,7 @@ export default function WishlistScreen() {
           renderItem={renderItem}
           contentContainerStyle={styles.list}
           refreshControl={
-            <RefreshControl refreshing={refreshing} onRefresh={() => { shouldRefetch('wishlist', true); load(true); }} colors={[c.fillBlue]} />
+            <RefreshControl refreshing={refreshing} onRefresh={() => { shouldRefetch('wishlist', true); load(true); }} colors={[c.primary]} />
           }
           ListEmptyComponent={
             <EmptyState

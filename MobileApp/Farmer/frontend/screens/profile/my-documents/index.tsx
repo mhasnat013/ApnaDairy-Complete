@@ -6,6 +6,7 @@ import { View, Text, StyleSheet, ScrollView, ActivityIndicator } from 'react-nat
 import { useFocusEffect } from 'expo-router';
 import { shouldRefetch } from '@shared/utils/focusCache';
 import { Screen } from '@shared/components/common/Screen';
+import { FarmerBanner, FarmerIconDisc } from '@farmer/components/FarmerBits';
 import { Card } from '@shared/components/common/Card';
 import { StatusBadge } from '@shared/components/common/StatusBadge';
 import { EmptyState } from '@shared/components/common/EmptyState';
@@ -16,6 +17,7 @@ import { listDocuments, type DocumentInfo } from '@farmer/services/documentsServ
 
 // User-visible strings (English + Urdu) for this screen.
 const STR = {
+  hintText: { en: 'The SuperAdmin reviews your documents and approves your verification.', ur: 'سپر ایڈمن آپ کی دستاویزات کا جائزہ لے کر آپ کی تصدیق منظور کرتا ہے۔' },
   myDocuments: { en: 'My Documents', ur: 'میری دستاویزات' },
   subtitle: { en: 'Documents you uploaded for verification', ur: 'وہ دستاویزات جو آپ نے تصدیق کے لیے اپ لوڈ کیں' },
   noDocs: { en: 'No documents yet', ur: 'ابھی تک کوئی دستاویز نہیں' },
@@ -45,7 +47,8 @@ function DocRow({ doc }: { doc: DocumentInfo }) {
   return (
     <Card style={S.docCard}>
       <View style={S.row}>
-        <Text style={S.label}>{KIND_LABEL_KEY[doc.kind] ? t(STR[KIND_LABEL_KEY[doc.kind]]) : doc.kind}</Text>
+        <FarmerIconDisc name="document-text-outline" size={44} />
+        <Text style={[S.label, { flex: 1 }]}>{KIND_LABEL_KEY[doc.kind] ? t(STR[KIND_LABEL_KEY[doc.kind]]) : doc.kind}</Text>
         <StatusBadge status="SUBMITTED" label={t(STR.submitted)} />
       </View>
     </Card>
@@ -100,6 +103,7 @@ export default function MyDocumentsScreen() {
   return (
     <Screen title={t(STR.myDocuments)} subtitle={t(STR.subtitle)}>
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={S.list}>
+        <FarmerBanner kind="farm" title={t(STR.myDocuments)} subtitle={t(STR.subtitle)} height={110} />
         {docs.length === 0 ? (
           <View style={S.emptyPanel}>
             <EmptyState
@@ -111,9 +115,7 @@ export default function MyDocumentsScreen() {
           docs.map((doc) => <DocRow key={doc.kind} doc={doc} />)
         )}
         <Card style={S.hintCard}>
-          <Text style={S.hint}>
-            The SuperAdmin reviews your documents and approves your verification.
-          </Text>
+          <Text style={S.hint}>{t(STR.hintText)}</Text>
         </Card>
       </ScrollView>
     </Screen>
@@ -128,7 +130,7 @@ const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.crea
     shadowColor: '#000', shadowOpacity: 0.05, shadowRadius: 6,
     shadowOffset: { width: 0, height: 2 }, elevation: 1,
   },
-  row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
   label: { fontSize: 17, color: c.text, fontFamily: 'BricolageGrotesque_600SemiBold' },
   hintCard: { backgroundColor: c.amberTint, borderWidth: 1, borderColor: c.border },
   // v4 fix: amberDark on amberTint is 4.1:1; accentText is 6.6:1.

@@ -7,6 +7,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { View, Text, TextInput, StyleSheet, ScrollView } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Screen } from '@shared/components/common/Screen';
+import { FarmerBanner } from '@farmer/components/FarmerBits';
 import { Card } from '@shared/components/common/Card';
 import { AppButton } from '@shared/components/common/AppButton';
 import { useTheme } from '@shared/theme/ThemeContext';
@@ -16,6 +17,9 @@ import { changeFarmerPassword } from '@shared/services/authService';
 
 // User-visible strings (English + Urdu) for this screen.
 const STR = {
+  currentPh: { en: 'Enter your current password', ur: 'اپنا موجودہ پاس ورڈ درج کریں' },
+  newPh: { en: 'Enter a new password', ur: 'نیا پاس ورڈ درج کریں' },
+  repeatPh: { en: 'Repeat the new password', ur: 'نیا پاس ورڈ دوبارہ درج کریں' },
   title: { en: 'Change Password', ur: 'پاس ورڈ تبدیل کریں' },
   subtitle: { en: 'Keep your account secure', ur: 'اپنا اکاؤنٹ محفوظ رکھیں' },
   currentPw: { en: 'Current Password', ur: 'موجودہ پاس ورڈ' },
@@ -74,7 +78,8 @@ export default function ChangePasswordScreen() {
   return (
     <Screen title={t(STR.title)} subtitle={t(STR.subtitle)}>
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={S.list}>
-        <Card style={S.card}>
+        <FarmerBanner kind="shop" title={t(STR.title)} subtitle={t(STR.subtitle)} height={120} />
+        <Card accent="secondary" style={S.card}>
           {/* Amber accent bar — the form card opens on the secondary colour. */}
           <View style={S.accentBar} />
           <View>
@@ -84,7 +89,7 @@ export default function ChangePasswordScreen() {
               value={oldPw}
               onChangeText={setOldPw}
               secureTextEntry
-              placeholder="Enter your current password"
+              placeholder={t(STR.currentPh)}
               placeholderTextColor={c.textMuted}
               autoCapitalize="none"
             />
@@ -96,7 +101,7 @@ export default function ChangePasswordScreen() {
               value={newPw}
               onChangeText={setNewPw}
               secureTextEntry
-              placeholder="Enter a new password"
+              placeholder={t(STR.newPh)}
               placeholderTextColor={c.textMuted}
               autoCapitalize="none"
             />
@@ -109,7 +114,7 @@ export default function ChangePasswordScreen() {
               value={confirm}
               onChangeText={setConfirm}
               secureTextEntry
-              placeholder="Repeat the new password"
+              placeholder={t(STR.repeatPh)}
               placeholderTextColor={c.textMuted}
               autoCapitalize="none"
             />

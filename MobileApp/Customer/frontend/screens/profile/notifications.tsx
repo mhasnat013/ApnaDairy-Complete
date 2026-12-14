@@ -3,6 +3,7 @@ import React, { useCallback, useState } from 'react';
 import { View, Text, StyleSheet, Pressable, ScrollView, ActivityIndicator, Alert } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
 import { Screen } from '@shared/components/common/Screen';
+import { EmptyState } from '@shared/components/common/EmptyState';
 import { Card } from '@shared/components/common/Card';
 import { useTheme } from '@shared/theme/ThemeContext';
 import { useLanguage, type LangEntry } from '@shared/i18n/LanguageContext';
@@ -94,7 +95,7 @@ export default function NotificationsScreen() {
           )}
           {items.map((n) => (
             <Pressable key={n.id} onPress={() => markRead(n)}>
-              <Card style={[styles.card, { backgroundColor: n.is_read ? c.blueTint : c.yellowTint }, !n.is_read && styles.unreadCard]}>
+              <Card style={[styles.card, { backgroundColor: n.is_read ? c.card : c.accentTint }, !n.is_read && styles.unreadCard]}>
                 <View style={styles.row}>
                   {!n.is_read && <View style={styles.dot} />}
                   <View style={styles.info}>
@@ -109,7 +110,7 @@ export default function NotificationsScreen() {
             </Pressable>
           ))}
           {items.length === 0 && (
-            <Text style={styles.empty}>{t(STR.empty)}</Text>
+            <EmptyState title={t(STR.empty)} />
           )}
         </ScrollView>
       )}
@@ -123,12 +124,12 @@ function makeStyles(c: ReturnType<typeof useTheme>['colors']) {
     scroll: { paddingBottom: 32 },
     // Mark-all-read: rectangular yellow button, ink label (
     // both modes) — a real coloured button, not a bare text link.
-    markAll: { alignSelf: 'flex-end', marginBottom: 16, backgroundColor: c.fillYellow, borderRadius: 8, paddingHorizontal: 16, paddingVertical: 10 },
+    markAll: { alignSelf: 'flex-end', marginBottom: 16, backgroundColor: c.fillYellow, borderRadius: 12, paddingHorizontal: 16, paddingVertical: 10 },
     markAllText: { fontSize: 14, fontWeight: '700', color: INK },
     card: { marginBottom: 16, borderWidth: 1, borderColor: c.border },
-    unreadCard: { borderWidth: 1.5, borderColor: c.gYellow },
+    unreadCard: { borderWidth: 1.5, borderColor: c.secondary },
     row: { flexDirection: 'row', alignItems: 'flex-start' },
-    dot: { width: 10, height: 10, borderRadius: 5, backgroundColor: c.gRed, marginTop: 6, marginRight: 10 },
+    dot: { width: 10, height: 10, borderRadius: 5, backgroundColor: c.danger, marginTop: 6, marginRight: 10 },
     info: { flex: 1 },
     titleText: { fontSize: 16, color: c.text, fontFamily: 'BricolageGrotesque_600SemiBold' },
     titleUnread: { fontWeight: '700' },

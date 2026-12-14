@@ -22,7 +22,6 @@ import {
   View,
 } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
-import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '@shared/theme/ThemeContext';
 import { useLanguage } from '@shared/i18n/LanguageContext';
 import { ErrorPopup } from '@shared/components/common/ErrorPopup';
@@ -41,7 +40,8 @@ import {
 } from '@rider/services/riderService';
 import { clearSession } from '@shared/api/client';
 import { LiveMap } from '@shared/components/LiveMap';
-import { Logo } from '@shared/components/common/Logo';
+import { RiderScreen, RiderHero, SectionTitle, Gloss } from '@rider/components/RiderChrome';
+import { PictureImage, pickPhoto } from '@shared/components/common/PictureImage';
 
 // Ink label on fillYellow fills (theme contract; no ink token exists).
 const ON_YELLOW = '#14231a';
@@ -72,6 +72,8 @@ const STR = {
   order: { en: 'Order', ur: 'آرڈر' },
   feePending: { en: 'Delivery price not set yet', ur: 'ڈیلیوری کی قیمت ابھی طے نہیں ہوئی' },
   distancePending: { en: 'Distance not available yet', ur: 'فاصلہ ابھی دستیاب نہیں ہے' },
+  greeting: { en: 'Assalam-o-Alaikum, Rider', ur: 'السلام علیکم، رائیڈر' },
+  greetingSub: { en: 'Fresh milk, delivered by you today', ur: 'تازہ دودھ، آج آپ کے ذریعے پہنچایا جائے گا' },
 };
 
 function isUnauthorized(e: unknown): boolean {
@@ -105,9 +107,14 @@ function IncomingCard({
       testID={`incoming-request-${item.order_id}`}
       style={{
         backgroundColor: cardTint, borderColor: cardHue, borderWidth: 1,
-        borderRadius: 20, padding: 16, marginBottom: 12,
+        borderRadius: 20, padding: 16, marginBottom: 12, overflow: 'hidden',
       }}
     >
+      <Gloss />
+      <View style={{ borderRadius: 14, overflow: 'hidden', marginBottom: 12 }}>
+        <PictureImage uri={pickPhoto((item as any).shop_photo_url, (item as any).photo_url)} kind="shop" label="Shop" style={{ width: '100%', height: 100 }} />
+        <Gloss radius={14} />
+      </View>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
         <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 17, color: c.text }}>
           {t(STR.order)}{item.order_number != null ? ` #${item.order_number}` : ''}
@@ -325,9 +332,10 @@ export default function RiderHomeScreen(): React.JSX.Element {
   }
 
   return (
+    <RiderScreen title={t(STR.title)} onBell={() => router.push('/(rider)/notifications')} bellLabel={t(STR.notifications)}>
     <ScrollView
       style={{ flex: 1, backgroundColor: c.background }}
-      contentContainerStyle={{ padding: 16, paddingBottom: 32 }}
+      contentContainerStyle={{ paddingBottom: 32 }}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={c.blueText} />}
     >
       <ErrorPopup message={error} visible={!!error} onClose={() => setError(null)} />
@@ -336,22 +344,7 @@ export default function RiderHomeScreen(): React.JSX.Element {
           <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 14, color: c.yellowText }}>{notice}</Text>
         </View>
       ) : null}
-      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12, backgroundColor: c.band, borderWidth: 1, borderColor: c.border, borderRadius: 16, paddingHorizontal: 14, paddingVertical: 12 }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-          <Logo size={40} />
-          <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 24, color: c.text }}>
-            {t(STR.title)}
-          </Text>
-        </View>
-        <TouchableOpacity
-          onPress={() => router.push('/(rider)/notifications')}
-          accessibilityRole="button"
-          accessibilityLabel={t(STR.notifications)}
-          hitSlop={12}
-        >
-          <Ionicons name="notifications-outline" size={26} color={c.text} />
-        </TouchableOpacity>
-      </View>
+      <RiderHero heading={t(STR.greeting)} sub={t(STR.greetingSub)} height={140} />
 
       {!onboarded ? (
         <View style={{ backgroundColor: c.yellowTint, borderColor: c.gYellow, borderWidth: 1, borderRadius: 20, padding: 16, marginTop: 12 }}>
@@ -373,9 +366,10 @@ export default function RiderHomeScreen(): React.JSX.Element {
               flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
               backgroundColor: online ? c.greenTint : c.yellowTint,
               borderColor: online ? c.gGreen : c.gYellow, borderWidth: 1,
-              borderRadius: 20, padding: 16, marginTop: 12,
+              borderRadius: 20, padding: 16, marginTop: 12, overflow: 'hidden',
             }}
           >
+            <Gloss />
             <View>
               <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 17, color: online ? c.greenText : c.yellowText }}>
                 {online ? t(STR.online) : t(STR.offline)}
@@ -401,10 +395,8 @@ export default function RiderHomeScreen(): React.JSX.Element {
       )}
 
       {active ? (
-        <View style={{ marginTop: 20 }}>
-          <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 18, color: c.text, marginBottom: 10 }}>
-            {t(STR.currentRide)}
-          </Text>
+        <View>
+          <SectionTitle>{t(STR.currentRide)}</SectionTitle>
           <RideCard
             item={active}
             actionLabel="open"
@@ -414,10 +406,8 @@ export default function RiderHomeScreen(): React.JSX.Element {
       ) : null}
 
       {verified && online && !active ? (
-        <View style={{ marginTop: 20 }}>
-          <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 18, color: c.text, marginBottom: 10 }}>
-            {t(STR.incoming)}
-          </Text>
+        <View>
+          <SectionTitle>{t(STR.incoming)}</SectionTitle>
           {incoming.length === 0 ? (
             <EmptyState title={t(STR.noRequests)} message={t(STR.noRequestsBody)} />
           ) : (
@@ -435,5 +425,6 @@ export default function RiderHomeScreen(): React.JSX.Element {
         </View>
       ) : null}
     </ScrollView>
+    </RiderScreen>
   );
 }

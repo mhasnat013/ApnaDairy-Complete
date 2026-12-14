@@ -184,7 +184,7 @@ export default function VerificationScreen() {
             <>
               <Text style={styles.section}>{t(STR.documents)}</Text>
               {DOCS.map((d) => (
-                <Card key={d.type} style={[styles.card, { backgroundColor: c.blueTint }]}>
+                <Card key={d.type} style={[styles.card, { backgroundColor: c.card }]}>
                   <View style={styles.docRow}>
                     <Text style={styles.docLabel}>{t(d.label)}</Text>
                     <Pressable
@@ -231,10 +231,10 @@ function makeStyles(c: ReturnType<typeof useTheme>['colors']) {
     section: { fontSize: 18, color: c.text, fontFamily: 'BricolageGrotesque_700Bold', marginTop: 16, marginBottom: 12 },
     docRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
     docLabel: { fontSize: 16, fontWeight: '600', color: c.text },
-    uploadBtn: { backgroundColor: c.fillYellow, borderRadius: 8, paddingHorizontal: 20, paddingVertical: 10 },
+    uploadBtn: { backgroundColor: c.fillYellow, borderRadius: 12, paddingHorizontal: 20, paddingVertical: 10 },
     // Uploaded state: yellow tint + yellowText label (both modes);
     // white text on the light-green success fill fails dark-mode contrast.
-    uploadedBtn: { backgroundColor: c.yellowTint, borderWidth: 1.5, borderColor: c.gYellow },
+    uploadedBtn: { backgroundColor: c.accentTint, borderWidth: 1.5, borderColor: c.secondary },
     uploadText: { color: INK, fontSize: 14, fontWeight: '700' },
     uploadedText: { color: c.yellowText, fontSize: 14, fontWeight: '700' },
     input: {

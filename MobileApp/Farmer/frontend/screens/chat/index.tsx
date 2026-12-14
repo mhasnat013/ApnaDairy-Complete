@@ -18,6 +18,7 @@ import {
   Platform,
 } from 'react-native';
 import { Screen } from '@shared/components/common/Screen';
+import { FarmerBanner } from '@farmer/components/FarmerBits';
 import { useTheme } from '@shared/theme/ThemeContext';
 import { useLanguage } from '@shared/i18n/LanguageContext';
 import { ErrorPopup } from '@shared/components/common/ErrorPopup';
@@ -141,7 +142,7 @@ export default function ChatScreen() {
     }
     const isUser = item.role === 'user';
     return (
-      <View style={[styles.bubble, isUser ? { backgroundColor: c.fillBlue, borderBottomRightRadius: 4, alignSelf: 'flex-end' } : { backgroundColor: c.surfaceAlt, borderBottomLeftRadius: 4, borderWidth: 1, borderColor: c.border, alignSelf: 'flex-start' }]}>
+      <View style={[styles.bubble, isUser ? { backgroundColor: c.primary, borderBottomRightRadius: 4, alignSelf: 'flex-end', borderWidth: 1, borderColor: c.secondary } : { backgroundColor: c.surfaceAlt, borderBottomLeftRadius: 4, borderWidth: 1, borderColor: c.border, alignSelf: 'flex-start' }]}>
         <Text style={[styles.msgText, { color: isUser ? c.white : c.text }]}>{item.text}</Text>
         {item.demo ? <Text style={[styles.demoTag, { color: isUser ? c.white : c.textMuted }]}>{t(STR.demo)}</Text> : null}
       </View>
@@ -157,6 +158,7 @@ export default function ChatScreen() {
       >
         {messages.length === 0 ? (
           <View style={[styles.empty, { backgroundColor: c.greenTint, borderWidth: 1, borderColor: c.border, borderRadius: 20, margin: 16, padding: 24 }]}>
+            <FarmerBanner kind="farm" height={120} />
             <Text style={[styles.emptyTitle, { color: c.greenText }]}>{t(STR.emptyTitle)}</Text>
             <Text style={[styles.emptyBody, { color: c.textMuted }]}>
               {t(STR.emptyBody)}
@@ -235,12 +237,12 @@ const styles = StyleSheet.create({
   retryBtn: {
     marginTop: 8,
     alignSelf: 'flex-start',
-    borderRadius: 8,
+    borderRadius: 18,
     paddingHorizontal: 14,
     paddingVertical: 8,
   },
   retryText: { fontSize: 13, fontWeight: '700' },
-  empty: { flex: 1, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 24 },
+  empty: { flex: 1, justifyContent: 'center', alignItems: 'stretch', paddingHorizontal: 24 },
   emptyTitle: {
     fontSize: 22,
     fontFamily: 'BricolageGrotesque_700Bold',
@@ -254,7 +256,7 @@ const styles = StyleSheet.create({
   },
   suggestion: {
     borderWidth: 1,
-    borderRadius: 8,
+    borderRadius: 18,
     paddingHorizontal: 16,
     paddingVertical: 10,
     marginTop: 8,
@@ -279,7 +281,7 @@ const styles = StyleSheet.create({
     maxHeight: 120,
     fontFamily: 'BricolageGrotesque_400Regular' },
   sendBtn: {
-    borderRadius: 8,
+    borderRadius: 18,
     paddingHorizontal: 20,
     paddingVertical: 13,
     justifyContent: 'center',

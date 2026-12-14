@@ -18,12 +18,12 @@ export function StateView({ kind, title, message, actionLabel, onAction }: {
   const { t } = useLanguage();
   const meta = {
     loading: { icon: null, bg: c.infoTint, fg: c.infoText },
-    empty: { icon: 'basket-outline', bg: c.warningTint, fg: c.warningText },
+    empty: { icon: 'basket-outline', bg: c.accentTint, fg: c.accentText },
     error: { icon: 'alert-circle-outline', bg: c.errorTint, fg: c.errorText },
     success: { icon: 'checkmark-circle-outline', bg: c.successTint, fg: c.greenText },
   }[kind];
   return (
-    <View style={[styles.wrap, { backgroundColor: c.surfaceAlt, borderColor: c.border }]}>
+    <View style={[styles.wrap, { backgroundColor: c.card, borderColor: c.sectionBorder }]}>
       <View style={[styles.disc, { backgroundColor: meta.bg }]}>
         {kind === 'loading'
           ? <ActivityIndicator color={c.primary} />
@@ -40,7 +40,7 @@ export function StateView({ kind, title, message, actionLabel, onAction }: {
   );
 }
 const styles = StyleSheet.create({
-  wrap: { alignItems: 'center', paddingHorizontal: 24, paddingVertical: 32, borderWidth: 1, borderRadius: 20, marginHorizontal: 16, marginVertical: 16 },
+  wrap: { alignItems: 'center', paddingHorizontal: 24, paddingVertical: 32, borderWidth: 1, borderRadius: 24, shadowColor: '#173a28', shadowOpacity: 0.08, shadowRadius: 10, shadowOffset: { width: 0, height: 4 }, elevation: 3, marginHorizontal: 16, marginVertical: 16 },
   disc: { width: 60, height: 60, borderRadius: 30, alignItems: 'center', justifyContent: 'center', marginBottom: 12 },
   title: { fontSize: 17, fontFamily: 'BricolageGrotesque_700Bold', textAlign: 'center' },
   message: { fontSize: 14, textAlign: 'center', marginTop: 6, lineHeight: 20 },

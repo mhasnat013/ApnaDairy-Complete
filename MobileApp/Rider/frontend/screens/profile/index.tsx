@@ -15,7 +15,7 @@ import {
   type RiderProfile,
 } from '@rider/services/riderService';
 import { clearSession } from '@shared/api/client';
-import { Logo } from '@shared/components/common/Logo';
+import { RiderScreen, RiderHero } from '@rider/components/RiderChrome';
 
 const STR = {
   title: { en: 'Profile', ur: 'پروفائل' },
@@ -138,20 +138,15 @@ export default function RiderProfileScreen(): React.JSX.Element {
   // up underneath it when scrolled to the bottom. 112px keeps Logout
   // 24px clear of the button's top edge.
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: c.background }} contentContainerStyle={{ padding: 16, paddingBottom: 112 }}>
+    <RiderScreen title={t(STR.title)}>
+    <ScrollView style={{ flex: 1, backgroundColor: c.background }} contentContainerStyle={{ paddingBottom: 112 }}>
       <ErrorPopup message={error} visible={!!error} onClose={() => setError(null)} />
-      {/* Deep-blue identity band: white title + name on primaryDeep. */}
-      <View style={{ backgroundColor: c.primaryDeep, borderRadius: 20, padding: 16, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-        <Logo size={44} />
-        <View style={{ flex: 1 }}>
-        <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 24, color: c.white }}>{t(STR.title)}</Text>
-        {profile?.full_name ? (
-          <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 15, color: c.white, marginTop: 4 }}>
-            {profile.full_name}
-          </Text>
-        ) : null}
-        </View>
-      </View>
+      <RiderHero
+        uri={(profile as any)?.photo_url ?? (profile as any)?.avatar_url}
+        heading={profile?.full_name?.trim() ? profile.full_name : t(STR.title)}
+        sub={[profile?.city, profile?.bike_model, profile?.bike_plate].filter(Boolean).join(' · ') || undefined}
+        height={150}
+      />
       {notice ? (
         <View style={{ backgroundColor: c.greenTint, borderRadius: 12, padding: 12, marginTop: 12 }}>
           <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 14, color: c.greenText }}>{notice}</Text>
@@ -189,5 +184,6 @@ export default function RiderProfileScreen(): React.JSX.Element {
         <AppButton label={t(STR.logout)} variant="danger" onPress={() => void logout()} />
       </View>
     </ScrollView>
+    </RiderScreen>
   );
 }

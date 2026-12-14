@@ -48,7 +48,7 @@ import {
 } from '@rider/services/riderLocationService';
 import { clearSession } from '@shared/api/client';
 import { LiveMap } from '@shared/components/LiveMap';
-import { Logo } from '@shared/components/common/Logo';
+import { RiderScreen, RiderHero, Gloss } from '@rider/components/RiderChrome';
 
 // Ink label on fillYellow fills (theme contract; no ink token exists).
 const ON_YELLOW = '#14231a';
@@ -283,18 +283,18 @@ export default function RiderCurrentScreen(): React.JSX.Element {
 
   if (!ride) {
     return (
+      <RiderScreen title={t(STR.title)}>
       <ScrollView
         style={{ flex: 1, backgroundColor: c.background }}
-        contentContainerStyle={{ padding: 16, paddingBottom: 32 }}
+        contentContainerStyle={{ paddingBottom: 32 }}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={c.blueText} />}
       >
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-          <Logo size={40} />
-          <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 24, color: c.text }}>{t(STR.title)}</Text>
+        <RiderHero heading={t(STR.noRide)} sub={t(STR.noRideBody)} height={170} />
+        <View style={{ marginTop: 16 }}>
+          <AppButton label={t(STR.goDashboard)} onPress={() => router.replace('/(rider)/home')} />
         </View>
-        <EmptyState title={t(STR.noRide)} message={t(STR.noRideBody)} />
-        <AppButton label={t(STR.goDashboard)} onPress={() => router.replace('/(rider)/home')} />
       </ScrollView>
+      </RiderScreen>
     );
   }
 
@@ -305,9 +305,10 @@ export default function RiderCurrentScreen(): React.JSX.Element {
   const isDone = ride.status === 'delivered' || ride.status === 'cancelled';
 
   return (
+    <RiderScreen title={t(STR.title)}>
     <ScrollView
       style={{ flex: 1, backgroundColor: c.background }}
-      contentContainerStyle={{ padding: 16, paddingBottom: 32 }}
+      contentContainerStyle={{ paddingTop: 16, paddingBottom: 32 }}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={c.blueText} />}
     >
       <ErrorPopup message={error} visible={!!error} onClose={() => setError(null)} />
@@ -316,10 +317,6 @@ export default function RiderCurrentScreen(): React.JSX.Element {
           <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 14, color: c.yellowText }}>{notice}</Text>
         </View>
       ) : null}
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-        <Logo size={40} />
-        <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 24, color: c.text }}>{t(STR.title)}</Text>
-      </View>
 
       {/* Rider v2 live map: pickup + drop + own position, while active. */}
       {isActive ? (
@@ -350,7 +347,8 @@ export default function RiderCurrentScreen(): React.JSX.Element {
       ) : null}
 
       {/* Foodpanda-style timeline: accepted -> picked up -> on the way -> delivered. */}
-      <View testID="delivery-timeline" style={{ backgroundColor: c.blueTint, borderColor: c.gBlue, borderWidth: 1, borderRadius: 20, padding: 16, marginTop: 12 }}>
+      <View testID="delivery-timeline" style={{ backgroundColor: c.blueTint, borderColor: c.gBlue, borderWidth: 1, borderRadius: 20, padding: 16, marginTop: 12, overflow: 'hidden' }}>
+        <Gloss />
         {FLOW.map((step, i) => {
           const done = i <= stepIndex && ride.status !== 'cancelled';
           const completed = (i < stepIndex || ride.status === 'delivered') && ride.status !== 'cancelled';
@@ -471,14 +469,14 @@ export default function RiderCurrentScreen(): React.JSX.Element {
           {ride.customer_phone ? (
             <TouchableOpacity
               onPress={() => Linking.openURL(`tel:${ride.customer_phone}`)}
-              style={{ flex: 1, height: 48, borderRadius: 8, backgroundColor: c.fillGreen, alignItems: 'center', justifyContent: 'center' }}
+              style={{ flex: 1, height: 48, borderRadius: 14, backgroundColor: c.fillGreen, alignItems: 'center', justifyContent: 'center' }}
             >
               <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 15, color: c.white }}>{t(STR.callCustomer)}</Text>
             </TouchableOpacity>
           ) : null}
           <TouchableOpacity
             onPress={() => router.push({ pathname: '/(rider)/chat', params: { rideId: ride.id } })}
-            style={{ flex: 1, height: 48, borderRadius: 8, backgroundColor: c.fillBlue, alignItems: 'center', justifyContent: 'center' }}
+            style={{ flex: 1, height: 48, borderRadius: 14, backgroundColor: c.fillBlue, alignItems: 'center', justifyContent: 'center' }}
           >
             <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 15, color: c.white }}>{t(STR.chatCustomer)}</Text>
           </TouchableOpacity>
@@ -570,5 +568,6 @@ export default function RiderCurrentScreen(): React.JSX.Element {
         </View>
       ) : null}
     </ScrollView>
+    </RiderScreen>
   );
 }

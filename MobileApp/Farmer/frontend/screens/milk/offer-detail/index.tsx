@@ -13,6 +13,7 @@ import {
 // accept/decline, so those are local rectangular Pressables (radius 8).
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Screen } from '@shared/components/common/Screen';
+import { FarmerBanner } from '@farmer/components/FarmerBits';
 import { Card } from '@shared/components/common/Card';
 import { AppButton } from '@shared/components/common/AppButton';
 import { StatusBadge } from '@shared/components/common/StatusBadge';
@@ -30,6 +31,10 @@ import {
 
 // User-visible strings (English + Urdu) for this screen.
 const STR = {
+  yourManager: { en: 'Your manager', ur: 'آپ کا مینیجر' },
+  litresMilk: { en: 'litres of milk', ur: 'لیٹر دودھ' },
+  aiDiscount: { en: 'AI discount: {pct}% below market price', ur: 'اے آئی رعایت: مارکیٹ قیمت سے {pct}% کم' },
+  receipt: { en: 'Receipt', ur: 'رسید' },
   offerDetails: { en: 'Offer details', ur: 'آفر کی تفصیل' },
   offerNotFound: { en: 'Offer not found', ur: 'آفر نہیں ملی' },
   back: { en: '‹ Back', ur: '‹ واپس' },
@@ -254,18 +259,15 @@ export default function OfferDetailScreen() {
   return (
     <Screen title={t(STR.offerDetails)} subtitle={`Offer ${offer.id}`}>
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={S.scroll}>
-        <Pressable onPress={() => router.back()} hitSlop={12}>
-          <Text style={S.back}>{t(STR.back)}</Text>
-        </Pressable>
-
+        <FarmerBanner kind="milk" title={t(STR.offerDetails)} height={120} />
         <ErrorPopup visible={!!error} message={error} onClose={() => setError(null)} onRetry={load} />
 
         {/* (a) Header card: manager, litres, status (blue tint) */}
         <Card style={[S.cardBorder, { backgroundColor: c.blueTint, borderColor: c.gBlue }]}>
           <View style={S.rowBetween}>
             <View>
-              <Text style={S.manager}>{offer.managerName ?? 'Your manager'}</Text>
-              <Text style={S.sub}>{offer.quantityL} litres of milk</Text>
+              <Text style={S.manager}>{offer.managerName ?? t(STR.yourManager)}</Text>
+              <Text style={S.sub}>{offer.quantityL} {t(STR.litresMilk)}</Text>
             </View>
             <StatusBadge status={badge.status} label={badge.label} />
           </View>
@@ -316,7 +318,7 @@ export default function OfferDetailScreen() {
           ) : null}
           {offer.discountPct != null ? (
             <Text style={S.discount}>
-              AI discount: {offer.discountPct}% below market price
+              {t(STR.aiDiscount).replace('{pct}', String(offer.discountPct))}
             </Text>
           ) : null}
         </Card>
@@ -325,7 +327,7 @@ export default function OfferDetailScreen() {
         {receipt ? (
           <Card style={[S.receiptCard, { backgroundColor: c.greenTint, borderColor: c.gGreen }]}>
             <Text style={S.cardTitle}>{t(STR.saleRecorded)}</Text>
-            <Text style={S.receiptNo}>Receipt: {receipt}</Text>
+            <Text style={S.receiptNo}>{t(STR.receipt)}: {receipt}</Text>
           </Card>
         ) : null}
 
@@ -435,13 +437,13 @@ const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.crea
   receiptNo: { fontSize: 17, color: c.text, fontFamily: 'BricolageGrotesque_700Bold' },
   actions: { marginTop: 4 },
   decisionBtn: {
-    height: 56, borderRadius: 8, alignItems: 'center', justifyContent: 'center',
+    height: 56, borderRadius: 18, alignItems: 'center', justifyContent: 'center',
     paddingHorizontal: 24,
   },
   decisionText: { fontSize: 17, color: c.white, fontFamily: 'BricolageGrotesque_700Bold' },
   btnDim: { opacity: 0.5 },
   declineBtn: {
-    height: 56, borderRadius: 8, alignItems: 'center', justifyContent: 'center',
+    height: 56, borderRadius: 18, alignItems: 'center', justifyContent: 'center',
     backgroundColor: c.fillRed,
   },
   declineText: { fontSize: 17, color: c.white, fontFamily: 'BricolageGrotesque_700Bold' },
@@ -451,7 +453,7 @@ const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.crea
   dialogTitle: { fontSize: 19, color: c.text, fontFamily: 'BricolageGrotesque_700Bold', marginBottom: 8 },
   dialogText: { fontSize: 15, color: c.text, lineHeight: 22, marginBottom: 16 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', marginBottom: 16 },
-  chip: { borderWidth: 1.5, borderColor: c.border, backgroundColor: c.surfaceAlt, borderRadius: 8, paddingHorizontal: 16, paddingVertical: 10, marginRight: 8, marginBottom: 8 },
+  chip: { borderWidth: 1.5, borderColor: c.border, backgroundColor: c.surfaceAlt, borderRadius: 18, paddingHorizontal: 16, paddingVertical: 10, marginRight: 8, marginBottom: 8 },
   chipActive: { borderColor: c.gRed, backgroundColor: c.redTint },
   chipText: { fontSize: 14, color: c.textMuted, fontWeight: '600' },
   chipTextActive: { color: c.redText },

@@ -1,16 +1,20 @@
-// RiderSplash — rider welcome/verification splash in the v3 SplashScreen style
-// (deep-green bg, big crimson circle top-right, white headline/body, red CTA).
-// The shared src/components/SplashScreen.tsx hardcodes the cow art, so this
-// small twin takes its picture as a prop instead. If the splash worker adds
-// an `image` prop to the shared component, delete this file and use that one.
-// Images (splash worker owns them — referenced here, NOT created here):
-//   assets/splash-rider-welcome.png, assets/splash-rider-verify.png
+// RiderSplash — one slide of the 4-slide rider story (2026-12-14,
+// screenshot standard): forest header (bottle logo + ApnaDairy + amber
+// Rider pill, gloss, amber curve), big male rider picture with an info
+// card overlay, bold title + subtitle on cream, milk glass/bowl art,
+// progress dots, amber Next. Colours are theme tokens (dark = deep
+// green); the info card shows only honest feature labels, never fake
+// earnings/ratings numbers.
 import React from 'react';
-import { AppImage } from '@shared/components/common/AppImage';
-import { ImageSourcePropType, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Image, ImageSourcePropType, Pressable, SafeAreaView, Text, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '@shared/theme/ThemeContext';
+import { useLanguage } from '@shared/i18n/LanguageContext';
+import { Logo } from '@shared/components/common/Logo';
+import { Gloss } from '@rider/components/RiderChrome';
 
-const SPLASH_WHITE = '#ffffff';
+const MILK = require('../../../frontend/assets/products/cow-milk.png');
+const BOWL = require('../../../frontend/assets/products/yogurt.png');
 
 export interface RiderSplashProps {
   image: ImageSourcePropType;
@@ -23,80 +27,103 @@ export interface RiderSplashProps {
   dotTotal?: number;
   skipLabel?: string;
   onSkip?: () => void;
+  /** Amber pill under the title, slide 1 only ("Join as Rider"). */
+  pillLabel?: string;
+  /** Info card overlaying the picture: heading + checked rows. */
+  cardTitle?: string;
+  cardRows?: string[];
+  cardIcon?: string;
 }
 
-export function RiderSplash({
-  image,
-  imageLabel,
-  headline,
-  body,
-  buttonLabel,
-  onButton,
-  dotIndex,
-  dotTotal,
-  skipLabel,
-  onSkip,
-}: RiderSplashProps): React.JSX.Element {
+export function RiderSplash(p: RiderSplashProps): React.JSX.Element {
   const { colors: c } = useTheme();
-  const S = makeStyles(c);
+  const { isRTL, t } = useLanguage();
+  const row = isRTL ? 'row-reverse' : 'row';
   return (
-    <View style={S.root}>
-      <View style={S.topPad} />
-      <View style={S.artWrap}>
-        <AppImage source={image} style={S.art} resizeMode="contain" accessibilityLabel={imageLabel} />
+    <SafeAreaView style={{ flex: 1, backgroundColor: c.background }}>
+      {/* Forest header: logo + brand + amber Rider pill + Skip */}
+      <View style={{ backgroundColor: c.primary, overflow: 'hidden', paddingHorizontal: 16, paddingTop: 10, paddingBottom: 16, borderBottomWidth: 3, borderBottomColor: c.accent }}>
+        <Gloss radius={0} />
+        <View style={{ flexDirection: row, alignItems: 'center', gap: 8 }}>
+          <View style={{ backgroundColor: c.white, borderRadius: 20, padding: 2 }}>
+            <Logo size={36} />
+          </View>
+          <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 19, color: c.white }}>
+            Apna<Text style={{ color: c.accent }}>Dairy</Text>
+          </Text>
+          <View style={{ width: 1, height: 22, backgroundColor: 'rgba(255,255,255,0.35)', marginHorizontal: 2 }} />
+          <View style={{ flexDirection: row, alignItems: 'center', gap: 5, backgroundColor: c.accent, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 5 }}>
+            <Ionicons name="bicycle" size={16} color={c.primaryDeep} />
+            <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 14, color: c.primaryDeep }}>
+              {t({ en: 'Rider', ur: 'رائیڈر' })}
+            </Text>
+          </View>
+          <View style={{ flex: 1 }} />
+          {p.skipLabel && p.onSkip ? (
+            <Pressable onPress={p.onSkip} accessibilityRole="button" hitSlop={10} style={{ paddingVertical: 8, paddingHorizontal: 6 }}>
+              <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 15, color: c.white }}>{p.skipLabel}</Text>
+            </Pressable>
+          ) : null}
+        </View>
       </View>
-      <View style={S.copy}>
-        <Text style={S.headline}>{headline}</Text>
-        <Text style={S.body}>{body}</Text>
-        {dotTotal !== undefined && dotIndex !== undefined ? (
-          <View style={S.dots}>
-            {Array.from({ length: dotTotal }, (_, i) => (
-              <View key={i} style={[S.dot, i === dotIndex ? S.dotActive : S.dotIdle]} />
+
+      {/* Big picture + info card overlay */}
+      <View style={{ marginHorizontal: 16, marginTop: 16, borderRadius: 24, overflow: 'hidden', borderWidth: 1, borderColor: c.sectionBorder, backgroundColor: c.surface, shadowColor: c.primaryDeep, shadowOpacity: 0.2, shadowRadius: 10, shadowOffset: { width: 0, height: 4 }, elevation: 5 }}>
+        <Image source={p.image} resizeMode="cover" accessibilityLabel={p.imageLabel} style={{ width: '100%', height: 320 }} />
+        <Gloss radius={24} />
+        {p.cardTitle ? (
+          <View style={{ position: 'absolute', top: 14, right: isRTL ? undefined : 14, left: isRTL ? 14 : undefined, width: 196, backgroundColor: c.surface, borderRadius: 18, borderWidth: 1, borderColor: c.sectionBorder, padding: 14, shadowColor: c.primaryDeep, shadowOpacity: 0.25, shadowRadius: 8, shadowOffset: { width: 0, height: 3 }, elevation: 6 }}>
+            <View style={{ flexDirection: row, alignItems: 'center', gap: 7 }}>
+              <Ionicons name={(p.cardIcon ?? 'shield-checkmark') as never} size={20} color={c.success} />
+              <Text style={{ flex: 1, fontFamily: 'BricolageGrotesque_700Bold', fontSize: 15, color: c.text, textAlign: isRTL ? 'right' : 'left' }}>{p.cardTitle}</Text>
+            </View>
+            {(p.cardRows ?? []).map((r) => (
+              <View key={r} style={{ flexDirection: row, alignItems: 'center', gap: 7, marginTop: 10 }}>
+                <Ionicons name="checkmark-circle" size={17} color={c.success} />
+                <Text style={{ flex: 1, fontFamily: 'BricolageGrotesque_400Regular', fontSize: 13, color: c.textMuted, textAlign: isRTL ? 'right' : 'left' }}>{r}</Text>
+              </View>
             ))}
           </View>
         ) : null}
       </View>
-      <View style={S.cta}>
-        <Pressable onPress={onButton} accessibilityRole="button" style={S.button}>
-          <Text style={S.buttonText}>{buttonLabel}</Text>
+
+      {/* Title, subtitle, milk art */}
+      <View style={{ flex: 1, paddingHorizontal: 20, paddingTop: 18 }}>
+        <View style={{ flexDirection: row, alignItems: 'flex-start', gap: 10 }}>
+          <View style={{ flex: 1 }}>
+            <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 27, lineHeight: 33, color: c.text, textAlign: isRTL ? 'right' : 'left' }}>{p.headline}</Text>
+            <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 15, lineHeight: 22, color: c.textMuted, marginTop: 8, textAlign: isRTL ? 'right' : 'left' }}>{p.body}</Text>
+            {p.pillLabel ? (
+              <View style={{ alignSelf: isRTL ? 'flex-end' : 'flex-start', flexDirection: row, alignItems: 'center', gap: 6, backgroundColor: c.primary, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8, marginTop: 14 }}>
+                <Ionicons name="bicycle" size={17} color={c.white} />
+                <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 14, color: c.white }}>{p.pillLabel}</Text>
+              </View>
+            ) : null}
+          </View>
+          <View style={{ alignItems: 'center', width: 84 }}>
+            <Image source={MILK} resizeMode="contain" accessibilityLabel="Glass of milk" style={{ width: 62, height: 82 }} />
+            <Image source={BOWL} resizeMode="contain" accessibilityLabel="Bowl of yogurt" style={{ width: 78, height: 52, marginTop: -16 }} />
+          </View>
+        </View>
+      </View>
+
+      {/* Dots + amber Next */}
+      <View style={{ paddingHorizontal: 20, paddingBottom: 28 }}>
+        {p.dotTotal !== undefined && p.dotIndex !== undefined ? (
+          <View style={{ flexDirection: 'row', justifyContent: 'center', alignItems: 'center', marginBottom: 16 }}>
+            {Array.from({ length: p.dotTotal }, (_, i) => (
+              <View key={i} style={{ height: 9, borderRadius: 5, marginHorizontal: 4, width: i === p.dotIndex ? 26 : 9, backgroundColor: i === p.dotIndex ? c.primary : c.border }} />
+            ))}
+          </View>
+        ) : null}
+        <Pressable
+          onPress={p.onButton}
+          accessibilityRole="button"
+          style={({ pressed }) => ({ height: 56, borderRadius: 16, backgroundColor: c.accent, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.85 : 1, shadowColor: c.primaryDeep, shadowOpacity: 0.2, shadowRadius: 8, shadowOffset: { width: 0, height: 3 }, elevation: 4 })}
+        >
+          <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 17, color: c.primaryDeep }}>{p.buttonLabel}</Text>
         </Pressable>
       </View>
-    </View>
+    </SafeAreaView>
   );
 }
-
-const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.create({
-  root: { flex: 1, backgroundColor: c.splashGreen },
-  redCircle: {
-    position: 'absolute', top: -150, right: -150,
-    width: 300, height: 300, borderRadius: 150, backgroundColor: c.crimson,
-  },
-  topRow: { flexDirection: 'row', alignItems: 'center', paddingTop: 52, paddingHorizontal: 20 },
-  topPad: { height: 104 },
-  spacer: { flex: 1 },
-  skipButton: { paddingVertical: 12, paddingHorizontal: 16 },
-  skipText: { fontSize: 17, fontFamily: 'BricolageGrotesque_700Bold', color: SPLASH_WHITE },
-  artWrap: { alignItems: 'center', justifyContent: 'center', paddingHorizontal: 24 },
-  art: { width: 300, height: 300 },
-  copy: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 32 },
-  headline: {
-    fontSize: 28, fontFamily: 'BricolageGrotesque_700Bold',
-    color: SPLASH_WHITE, textAlign: 'center', lineHeight: 36,
-  },
-  body: {
-    fontSize: 16, fontFamily: 'BricolageGrotesque_400Regular',
-    color: SPLASH_WHITE, opacity: 0.85, textAlign: 'center', marginTop: 12, lineHeight: 24,
-  },
-  dots: { flexDirection: 'row', alignItems: 'center', marginTop: 28 },
-  dot: { height: 10, borderRadius: 5, marginHorizontal: 5 },
-  dotActive: { width: 32, backgroundColor: c.crimson },
-  dotIdle: { width: 10, backgroundColor: SPLASH_WHITE, opacity: 0.4 },
-  cta: { paddingHorizontal: 24, paddingBottom: 44, gap: 12 },
-  button: {
-    height: 56, borderRadius: 10, backgroundColor: c.crimson,
-    alignItems: 'center', justifyContent: 'center', paddingHorizontal: 24,
-  },
-  // THEME 2026-12-04: button fill is the crimson token, now amber — dark
-  // label (white on amber is 2.1:1).
-  buttonText: { fontSize: 17, fontFamily: 'BricolageGrotesque_700Bold', color: c.primaryDeep },
-});

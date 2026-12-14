@@ -49,9 +49,9 @@ function RoleCard({
   const { colors: c } = useTheme();
   const S = makeStyles(c);
   // Farmer = green, Customer = blue (Google-theme role tints).
-  const tint = role === 'farmer' ? c.greenTint : c.blueTint;
-  const hue = role === 'farmer' ? c.gGreen : c.gBlue;
-  const titleColor = role === 'farmer' ? c.greenText : c.blueText;
+  const tint = c.card;
+  const hue = role === 'farmer' ? c.primary : c.secondary;
+  const titleColor = c.text;
   return (
     <Pressable
       onPress={() => onPress(role)}
@@ -214,7 +214,7 @@ export default function ContinueAsScreen() {
         style={S.input}
         value={fullName}
         onChangeText={setFullName}
-        placeholder="Full name"
+        placeholder={t(STR.yourName)}
         placeholderTextColor={c.textMuted}
       />
 
@@ -272,7 +272,7 @@ const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.crea
   },
   list: { marginTop: 8 },
   card: {
-    minHeight: 110, backgroundColor: c.blueTint, borderRadius: 20, padding: 16,
+    minHeight: 110, backgroundColor: c.card, borderRadius: 20, padding: 16,
     marginTop: 12, borderWidth: 2, borderColor: c.line,
     justifyContent: 'center',
   },
@@ -282,5 +282,5 @@ const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.crea
   error: { color: c.redText, backgroundColor: c.redTint, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 10, overflow: 'hidden', fontSize: 14, marginTop: 12, fontWeight: '600', textAlign: 'center' },
   gap: { marginTop: 12 },
   linkRow: { alignItems: 'center', marginTop: 16 },
-  link: { color: c.blueText, fontWeight: '700', fontSize: 15 },
+  link: { color: c.accentText, fontWeight: '700', fontSize: 15 },
 });

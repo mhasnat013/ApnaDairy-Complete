@@ -60,6 +60,9 @@ const INK = '#14231a';
 
 // User-visible strings (English + Urdu) for this screen.
 const STR = {
+  noManagersCity: { en: 'No managers in {city}', ur: '{city} میں کوئی مینیجر نہیں' },
+  tryAnotherCity: { en: 'Try another city.', ur: 'کوئی دوسرا شہر آزمائیں۔' },
+  verified: { en: 'Verified', ur: 'تصدیق شدہ' },
   myManager: { en: 'My Manager', ur: 'میرا مینیجر' },
   subtitle: { en: 'Register with one area manager', ur: 'ایک ایریا مینیجر کے ساتھ رجسٹر ہوں' },
   yourManager: { en: 'Your manager', ur: 'آپ کا مینیجر' },
@@ -294,7 +297,7 @@ export default function ManagersScreen() {
           <Text style={[S.cardTitle, { color: c.greenText }]}>{t(STR.yourManager)}</Text>
           <StatusBadge status="ACCEPTED" label={t(STR.registered)} />
         </View>
-        <PictureImage uri={pickPhoto((req.manager as any)?.shop_photo_url, (req.manager as any)?.photo_url, (req.manager as any)?.image_url)} kind="manager" label={req.manager?.center_name ?? 'Area manager'} style={{ width: '100%', height: 140, borderRadius: 14, marginBottom: 12 }} />
+        <PictureImage uri={pickPhoto((req.manager as any)?.shop_photo_url, (req.manager as any)?.photo_url, (req.manager as any)?.image_url)} kind="manager" label={req.manager?.center_name ?? 'Area manager'} style={{ width: '100%', height: 140, borderRadius: 16, marginBottom: 12 }} />
         <Text style={S.bigName} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>{req.manager?.center_name ?? 'Area manager'}</Text>
         {req.manager?.city ? <Text style={S.sub}>{req.manager.city}</Text> : null}
         <View style={S.gap} />
@@ -326,7 +329,7 @@ export default function ManagersScreen() {
           <Text style={[S.cardTitle, { color: c.yellowText }]}>{t(STR.requestPending)}</Text>
           <StatusBadge status="PENDING" label={t(STR.pending)} />
         </View>
-        <PictureImage uri={pickPhoto((req.manager as any)?.shop_photo_url, (req.manager as any)?.photo_url, (req.manager as any)?.image_url)} kind="manager" label={req.manager?.center_name ?? 'Area manager'} style={{ width: '100%', height: 140, borderRadius: 14, marginBottom: 12 }} />
+        <PictureImage uri={pickPhoto((req.manager as any)?.shop_photo_url, (req.manager as any)?.photo_url, (req.manager as any)?.image_url)} kind="manager" label={req.manager?.center_name ?? 'Area manager'} style={{ width: '100%', height: 140, borderRadius: 16, marginBottom: 12 }} />
         <Text style={S.bigName}>{req.manager?.center_name ?? 'Area manager'}</Text>
         {req.manager?.city ? <Text style={S.sub}>{req.manager.city}</Text> : null}
         <View style={S.gap} />
@@ -395,8 +398,8 @@ export default function ManagersScreen() {
             ) : managers.length === 0 ? (
               <View style={[S.emptyPanel, { backgroundColor: c.yellowTint }]}>
                 <EmptyState
-                  title={`No managers in ${city}`}
-                  message="Try another city."
+                  title={t(STR.noManagersCity).replace('{city}', city)}
+                  message={t(STR.tryAnotherCity)}
                 />
               </View>
             ) : (
@@ -406,12 +409,12 @@ export default function ManagersScreen() {
                   <PictureImage
                     uri={pickPhoto(m.shop_photo_url, m.photo_url, m.image_url)}
                     kind="manager" label={m.center_name}
-                    style={{ width: '100%', height: 150, borderRadius: 14, marginBottom: 12 }}
+                    style={{ width: '100%', height: 150, borderRadius: 16, marginBottom: 12 }}
                   />
                   <View style={S.managerTop}>
                     <View style={S.managerInfo}>
                       <Text style={S.managerName}>{m.center_name}</Text>
-                      <Text style={S.sub}>{m.manager_name}{(m.shop_type || m.type) ? ` · ${m.shop_type || m.type}` : ''}{m.is_verified ? ' · ✓ Verified' : ''}</Text>
+                      <Text style={S.sub}>{m.manager_name}{(m.shop_type || m.type) ? ` · ${m.shop_type || m.type}` : ''}{m.is_verified ? ` · ✓ ${t(STR.verified)}` : ''}</Text>
                     </View>
                   </View>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 6 }}>

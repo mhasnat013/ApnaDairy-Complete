@@ -3,6 +3,7 @@ import React, { useCallback, useState } from 'react';
 import { View, Text, StyleSheet, Pressable, ScrollView, ActivityIndicator, Alert, TextInput, Modal } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { Screen } from '@shared/components/common/Screen';
+import { EmptyState } from '@shared/components/common/EmptyState';
 import { Card } from '@shared/components/common/Card';
 import { AppButton } from '@shared/components/common/AppButton';
 import { useTheme } from '@shared/theme/ThemeContext';
@@ -160,7 +161,7 @@ export default function ComplaintsScreen() {
             </Pressable>
           ))}
           {complaints.length === 0 && (
-            <Text style={styles.empty}>{t(STR.empty)}</Text>
+            <EmptyState title={t(STR.empty)} />
           )}
           <AppButton label={t(STR.newComplaint)} onPress={() => setModalVisible(true)} />
         </ScrollView>
@@ -219,17 +220,17 @@ function makeStyles(c: ReturnType<typeof useTheme>['colors']) {
     sheetTitle: { fontSize: 20, color: c.text, fontFamily: 'BricolageGrotesque_700Bold', marginBottom: 12 },
     label: { fontSize: 14, fontWeight: '600', color: c.text, marginBottom: 8 },
     chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 16 },
-    chip: { borderWidth: 1.5, borderColor: c.border, borderRadius: 8, paddingHorizontal: 14, paddingVertical: 8 },
+    chip: { borderWidth: 1.5, borderColor: c.border, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 8 },
     // Selected category: yellow fill, ink label (both modes).
-    chipActive: { backgroundColor: c.fillYellow, borderColor: c.gYellow },
+    chipActive: { backgroundColor: c.fillYellow, borderColor: c.secondary },
     chipText: { fontSize: 14, color: c.textMuted, textTransform: 'capitalize' },
     chipTextActive: { color: INK, fontWeight: '700' },
     input: {
-      backgroundColor: c.yellowTint, borderRadius: 16, padding: 14, marginBottom: 10,
+      backgroundColor: c.accentTint, borderRadius: 16, padding: 14, marginBottom: 10,
       fontSize: 16, color: c.text, borderWidth: 1, borderColor: c.border,
     },
     multiline: { minHeight: 100 },
-    photoBtn: { borderWidth: 1.5, borderStyle: 'dashed', borderColor: c.gYellow, borderRadius: 8, padding: 14, marginBottom: 12, alignItems: 'center', backgroundColor: c.yellowTint },
+    photoBtn: { borderWidth: 1.5, borderStyle: 'dashed', borderColor: c.secondary, borderRadius: 12, padding: 14, marginBottom: 12, alignItems: 'center', backgroundColor: c.accentTint },
     photoText: { fontSize: 14, color: c.yellowText, fontWeight: '700' },
     cancel: { alignItems: 'center', marginTop: 12 },
     cancelText: { fontSize: 15, color: c.textMuted, fontWeight: '600' },

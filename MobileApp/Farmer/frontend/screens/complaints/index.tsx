@@ -7,6 +7,7 @@ import { View, Text, FlatList, Pressable, StyleSheet, ActivityIndicator } from '
 import { useRouter, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { shouldRefetch } from '@shared/utils/focusCache';
 import { Screen } from '@shared/components/common/Screen';
+import { FarmerBanner, FarmerIconDisc } from '@farmer/components/FarmerBits';
 import { Card } from '@shared/components/common/Card';
 import { AppButton } from '@shared/components/common/AppButton';
 import { StatusBadge } from '@shared/components/common/StatusBadge';
@@ -46,12 +47,16 @@ function ComplaintRow({ item, onPress }: { item: Complaint; onPress: () => void 
   return (
     <Pressable onPress={onPress} style={S.rowPress}>
       <Card style={S.rowCard}>
+        <View style={{ flexDirection: 'row', gap: 12 }}>
+        <FarmerIconDisc name="chatbubble-ellipses-outline" size={48} />
+        <View style={{ flex: 1 }}>
         <View style={S.rowTop}>
           <Text style={S.category}>{item.category}</Text>
           <StatusBadge status={item.status} label={statusLabel(item.status, t)} />
         </View>
         <Text style={S.snippet} numberOfLines={2}>{item.message}</Text>
         <Text style={S.date}>{item.date}</Text>
+        </View></View>
       </Card>
     </Pressable>
   );
@@ -124,6 +129,7 @@ export default function ComplaintsScreen() {
         </Pressable>
       )}
       <FlatList
+        ListHeaderComponent={<FarmerBanner kind="shop" title={t(STR.complaints)} subtitle={t(STR.subtitle)} height={110} />}
         data={items}
         keyExtractor={(c) => c.id}
         renderItem={({ item }) => (

@@ -5,6 +5,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { View, Text, TextInput, Pressable, StyleSheet, ActivityIndicator, ScrollView } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Screen } from '@shared/components/common/Screen';
+import { FarmerBanner } from '@farmer/components/FarmerBits';
 import { Card } from '@shared/components/common/Card';
 import { AppButton } from '@shared/components/common/AppButton';
 import { useTheme } from '@shared/theme/ThemeContext';
@@ -86,7 +87,8 @@ export default function EditFarmScreen() {
   return (
     <Screen title={t(STR.farmDetails)} subtitle={t(STR.subtitle)}>
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={S.list}>
-        <Card style={S.card}>
+        <FarmerBanner kind="farm" title={t(STR.farmDetails)} subtitle={t(STR.subtitle)} height={120} />
+        <Card accent="secondary" style={S.card}>
           {/* Amber accent bar — the form card opens on the secondary colour. */}
           <View style={S.accentBar} />
           <View>

@@ -23,6 +23,7 @@ import {
 import { router } from 'expo-router';
 import * as ImagePicker from 'expo-image-picker';
 import { Screen } from '@shared/components/common/Screen';
+import { FarmerBanner } from '@farmer/components/FarmerBits';
 import { Card } from '@shared/components/common/Card';
 import { AppButton } from '@shared/components/common/AppButton';
 import { useTheme } from '@shared/theme/ThemeContext';
@@ -35,6 +36,8 @@ import { uploadDocument, type DocumentKind } from '@farmer/services/documentsSer
 
 // User-visible strings (English + Urdu) for this screen.
 const STR = {
+  namePh: { en: 'E.g. Muhammad Ramzan', ur: 'مثلاً محمد رمضان' },
+  villagePh: { en: 'E.g. Chak 44', ur: 'مثلاً چک 44' },
   title: { en: 'Your information', ur: 'آپ کی معلومات' },
   subtitle: { en: 'Step 1 of 2 — personal details', ur: 'مرحلہ 1 از 2 — ذاتی تفصیلات' },
   yourDetails: { en: 'Your details', ur: 'آپ کی تفصیلات' },
@@ -234,9 +237,10 @@ export default function PersonalDetailsScreen(): React.JSX.Element {
   return (
     <Screen title={t(STR.title)} subtitle={t(STR.subtitle)}>
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={S.scrollBody}>
+        <FarmerBanner kind="farm" title={t(STR.title)} subtitle={t(STR.subtitle)} height={120} />
         <StepIndicator current={1} />
 
-        <Card style={S.card}>
+        <Card accent="secondary" style={S.card}>
           <Text style={S.cardTitle}>{t(STR.yourDetails)}</Text>
           <View style={S.field}>
             <Text style={S.label}>{t(STR.fullName)}</Text>
@@ -244,7 +248,7 @@ export default function PersonalDetailsScreen(): React.JSX.Element {
               style={S.input}
               value={name}
               onChangeText={setName}
-              placeholder="E.g. Muhammad Ramzan"
+              placeholder={t(STR.namePh)}
               placeholderTextColor={c.textMuted}
               autoCapitalize="words"
             />
@@ -287,7 +291,7 @@ export default function PersonalDetailsScreen(): React.JSX.Element {
               style={S.input}
               value={village}
               onChangeText={setVillage}
-              placeholder="E.g. Chak 44"
+              placeholder={t(STR.villagePh)}
               placeholderTextColor={c.textMuted}
             />
           </View>

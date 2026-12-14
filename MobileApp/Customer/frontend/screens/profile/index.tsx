@@ -7,6 +7,7 @@
 // until then the save fails (upload still lands in storage) and the avatar
 // falls back to the initial letter.
 import React, { useCallback, useState } from 'react';
+import { Ionicons } from '@expo/vector-icons';
 import { View, Text, StyleSheet, Pressable, ScrollView, ActivityIndicator, Alert } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { Screen } from '@shared/components/common/Screen';
@@ -94,7 +95,7 @@ function isUnauthorized(e: unknown): boolean {
 export default function CustomerProfileScreen() {
   const router = useRouter();
   const { colors: c } = useTheme();
-  const { lang, t } = useLanguage();
+  const { lang, t, isRTL } = useLanguage();
   const [profile, setProfile] = useState<ProfileWithPhoto | null>(null);
   const [photoUri, setPhotoUri] = useState<string | null>(null);
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
@@ -195,7 +196,7 @@ export default function CustomerProfileScreen() {
               <Text style={styles.menuLabel}>{t(item.label)}</Text>
               <Text style={styles.menuHint}>{t(item.hint)}</Text>
             </View>
-            <Text style={styles.chevron}>›</Text>
+            <Ionicons name={isRTL ? 'chevron-back' : 'chevron-forward'} size={22} color={c.accentText} />
           </Pressable>
         ))}
       </Card>
@@ -225,7 +226,7 @@ export default function CustomerProfileScreen() {
                 <Text style={styles.verifiedPillText}>{t(STR.verified)}</Text>
               </View>
             )}
-            <View style={[styles.banner, { backgroundColor: verified ? c.greenTint : c.yellowTint, borderColor: verified ? c.gGreen : c.gYellow }]}>
+            <View style={[styles.banner, { backgroundColor: verified ? c.greenTint : c.accentTint, borderColor: verified ? c.success : c.secondary }]}>
               <Text style={[styles.bannerText, { color: verified ? c.greenText : c.yellowText }]}>
                 {t(statusEntry(status))}
               </Text>
@@ -237,11 +238,11 @@ export default function CustomerProfileScreen() {
             </View>
           </Card>
 
-          {renderGroup(STR.account, ACCOUNT, c.blueTint, c.gBlue, c.blueText)}
-          {renderGroup(STR.settings, SETTINGS, c.greenTint, c.gGreen, c.greenText)}
-          {renderGroup(STR.support, SUPPORT, c.yellowTint, c.gYellow, c.yellowText)}
+          {renderGroup(STR.account, ACCOUNT, c.card, c.secondary, c.accentText)}
+          {renderGroup(STR.settings, SETTINGS, c.card, c.primary, c.greenText)}
+          {renderGroup(STR.support, SUPPORT, c.card, c.secondary, c.accentText)}
 
-          <Pressable style={[styles.logoutRow, { backgroundColor: c.redTint, borderColor: c.gRed }]} onPress={handleLogout}>
+          <Pressable style={[styles.logoutRow, { backgroundColor: c.redTint, borderColor: c.danger }]} onPress={handleLogout}>
             <Text style={styles.logoutLabel}>{t(STR_COMMON.logout)}</Text>
           </Pressable>
         </ScrollView>
@@ -280,7 +281,7 @@ function makeStyles(c: ReturnType<typeof useTheme>['colors']) {
     sub: { fontSize: 14, color: c.white, marginTop: 2 },
     uploading: { fontSize: 13, color: c.white, marginTop: 8 },
     verifiedPill: {
-      alignSelf: 'flex-start', marginTop: 12, backgroundColor: c.fillBlue,
+      alignSelf: 'flex-start', marginTop: 12, backgroundColor: c.primary,
       borderRadius: 999, paddingHorizontal: 12, paddingVertical: 5,
     },
     // Text on the filled verified-blue pill: c.white (theme token) — white
@@ -291,24 +292,24 @@ function makeStyles(c: ReturnType<typeof useTheme>['colors']) {
       flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
     },
     bannerText: { fontSize: 15, fontFamily: 'BricolageGrotesque_700Bold' },
-    bannerLink: { fontSize: 14, fontWeight: '600', color: c.blueText, textDecorationLine: 'underline' },
+    bannerLink: { fontSize: 14, fontWeight: '600', color: c.accentText, textDecorationLine: 'underline' },
     group: { marginTop: 24 },
     groupChip: {
-      backgroundColor: c.blueTint, borderWidth: 1, borderColor: c.gBlue,
-      borderRadius: 8, paddingHorizontal: 12, paddingVertical: 6,
+      backgroundColor: c.card, borderWidth: 1, borderColor: c.secondary,
+      borderRadius: 12, paddingHorizontal: 12, paddingVertical: 6,
       alignSelf: 'flex-start', marginBottom: 8, marginLeft: 4,
     },
     groupTitle: {
-      fontSize: 15, color: c.blueText, fontFamily: 'BricolageGrotesque_700Bold',
+      fontSize: 15, color: c.accentText, fontFamily: 'BricolageGrotesque_700Bold',
     },
     groupCard: {
       paddingVertical: 0, paddingHorizontal: 16,
       borderWidth: 1, borderColor: c.border,
-      borderTopWidth: 4, borderTopColor: c.gBlue,
+      borderTopWidth: 4, borderTopColor: c.secondary,
       shadowColor: '#000', shadowOpacity: 0.05, shadowRadius: 6,
       shadowOffset: { width: 0, height: 2 }, elevation: 1,
     },
-    accentDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: c.gBlue, marginRight: 12 },
+    accentDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: c.secondary, marginRight: 12 },
     menuRow: {
       flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
       paddingVertical: 16, minHeight: 56,
@@ -320,7 +321,7 @@ function makeStyles(c: ReturnType<typeof useTheme>['colors']) {
     chevron: { fontSize: 24, color: c.greenText },
     logoutRow: {
       borderRadius: 20, padding: 16, marginTop: 24, alignItems: 'center',
-      borderWidth: 1, borderColor: c.gRed, backgroundColor: c.redTint,
+      borderWidth: 1, borderColor: c.danger, backgroundColor: c.redTint,
     },
     logoutLabel: { fontSize: 16, color: c.redText, fontFamily: 'BricolageGrotesque_700Bold' },
   });

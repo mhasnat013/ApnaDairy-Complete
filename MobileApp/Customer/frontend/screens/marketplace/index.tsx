@@ -38,6 +38,8 @@ import { CategoryIcon } from '@customer/components/marketplace/CategoryIcon';
 import { ShopBadge } from '@shared/components/common/ShopBadge';
 import { FilterDrawer, type MarketplaceFilters } from '@customer/components/marketplace/FilterDrawer';
 import { clearSession } from '@shared/api/client';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { Logo } from '@shared/components/common/Logo';
 
 // Ink label on amber fills (#e2a93b) — same in both modes;
 // the palette contract has no ink token, so this local const is the label colour.
@@ -237,16 +239,15 @@ function ProductRow({ item, onPress, onShopPress }: { item: Product; onPress: ()
     <TouchableOpacity
       onPress={onPress}
       style={{
-        backgroundColor: c.successTint, borderRadius: 16, padding: 12, borderTopWidth: 4, borderTopColor: c.primary,
+        backgroundColor: c.card, borderRadius: 20, padding: 12, borderWidth: 1, borderColor: c.sectionBorder, borderTopWidth: 4, borderTopColor: c.secondary,
         marginBottom: 12, flexDirection: 'row', gap: 12,
-        borderWidth: 1, borderColor: c.border,
         shadowColor: '#000', shadowOpacity: 0.06, shadowRadius: 8,
         shadowOffset: { width: 0, height: 2 }, elevation: 2,
       }}
     >
       <View
         style={{
-          width: 96, height: 96, borderRadius: 14, backgroundColor: c.successTint,
+          width: 96, height: 96, borderRadius: 16, backgroundColor: c.surfaceAlt,
           alignItems: 'center', justifyContent: 'center', overflow: 'hidden',
         }}
       >
@@ -289,7 +290,7 @@ function ProductRow({ item, onPress, onShopPress }: { item: Product; onPress: ()
             </Text>
           ) : null}
           {hasDiscount ? (
-            <View style={{ backgroundColor: c.accent, borderRadius: 8, paddingHorizontal: 8, paddingVertical: 2, marginLeft: 8 }}>
+            <View style={{ backgroundColor: c.accent, borderRadius: 12, paddingHorizontal: 8, paddingVertical: 2, marginLeft: 8 }}>
               {/* Deal badge: amber fill, dark forest label. */}
               <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 11, color: c.primaryDeep }}>
                 -{item.discount_pct}%
@@ -467,13 +468,17 @@ export default function MarketplaceScreen(): React.JSX.Element {
   }, [items, query, quality, dateFilter]);
 
   return (
-    <View style={{ flex: 1, backgroundColor: c.background, alignItems: 'center' }}>
+    <SafeAreaView edges={['top', 'left', 'right']} style={{ flex: 1, backgroundColor: c.background, alignItems: 'center' }}>
       <View style={{ flex: 1, width: '100%', maxWidth: 1024 }}>
-      <View style={[gradient, { padding: 16, paddingBottom: 12 }]}>
-        <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 24, color: c.white }}>{t(STR.categories)}</Text>
-        <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 13, color: c.white, marginTop: 2, opacity: 0.85 }}>
-          {t(STR.subtitle)}
-        </Text>
+      <View style={[gradient, { paddingHorizontal: 18, paddingTop: 14, paddingBottom: 18, borderBottomWidth: 4, borderBottomColor: c.secondary, borderBottomLeftRadius: 28, borderBottomRightRadius: 28, overflow: 'hidden' }]}>
+        <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, height: '30%', backgroundColor: c.gloss }} />
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+          <View style={{ width: 48, height: 48, borderRadius: 24, backgroundColor: c.surface, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}><Logo size={40} /></View>
+          <View style={{ flex: 1 }}>
+            <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 24, color: c.white }}>{t(STR.categories)}</Text>
+            <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 13, color: c.chatTint, marginTop: 2 }}>{t(STR.subtitle)}</Text>
+          </View>
+        </View>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 12 }}>
           <TextInput
             value={query}
@@ -488,9 +493,9 @@ export default function MarketplaceScreen(): React.JSX.Element {
           />
           <TouchableOpacity
             onPress={() => setFilterVisible(true)}
-            accessibilityLabel="Open filters"
+            accessibilityLabel={t({ en: 'Open filters', ur: 'فلٹر کھولیں' })}
             style={{
-              width: 48, height: 48, borderRadius: 8, backgroundColor: c.accent,
+              width: 48, height: 48, borderRadius: 16, backgroundColor: c.accent,
               alignItems: 'center', justifyContent: 'center',
             }}
           >
@@ -519,8 +524,8 @@ export default function MarketplaceScreen(): React.JSX.Element {
                 <View
                   style={{
                     width: 56, height: 56, borderRadius: 28, overflow: 'hidden',
-                    backgroundColor: active ? c.primary : c.successTint,
-                    borderWidth: active ? 2 : 1, borderColor: active ? c.accent : c.border,
+                    backgroundColor: active ? c.accentTint : c.surface,
+                    borderWidth: active ? 3 : 1, borderColor: active ? c.accent : c.sectionBorder,
                     alignItems: 'center', justifyContent: 'center',
                   }}
                 >
@@ -557,7 +562,7 @@ export default function MarketplaceScreen(): React.JSX.Element {
                 onPress={() => setQuality(opt.value)}
                 style={{
                   backgroundColor: active ? c.accent : c.surface,
-                  borderRadius: 8, paddingHorizontal: 14, paddingVertical: 8,
+                  borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8,
                   borderWidth: 1, borderColor: active ? c.accent : c.border,
                 }}
               >
@@ -577,7 +582,7 @@ export default function MarketplaceScreen(): React.JSX.Element {
                 onPress={() => setDateFilter(opt.value)}
                 style={{
                   backgroundColor: active ? c.accent : c.surface,
-                  borderRadius: 8, paddingHorizontal: 14, paddingVertical: 8,
+                  borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8,
                   borderWidth: 1, borderColor: active ? c.accent : c.border,
                 }}
               >
@@ -643,6 +648,6 @@ export default function MarketplaceScreen(): React.JSX.Element {
         onClose={() => setError(null)}
         onRetry={onRefresh}
       />
-    </View>
+    </SafeAreaView>
   );
 }

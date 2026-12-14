@@ -32,7 +32,7 @@ const makeStyles = (c: Palette) =>
     // edge gives depth). THEME 2026-12-09: radius 8, never pill.
     action: {
       backgroundColor: c.accent,
-      borderRadius: 8,
+      borderRadius: 12,
       paddingHorizontal: 12,
       paddingVertical: 7,
       borderBottomWidth: 3,

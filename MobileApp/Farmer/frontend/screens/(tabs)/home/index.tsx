@@ -19,11 +19,13 @@ import {
   Linking,
   Pressable,
   RefreshControl,
+  SafeAreaView,
   ScrollView,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import {
   getDashboardSummary,
@@ -34,9 +36,11 @@ import {
 import { AppButton } from '@shared/components/common/AppButton';
 import { Card } from '@shared/components/common/Card';
 import { useTheme } from '@shared/theme/ThemeContext';
-import { useGradient } from '@shared/theme/gradient';
 import { useLanguage } from '@shared/i18n/LanguageContext';
 import { ErrorPopup } from '@shared/components/common/ErrorPopup';
+import { Logo } from '@shared/components/common/Logo';
+import { FarmerBanner, FarmerIconDisc } from '@farmer/components/FarmerBits';
+import { PictureImage } from '@shared/components/common/PictureImage';
 
 // GOOGLE THEME: tinted cards (blue/green/yellow/red rotation), pure Google
 // hues only as chips/borders, coloured text via *Text tokens on tints,
@@ -60,6 +64,14 @@ const STR = {
   myOffers: { en: 'My offers', ur: 'میری آفرز' },
   payments: { en: 'Payments', ur: 'ادائیگیاں' },
   documents: { en: 'Documents', ur: 'دستاویزات' },
+  farmer: { en: 'Farmer', ur: 'کسان' },
+  notifications: { en: 'Notifications', ur: 'اطلاعات' },
+  allTime: { en: 'all time', ur: 'کل عرصہ' },
+  salesWord: { en: 'sales', ur: 'فروخت' },
+  todayWord: { en: 'today', ur: 'آج' },
+  allSales: { en: 'all sales', ur: 'تمام فروخت' },
+  received: { en: 'received', ur: 'وصول شدہ' },
+  pendingWord: { en: 'pending', ur: 'زیر التوا' },
 };
 
 
@@ -106,11 +118,11 @@ export default function FarmerHomeScreen(): React.JSX.Element {
   const { colors: c } = useTheme();
   const { t } = useLanguage();
   const S = makeStyles(c);
-  const gradient = useGradient();
   const router = useRouter();
   const [stats, setStats] = useState<FarmerStats | null>(null);
   const [manager, setManager] = useState<DashboardManager | null>(null);
   const [farmerName, setFarmerName] = useState('');
+  const [farmName, setFarmName] = useState('');
   const [verificationPending, setVerificationPending] = useState(false);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -133,6 +145,7 @@ export default function FarmerHomeScreen(): React.JSX.Element {
       });
       setManager(s.registered_manager ? summary.manager : null);
       setFarmerName(summary.farmerName);
+      setFarmName(summary.farmName);
       setVerificationPending(summary.verificationStatus !== 'APPROVED');
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not load data. Please try again.');
@@ -167,10 +180,10 @@ export default function FarmerHomeScreen(): React.JSX.Element {
 
   if (loading) {
     return (
-      <View style={S.center}>
+      <SafeAreaView style={S.center}>
         <ActivityIndicator size="large" color={c.success} />
         <Text style={S.loadingText}>{t(STR.loading)}</Text>
-      </View>
+      </SafeAreaView>
     );
   }
 
@@ -194,6 +207,19 @@ export default function FarmerHomeScreen(): React.JSX.Element {
   const pendingRs = Math.max(0, stats.total_revenue - stats.money_earned);
 
   return (
+    <SafeAreaView style={S.page}>
+    {/* Forest header: bottle logo + ApnaDairy + farm + bell (screenshot) */}
+    <View style={S.header}>
+      <Logo size={44} />
+      <Text style={S.brand}>Apna<Text style={{ color: c.secondary }}>Dairy</Text></Text>
+      <View style={S.headerLoc}>
+        <Ionicons name="location" size={16} color={c.secondary} />
+        <Text style={S.headerLocText} numberOfLines={1}>{farmName || t(STR.farmer)}</Text>
+      </View>
+      <Pressable onPress={() => router.push('/notifications' as never)} accessibilityRole="button" accessibilityLabel={t(STR.notifications)} hitSlop={8} style={S.bell}>
+        <Ionicons name="notifications-outline" size={24} color={c.white} />
+      </Pressable>
+    </View>
     <ScrollView
       style={S.page}
       contentContainerStyle={S.content}
@@ -209,17 +235,12 @@ export default function FarmerHomeScreen(): React.JSX.Element {
       />
 
       {/* Greeting on the blue gradient hero — white text on gradient blue. */}
-      <View style={[S.hero, gradient]}>
-        <Text style={S.hello}>{t(STR.hello)}</Text>
-        <Text style={S.name}>{farmerName || 'Farmer'}</Text>
-      </View>
+      <FarmerBanner kind="farm" title={`${t(STR.hello)} ${farmerName || t(STR.farmer)}`} subtitle={farmName || undefined} height={168} />
 
       {/* Verification banner: shown until the SuperAdmin approves */}
       {verificationPending && (
         <View style={S.verifyBanner}>
-          <Text style={S.verifyText}>
-            Verification in progress — the SuperAdmin is reviewing your details.
-          </Text>
+          <Text style={S.verifyText}>{t(STR.verifyBanner)}</Text>
         </View>
       )}
 
@@ -229,7 +250,7 @@ export default function FarmerHomeScreen(): React.JSX.Element {
           <ColoredStatCard
             label={t(STR.totalMilk)}
             value={`${stats.total_milk_l} L`}
-            sublines={['all time', `${stats.total_sales} sales`]}
+            sublines={[t(STR.allTime), `${stats.total_sales} ${t(STR.salesWord)}`]}
             backgroundColor={c.blueTint}
             textColor={c.blueText}
             chipColor={c.gBlue}
@@ -237,7 +258,7 @@ export default function FarmerHomeScreen(): React.JSX.Element {
           <ColoredStatCard
             label={t(STR.todaySale)}
             value={`${stats.today_milk_l} L`}
-            sublines={['today']}
+            sublines={[t(STR.todayWord)]}
             backgroundColor={c.greenTint}
             textColor={c.greenText}
             chipColor={c.gGreen}
@@ -247,7 +268,7 @@ export default function FarmerHomeScreen(): React.JSX.Element {
           <ColoredStatCard
             label={t(STR.totalRevenue)}
             value={formatRs(stats.total_revenue)}
-            sublines={['all sales']}
+            sublines={[t(STR.allSales)]}
             backgroundColor={c.yellowTint}
             textColor={c.yellowText}
             chipColor={c.gYellow}
@@ -255,7 +276,7 @@ export default function FarmerHomeScreen(): React.JSX.Element {
           <ColoredStatCard
             label={t(STR.moneyEarned)}
             value={formatRs(stats.money_earned)}
-            sublines={['received', `pending ${formatRs(pendingRs)}`]}
+            sublines={[t(STR.received), `${t(STR.pendingWord)} ${formatRs(pendingRs)}`]}
             backgroundColor={c.greenTint}
             textColor={c.greenText}
             chipColor={c.gGreen}
@@ -269,17 +290,18 @@ export default function FarmerHomeScreen(): React.JSX.Element {
       <View style={S.quickGrid}>
         {(
           [
-            { key: 'startSale', route: '/sales', bg: c.greenTint, fg: c.greenText, edge: c.gGreen },
-            { key: 'myOffers', route: '/milk/offers', bg: c.yellowTint, fg: c.yellowText, edge: c.gYellow },
-            { key: 'payments', route: '/payments', bg: c.blueTint, fg: c.blueText, edge: c.gBlue },
-            { key: 'documents', route: '/documents', bg: c.redTint, fg: c.redText, edge: c.gRed },
-          ] as Array<{ key: 'startSale' | 'myOffers' | 'payments' | 'documents'; route: string; bg: string; fg: string; edge: string }>
+            { key: 'startSale', route: '/sales', bg: c.greenTint, fg: c.greenText, edge: c.gGreen, icon: 'water-outline' },
+            { key: 'myOffers', route: '/milk/offers', bg: c.yellowTint, fg: c.yellowText, edge: c.gYellow, icon: 'pricetag-outline' },
+            { key: 'payments', route: '/payments', bg: c.blueTint, fg: c.blueText, edge: c.gBlue, icon: 'wallet-outline' },
+            { key: 'documents', route: '/documents', bg: c.redTint, fg: c.redText, edge: c.gRed, icon: 'document-text-outline' },
+          ] as Array<{ key: 'startSale' | 'myOffers' | 'payments' | 'documents'; route: string; bg: string; fg: string; edge: string; icon: string }>
         ).map((a) => (
           <Pressable
             key={a.key}
             style={[S.quickCard, { backgroundColor: a.bg, borderTopColor: a.edge }]}
             onPress={() => router.push(a.route as never)}
           >
+            <FarmerIconDisc name={a.icon} size={48} />
             <Text style={[S.quickLabel, { color: a.fg }]}>{t(STR[a.key])}</Text>
           </Pressable>
         ))}
@@ -288,6 +310,7 @@ export default function FarmerHomeScreen(): React.JSX.Element {
       {/* Registered manager card with a clear Call button */}
       {manager ? (
         <Card style={[S.managerCard, { backgroundColor: c.yellowTint }]}>
+          <PictureImage kind="manager" label={manager.shopName} style={{ width: '100%', height: 140, borderRadius: 16, marginBottom: 12 }} />
           <View style={S.managerAccent} />
           <Text style={S.managerLabel}>{t(STR.registeredManager)}</Text>
           <Text style={S.managerShop}>{manager.shopName}</Text>
@@ -299,9 +322,7 @@ export default function FarmerHomeScreen(): React.JSX.Element {
         </Card>
       ) : (
         <Card style={[S.managerCard, { backgroundColor: c.redTint, borderColor: c.gRed }]}>
-          <Text style={[S.noManagerText, { color: c.redText }]}>
-            No manager assigned yet — please contact the SuperAdmin.
-          </Text>
+          <Text style={[S.noManagerText, { color: c.redText }]}>{t(STR.noManager)}</Text>
         </Card>
       )}
 
@@ -311,11 +332,17 @@ export default function FarmerHomeScreen(): React.JSX.Element {
         <AppButton label={t(STR.selectManager)} onPress={goToManagers} variant="yellow" />
       </View>
     </ScrollView>
+    </SafeAreaView>
   );
 }
 
 const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.create({
   page: { flex: 1, backgroundColor: c.background },
+  header: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: c.primaryDeep, paddingHorizontal: 16, paddingVertical: 10, borderBottomWidth: 3, borderBottomColor: c.secondary },
+  brand: { fontSize: 22, color: c.white, fontFamily: 'BricolageGrotesque_800ExtraBold' },
+  headerLoc: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 4, justifyContent: 'center' },
+  headerLocText: { fontSize: 14, color: c.white, fontFamily: 'BricolageGrotesque_600SemiBold', flexShrink: 1 },
+  bell: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.16)', borderWidth: 1.5, borderColor: c.secondary },
   content: { padding: 24, paddingBottom: 32 },
   center: { flex: 1, backgroundColor: c.background, alignItems: 'center', justifyContent: 'center' },
   loadingText: { fontSize: 14, color: c.textMuted, marginTop: 12, fontFamily: 'BricolageGrotesque_400Regular' },
@@ -345,7 +372,7 @@ const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.crea
   errorText: { fontSize: 14, color: c.redText, fontFamily: 'BricolageGrotesque_600SemiBold', marginBottom: 12 },
   grid: { marginHorizontal: -6 },
   row: { flexDirection: 'row', gap: 12, marginBottom: 12 },
-  statCard: { flex: 1, margin: 6, borderRadius: 24, padding: 20, elevation: 3,
+  statCard: { flex: 1, margin: 6, borderRadius: 20, padding: 20, elevation: 3,
     borderWidth: 1,
     shadowColor: '#000', shadowOpacity: 0.12, shadowRadius: 8, shadowOffset: { width: 0, height: 2 } },
   statChip: { height: 8, width: 48, borderRadius: 4, marginBottom: 12 },
@@ -375,7 +402,7 @@ const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.crea
   quickCard: {
     flexBasis: '47%', flexGrow: 1, borderRadius: 20,
     borderWidth: 1, borderColor: c.border, borderTopWidth: 4, paddingVertical: 18, paddingHorizontal: 16,
-    alignItems: 'center', justifyContent: 'center',
+    alignItems: 'center', justifyContent: 'center', gap: 10,
   },
   quickLabel: { fontSize: 15, fontFamily: 'BricolageGrotesque_700Bold', textAlign: 'center' },
 });

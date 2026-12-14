@@ -17,6 +17,7 @@ import {
 import { useRouter, useFocusEffect } from 'expo-router';
 import { shouldRefetch } from '@shared/utils/focusCache';
 import { Screen } from '@shared/components/common/Screen';
+import { FarmerBanner, FarmerIconDisc } from '@farmer/components/FarmerBits';
 import { Card } from '@shared/components/common/Card';
 import { ErrorRetry } from '@shared/components/common/ErrorRetry';
 import { EmptyState } from '@shared/components/common/EmptyState';
@@ -71,6 +72,7 @@ function NotificationRow({ item, onPress }: { item: AppNotification; onPress: ()
       {/* Unread rows sit on amber so new items jump out; read rows stay surface. */}
       <Card style={[S.rowCard, !item.read && S.rowCardUnread]}>
         <View style={S.row}>
+          <FarmerIconDisc name="notifications-outline" size={44} />
           {!item.read && <View style={S.dot} />}
           <View style={S.rowText}>
             <Text style={[S.title, !item.read && S.titleUnread]}>{item.title}</Text>
@@ -171,6 +173,7 @@ export default function NotificationsScreen() {
         </Pressable>
       )}
       <FlatList
+        ListHeaderComponent={<FarmerBanner kind="shop" title={t(STR.notifications)} height={110} />}
         data={items}
         keyExtractor={(n) => n.id}
         renderItem={({ item }) => <NotificationRow item={item} onPress={() => handlePress(item)} />}
@@ -195,7 +198,7 @@ const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.crea
     backgroundColor: c.amberTint,
     borderWidth: 1,
     borderColor: c.accent,
-    borderRadius: 8,
+    borderRadius: 999,
   },
   markAllText: { color: c.accentText, fontSize: 14, fontFamily: 'BricolageGrotesque_700Bold' },
   list: { paddingBottom: 24 },
@@ -210,7 +213,7 @@ const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.crea
   rowPress: { marginBottom: 12 },
   rowCard: { padding: 16, borderWidth: 1, borderColor: c.border },
   rowCardUnread: { backgroundColor: c.amberTint, borderColor: c.accent },
-  row: { flexDirection: 'row', alignItems: 'flex-start' },
+  row: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
   dot: {
     width: 10,
     height: 10,

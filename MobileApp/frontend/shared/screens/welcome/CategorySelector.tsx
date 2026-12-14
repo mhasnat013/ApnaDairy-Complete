@@ -1,26 +1,21 @@
-// CATEGORY-FIRST FLOW (2026-12-04): the first-install front screen
-// after the 1s boot splash — three role cards, Customer first, then
-// Farmer, then Rider. Deep-blue splash surface + Google-hue circles + white
-// copy, same as SplashScreen, no dots. Tapping a card plays that role's
-// 4 story screens; Skip goes to login.
-//
-// REDESIGN 2026-12-04 ("make it the best"): the old layout centred the
-// copy in a flex:1 area, which left a big dead green void between the
-// headline and the cards. The new layout is a tight vertical rhythm:
-// bottle lockup, headline + body, cards right below, one flex spacer
-// absorbing leftover height, so the screen feels designed, not empty.
-// Cards are role-tinted (blue/green/yellow) with hue icon circles; every pressable has the neutral opacity press state.
+// Category-first front screen — screenshot standard: rounded forest
+// header (bottle logo + ApnaDairy + Skip pill), cream body, headline,
+// three cream picture role cards (bundled male-only artwork), amber
+// icon discs. Tapping a card plays that role's 4 story screens.
 import React from 'react';
 import { AppImage } from '@shared/components/common/AppImage';
 import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '@shared/theme/ThemeContext';
+import { useLanguage } from '@shared/i18n/LanguageContext';
 
-/** The app's logo lockup (bottle WITH "Apna Dairy" written on it). */
-const LOCKUP = require('../../../assets/boot-bottle.png');
-// Ink label on fillYellow fills (theme contract; no ink token exists).
-const ON_YELLOW = '#14231a';
-
+const BOTTLE = require('../../../assets/boot-bottle.png');
+const ART = {
+  customer: require('../../../assets/splash-customer-1.png'),
+  farmer: require('../../../assets/splash-farmer-1.png'),
+  rider: require('../../../assets/splash-rider-welcome.png'),
+} as const;
 
 export type CategoryRole = 'customer' | 'farmer' | 'rider';
 
@@ -41,201 +36,116 @@ interface CategorySelectorProps {
 }
 
 export function CategorySelector({
-  headline,
-  body,
-  cards,
-  skipLabel,
-  onPick,
-  onSkip,
+  headline, body, cards, skipLabel, onPick, onSkip,
 }: CategorySelectorProps): React.JSX.Element {
   const { colors: c } = useTheme();
+  const { isRTL } = useLanguage();
+  const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
-  const S = makeStyles(c, width, height);
+  const S = makeStyles(c, width, height, insets.top, insets.bottom, isRTL);
 
   return (
     <View style={S.root}>
-      <View style={S.topRow}>
+      <View style={S.header}>
+        <View pointerEvents="none" style={S.gloss} />
+        <AppImage source={BOTTLE} style={S.topLogo} resizeMode="contain" accessibilityLabel="Apna Dairy" />
+        <Text style={S.brand}>ApnaDairy</Text>
         <View style={S.spacer} />
+        <Pressable onPress={onSkip} accessibilityRole="button" accessibilityLabel={skipLabel}
+          style={({ pressed }) => [S.skipButton, pressed && S.pressed]}>
+          <Text style={S.skipText}>{skipLabel}</Text>
+        </Pressable>
       </View>
 
       <View style={S.hero}>
-        <AppImage
-          source={LOCKUP}
-          style={S.lockup}
-          resizeMode="contain"
-          accessibilityLabel="Apna Dairy"
-        />
         <Text style={S.headline}>{headline}</Text>
         <Text style={S.body}>{body}</Text>
       </View>
 
       <View style={S.cards}>
-        {cards.map((card) => {
-          // Google-theme role colours: Customer blue, Farmer green,
-          // Rider yellow (ink icon on the yellow fill).
-          const roleStyle =
-            card.role === 'customer'
-              ? { tint: c.blueTint, fill: c.fillBlue, icon: c.white, name: c.blueText }
-              : card.role === 'farmer'
-                ? { tint: c.greenTint, fill: c.fillGreen, icon: c.white, name: c.greenText }
-                : { tint: c.yellowTint, fill: c.fillYellow, icon: ON_YELLOW, name: c.yellowText };
-          return (
-            <Pressable
-              key={card.role}
-              onPress={() => onPick(card.role)}
-              accessibilityRole="button"
-              accessibilityLabel={`Choose ${card.role}`}
-              style={({ pressed }) => [
-                S.card,
-                { backgroundColor: roleStyle.tint },
-                pressed && S.pressed,
-              ]}
-            >
-              <View style={[S.iconCircle, { backgroundColor: roleStyle.fill }]}>
-                <Ionicons name={card.icon} size={30} color={roleStyle.icon} />
+        {cards.map((card) => (
+          <Pressable
+            key={card.role}
+            onPress={() => onPick(card.role)}
+            accessibilityRole="button"
+            accessibilityLabel={card.name}
+            style={({ pressed }) => [S.card, pressed && S.pressed]}
+          >
+            <View pointerEvents="none" style={S.cardGloss} />
+            <AppImage source={ART[card.role]} style={S.picture} resizeMode="cover" accessibilityLabel={card.name} />
+            <View style={S.cardText}>
+              <View style={S.nameRow}>
+                <View style={S.iconCircle}>
+                  <Ionicons name={card.icon} size={18} color={c.primaryDeep} />
+                </View>
+                <Text style={S.cardName}>{card.name}</Text>
               </View>
-              <View style={S.cardText}>
-                <Text style={[S.cardName, { color: roleStyle.name }]}>{card.name}</Text>
-                <Text style={S.cardDesc}>{card.desc}</Text>
-              </View>
-              <Ionicons name="chevron-forward" size={24} color={roleStyle.name} />
-            </Pressable>
-          );
-        })}
+              <Text style={S.cardDesc}>{card.desc}</Text>
+            </View>
+            <Ionicons name={isRTL ? 'chevron-back' : 'chevron-forward'} size={24} color={c.accentText} />
+          </Pressable>
+        ))}
       </View>
-
-      {/* One flex spacer absorbs leftover height as a single breathing
-       *  band below the cards — the copy no longer floats in a void. */}
       <View style={S.breather} />
     </View>
   );
 }
 
-const makeStyles = (
-  c: ReturnType<typeof useTheme>['colors'],
-  width: number,
-  height: number,
-) => {
+type Palette = ReturnType<typeof useTheme>['colors'];
+const makeStyles = (c: Palette, width: number, height: number, topInset: number, bottomInset: number, isRTL: boolean) => {
   const narrow = width < 380;
   const short = height < 700;
-  // The lockup keeps the brand on the screen without crowding the
-  // headline on short screens.
-  const lockupSize = Math.round(short ? 84 : 110);
+  const align = isRTL ? 'right' : 'left';
   return StyleSheet.create({
-    // Same fixed brand surface as SplashScreen: deep blue + Google-hue
-    // circles; overflow hidden contains the off-canvas circles.
-    root: { flex: 1, backgroundColor: c.splashGreen, overflow: 'hidden' },
-    amberCircle: {
-      position: 'absolute',
-      top: -150,
-      right: -150,
-      width: 300,
-      height: 300,
-      borderRadius: 150,
-      backgroundColor: c.gYellow,
+    root: { flex: 1, backgroundColor: c.background, overflow: 'hidden' },
+    header: {
+      flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', gap: 10,
+      paddingTop: topInset + 10, paddingBottom: 16, paddingHorizontal: 18,
+      backgroundColor: c.primaryDeep, borderBottomWidth: 4, borderBottomColor: c.secondary,
+      borderBottomLeftRadius: 28, borderBottomRightRadius: 28, overflow: 'hidden',
+      shadowColor: '#173a28', shadowOpacity: 0.22, shadowRadius: 10,
+      shadowOffset: { width: 0, height: 4 }, elevation: 5,
     },
-    redCircle: {
-      position: 'absolute',
-      bottom: -90,
-      left: -90,
-      width: 200,
-      height: 200,
-      borderRadius: 100,
-      backgroundColor: c.gRed,
-    },
-    greenCircle: {
-      position: 'absolute',
-      bottom: 60,
-      right: -70,
-      width: 140,
-      height: 140,
-      borderRadius: 70,
-      backgroundColor: c.gGreen,
-    },
-    topRow: {
-      position: 'absolute',
-      top: 0,
-      left: 0,
-      right: 0,
-      flexDirection: 'row',
-      alignItems: 'center',
-      paddingTop: short ? 40 : 52,
-      paddingHorizontal: 20,
-      zIndex: 10,
-    },
+    gloss: { position: 'absolute', top: 0, left: 0, right: 0, height: '38%', backgroundColor: c.gloss },
+    topLogo: { width: 38, height: 38 },
+    brand: { fontSize: 20, fontFamily: 'BricolageGrotesque_700Bold', color: c.white },
     spacer: { flex: 1 },
     skipButton: {
-      paddingVertical: 10,
-      paddingHorizontal: 18,
-      borderRadius: 8,
-      backgroundColor: c.fillBlue,
-      zIndex: 10,
+      paddingVertical: 8, paddingHorizontal: 14, borderRadius: 999,
+      backgroundColor: 'rgba(255,255,255,0.16)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.35)',
     },
-    // NEUTRAL press state: subtle opacity only — never yellow, never
-    // red, no coloured flash on the button or the content around it.
-    pressed: { opacity: 0.7 },
-    skipText: { fontSize: 17, fontFamily: 'BricolageGrotesque_700Bold', color: c.white },
-    // Hero group: top-aligned under the Skip row (no flex centring, so
-    // no dead void can open above the headline).
-    hero: {
-      alignItems: 'center',
-      paddingHorizontal: 32,
-      paddingTop: short ? 88 : 118,
-    },
-    lockup: { width: lockupSize, height: lockupSize, marginBottom: 4, opacity: 1 },
+    skipText: { fontSize: 14, fontFamily: 'BricolageGrotesque_700Bold', color: c.white },
+    pressed: { opacity: 0.75 },
+    hero: { paddingHorizontal: 24, paddingTop: short ? 20 : 28 },
     headline: {
-      fontSize: narrow ? 27 : 30,
-      fontFamily: 'BricolageGrotesque_700Bold',
-      color: c.white,
-      textAlign: 'center',
-      lineHeight: narrow ? 34 : 38,
-      letterSpacing: -0.3,
+      fontSize: narrow ? 27 : 30, fontFamily: 'BricolageGrotesque_800ExtraBold',
+      color: c.text, textAlign: align, lineHeight: narrow ? 34 : 38,
     },
     body: {
-      fontSize: 16,
-      fontFamily: 'BricolageGrotesque_400Regular',
-      color: c.white,
-      opacity: 0.88,
-      textAlign: 'center',
-      marginTop: short ? 8 : 12,
-      lineHeight: 25,
+      fontSize: 15, fontFamily: 'BricolageGrotesque_400Regular', color: c.textMuted,
+      textAlign: align, marginTop: 8, lineHeight: 22,
     },
-    // Short screens get tighter cards so all three fit without clipping.
-    cards: { paddingHorizontal: 24, paddingTop: short ? 20 : 32, gap: short ? 10 : 14 },
+    cards: { paddingHorizontal: 20, paddingTop: short ? 18 : 26, gap: short ? 10 : 14 },
     card: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      borderRadius: 20,
-      padding: short ? 12 : 16,
-      gap: 14,
-      // Soft lift so the cards read as tappable, not flat boxes.
-      shadowColor: '#000000',
-      shadowOpacity: 0.18,
-      shadowRadius: 10,
-      shadowOffset: { width: 0, height: 4 },
-      elevation: 4,
+      flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center',
+      backgroundColor: c.card, borderRadius: 24, padding: short ? 10 : 12, gap: 14,
+      borderWidth: 1, borderColor: c.sectionBorder, overflow: 'hidden',
+      shadowColor: '#173a28', shadowOpacity: 0.12, shadowRadius: 10,
+      shadowOffset: { width: 0, height: 4 }, elevation: 4,
     },
-    // Hue icon circle (fill set per role at render).
-    iconCircle: {
-      width: short ? 48 : 56,
-      height: short ? 48 : 56,
-      borderRadius: short ? 24 : 28,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
+    cardGloss: { position: 'absolute', top: 0, left: 0, right: 0, height: '22%', backgroundColor: c.gloss },
+    picture: { width: short ? 64 : 76, height: short ? 64 : 76, borderRadius: 20 },
     cardText: { flex: 1 },
-    cardName: {
-      fontSize: 18,
-      fontFamily: 'BricolageGrotesque_700Bold',
+    nameRow: { flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', gap: 8 },
+    iconCircle: {
+      width: 32, height: 32, borderRadius: 16, backgroundColor: c.secondary,
+      alignItems: 'center', justifyContent: 'center',
     },
+    cardName: { fontSize: 18, fontFamily: 'BricolageGrotesque_700Bold', color: c.text, textAlign: align },
     cardDesc: {
-      fontSize: 14,
-      fontFamily: 'BricolageGrotesque_400Regular',
-      color: c.textMuted,
-      marginTop: 2,
-      lineHeight: 20,
+      fontSize: 14, fontFamily: 'BricolageGrotesque_400Regular', color: c.textMuted,
+      marginTop: 4, lineHeight: 20, textAlign: align,
     },
-    // Single breathing band below the cards.
-    breather: { flex: 1, minHeight: short ? 8 : 24 },
+    breather: { flex: 1, minHeight: Math.max(bottomInset, 12) },
   });
 };
