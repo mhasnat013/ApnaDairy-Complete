@@ -1,20 +1,21 @@
 // AppImage — shared picture loader for the whole app.
-// ROOT FIX 2026-12-15 (Hasnat: grey shapes / missing pictures on
-// EVERY screen incl. login logo, 5-6 builds): bundled pictures were
-// routed through expo-image/Glide with disk cache + recyclingKey +
-// transition. On his phone Glide failed to decode the large bundled
-// PNGs (1600x1600 art, 1920x1280 products) and every card/logo showed
-// a grey fallback shape. Bundled (numeric require) sources now render
-// with React Native's native Image — no Glide, no cache, no recycling
-// — which decodes local assets directly. Remote URIs keep expo-image
-// (disk cache) and fall back to the bundled bottle via native Image
-// on error, so a failed remote picture can never grey out the frame.
-// Assets are also downscaled to <=800px in the repo (51MB -> ~10MB).
+// ROOT FIX 2026-12-15 (Hasnat: grey triangle / black X shapes instead
+// of pictures on EVERY screen — splash, welcome, login, farmer,
+// customer, rider): pictures were routed through expo-image/Glide,
+// which failed to decode on his phone and substituted grey/black
+// fallback shapes. v1.2.5 moved bundled pictures to React Native's
+// native Image; remote URIs still went through Glide. Now EVERY
+// source — bundled require, remote URI, local file URI — renders
+// with React Native's native Image only. No Glide anywhere in the
+// picture path, so the fallback-shape failure class is gone.
+// A failed remote picture falls back to the bundled bottle via
+// native Image; if even that fails, a soft green frame shows —
+// never a grey shape. Assets are downscaled to <=800px in the repo.
 import React, { useEffect, useState } from 'react';
-import { Image as ExpoImage, type ImageProps } from 'expo-image';
 import {
   Image as NativeImage,
   View,
+  type ImageSourcePropType,
   type ImageStyle,
   type StyleProp,
   type ViewStyle,
@@ -23,7 +24,7 @@ import {
 const FALLBACK = require('../../../assets/boot-bottle-v123.png');
 
 interface Props {
-  source: ImageProps['source'];
+  source: ImageSourcePropType;
   style?: StyleProp<ImageStyle>;
   resizeMode?: 'cover' | 'contain' | 'stretch' | 'center';
   accessibilityLabel?: string;
@@ -32,7 +33,7 @@ interface Props {
   onError?: () => void;
 }
 
-function sourceKey(source: ImageProps['source']): string {
+function sourceKey(source: ImageSourcePropType): string {
   if (typeof source === 'number') return `asset:${source}`;
   if (source && typeof source === 'object' && 'uri' in source) {
     return `uri:${String((source as { uri?: unknown }).uri ?? '')}`;
@@ -57,32 +58,17 @@ export function AppImage({
     return <View style={[style as StyleProp<ViewStyle>, { backgroundColor: '#e3efe0' }]} accessibilityLabel={accessibilityLabel} />;
   }
 
-  // Bundled asset (or remote failed -> bundled fallback): native Image.
-  if (typeof source === 'number' || failed) {
-    return (
-      <NativeImage
-        source={failed ? FALLBACK : (source as number)}
-        style={style}
-        resizeMode={failed ? 'contain' : resizeMode}
-        accessibilityLabel={accessibilityLabel}
-        onLoad={onLoad}
-        onError={() => { setFallbackFailed(true); onError?.(); }}
-      />
-    );
-  }
-
-  // Remote picture: expo-image with disk cache.
   return (
-    <ExpoImage
-      source={source}
-      style={style as ImageProps['style']}
-      contentFit={resizeMode === 'stretch' ? 'fill' : resizeMode === 'center' ? 'none' : resizeMode}
-      cachePolicy="disk"
-      priority="normal"
-      recyclingKey={key}
+    <NativeImage
+      source={failed ? FALLBACK : source}
+      style={style}
+      resizeMode={failed ? 'contain' : resizeMode}
       accessibilityLabel={accessibilityLabel}
       onLoad={onLoad}
-      onError={() => { setFailed(true); onError?.(); }}
+      onError={() => {
+        if (!failed) { setFailed(true); onError?.(); }
+        else setFallbackFailed(true);
+      }}
     />
   );
 }
