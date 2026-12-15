@@ -30,6 +30,7 @@ import {
 } from '@expo-google-fonts/bricolage-grotesque';
 import { setOnUnauthorized, clearSession, getSupabaseClient } from '@shared/api/client';
 import * as Linking from 'expo-linking';
+import * as WebBrowser from 'expo-web-browser';
 import { ThemeProvider, useTheme } from '@shared/theme/ThemeContext';
 import { colors } from '@shared/theme/colors';
 import { LanguageProvider } from '@shared/i18n/LanguageContext';
@@ -41,6 +42,10 @@ import { exchangeCodeOnce } from '@shared/api/pkceExchange';
 
 // Keep the splash screen up until fonts are ready (or have failed).
 SplashScreen.preventAutoHideAsync().catch(() => {});
+
+// Complete any pending Google auth session when the app cold-starts
+// from the apnadairy://auth/callback deep link (required on Android).
+WebBrowser.maybeCompleteAuthSession();
 
 /** Status bar follows the active theme (must sit inside ThemeProvider). */
 function ThemedStatusBar() {

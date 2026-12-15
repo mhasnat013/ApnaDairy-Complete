@@ -12,7 +12,7 @@
 // SuperAdmin KYC state (name / phone / CNIC / photo) and only SuperAdmin
 // approval changes it. This file never imports or calls the KYC
 // verification services.
-import { exchangeCodeOnce, parseOAuthRedirect } from '@shared/api/pkceExchange';
+import { exchangeCodeOnce, openGoogleAuthSession, parseOAuthRedirect } from '@shared/api/pkceExchange';
 import * as WebBrowser from 'expo-web-browser';
 import { Platform } from 'react-native';
 import { b2cPost, getB2CBaseUrl } from '@shared/api/b2cClient';
@@ -125,7 +125,7 @@ async function signInWithGoogleOnce(): Promise<void> {
   try {
     const { data, error } = await supabase.auth.signInWithOAuth({
       provider: 'google',
-      options: { redirectTo, skipBrowserRedirect: true },
+      options: { redirectTo, skipBrowserRedirect: true, queryParams: { prompt: 'select_account' } },
     });
     if (error) throw new Error(error.message || 'Google sign-in could not start.');
     if (!data?.url) throw new Error('Google sign-in could not start.');
@@ -147,7 +147,7 @@ async function signInWithGoogleOnce(): Promise<void> {
       throw new Error('Google sign-in could not start.'); // Unreachable: the page is navigating away.
     }
 
-    const result = await WebBrowser.openAuthSessionAsync(data.url, redirectTo);
+    const result = await openGoogleAuthSession(data.url, redirectTo);
     if (result.type === 'dismiss' || result.type === 'cancel') {
       throw new Error('Google sign-in was cancelled.');
     }

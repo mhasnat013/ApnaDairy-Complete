@@ -1,4 +1,6 @@
 import type { Session, SupabaseClient, User } from '@supabase/supabase-js';
+import * as Linking from 'expo-linking';
+import * as WebBrowser from 'expo-web-browser';
 
 // One PKCE code, one exchange — per Supabase client.
 //
@@ -83,4 +85,47 @@ export function parseOAuthRedirect(url: string): {
     code: params.get('code') ?? fragParams.get('code'),
     flowId: params.get('sb_flow_id') ?? fragParams.get('sb_flow_id'),
   };
+}
+
+/** Open the Google auth session and guarantee the return to the app.
+ *
+ * On some Android phones the Chrome Custom Tab does NOT close when
+ * Supabase redirects to apnadairy://auth/callback — the account chooser
+ * looks stuck even though the tap worked, and openAuthSessionAsync
+ * never resolves. The deep link itself still reaches the app, so race
+ * the auth session against a Linking 'url' event for the exact
+ * redirect: whichever arrives first wins, the browser is dismissed,
+ * and the caller exchanges the code exactly once (exchangeCodeOnce).
+ * A dismiss/cancel also gets a short grace window in case the deep
+ * link lands just after the tab closes. */
+export function openGoogleAuthSession(
+  url: string,
+  redirectTo: string,
+): Promise<WebBrowser.WebBrowserAuthSessionResult> {
+  return new Promise((resolve) => {
+    let settled = false;
+    let graceTimer: ReturnType<typeof setTimeout> | null = null;
+    const finish = (result: WebBrowser.WebBrowserAuthSessionResult) => {
+      if (settled) return;
+      settled = true;
+      if (graceTimer) clearTimeout(graceTimer);
+      subscription.remove();
+      resolve(result);
+    };
+    const subscription = Linking.addEventListener('url', ({ url: incoming }) => {
+      if (incoming.startsWith(redirectTo)) {
+        WebBrowser.dismissBrowser().catch(() => {});
+        finish({ type: 'success', url: incoming });
+      }
+    });
+    WebBrowser.openAuthSessionAsync(url, redirectTo, { createTask: false })
+      .then((result) => {
+        if (result.type === 'success') {
+          finish(result);
+        } else {
+          graceTimer = setTimeout(() => finish(result), 2000);
+        }
+      })
+      .catch(() => finish({ type: 'dismiss' }));
+  });
 }

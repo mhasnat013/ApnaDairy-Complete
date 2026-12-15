@@ -41,7 +41,7 @@
 //   - Supabase dashboard: Authentication -> URL Configuration -> Redirect URLs
 //     must contain  https://<project-ref>.supabase.co/auth/v1/callback
 //   - Google Cloud console: the SAME callback URL in Authorized redirect URIs
-import { exchangeCodeOnce, parseOAuthRedirect } from '@shared/api/pkceExchange';
+import { exchangeCodeOnce, openGoogleAuthSession, parseOAuthRedirect } from '@shared/api/pkceExchange';
 import * as WebBrowser from 'expo-web-browser';
 import { Platform } from 'react-native';
 import {
@@ -176,7 +176,7 @@ async function startGoogleOAuthOnce(): Promise<GoogleOAuthOutcome> {
   try {
     const { data, error } = await supabase.auth.signInWithOAuth({
       provider: 'google',
-      options: { redirectTo, skipBrowserRedirect: true },
+      options: { redirectTo, skipBrowserRedirect: true, queryParams: { prompt: 'select_account' } },
     });
     if (error) throw new Error(error.message || 'Google sign-in could not start.');
     if (!data?.url) throw new Error('Google sign-in could not start.');
@@ -198,7 +198,7 @@ async function startGoogleOAuthOnce(): Promise<GoogleOAuthOutcome> {
       throw new Error('Google sign-in could not start.'); // Unreachable: the page is navigating away.
     }
 
-    const result = await WebBrowser.openAuthSessionAsync(data.url, redirectTo);
+    const result = await openGoogleAuthSession(data.url, redirectTo);
     if (result.type === 'dismiss' || result.type === 'cancel') {
       throw new Error('Google sign-in was cancelled.');
     }
