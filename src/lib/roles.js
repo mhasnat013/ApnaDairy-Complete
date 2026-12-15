@@ -14,4 +14,5 @@ export const roleLabel = {
   business: 'Business Buyer',
   farmer: 'Farmer',
   customer: 'Customer',
+  rider: 'Rider',
 }

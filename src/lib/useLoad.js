@@ -6,12 +6,14 @@ export function useLoad(loader, deps = []) {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const run = useCallback(loader, deps)
 
-  const reload = useCallback(async () => {
-    setState((s) => ({ ...s, loading: true }))
+  // reload(true) refreshes quietly (no loading state), for timed refreshes
+  const reload = useCallback(async (quiet) => {
+    if (quiet !== true) setState((s) => ({ ...s, loading: true }))
     try {
       setState({ data: await run(), error: '', loading: false })
     } catch (e) {
-      setState({ data: null, error: e.message, loading: false })
+      if (quiet === true) setState((s) => ({ ...s, error: e.message }))
+      else setState({ data: null, error: e.message, loading: false })
     }
   }, [run])
 

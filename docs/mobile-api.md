@@ -102,7 +102,7 @@ Farmer kinds:
 | `center_accepted` / `center_declined` | The center answered the farmer's request. |
 | `account` | The account was suspended or restored. |
 
-## Customer app (later)
+## Customer app
 
 - `supabase.from('public_shops').select('*')` lists the shops: name, city, location, rating, photos.
 - `supabase.from('public_listings').select('*')` lists the milk on sale, with `price_per_l` (after any discount), `quality`, `freshness_score`, `available_l`, `min_order_l`, `max_order_l` and `expires_at`.
@@ -118,6 +118,28 @@ Farmer kinds:
   - `marketplace_products`: dairy products from product sellers.
 - `rpc('place_shop_order', { p_items: [{ listing_id, quantity }], p_address, p_phone })` places an order from one shop and returns the order id. The website never calls this: its "Order" buttons point people to the app.
 - The customer's orders are in `shop_orders`, with their items in `shop_order_items`.
+
+## App orders, riders and chat (supabase/53_mobile_app.sql)
+
+The mobile app in `MobileApp/` uses these. Run `53a_rider_role.sql` first, then `53_mobile_app.sql`.
+
+- Sign-up metadata `role` can now be `rider` too (also `city`). A rider starts as pending.
+- Customer:
+  - `cart_items` and `customer_addresses` are the customer's own rows (read and write).
+  - `rpc('checkout_app_order', { p_items, p_address, p_phone, p_delivery_type: 'delivery' | 'pickup', p_lat, p_lng, p_payment: 'cod' | 'bank_transfer', p_note })` places one shop's order and clears those items from the cart. Returns the order id.
+  - `rpc('cancel_my_order', { p_id, p_reason })` works until the rider picks the order up.
+  - `rpc('attach_payment_receipt', { p_order, p_path })` after uploading a bank transfer screenshot to `payment-receipts/<user id>/...`.
+  - `rpc('order_live', { p_order })` returns the steps, the shop, the customer and the rider (with the live location only during the delivery).
+  - `rpc('rate_rider', { p_order, p_rating })` after delivery. `delivery_codes` holds the 4-digit code.
+- Rider:
+  - `rider_me`, `save_rider_profile` (fields can be sent in steps), `add_rider_document` (photo in `rider-docs/<user id>/...`), `submit_rider`.
+  - After approval: `set_rider_online`, `rider_jobs` (open deliveries in the rider's city), `offer_fare(p_job, p_fare, p_eta_min)`, `withdraw_fare`.
+  - The picked rider: `rider_active`, `rider_step(p_order, 'picked_up' | 'arrived' | 'delivered', p_code, p_lat, p_lng)` (returns a message when the code is wrong), `set_rider_location`, `rider_cannot_deliver`, `rider_history`.
+- Shop (website): `find_rider(p_order, p_fare)`, `order_offers`, `pick_rider(p_offer)`. Once a rider is picked, only the rider marks the order picked up and delivered.
+- Admin (website): `admin_riders`, `admin_rider_decision(p_rider, p_approve, p_reason)`.
+- Chat: `chat_messages` (people in the chat can read it) and `rpc('send_chat', { p_body, p_order, p_center, p_customer })`. Use `p_order` for a chat about one order (the rider joins it), or `p_center` for a customer's direct message to a shop. Shops list their chats with `shop_chats`.
+- Farmer: `farmer_ask_retest(p_id)` asks the center to test an open offer again, and `set_my_cnic(p_cnic)` saves the identity card number before approval.
+- Notifications are made for each step: new app order, order steps, a rider's offer, the rider who was picked, chats, milk offers, payments and the farmer's answers.
 
 ## Rules the app should not try to enforce itself
 

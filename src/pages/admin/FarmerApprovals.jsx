@@ -8,6 +8,40 @@ import Alert from '../../components/Alert'
 import Badge from '../../components/Badge'
 import EmptyState from '../../components/EmptyState'
 import FarmerPhoto from '../../components/FarmerPhoto'
+import { supabase } from '../../lib/supabase'
+
+const DOCS = [['cnic_front', 'Identity card (front)'], ['cnic_back', 'Identity card (back)'], ['farm_photo', 'Farm']]
+
+// identity card and farm photos the farmer added in the app (newest of each kind)
+function FarmerDocs({ userId }) {
+  const [docs, setDocs] = useState(null)
+  useEffect(() => {
+    let on = true
+    ;(async () => {
+      const { data } = await supabase.storage.from('farmer-photos').list(userId, { limit: 100, sortBy: { column: 'created_at', order: 'desc' } })
+      const out = []
+      for (const [kind, label] of DOCS) {
+        const f = (data ?? []).find((o) => o.name.startsWith(`${kind}-`))
+        if (!f) continue
+        const { data: s } = await supabase.storage.from('farmer-photos').createSignedUrl(`${userId}/${f.name}`, 3600)
+        if (s?.signedUrl) out.push({ kind, label, url: s.signedUrl })
+      }
+      if (on) setDocs(out)
+    })().catch(() => on && setDocs([]))
+    return () => { on = false }
+  }, [userId])
+  if (!docs?.length) return null
+  return (
+    <div className="mt-3 grid grid-cols-3 gap-2">
+      {docs.map((d) => (
+        <a key={d.kind} href={d.url} target="_blank" rel="noreferrer" className="block">
+          <img src={d.url} alt={d.label} className="aspect-[4/3] w-full rounded-xl border border-line object-cover hover:opacity-90" />
+          <span className="mt-1 block text-[11.5px] text-muted">{d.label}</span>
+        </a>
+      ))}
+    </div>
+  )
+}
 
 // farmers who signed up in the app: the admin checks the picture and details, then approves or rejects.
 // approved farmers choose their own milk center in the app; the admin never assigns them.
@@ -79,6 +113,7 @@ export default function FarmerApprovals({ status }) {
               {f.notes && <div className="col-span-2"><dt className="text-[12px] text-muted">Notes</dt><dd>{f.notes}</dd></div>}
               {f.center_name && <div className="col-span-2"><dt className="text-[12px] text-muted">Sells to</dt><dd className="font-medium">{f.center_name}</dd></div>}
             </dl>
+            <FarmerDocs userId={f.user_id} />
             {f.rejection_reason && status === 'rejected' && <p className="mt-3 rounded-2xl bg-[#f8e2dc] px-4 py-2.5 text-[13px] text-danger"><b>Reason:</b> {f.rejection_reason}. Waiting for them to send new details.</p>}
 
             <div className="mt-4 flex flex-wrap justify-end gap-2">
