@@ -73,6 +73,7 @@ const styles = StyleSheet.create({
 export function paymentMethodLabel(method: string | null | undefined): string {
   const m = (method ?? '').trim().toLowerCase();
   if (m === 'cod' || m === 'cash_on_delivery' || m === 'cash') return 'Cash on Delivery';
+  if (m === 'jazzcash') return 'JazzCash';
   if (m === 'bank_transfer') return 'Bank Transfer';
   if (m === 'card' || m === 'online_card' || m === 'online') return 'Online Card';
   if (!m) return '—';

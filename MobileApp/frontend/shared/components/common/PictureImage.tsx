@@ -21,31 +21,31 @@ import { AppImage } from './AppImage';
 
 // Static requires (Metro needs literal paths — no dynamic require).
 const ART = {
-  cow: require('../../../assets/splash-cow.png'),
-  customer1: require('../../../assets/splash-customer-1.png'),
-  customer2: require('../../../assets/splash-customer-2.png'),
-  customer3: require('../../../assets/splash-customer-3.png'),
-  customer4: require('../../../assets/splash-customer-4.png'),
-  farmer1: require('../../../assets/splash-farmer-1.png'),
-  farmer2: require('../../../assets/splash-farmer-2.png'),
-  farmer3: require('../../../assets/splash-farmer-3.png'),
-  farmer4: require('../../../assets/splash-farmer-4.png'),
-  riderWelcome: require('../../../assets/splash-rider-welcome.png'),
-  riderVerify: require('../../../assets/splash-rider-verify.png'),
-  riderEarn: require('../../../assets/splash-rider-earn.png'),
-  riderChat: require('../../../assets/splash-rider-chat.png'),
+  cow: require('../../../assets/splash-cow-v123.png'),
+  customer1: require('../../../assets/splash-customer-1-v123.png'),
+  customer2: require('../../../assets/splash-customer-2-v123.png'),
+  customer3: require('../../../assets/splash-customer-3-v123.png'),
+  customer4: require('../../../assets/splash-customer-4-v123.png'),
+  farmer1: require('../../../assets/splash-farmer-1-v123.png'),
+  farmer2: require('../../../assets/splash-farmer-2-v123.png'),
+  farmer3: require('../../../assets/splash-farmer-3-v123.png'),
+  farmer4: require('../../../assets/splash-farmer-4-v123.png'),
+  riderWelcome: require('../../../assets/splash-rider-welcome-v123.png'),
+  riderVerify: require('../../../assets/splash-rider-verify-v123.png'),
+  riderEarn: require('../../../assets/splash-rider-earn-v123.png'),
+  riderChat: require('../../../assets/splash-rider-chat-v123.png'),
   // New 2026-12-14 card artwork (male-only, no text) — generated to
   // widen the pools so shop/manager cards stop repeating.
-  shopfront: require('../../../assets/card-shopfront.png'),
-  managerCounter: require('../../../assets/card-manager-counter.png'),
-  buffaloFarm: require('../../../assets/card-buffalo-farm.png'),
-  bottlesCrate: require('../../../assets/card-bottles-crate.png'),
-  cowMilk: require('../../../assets/products/cow-milk.png'),
-  buffaloMilk: require('../../../assets/products/buffalo-milk.png'),
-  mixedMilk: require('../../../assets/products/mixed-milk.png'),
-  lassi: require('../../../assets/products/lassi.png'),
-  yogurt: require('../../../assets/products/yogurt.png'),
-  cream: require('../../../assets/products/cream.png'),
+  shopfront: require('../../../assets/card-shopfront-v123.png'),
+  managerCounter: require('../../../assets/card-manager-counter-v123.png'),
+  buffaloFarm: require('../../../assets/card-buffalo-farm-v123.png'),
+  bottlesCrate: require('../../../assets/card-bottles-crate-v123.png'),
+  cowMilk: require('../../../assets/products/cow-milk-v123.png'),
+  buffaloMilk: require('../../../assets/products/buffalo-milk-v123.png'),
+  mixedMilk: require('../../../assets/products/mixed-milk-v123.png'),
+  lassi: require('../../../assets/products/lassi-v123.png'),
+  yogurt: require('../../../assets/products/yogurt-v123.png'),
+  cream: require('../../../assets/products/cream-v123.png'),
 } as const;
 
 const POOLS = {
@@ -97,8 +97,17 @@ export function pictureArtFor(
 }
 
 /** First non-empty photo URL among candidate data fields, else null. */
+export function isUsablePhoto(v: unknown): v is string {
+  if (typeof v !== 'string') return false;
+  const u = v.trim();
+  if (!/^https?:\/\//i.test(u)) return false;
+  // Seeded placeholder art (black X / grey triangle) must never win over
+  // bundled shop artwork.
+  if (/placeholder|placehold|no[-_ ]?image|default[-_ ]?(shop|avatar|image)|\/x\.(png|jpe?g|webp)|black[-_ ]?x/i.test(u)) return false;
+  return true;
+}
 export function pickPhoto(...candidates: Array<string | null | undefined>): string | null {
-  for (const v of candidates) if (typeof v === 'string' && v.trim()) return v.trim();
+  for (const v of candidates) if (isUsablePhoto(v)) return v.trim();
   return null;
 }
 
@@ -112,7 +121,7 @@ export function PictureImage({ uri, kind = 'shop', seed, index, style, label }: 
   style?: StyleProp<ImageStyle>;
   label?: string;
 }) {
-  const real = typeof uri === 'string' && uri.trim() ? uri.trim() : null;
+  const real = isUsablePhoto(uri) ? uri.trim() : null;
   const [failed, setFailed] = useState(false);
   useEffect(() => { setFailed(false); }, [real]);
   return (

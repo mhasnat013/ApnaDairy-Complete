@@ -19,10 +19,10 @@ router = APIRouter(prefix="/payments", tags=["payments"])
 
 logger = logging.getLogger(__name__)
 
-ALLOWED_METHODS = ("cod", "bank_transfer", "test_card")
+ALLOWED_METHODS = ("cod", "jazzcash", "bank_transfer", "test_card")
 
 
-def _mirror_payment_proof_to_web(order: dict, receipt_path: str, client) -> None:
+def _mirror_payment_proof_to_web(order: dict, receipt_path: str, client, details: dict | None = None) -> None:
     """Best-effort: signed receipt URL onto the mirrored web shop order.
 
     The manager sees the screenshot through web shop_orders.payment_proof_url
@@ -43,9 +43,13 @@ def _mirror_payment_proof_to_web(order: dict, receipt_path: str, client) -> None
         )
         return
     try:
-        get_web_client().table("shop_orders").update(
-            {"payment_proof_url": signed_url}
-        ).eq("id", str(web_order_id)).execute()
+        patch = {"payment_proof_url": signed_url, "payment_status": "pending"}
+        if details:
+            patch["payment_details"] = details
+        try:
+            get_web_client().table("shop_orders").update(patch).eq("id", str(web_order_id)).execute()
+        except Exception:
+            get_web_client().table("shop_orders").update({"payment_proof_url": signed_url}).eq("id", str(web_order_id)).execute()
     except Exception as exc:  # noqa: BLE001 - mirror must never break payments
         logger.warning(
             "payment proof mirror failed for web order %s: %s", web_order_id, exc
@@ -57,6 +61,11 @@ async def create_payment(
     order_id: str = Form(...),
     method: str = Form(...),
     receipt: Optional[UploadFile] = File(None),
+    sender_name: str = Form(""),
+    sender_number: str = Form(""),
+    sender_amount: str = Form(""),
+    sender_account: str = Form(""),
+    tracking_id: str = Form(""),
     customer_id: str = Depends(get_current_customer),
 ):
     if method not in ALLOWED_METHODS:
@@ -85,12 +94,11 @@ async def create_payment(
     )
     receipt_path: Optional[str] = None
 
-    if method == "bank_transfer":
+    if method in ("jazzcash", "bank_transfer"):
         if receipt is None:
-            raise HTTPException(
-                status_code=422,
-                detail="Receipt screenshot is required for bank transfer.",
-            )
+            raise HTTPException(status_code=422, detail="Receipt picture is required for JazzCash payment.")
+        if method == "jazzcash" and not all([sender_name.strip(), sender_number.strip(), sender_amount.strip(), sender_account.strip(), tracking_id.strip()]):
+            raise HTTPException(status_code=422, detail="Fill sender name, number, amount, account and tracking ID.")
 
     if method == "test_card":
         # DEV ONLY: no real card processing exists in this build.
@@ -99,8 +107,8 @@ async def create_payment(
                 status_code=403, detail="Card payments are disabled."
             )
         status = "paid"
-    elif method == "bank_transfer":
-        status = "submitted"  # staff verifies the screenshot later
+    elif method in ("jazzcash", "bank_transfer"):
+        status = "submitted"  # payment pending manager verification
     else:  # cod
         status = "pending"  # cash collected on delivery, staff verifies later
 
@@ -109,7 +117,7 @@ async def create_payment(
     import uuid as _uuid
 
     payment_id = str(_uuid.uuid4())
-    if method == "bank_transfer":
+    if method in ("jazzcash", "bank_transfer"):
         contents = await receipt.read()
         receipt_path = payment_service.upload_receipt(
             client, customer_id, payment_id, contents, receipt.content_type
@@ -129,10 +137,14 @@ async def create_payment(
     # carries it (customer_orders.payment_receipt_path) for the manager side.
     # Best-effort: the payment row above is the source of truth.
     if receipt_path:
-        payment_service.set_order_receipt_path(
-            client, str(order.get("id")), receipt_path
-        )
-        _mirror_payment_proof_to_web(order, receipt_path, client)
+        payment_service.set_order_receipt_path(client, str(order.get("id")), receipt_path)
+        try:
+            checkout = dict(order.get("customer_checkout") or {})
+            checkout["payment_details"] = {"method": method, "sender_name": sender_name, "sender_number": sender_number, "amount": sender_amount, "account": sender_account, "tracking_id": tracking_id, "status": "pending"}
+            client.table("customer_orders").update({"customer_checkout": checkout}).eq("id", str(order.get("id"))).execute()
+        except Exception:
+            pass
+        _mirror_payment_proof_to_web(order, receipt_path, client, {"method": method, "sender_name": sender_name, "sender_number": sender_number, "amount": sender_amount, "account": sender_account, "tracking_id": tracking_id, "status": "pending"})
     row["test_mode"] = payment_service.test_mode_enabled()
     return row
 

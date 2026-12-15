@@ -1151,6 +1151,30 @@ def delivery_steps(
     return steps, current
 
 
+def _valid_delivery_codes(delivery, order_id):
+    """All copies of the ONE unified code: delivery row, checkout JSON
+    (what the customer sees), web delivery_codes (manager). Older orders
+    could diverge when staff/dispatch minted a second code; accept any
+    copy and re-sync them to the customer-visible code."""
+    codes=set()
+    def add(v):
+        if v is not None and str(v).strip(): codes.add(str(v).strip().zfill(4) if str(v).strip().isdigit() else str(v).strip())
+    if delivery: add(delivery.get("delivery_code"))
+    checkout_code=None; web_order_id=None
+    try:
+        rows=get_mobile_client().table(_ORDERS).select("customer_checkout,web_order_id").eq("id",str(order_id)).limit(1).execute().data or []
+        if rows:
+            checkout_code=(rows[0].get("customer_checkout") or {}).get("delivery_code")
+            web_order_id=rows[0].get("web_order_id"); add(checkout_code)
+    except Exception: pass
+    if web_order_id:
+        try:
+            rows=get_web_client().table("delivery_codes").select("code").eq("order_kind","shop").eq("order_id",str(web_order_id)).limit(1).execute().data or []
+            if rows: add(rows[0].get("code"))
+        except Exception: pass
+    return codes, (str(checkout_code).strip() if checkout_code else None)
+
+
 def update_ride_status(
     rider_id: str,
     ride_id: str,
@@ -1191,14 +1215,20 @@ def update_ride_status(
         raise HTTPException(
             status_code=503, detail="Could not update the ride. Try again."
         ) from exc
-    if status == "delivered" and delivery and delivery.get("delivery_code"):
-        if not delivery_code or str(delivery_code).strip() != str(
-            delivery.get("delivery_code")
-        ):
+    if status == "delivered":
+        codes, checkout_code = _valid_delivery_codes(delivery, row.get("order_id"))
+        entered = str(delivery_code).strip().zfill(4) if delivery_code and str(delivery_code).strip().isdigit() else (str(delivery_code).strip() if delivery_code else "")
+        if codes and entered not in codes:
             raise HTTPException(
                 status_code=422,
                 detail="Wrong delivery code. Ask the customer for the 4-digit code.",
             )
+        # Re-sync delivery row to customer-visible code for manager web.
+        if delivery and checkout_code and str(delivery.get("delivery_code") or "") != checkout_code:
+            try:
+                get_mobile_client().table(_DELIVERIES).update({"delivery_code": checkout_code}).eq("id", delivery["id"]).execute()
+            except Exception:
+                pass
     patch: dict[str, Any] = {"status": status, "updated_at": _now_iso()}
     if status == "picked_up":
         patch["picked_up_at"] = _now_iso()

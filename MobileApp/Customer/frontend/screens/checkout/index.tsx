@@ -2,7 +2,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AppImage } from '@shared/components/common/AppImage';
 import { productImageFor } from '@customer/components/productImages';
-import { View, Text, StyleSheet, ScrollView, Pressable, ActivityIndicator } from 'react-native';
+import { View, Text, TextInput, StyleSheet, ScrollView, Pressable, ActivityIndicator } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Screen } from '@shared/components/common/Screen';
 import { Card } from '@shared/components/common/Card';
@@ -84,10 +84,10 @@ const STR = {
   payment: { en: 'Payment method', ur: 'ادائیگی کا طریقہ' },
   cod: { en: 'Cash on Delivery', ur: 'ڈیلیوری پر نقد ادائیگی' },
   codHint: { en: 'Pay in cash when your order arrives', ur: 'آرڈر ملنے پر نقد ادا کریں' },
-  bank: { en: 'Bank Transfer', ur: 'بینک ٹرانسفر' },
-  bankHint: { en: 'Attach the transfer screenshot before placing the order', ur: 'آرڈر کرنے سے پہلے ٹرانسفر کی تصویر منسلک کریں' },
-  receiptTitle: { en: 'Transfer screenshot', ur: 'ٹرانسفر کی تصویر' },
-  receiptHint: { en: 'Required for bank transfer. The area manager will see this screenshot with your order.', ur: 'بینک ٹرانسفر کے لیے ضروری ہے۔ ایریا مینیجر آپ کے آرڈر کے ساتھ یہ تصویر دیکھے گا۔' },
+  bank: { en: 'JazzCash (Online)', ur: 'جاز کیش (آن لائن)' },
+  bankHint: { en: 'Pay online, upload receipt picture + sender details', ur: 'آن لائن ادا کریں، رسید کی تصویر اور بھیجنے والے کی تفصیل دیں' },
+  receiptTitle: { en: 'JazzCash receipt', ur: 'جاز کیش رسید' },
+  receiptHint: { en: 'Payment stays pending until the area manager verifies this receipt.', ur: 'ایریا مینیجر کی تصدیق تک ادائیگی زیر التوا رہے گی۔' },
   attachReceipt: { en: 'Attach screenshot', ur: 'تصویر منسلک کریں' },
   changeReceipt: { en: 'Change screenshot', ur: 'تصویر تبدیل کریں' },
   removeReceipt: { en: 'Remove', ur: 'ہٹائیں' },
@@ -156,6 +156,7 @@ export default function CheckoutScreen() {
   // max 500 KB happens inside b2cPostForm when the payment is created.
   const [receipt, setReceipt] = useState<UploadFile | null>(null);
   const [pickingReceipt, setPickingReceipt] = useState(false);
+  const [sender, setSender] = useState({ sender_name: '', sender_number: '', sender_amount: '', sender_account: '', tracking_id: '' });
   const [delivery, setDelivery] = useState<'now' | 'fast' | 'schedule'>('now');
   const scheduleDates = useMemo(() => nextDays(3), []);
   const [scheduleDate, setScheduleDate] = useState(scheduleDates[0]?.iso ?? '');
@@ -304,8 +305,7 @@ export default function CheckoutScreen() {
 
   const PAYMENT_OPTIONS: Array<{ value: PaymentMethod; label: string; hint: string }> = [
     { value: 'cod', label: t(STR.cod), hint: t(STR.codHint) },
-    { value: 'bank_transfer', label: t(STR.bank), hint: t(STR.bankHint) },
-    { value: 'test_card', label: t(STR.card), hint: t(STR.cardHint) },
+    { value: 'jazzcash', label: t(STR.bank), hint: t(STR.bankHint) },
   ];
 
   // Delivery options. The checkout API has no delivery-slot field — it only
@@ -388,7 +388,7 @@ export default function CheckoutScreen() {
       return;
     }
     // Bank transfer cannot be placed without its screenshot.
-    if (payment === 'bank_transfer' && !receipt) {
+    if (payment === 'jazzcash' && (!receipt || Object.values(sender).some((v) => !v.trim()))) {
       setPlaceError(`${t(STR.receiptRequired)} — ${t(STR.receiptRequiredBody)}`);
       return;
     }
@@ -437,11 +437,11 @@ export default function CheckoutScreen() {
       // retry) — treat it as attached. Any other failure leaves the order
       // placed; the customer can still attach the screenshot later from
       // Profile → Payments, so the order is never lost.
-      if (payment === 'bank_transfer' && receipt) {
+      if (payment === 'jazzcash' && receipt) {
         let attachFailed = false;
         for (const o of orders) {
           try {
-            await createPayment(o.id, 'bank_transfer', receipt);
+            await createPayment(o.id, 'jazzcash', receipt, sender);
           } catch (e) {
             if (e instanceof Error && /failed: 409\b/.test(e.message)) continue;
             attachFailed = true;
@@ -474,7 +474,7 @@ export default function CheckoutScreen() {
     } finally {
       setPlacing(false);
     }
-  }, [selectedAddress, payment, receipt, cart, direct, directProduct, directProductId, directQty, deliveryNote, orderComment, fulfilment, customerCoords, feeAmount, feeDistanceKm, t]);
+  }, [selectedAddress, payment, receipt, sender, cart, direct, directProduct, directProductId, directQty, deliveryNote, orderComment, fulfilment, customerCoords, feeAmount, feeDistanceKm, t]);
 
   // Delivery-fee rows for the order summary, shown BEFORE Place Order in
   // both cart and direct mode. Pickup is Rs 0; a quoted delivery fee
@@ -709,10 +709,16 @@ export default function CheckoutScreen() {
           );
         })}
 
-        {payment === 'bank_transfer' ? (
+        {payment === 'jazzcash' ? (
           <Card style={{ backgroundColor: c.card }}>
             <Text style={[styles.addrLabel, { color: c.text }]}>{t(STR.receiptTitle)}</Text>
             <Text style={[styles.muted, { color: c.textMuted }]}>{t(STR.receiptHint)}</Text>
+            {([['sender_name','Sender name'],['sender_number','Sender number'],['sender_amount','Amount sent (Rs)'],['sender_account','Sent to account'],['tracking_id','Tracking ID']] as const).map(([key,label]) => (
+              <TextInput key={key} value={sender[key]} onChangeText={(v) => setSender((x) => ({ ...x, [key]: v }))}
+                placeholder={label} placeholderTextColor={c.textMuted}
+                keyboardType={key === 'sender_number' || key === 'sender_amount' ? 'phone-pad' : 'default'}
+                style={{ marginTop: 10, borderWidth: 1, borderColor: c.border, borderRadius: 12, paddingHorizontal: 14, minHeight: 48, color: c.text, backgroundColor: c.input }} />
+            ))}
             {receipt ? (
               <>
                 <AppImage source={{ uri: receipt.uri }} style={styles.receiptPreview} resizeMode="contain" />
@@ -812,7 +818,7 @@ export default function CheckoutScreen() {
             variant="order"
             onPress={onPlaceOrder}
             loading={placing}
-            disabled={!selectedAddress || (payment === 'bank_transfer' && !receipt) || (direct ? !directProduct : (cart?.total_items ?? 0) === 0)}
+            disabled={!selectedAddress || (payment === 'jazzcash' && (!receipt || Object.values(sender).some((v) => !v.trim()))) || (direct ? !directProduct : (cart?.total_items ?? 0) === 0)}
           />
         </View>
         <ErrorPopup

@@ -24,8 +24,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '@shared/theme/ThemeContext';
 import { useLanguage } from '@shared/i18n/LanguageContext';
 
-const BOTTLE = require('../../assets/boot-bottle.png');
-const MILK = require('../../assets/welcome-milk.png');
+const BOTTLE = require('../../assets/boot-bottle-v123.png');
+const MILK = require('../../assets/welcome-milk-v123.png');
 
 export type SplashArtKey =
   | 'welcome'
@@ -36,20 +36,20 @@ export type SplashArtKey =
 
 // Static requires (Metro needs literal paths — no dynamic require).
 const ART: Record<string, number> = {
-  welcome: require('../../assets/welcome-farm.png'),
-  cow: require('../../assets/splash-cow.png'),
-  'customer-1': require('../../assets/splash-customer-1.png'),
-  'customer-2': require('../../assets/splash-customer-2.png'),
-  'customer-3': require('../../assets/splash-customer-3.png'),
-  'customer-4': require('../../assets/splash-customer-4.png'),
-  'farmer-1': require('../../assets/splash-farmer-1.png'),
-  'farmer-2': require('../../assets/splash-farmer-2.png'),
-  'farmer-3': require('../../assets/splash-farmer-3.png'),
-  'farmer-4': require('../../assets/splash-farmer-4.png'),
-  'rider-welcome': require('../../assets/splash-rider-welcome.png'),
-  'rider-verify': require('../../assets/splash-rider-verify.png'),
-  'rider-earn': require('../../assets/splash-rider-earn.png'),
-  'rider-chat': require('../../assets/splash-rider-chat.png'),
+  welcome: require('../../assets/welcome-farm-v123.png'),
+  cow: require('../../assets/splash-cow-v123.png'),
+  'customer-1': require('../../assets/splash-customer-1-v123.png'),
+  'customer-2': require('../../assets/splash-customer-2-v123.png'),
+  'customer-3': require('../../assets/splash-customer-3-v123.png'),
+  'customer-4': require('../../assets/splash-customer-4-v123.png'),
+  'farmer-1': require('../../assets/splash-farmer-1-v123.png'),
+  'farmer-2': require('../../assets/splash-farmer-2-v123.png'),
+  'farmer-3': require('../../assets/splash-farmer-3-v123.png'),
+  'farmer-4': require('../../assets/splash-farmer-4-v123.png'),
+  'rider-welcome': require('../../assets/splash-rider-welcome-v123.png'),
+  'rider-verify': require('../../assets/splash-rider-verify-v123.png'),
+  'rider-earn': require('../../assets/splash-rider-earn-v123.png'),
+  'rider-chat': require('../../assets/splash-rider-chat-v123.png'),
 };
 
 /** Preload a splash image so the next screen never shows blank. */
@@ -345,7 +345,7 @@ const makeStyles = (
       width: 230, height: short ? 78 : 96, alignSelf: 'center',
       marginTop: short ? 12 : 18, overflow: 'hidden',
     },
-    // welcome-milk.png has dots/waves baked in at top/bottom — crop
+    // welcome-milk-v123.png has dots/waves baked in at top/bottom — crop
     // them out so only the glass + bowl show.
     milkGlass: { width: 230, height: 150, marginTop: -36 },
     cta: { paddingHorizontal: 20, marginTop: short ? 14 : 20 },

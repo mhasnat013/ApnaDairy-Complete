@@ -6,7 +6,7 @@ import { AppImage } from '@shared/components/common/AppImage';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '@shared/theme/ThemeContext';
 import { useLanguage } from '@shared/i18n/LanguageContext';
-const LOGO = require('../../../frontend/assets/boot-bottle.png');
+const LOGO = require('../../../frontend/assets/boot-bottle-v123.png');
 const STR = {
   verifyHint: { en: 'Complete verification to start ordering fresh milk.', ur: 'تازہ دودھ آرڈر کرنے کے لیے اپنی تصدیق مکمل کریں۔' },
 };

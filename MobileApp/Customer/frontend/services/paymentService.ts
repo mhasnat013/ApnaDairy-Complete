@@ -50,17 +50,19 @@ export async function getPayment(paymentId: string): Promise<Payment> {
  * - bank_transfer: receipt screenshot REQUIRED.
  * - test_card: demo only, backend test mode must be on.
  */
+export interface JazzCashDetails { sender_name: string; sender_number: string; sender_amount: string; sender_account: string; tracking_id: string; }
 export async function createPayment(
   orderId: string,
   method: PaymentMethod,
   receipt?: UploadFile,
+  details?: JazzCashDetails,
 ): Promise<Payment> {
-  if (method === 'bank_transfer' && !receipt) {
-    throw new Error('A receipt screenshot is required for bank transfer.');
+  if ((method === 'jazzcash' || method === 'bank_transfer') && !receipt) {
+    throw new Error('A receipt picture is required for JazzCash payment.');
   }
   return b2cPostForm<Payment>(
     '/api/v1/payments/',
-    { order_id: orderId, method },
+    { order_id: orderId, method, ...(details ?? {}) },
     { receipt },
   );
 }

@@ -10,7 +10,7 @@
 // built for; see @shared/components/common/AppImage). Now it renders
 // through AppImage (expo-image/Glide, downsamples to view size) with
 // the bundled transparent ApnaDairy bottle artwork
-// (frontend/assets/boot-bottle.png), so the burgundy gloss shows
+// (frontend/assets/boot-bottle-v123.png), so the burgundy gloss shows
 // through around the bottle instead of an opaque photo rectangle.
 import React from 'react';
 import { View, Text, Pressable, StyleSheet, Platform, type ViewStyle } from 'react-native';
@@ -19,7 +19,7 @@ import { useTheme } from '@shared/theme/ThemeContext';
 import { useLanguage } from '@shared/i18n/LanguageContext';
 import { AppImage } from '@shared/components/common/AppImage';
 import { FadeSlideIn, Pulse } from '@shared/components/common/Animated';
-const HERO = require('../../../frontend/assets/card-buffalo-farm.png');
+const HERO = require('../../../frontend/assets/card-buffalo-farm-v123.png');
 const STR = {
   titleToday: { en: 'Fresh milk,\ntested today', ur: 'تازہ دودھ،\nآج جانچا ہوا' },
   titleGeneric: { en: 'Fresh milk,\nAI-tested', ur: 'تازہ دودھ،\nAI سے جانچا ہوا' },

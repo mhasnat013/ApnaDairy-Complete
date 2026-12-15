@@ -58,6 +58,7 @@ import { getMyProfile } from '@customer/services/authService';
 import { getHomeFeed } from '@customer/services/homeService';
 import { listAllProducts } from '@customer/services/marketplaceService';
 import type { CustomerProfile, HomeFeed, Product } from '@customer/types/customerModels';
+import { isExpiredProduct } from '@customer/types/customerModels';
 
 const STR = {
   welcomeBack: {
@@ -414,8 +415,8 @@ export default function CustomerHomeScreen() {
     ...(catalogue ?? []),
     ...(feed?.featured ?? []),
     ...(feed?.value_picks ?? []),
-  ]);
-  const featured = dedupeProducts([...(feed?.featured ?? []), ...pool]).slice(0, 4);
+  ]).filter((p) => !isExpiredProduct(p));
+  const featured = dedupeProducts([...(feed?.featured ?? []), ...pool]).filter((p) => !isExpiredProduct(p)).slice(0, 4);
   const featuredIds = new Set(featured.map((p) => p.id).filter(Boolean));
   const freshAll = orderFreshToday(pool.filter((p) => isMadeToday(p) && (!p.id || !featuredIds.has(p.id))));
   const freshRail = freshAll.slice(0, FRESH_RAIL_LIMIT);

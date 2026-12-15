@@ -9,7 +9,7 @@ import React, { useEffect, useState } from 'react';
 import { Image, type ImageProps } from 'expo-image';
 import type { ImageStyle, StyleProp } from 'react-native';
 
-const FALLBACK = require('../../../assets/boot-bottle.png');
+const FALLBACK = require('../../../assets/boot-bottle-v123.png');
 
 interface Props {
   source: ImageProps['source'];

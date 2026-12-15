@@ -41,6 +41,7 @@
 //   - Supabase dashboard: Authentication -> URL Configuration -> Redirect URLs
 //     must contain  https://<project-ref>.supabase.co/auth/v1/callback
 //   - Google Cloud console: the SAME callback URL in Authorized redirect URIs
+import { exchangeCodeOnce } from '@shared/api/pkceExchange';
 import * as WebBrowser from 'expo-web-browser';
 import { Platform } from 'react-native';
 import {
@@ -208,11 +209,7 @@ export async function startGoogleOAuth(): Promise<GoogleOAuthOutcome> {
       throw new Error('Could not receive the authorization code from Google. Please try again.');
     }
 
-    const { data: sessData, error: exError } = await supabase.auth.exchangeCodeForSession(code);
-    if (exError || !sessData.session) {
-      throw new Error(exError?.message || 'Failed to create the Google session.');
-    }
-    const session = sessData.session;
+    const { session } = await exchangeCodeOnce(supabase, code);
 
     const { data: userData, error: userError } = await supabase.auth.getUser();
     const user = userData?.user;

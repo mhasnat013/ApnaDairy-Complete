@@ -12,11 +12,11 @@ import { useTheme } from '@shared/theme/ThemeContext';
 import { useLanguage } from '@shared/i18n/LanguageContext';
 import { BubbleWordmark, GlossDots, TAGLINE } from '@shared/components/BubbleWordmark';
 
-const BOTTLE = require('../../../assets/boot-bottle.png');
+const BOTTLE = require('../../../assets/boot-bottle-v123.png');
 const ART = {
-  customer: require('../../../assets/card-shopfront.png'),
-  farmer: require('../../../assets/card-buffalo-farm.png'),
-  rider: require('../../../assets/splash-rider-earn.png'),
+  customer: require('../../../assets/card-shopfront-v123.png'),
+  farmer: require('../../../assets/card-buffalo-farm-v123.png'),
+  rider: require('../../../assets/splash-rider-earn-v123.png'),
 } as const;
 
 export type CategoryRole = 'customer' | 'farmer' | 'rider';

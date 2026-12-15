@@ -1,5 +1,5 @@
 // ApnaDairySplash v1.1.4 — ORIGINAL bottle (Hasnat's logo,
-// assets/boot-bottle.png, same bottle as app icon/adaptive/favicon/
+// assets/boot-bottle-v123.png, same bottle as app icon/adaptive/favicon/
 // native splash) shown FULL and large, smooth descend + soft land,
 // golden silk waves, Apna (cream) Dairy (amber), tagline EN+Urdu.
 // All animation on the native driver (transform/opacity only) so it
@@ -11,7 +11,7 @@ import { AppImage } from '@shared/components/common/AppImage';
 import { useReducedMotion } from '@shared/components/common/Animated';
 import { TAGLINE } from '@shared/components/BubbleWordmark';
 
-const BOTTLE = require('../../assets/boot-bottle.png');
+const BOTTLE = require('../../assets/boot-bottle-v123.png');
 export const SPLASH_DURATION_MS = 3400;
 
 export function ApnaDairySplash({ onFinish }: { onFinish?: () => void }): React.JSX.Element {

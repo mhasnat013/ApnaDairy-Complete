@@ -55,6 +55,9 @@ export function friendlyErrorMessage(err: unknown, fallback: string = GENERIC_ER
   // Internal ids (product/order UUIDs) are redacted, not shown.
   msg = msg.replace(UUID_RE, '');
   // Known technical failures get a plain-English wording.
+  if (/invalid flow state|code verifier|pkce|flow state/i.test(msg)) {
+    return 'Google sign-in could not finish. Please tap Continue with Google again.';
+  }
   if (/request timeout/i.test(msg)) {
     return 'The request took too long. Please check your connection and try again.';
   }

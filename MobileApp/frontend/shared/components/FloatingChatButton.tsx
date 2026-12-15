@@ -63,7 +63,7 @@ export function FloatingChatButton() {
         style={[styles.button, { backgroundColor: c.primary, borderColor: c.accent, shadowColor: c.shadow }]}
       >
         <AppImage
-          source={require('../../assets/ai-cow.png')}
+          source={require('../../assets/ai-cow-v123.png')}
           style={styles.cowImage}
           accessibilityIgnoresInvertColors
         />

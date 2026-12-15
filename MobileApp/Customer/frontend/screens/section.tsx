@@ -310,7 +310,7 @@ export default function CustomerHomeSectionScreen() {
           ...(catalogue.items ?? []),
           ...(homeFeed.featured ?? []),
           ...(homeFeed.value_picks ?? []),
-        ]),
+        ]).filter((p) => !isExpiredProduct(p)),
       );
       setManagers(homeFeed.nearby_managers ?? []);
       setError(null);

@@ -73,6 +73,7 @@ import {
 } from '@shared/api/client';
 import { getB2CBaseUrl } from '@shared/api/b2cClient';
 import { linkCustomerGoogleProfile } from '@customer/services/customerAuthService';
+import { exchangeCodeOnce } from '@shared/api/pkceExchange';
 
 // User-visible strings (English + Urdu) for this screen.
 const STR = {
@@ -186,11 +187,7 @@ async function exchangeCode(
   client: SupabaseClient,
   code: string,
 ): Promise<{ session: Session; user: User | null }> {
-  const { data, error } = await client.auth.exchangeCodeForSession(code);
-  if (error || !data.session) {
-    throw new Error(error?.message || 'Could not complete sign-in.');
-  }
-  return { session: data.session, user: data.session.user ?? null };
+  return exchangeCodeOnce(client, code);
 }
 
 /** Verify an email-link token_hash on the given client. The confirmation
@@ -300,7 +297,7 @@ export default function AuthCallbackScreen() {
     let alive = true;
     const fail = (e: unknown) => {
       if (!alive) return;
-      setMessage(e instanceof Error ? e.message : 'Sign-in failed. Please try again.');
+      setMessage(/invalid flow state|code verifier|pkce/i.test(e instanceof Error ? e.message : '') ? 'Google sign-in could not finish. Please try again.' : e instanceof Error ? e.message : 'Sign-in failed. Please try again.');
       setTimeout(() => {
         if (alive) router.replace('/(auth)/login');
       }, 2500);

@@ -14,7 +14,7 @@ from pydantic import BaseModel, Field
 
 from app.schemas.orders import OrderOut
 
-PaymentMethod = Literal["cod", "bank_transfer", "test_card"]
+PaymentMethod = Literal["cod", "jazzcash", "bank_transfer", "test_card"]
 
 
 class DirectCheckoutItem(BaseModel):

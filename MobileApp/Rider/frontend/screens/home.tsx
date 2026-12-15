@@ -156,6 +156,11 @@ function IncomingCard({
           </Text>
         </View>
       ) : null}
+      {item.distance_km != null ? (
+        <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 14, color: c.text, marginTop: 8 }}>
+          {Number(item.distance_km).toFixed(1)} km · Fare Rs {item.ride_fare ?? item.delivery_fee ?? Math.max(100, Math.round((100 + 10 * Number(item.distance_km)) / 10) * 10)}
+        </Text>
+      ) : null}
       <CodBreakdown item={item} />
       {/* Rider v2: pickup -> drop map when the backend sends coordinates. */}
       {((item.pickup_latitude ?? item.shop_latitude) != null &&

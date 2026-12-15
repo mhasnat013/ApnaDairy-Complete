@@ -144,13 +144,15 @@ export default function RiderCurrentScreen(): React.JSX.Element {
   const [cancelReason, setCancelReason] = useState<string | null>(null);
 
   const load = useCallback(async (silent = false) => {
+    const timeout = new Promise<never>((_, reject) =>
+      setTimeout(() => reject(new Error('Request timeout')), 12000));
     try {
       if (!silent) setError(null);
       if (rideId) {
-        const rides = await listRides();
-        setRide(rides.find((r) => r.id === rideId) ?? (await getActiveRide()));
+        const rides = await Promise.race([listRides(), timeout]);
+        setRide(rides.find((r) => r.id === rideId) ?? (await Promise.race([getActiveRide(), timeout])));
       } else {
-        setRide(await getActiveRide());
+        setRide(await Promise.race([getActiveRide(), timeout]));
       }
     } catch (e) {
       if (isUnauthorized(e)) { void clearSession(); router.replace('/(auth)/login'); return; }
@@ -291,7 +293,8 @@ export default function RiderCurrentScreen(): React.JSX.Element {
         contentContainerStyle={{ paddingBottom: 32 }}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={c.blueText} />}
       >
-        <RiderHero heading={t(STR.noRide)} sub={t(STR.noRideBody)} height={170} />
+        <ErrorPopup message={error} visible={!!error} onClose={() => setError(null)} onRetry={() => { setError(null); setLoading(true); void load().finally(() => setLoading(false)); }} />
+        <RiderHero heading={error ? t(STR.failedLoad) : t(STR.noRide)} sub={error ? t(STR.tryAgain) : t(STR.noRideBody)} height={170} />
         <View style={{ marginTop: 16 }}>
           <AppButton label={t(STR.goDashboard)} onPress={() => router.replace('/(rider)/home')} />
         </View>

@@ -8,10 +8,10 @@ import { useLanguage } from '@shared/i18n/LanguageContext';
 import { RiderSplash } from '@rider/components/RiderSplash';
 
 const ART = [
-  require('../../../../frontend/assets/splash-rider-welcome.png'),
-  require('../../../../frontend/assets/splash-rider-verify.png'),
-  require('../../../../frontend/assets/splash-rider-earn.png'),
-  require('../../../../frontend/assets/splash-rider-chat.png'),
+  require('../../../../frontend/assets/splash-rider-welcome-v123.png'),
+  require('../../../../frontend/assets/splash-rider-verify-v123.png'),
+  require('../../../../frontend/assets/splash-rider-earn-v123.png'),
+  require('../../../../frontend/assets/splash-rider-chat-v123.png'),
 ];
 
 const STR = {

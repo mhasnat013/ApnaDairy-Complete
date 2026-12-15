@@ -12,6 +12,7 @@
 // SuperAdmin KYC state (name / phone / CNIC / photo) and only SuperAdmin
 // approval changes it. This file never imports or calls the KYC
 // verification services.
+import { exchangeCodeOnce } from '@shared/api/pkceExchange';
 import * as WebBrowser from 'expo-web-browser';
 import { Platform } from 'react-native';
 import { b2cPost, getB2CBaseUrl } from '@shared/api/b2cClient';
@@ -156,11 +157,7 @@ export async function signInWithGoogle(): Promise<void> {
       throw new Error('Could not receive the authorization code from Google. Please try again.');
     }
 
-    const { data: sessData, error: exError } = await supabase.auth.exchangeCodeForSession(code);
-    if (exError || !sessData.session) {
-      throw new Error(exError?.message || 'Failed to create the Google session.');
-    }
-    const session = sessData.session;
+    const { session } = await exchangeCodeOnce(supabase, code);
 
     if (await hasCustomerProfile(session.access_token)) {
       await saveSession(session.access_token, 'customer', session.refresh_token ?? undefined);

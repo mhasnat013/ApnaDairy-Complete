@@ -315,8 +315,8 @@ def assign_rider(
         events = existing.get("events") or []
         events.append(event)
         payload = {**fields, "events": events}
-        if not existing.get("delivery_code"):
-            payload["delivery_code"] = f"{random.randint(1000, 9999)}"
+        # Unified code: customer-visible checkout code wins, never mint a second.
+        payload["delivery_code"] = str((order.get("customer_checkout") or {}).get("delivery_code") or existing.get("delivery_code") or f"{random.randint(1000, 9999)}")
         try:
             res = client.table("customer_deliveries").update(payload).eq("id", existing["id"]).execute()
         except Exception:
@@ -328,7 +328,7 @@ def assign_rider(
             "order_id": order_id,
             "customer_id": order.get("customer_id"),
             **fields,
-            "delivery_code": f"{random.randint(1000, 9999)}",
+            "delivery_code": str((order.get("customer_checkout") or {}).get("delivery_code") or f"{random.randint(1000, 9999)}"),
             "events": [event],
             "assigned_at": now,
         }
