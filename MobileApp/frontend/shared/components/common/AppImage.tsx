@@ -1,15 +1,14 @@
 // AppImage — shared picture loader for the whole app.
-// FIX 2026-12-15 (giant black X / giant arrow / grey triangle instead
-// of pictures on Samsung A06): bundled require() pictures were handed
-// to React Native Image as numeric asset ids. On that phone those ids
-// resolved to wrong native drawable resources (icon glyphs scaled to
-// fill the frame), while the PNG files themselves are correct.
-// Now every bundled picture is resolved through expo-asset to a real
-// file URI (Asset.fromModule + downloadAsync) and rendered from that
-// URI, bypassing numeric drawable-id lookup entirely. Remote URIs
-// render directly. A failed picture falls back to the bundled bottle
-// (also file-URI resolved); if even that fails, a soft green frame
-// shows — never a glyph, triangle or X.
+// FIX 2026-12-15 (grey triangle / giant X instead of pictures on
+// Samsung A06, login logo included): bundled require() pictures handed
+// to React Native Image as numeric asset ids resolved to wrong native
+// drawable glyphs on that phone. Stage 1 resolves the bundled picture
+// through expo-asset to a real file URI. If that fails, hangs, or the
+// image errors, stage 2 loads the same picture from the internet
+// (the project's own public repository copy, assets/ then
+// assets/products/), stage 3 is the internet bottle logo. Only if
+// every stage fails does a soft green frame show — never a glyph,
+// triangle or X.
 import React, { useEffect, useState } from 'react';
 import {
   Image as NativeImage,
@@ -21,7 +20,9 @@ import {
 } from 'react-native';
 import { Asset } from 'expo-asset';
 
-const FALLBACK = require('../../../assets/boot-bottle-v123.png');
+const INTERNET_BASE =
+  'https://raw.githubusercontent.com/mhasnat013/ApnaDairy-Complete/apnadairy-mobile/MobileApp/frontend/assets';
+const INTERNET_BOTTLE = `${INTERNET_BASE}/boot-bottle-v123.png`;
 
 interface Props {
   source: ImageSourcePropType;
@@ -41,18 +42,48 @@ function sourceKey(source: ImageSourcePropType): string {
   return 'source';
 }
 
-// Resolved file URIs, cached per bundled asset id for the app run.
-const uriCache = new Map<number, string>();
+// Candidate URIs per bundled asset id, cached for the app run.
+const candidateCache = new Map<number, string[]>();
 
-async function resolveBundledUri(moduleId: number): Promise<string> {
-  const cached = uriCache.get(moduleId);
+function internetCandidates(asset: Asset): string[] {
+  const rawName = String(asset.name ?? '').split('/').pop() ?? '';
+  const name = rawName.replace(/\.(png|jpe?g|webp)$/i, '');
+  const type = /^(png|jpe?g|webp)$/i.test(String(asset.type ?? ''))
+    ? String(asset.type).toLowerCase()
+    : 'png';
+  if (!/^[a-z0-9-_]+$/i.test(name)) return [INTERNET_BOTTLE];
+  return [
+    `${INTERNET_BASE}/${name}.${type}`,
+    `${INTERNET_BASE}/products/${name}.${type}`,
+    INTERNET_BOTTLE,
+  ];
+}
+
+async function bundledCandidates(moduleId: number): Promise<string[]> {
+  const cached = candidateCache.get(moduleId);
   if (cached) return cached;
   const asset = Asset.fromModule(moduleId);
-  if (!asset.localUri) await asset.downloadAsync();
-  const uri = asset.localUri ?? asset.uri;
-  if (!uri) throw new Error('asset uri unavailable');
-  uriCache.set(moduleId, uri);
-  return uri;
+  const internet = internetCandidates(asset);
+  let fileUri: string | null = null;
+  try {
+    if (!asset.localUri) {
+      await Promise.race([
+        asset.downloadAsync(),
+        new Promise((_, reject) =>
+          setTimeout(() => reject(new Error('asset resolve timeout')), 3000),
+        ),
+      ]);
+    }
+    const uri = asset.localUri ?? '';
+    // Only a real file/content URI is trusted. Anything else (resource
+    // or drawable URIs) is what rendered as a grey triangle glyph.
+    if (/^(file|content):\/\//.test(uri)) fileUri = uri;
+  } catch {
+    fileUri = null;
+  }
+  const candidates = fileUri ? [fileUri, ...internet] : internet;
+  candidateCache.set(moduleId, candidates);
+  return candidates;
 }
 
 export function AppImage({
@@ -63,57 +94,59 @@ export function AppImage({
   onLoad,
   onError,
 }: Props) {
-  const [failed, setFailed] = useState(false);
-  const [fallbackFailed, setFallbackFailed] = useState(false);
-  const [resolvedUri, setResolvedUri] = useState<string | null>(null);
+  const [candidates, setCandidates] = useState<string[] | null>(null);
+  const [stage, setStage] = useState(0);
   const key = sourceKey(source);
-  const active: ImageSourcePropType = failed ? FALLBACK : source;
-
-  useEffect(() => { setFailed(false); setFallbackFailed(false); }, [key]);
 
   useEffect(() => {
     let alive = true;
-    if (typeof active !== 'number') {
-      setResolvedUri(null);
-      return () => { alive = false; };
+    setStage(0);
+    if (typeof source === 'number') {
+      const cached = candidateCache.get(source);
+      if (cached) {
+        setCandidates(cached);
+        return () => { alive = false; };
+      }
+      setCandidates(null);
+      bundledCandidates(source)
+        .then((list) => { if (alive) setCandidates(list); })
+        .catch(() => { if (alive) setCandidates([INTERNET_BOTTLE]); });
+    } else if (source && typeof source === 'object' && 'uri' in source) {
+      const uri = String((source as { uri?: unknown }).uri ?? '');
+      setCandidates(uri ? [uri, INTERNET_BOTTLE] : [INTERNET_BOTTLE]);
+    } else {
+      setCandidates([INTERNET_BOTTLE]);
     }
-    const cached = uriCache.get(active);
-    if (cached) {
-      setResolvedUri(cached);
-      return () => { alive = false; };
-    }
-    setResolvedUri(null);
-    resolveBundledUri(active)
-      .then((uri) => { if (alive) setResolvedUri(uri); })
-      .catch(() => {
-        if (!alive) return;
-        if (!failed) { setFailed(true); onError?.(); }
-        else setFallbackFailed(true);
-      });
     return () => { alive = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key, failed]);
+  }, [key]);
 
-  if (fallbackFailed) {
-    return <View style={[style as StyleProp<ViewStyle>, { backgroundColor: '#e3efe0' }]} accessibilityLabel={accessibilityLabel} />;
-  }
+  const uri = candidates?.[stage];
 
-  // Bundled picture still resolving to its file URI: soft frame only,
-  // never the numeric-id drawable that rendered as a giant glyph.
-  if (typeof active === 'number' && !resolvedUri) {
-    return <View style={[style as StyleProp<ViewStyle>, { backgroundColor: '#e3efe0' }]} accessibilityLabel={accessibilityLabel} />;
+  // Still resolving, or every stage failed: soft frame only.
+  if (!uri) {
+    return (
+      <View
+        style={[style as StyleProp<ViewStyle>, { backgroundColor: '#e3efe0' }]}
+        accessibilityLabel={accessibilityLabel}
+      />
+    );
   }
 
   return (
     <NativeImage
-      source={typeof active === 'number' ? { uri: resolvedUri as string } : active}
+      source={{ uri }}
       style={style}
-      resizeMode={failed ? 'contain' : resizeMode}
+      resizeMode={uri === INTERNET_BOTTLE && stage > 0 ? 'contain' : resizeMode}
       accessibilityLabel={accessibilityLabel}
       onLoad={onLoad}
       onError={() => {
-        if (!failed) { setFailed(true); onError?.(); }
-        else setFallbackFailed(true);
+        if (candidates && stage + 1 < candidates.length) {
+          setStage(stage + 1);
+        } else {
+          setStage(candidates ? candidates.length : 0);
+          onError?.();
+        }
       }}
     />
   );
