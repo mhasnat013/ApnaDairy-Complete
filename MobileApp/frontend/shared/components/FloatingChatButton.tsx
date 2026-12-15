@@ -65,6 +65,7 @@ export function FloatingChatButton() {
         <AppImage
           source={require('../../assets/ai-cow-v123.png')}
           style={styles.cowImage}
+          resizeMode="contain"
           accessibilityIgnoresInvertColors
         />
       </Pressable>
@@ -93,8 +94,7 @@ const styles = StyleSheet.create({
     elevation: 8,
   },
   cowImage: {
-    width: 56,
-    height: 56,
-    borderRadius: 28,
+    width: 46,
+    height: 46,
   },
 });
