@@ -21,7 +21,9 @@ class AssignRiderIn(BaseModel):
 
 
 class VerifyPaymentIn(BaseModel):
-    verified: bool
+    verified: bool = False
+    approved: bool | None = None
+    payment_status: str | None = None
     note: Optional[str] = None
 
 

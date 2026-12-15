@@ -92,6 +92,12 @@ def staff_verify_payment(payment_id: str, body: VerifyPaymentIn):
     return staff_service.verify_payment(payment_id, body.verified, body.note)
 
 
+@router.post("/orders/{order_id}/verify-payment")
+def staff_verify_order_payment(order_id: str, body: VerifyPaymentIn):
+    verified = body.approved if body.approved is not None else (body.payment_status == "verified" if body.payment_status else body.verified)
+    return staff_service.verify_order_payment(order_id, verified, body.note)
+
+
 # ------------------------------------------------------------- complaints ----
 
 

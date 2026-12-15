@@ -963,3 +963,14 @@ def verify_rider(
         },
     )
     return updated
+
+
+def verify_order_payment(order_id: str, verified: bool, note: str | None) -> dict:
+    rows = get_mobile_client().table("customer_payments").select("*").eq("order_id", order_id).limit(1).execute().data or []
+    if not rows:
+        orows = get_mobile_client().table("customer_orders").select("id").eq("web_order_id", order_id).limit(1).execute().data or []
+        if orows:
+            rows = get_mobile_client().table("customer_payments").select("*").eq("order_id", str(orows[0]["id"])).limit(1).execute().data or []
+    if not rows:
+        raise HTTPException(status_code=404, detail="Payment not found for this order.")
+    return verify_payment(str(rows[0]["id"]), verified, note)
