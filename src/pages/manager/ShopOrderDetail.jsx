@@ -13,7 +13,7 @@ import { useUi } from '../../context/UiContext'
 import {
   myCenter, orderStatusLabel, orderTone, nextOrderStep, shopOrderById,
   updateShopOrder, paymentMethodLabel, timeOf,
-  receiptUrlOf, paymentDetailsOf, paymentStatusOf, isCod, isPaymentPending, needsPaymentVerify, codBreakdown,
+  receiptUrlOf, paymentDetailsOf, paymentStatusOf, isCod, isPaymentPending, needsPaymentVerify, codBreakdown, scheduledOf, haversineKm,
 } from '../../lib/center'
 import { fetchRideLive, riderApiConfigured, verifyOrderPayment, staffApiConfigured } from '../../lib/rider'
 import { rs, date, relative, cap } from '../../lib/format'
@@ -90,6 +90,7 @@ export default function ShopOrderDetail() {
   const payStatus = paymentStatusOf(o)
   const cod = isCod(o) ? codBreakdown(o) : null
   const breakdown = codBreakdown(o)
+  const scheduled = scheduledOf(o)
   const next = nextOrderStep[o.status]
 
   return (
@@ -167,6 +168,11 @@ export default function ShopOrderDetail() {
               <div><dt className="text-[12px] text-muted">Name</dt><dd className="font-semibold">{o.customer_name}</dd></div>
               {o.customer_phone && <div><dt className="text-[12px] text-muted">Phone</dt><dd><a className="num font-semibold text-forest hover:underline" href={`tel:${o.customer_phone}`}>{o.customer_phone}</a></dd></div>}
               {o.delivery_address && <div><dt className="text-[12px] text-muted">Delivery address</dt><dd>{o.delivery_address}</dd></div>}
+              {scheduled && <div><dt className="text-[12px] text-muted">Scheduled delivery</dt><dd className="font-semibold">{scheduled.label}</dd></div>}
+              {(o.distance_km != null || o.delivery_fee != null) && (
+                <div><dt className="text-[12px] text-muted">Shop → customer</dt>
+                  <dd className="num font-semibold">{o.distance_km != null ? `${Number(o.distance_km).toFixed(1)} km` : '—'}{o.delivery_fee != null ? ` · fee ${rs(o.delivery_fee)}` : ''}</dd></div>
+              )}
               <div><dt className="text-[12px] text-muted">Channel</dt><dd>{o.channel === 'app' ? 'ApnaDairy app' : 'Walk-in sale'}</dd></div>
             </dl>
           </section>
@@ -332,7 +338,15 @@ function RiderSection({ order: o, center }) {
   const fulfil = o.fulfilment_type ?? o.delivery_type ?? null
   const distance = o.distance_km ?? live?.distanceKm ?? null
   const fee = o.delivery_fee ?? live?.deliveryFee ?? null
-  const hasFulfil = fulfil || distance != null || fee != null
+  const scheduled = scheduledOf(o) ?? (live?.scheduledLabel ? { label: live.scheduledLabel } : null)
+  // Live straight-line distances from the rider's last fix (backend
+  // values first, else computed from the same real pins as the map).
+  const riderPoint = live?.latitude != null && live?.longitude != null ? { lat: live.latitude, lng: live.longitude } : null
+  const shopPoint = point(center?.latitude ?? live?.shopLatitude, center?.longitude ?? live?.shopLongitude)
+  const customerPoint = point(o.customer_lat ?? o.customer_latitude ?? o.delivery_latitude ?? live?.customerLatitude, o.customer_lng ?? o.customer_longitude ?? o.delivery_longitude ?? live?.customerLongitude)
+  const riderToShopKm = live?.riderToShopKm ?? haversineKm(riderPoint, shopPoint)
+  const riderToCustomerKm = live?.riderToCustomerKm ?? haversineKm(riderPoint, customerPoint)
+  const hasFulfil = fulfil || distance != null || fee != null || scheduled
 
   const riderName = live?.riderName ?? o.rider_name ?? null
   const riderPhone = live?.riderPhone ?? o.rider_phone ?? null
@@ -405,8 +419,11 @@ function RiderSection({ order: o, center }) {
           <p className="text-[12px] text-muted">Delivery</p>
           <dl className="mt-2 grid gap-2 text-[14px]">
             {fulfil && <div><dt className="text-[12px] text-muted">Fulfilment</dt><dd className="font-semibold capitalize">{fulfil}</dd></div>}
-            {distance != null && <div><dt className="text-[12px] text-muted">Distance</dt><dd className="num font-semibold">{Number(distance)} km</dd></div>}
+            {scheduled && <div><dt className="text-[12px] text-muted">Scheduled delivery</dt><dd className="font-semibold">{scheduled.label}</dd></div>}
+            {distance != null && <div><dt className="text-[12px] text-muted">Shop → customer</dt><dd className="num font-semibold">{Number(distance).toFixed(1)} km</dd></div>}
             {fee != null && <div><dt className="text-[12px] text-muted">Delivery fee</dt><dd className="num font-semibold">{rs(fee)}</dd></div>}
+            {!isDelivered && riderToShopKm != null && <div><dt className="text-[12px] text-muted">Rider → shop (live)</dt><dd className="num font-semibold">{Number(riderToShopKm).toFixed(1)} km</dd></div>}
+            {!isDelivered && riderToCustomerKm != null && <div><dt className="text-[12px] text-muted">Rider → customer (live)</dt><dd className="num font-semibold">{Number(riderToCustomerKm).toFixed(1)} km</dd></div>}
           </dl>
         </div>
       )}

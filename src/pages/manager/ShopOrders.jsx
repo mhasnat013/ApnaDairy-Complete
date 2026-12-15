@@ -5,7 +5,7 @@ import { useUi } from '../../context/UiContext'
 import {
   activeOrders, pastOrders, myFirstDay, updateShopOrder, todayKey,
   orderStatusLabel, orderTone, nextOrderStep, timeOf, categoryLabel, paymentMethodLabel,
-  receiptUrlOf, paymentDetailsOf, paymentStatusOf, isCod, isPaymentPending, needsPaymentVerify, codBreakdown,
+  receiptUrlOf, paymentDetailsOf, paymentStatusOf, isCod, isPaymentPending, needsPaymentVerify, codBreakdown, scheduledOf,
 } from '../../lib/center'
 import { verifyOrderPayment, staffApiConfigured } from '../../lib/rider'
 import { rs, date, cap } from '../../lib/format'
@@ -182,6 +182,7 @@ function Board({ data, loading, reload, category, newIds }) {
             const details = paymentDetailsOf(o)
             const payStatus = paymentStatusOf(o)
             const cod = isCod(o) ? codBreakdown(o) : null
+            const scheduled = scheduledOf(o)
             return (
             <article key={o.id} onClick={() => navigate(`/manager/orders/${o.id}`)} title="Open order"
               className={`animate-rise w-full cursor-pointer rounded-[18px] border bg-surface p-4 shadow-[0_8px_20px_-18px_rgb(30_43_34/.6)] ${busy === o.id ? 'pointer-events-none opacity-50' : ''} ${isNew || noRider ? 'border-haldi ring-1 ring-haldi' : 'border-line'}`}>
@@ -196,14 +197,21 @@ function Board({ data, loading, reload, category, newIds }) {
                 <Badge tone={stage.tone}>{stage.label}</Badge>
                 {isNew && <Badge tone="amber">New order</Badge>}
                 {noRider && <Badge tone="red">Needs a rider</Badge>}
+                {scheduled && <Badge tone="blue">Scheduled</Badge>}
               </p>
+              {scheduled && (
+                <p className="mt-2 rounded-xl bg-cream-2 px-3 py-2 text-[12.5px] font-semibold">
+                  Scheduled delivery: {scheduled.label}
+                </p>
+              )}
               <ul className="mt-3 grid gap-1 text-[13.5px]">
                 {o.items.map((i) => <li key={i.id} className="flex justify-between gap-2"><span className="truncate">{i.name}</span><span className="num shrink-0 text-muted">{qtyText(i)}</span></li>)}
               </ul>
               {o.delivery_address && <p className="mt-3 flex items-start gap-1.5 text-[12.5px] text-muted"><Icon name="truck" size={14} className="mt-0.5 shrink-0" />{o.delivery_address}</p>}
               <dl className="mt-3 grid grid-cols-2 gap-x-3 gap-y-1.5 border-t border-line pt-3 text-[12.5px]">
                 <div><dt className="text-muted">Fulfilment</dt><dd className="font-semibold capitalize">{fulfil ?? '—'}</dd></div>
-                <div><dt className="text-muted">Distance · fee</dt><dd className="num font-semibold">{o.distance_km != null ? `${Number(o.distance_km)} km` : '—'} · {o.delivery_fee != null ? rs(o.delivery_fee) : '—'}</dd></div>
+                <div><dt className="text-muted">Shop → customer · fee</dt><dd className="num font-semibold">{o.distance_km != null ? `${Number(o.distance_km).toFixed(1)} km` : '—'} · {o.delivery_fee != null ? rs(o.delivery_fee) : '—'}</dd></div>
+                {scheduled && <div><dt className="text-muted">Scheduled for</dt><dd className="font-semibold">{scheduled.label}</dd></div>}
                 <div><dt className="text-muted">Rider</dt><dd className="truncate font-semibold">{o.rider_name ?? (o.ride_id ? 'Assigned' : '—')}</dd></div>
                 <div><dt className="text-muted">Live step</dt><dd className="font-semibold">{o.ride_status ? cap(o.ride_status) : orderStatusLabel[o.status]}</dd></div>
                 {o.pickup_code && <div><dt className="text-muted">Pickup code (rider)</dt><dd className="num text-[15px] font-bold tracking-widest">{o.pickup_code}</dd></div>}

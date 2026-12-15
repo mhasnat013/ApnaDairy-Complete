@@ -64,6 +64,32 @@ export const codBreakdown = (o) => {
   const ride = rideRaw == null ? null : Number(rideRaw) || 0
   return { order, ride, total: order + (ride ?? 0) }
 }
+// Scheduled delivery chosen in the app: structured columns when the
+// mirror carries them (supabase/54), else parsed from the order note
+// ("Delivery: Scheduled — Thu 18 Dec, 9 AM – 12 PM"). Null = not
+// scheduled; a date/time is never invented.
+export const scheduledOf = (o) => {
+  if (!o) return null
+  const slot = o.scheduled_time_slot ?? null
+  if (o.delivery_timing === 'schedule' || o.scheduled_date || slot) {
+    const day = o.scheduled_date
+      ? new Date(`${String(o.scheduled_date).slice(0, 10)}T12:00:00+05:00`)
+          .toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Karachi' })
+      : null
+    const label = [day, slot].filter(Boolean).join(' · ')
+    return label ? { date: o.scheduled_date ?? null, slot, label } : null
+  }
+  const m = String(o.note ?? '').match(/Delivery:\s*Scheduled\s*[—-]\s*([^,|]+?)\s*,\s*([^|]+?)\s*(?:\||$)/i)
+  return m ? { date: null, slot: m[2].trim(), label: `${m[1].trim()} · ${m[2].trim()}` } : null
+}
+// Straight-line km between two real points (live rider distances).
+export const haversineKm = (a, b) => {
+  if (!a || !b || a.lat == null || a.lng == null || b.lat == null || b.lng == null) return null
+  const rad = (d) => (Number(d) * Math.PI) / 180
+  const dLat = rad(b.lat - a.lat), dLng = rad(b.lng - a.lng)
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(dLng / 2) ** 2
+  return Math.round(2 * 6371 * Math.asin(Math.sqrt(h)) * 10) / 10
+}
 export const nextOrderStep = {
   pending: ['preparing', 'Start preparing'],
   preparing: ['out_for_delivery', 'Send for delivery'],

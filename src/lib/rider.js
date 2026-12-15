@@ -65,6 +65,12 @@ export function normalizeRideLive(body) {
     customerLongitude: num(body.customer_longitude ?? body.delivery_longitude ?? body.customer?.longitude),
     distanceKm: num(body.distance_km),
     deliveryFee: num(body.delivery_fee),
+    riderToShopKm: num(body.rider_to_shop_distance_km),
+    riderToCustomerKm: num(body.rider_to_customer_distance_km),
+    scheduledLabel: body.scheduled_label ?? null,
+    scheduledDate: body.scheduled_date ?? null,
+    scheduledTimeSlot: body.scheduled_time_slot ?? null,
+    deliveryTiming: body.delivery_timing ?? null,
     updatedAt: body.live_updated_at ?? body.updated_at ?? body.location_updated_at ?? null,
     message: body.message ?? null,
   }
