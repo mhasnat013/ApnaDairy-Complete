@@ -6,9 +6,7 @@
 // Status steps go through POST /api/v1/rider/rides/{ride_id}/status
 // (Part B contract); the customer sees each step on their tracking
 // screen via its existing 5s polling. Delivered is confirmed with the
-// customer's 4-digit delivery code where the flow has one — the code
-// field is optional, so delivery is never blocked when the backend
-// issues no code for the ride. Cancel (with reason) is allowed only
+// customer's 4-digit delivery code — mandatory, like the pickup code. Cancel (with reason) is allowed only
 // before pickup. Live location comes from the RIDER'S PHONE
 // automatically while a ride is active (riderLocationService watches
 // GPS and POSTs each fresh fix; the customer sees it on tracking).
@@ -80,7 +78,7 @@ const STR = {
   pickupCode: { en: 'Pickup code (4 digits)', ur: 'پک اپ کوڈ (4 ہندسے)' },
   pickupCodeHint: { en: 'Ask the manager at the shop for the 4-digit pickup code. Enter it to mark picked up.', ur: 'دکان پر مینیجر سے 4 ہندسوں کا پک اپ کوڈ پوچھیں۔ پک اپ نشان زد کرنے کے لیے درج کریں۔' },
   invalidPickupCode: { en: 'Enter the 4-digit pickup code from the manager.', ur: 'مینیجر کا 4 ہندسوں کا پک اپ کوڈ درج کریں۔' },
-  deliveryCodeHint: { en: 'Ask the customer for the 4-digit code. If there is no code for this order, confirm without one.', ur: 'گاہک سے 4 ہندسوں کا کوڈ پوچھیں۔ اگر اس آرڈر کا کوئی کوڈ نہیں ہے تو بغیر کوڈ کے تصدیق کریں۔' },
+  deliveryCodeHint: { en: 'Ask the customer for the 4-digit delivery code shown in their app. Enter it to mark delivered.', ur: 'گاہک سے ان کی ایپ میں دکھایا گیا 4 ہندسوں کا ڈیلیوری کوڈ پوچھیں۔ ڈیلیور نشان زد کرنے کے لیے درج کریں۔' },
   confirmDelivered: { en: 'Confirm delivered', ur: 'ڈیلیور کی تصدیق کریں' },
   cancelRide: { en: 'Cancel ride', ur: 'رائیڈ منسوخ کریں' },
   cancelReason: { en: 'Why are you cancelling?', ur: 'آپ کیوں منسوخ کر رہے ہیں؟' },
@@ -93,7 +91,7 @@ const STR = {
   cash: { en: 'Collect cash on delivery', ur: 'کیش آن ڈیلیوری وصول کریں' },
   failedLoad: { en: 'The ride could not be loaded.', ur: 'رائیڈ لوڈ نہیں ہو سکی۔' },
   loadingRide: { en: 'Loading your current ride…', ur: 'آپ کی موجودہ رائیڈ لوڈ ہو رہی ہے…' },
-  invalidCode: { en: 'Enter the 4-digit code, or confirm without one.', ur: '4 ہندسوں کا کوڈ درج کریں، یا بغیر کوڈ کے تصدیق کریں۔' },
+  invalidCode: { en: 'Enter the 4-digit delivery code from the customer.', ur: 'گاہک کا 4 ہندسوں کا ڈیلیوری کوڈ درج کریں۔' },
   stepPlaced: { en: 'Order placed', ur: 'آرڈر دیا گیا' },
   stepAccepted: { en: 'Ride accepted', ur: 'رائیڈ قبول کر لی گئی' },
   stepPickedUp: { en: 'Order picked up', ur: 'آرڈر پک کر لیا گیا' },
@@ -248,13 +246,13 @@ export default function RiderCurrentScreen(): React.JSX.Element {
 
   const confirmDelivered = useCallback(() => {
     const trimmed = code.trim();
-    // The code is optional: a 4-digit code when the customer has one,
-    // otherwise confirm with no code. Anything in between is a typo.
-    if (trimmed !== '' && !/^\d{4}$/.test(trimmed)) {
+    // Mandatory: delivery is confirmed only with the customer's
+    // 4-digit delivery code (same rule as the pickup code).
+    if (!/^\d{4}$/.test(trimmed)) {
       setError(t(STR.invalidCode));
       return;
     }
-    void advance('delivered', trimmed === '' ? undefined : trimmed);
+    void advance('delivered', trimmed);
   }, [code, advance, t]);
 
   const confirmPickedUp = useCallback(() => {

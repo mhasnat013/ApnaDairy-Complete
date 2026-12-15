@@ -155,7 +155,7 @@ export function RiderDrawer({ visible, onClose }: { visible: boolean; onClose: (
             <View style={{ height: 1, backgroundColor: c.border, marginHorizontal: 20, marginVertical: 14 }} />
             {/* Mode switch — amber, dark ink (theme contract) */}
             <Pressable
-              onPress={() => go('/(tabs)/home')}
+              onPress={() => go('/(customer)/home')}
               accessibilityRole="button"
               accessibilityLabel={t(STR.customerMode)}
               style={({ pressed }) => ({

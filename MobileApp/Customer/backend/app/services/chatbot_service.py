@@ -34,7 +34,9 @@ SYSTEM_PROMPT = (
     "details — if asked about the user's own data, say you can only see what "
     "the app shows and suggest checking the Orders tab. Delivery fee is "
     "Rs 100 plus Rs 10 per km, quoted at checkout; pickup has no fee. "
-    "Payments are cash on delivery, bank transfer with a screenshot, or card."
+    "Payments are cash on delivery (COD) or JazzCash with the receipt "
+    "screenshot uploaded at checkout for the manager to verify. No card, "
+    "bank transfer or Easypaisa."
 )
 
 
@@ -136,12 +138,13 @@ def _assistant_reply(message: str) -> str:
             "they are set by your area manager's shop, so I will not guess a "
             "price here."
         )
-    if any(k in m for k in ("pay", "payment", "cash", "bank", "card", "dues", "ادائیگی", "نقد", "بینک")):
+    if any(k in m for k in ("pay", "payment", "cash", "jazzcash", "jazz", "bank", "card", "dues", "ادائیگی", "نقد", "جاز")):
         return prefix + (
-            "آپ ڈیلیوری پر نقد، اسکرین شاٹ کے ساتھ بینک ٹرانسفر، یا چیک آؤٹ پر کارڈ سے ادائیگی کر سکتے ہیں۔ نیا آرڈر دینے سے پہلے واجب الادا رقم ادا کرنا ضروری ہے۔"
+            "آپ ڈیلیوری پر نقد (COD) یا جاز کیش سے ادائیگی کر سکتے ہیں — جاز کیش کی رسید کا اسکرین شاٹ چیک آؤٹ پر اپ لوڈ کریں، مینیجر اس کی تصدیق کرے گا۔ نیا آرڈر دینے سے پہلے واجب الادا رقم ادا کرنا ضروری ہے۔"
             if urdu else
-            "you can pay cash on delivery, by bank transfer with a screenshot, "
-            "or by card at checkout. Unpaid dues must be cleared before a new "
+            "you can pay cash on delivery (COD), or by JazzCash — upload the "
+            "receipt screenshot at checkout and the manager verifies it. "
+            "Unpaid dues must be cleared before a new "
             "order can be placed."
         )
     if any(k in m for k in ("complaint", "complain", "problem", "refund", "شکایت", "مسئلہ", "ریفنڈ")):
@@ -171,7 +174,7 @@ def chat_reply(
         # No Groq key on this deployment: rule-based assistant
         # (rule-based dairy FAQ) instead of a 503 that left the app's AI
         # Assistant showing "No response received" (2026-12-14).
-        return {"reply": _assistant_reply(text), "demo": False}
+        return {"reply": _assistant_reply(text), "demo": True}
     model = os.environ.get("GROQ_MODEL", "").strip() or DEFAULT_MODEL
     context = _order_context(customer_id, order_id)
     try:
@@ -198,4 +201,4 @@ def chat_reply(
     except Exception as exc:
         # Log the failure class only — never the key, message, or body.
         logger.warning("Groq chat call failed: %s", type(exc).__name__)
-        return {"reply": _assistant_reply(text), "demo": False}
+        return {"reply": _assistant_reply(text), "demo": True}

@@ -37,7 +37,7 @@ export function showPopup(title: string, message?: string, buttons?: PopupButton
   const state: PopupState = {
     title,
     // Same sanitizing as ErrorPopup: never show API paths/codes/ids.
-    message: message ? friendlyErrorMessage(message, message) : '',
+    message: message ? friendlyErrorMessage(message) : '',
     buttons: buttons && buttons.length > 0 ? buttons : [{ text: 'OK' }],
   };
   if (listener) listener(state);

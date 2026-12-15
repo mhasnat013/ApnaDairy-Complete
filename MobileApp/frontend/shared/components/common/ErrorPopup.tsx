@@ -51,6 +51,7 @@ export function friendlyErrorMessage(err: unknown, fallback: string = GENERIC_ER
   msg = msg.replace(/\/api\/\S*/g, '');
   msg = msg.replace(/\b(?:GET|POST|PUT|PATCH|DELETE) \S+ failed: \d{3}\b/gi, '');
   msg = msg.replace(/\bfailed: \d{3}\b/gi, '');
+  msg = msg.replace(/\s*\(HTTP \d{3}\)/gi, '');
   msg = msg.replace(/\bRequest failed \(\d+\)/gi, 'The request could not be completed');
   // Internal ids (product/order UUIDs) are redacted, not shown.
   msg = msg.replace(UUID_RE, '');

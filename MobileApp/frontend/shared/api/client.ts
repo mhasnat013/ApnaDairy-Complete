@@ -331,7 +331,9 @@ export async function refreshCustomerSession(): Promise<string | null> {
       refresh_token: rt,
     });
     if (error || !data.session) return null;
-    const role = sess?.role === 'farmer' ? 'farmer' : 'customer';
+    // Preserve the stored role verbatim — a rider/farmer refresh must
+    // never be rewritten to 'customer'.
+    const role = sess?.role === 'farmer' || sess?.role === 'rider' || sess?.role === 'customer' ? sess.role : 'customer';
     await saveSession(data.session.access_token, role, data.session.refresh_token ?? undefined);
     return data.session.access_token;
   } catch {

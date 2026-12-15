@@ -39,7 +39,7 @@ export async function checkout(
   // readable error instead of navigating to the success screen with zero
   // orders (wrong data). The idempotency key is only rotated on success by
   // the caller, so a retry after this error is safe.
-  if (!res || !Array.isArray(res.orders)) {
+  if (!res || !Array.isArray(res.orders) || res.orders.length === 0) {
     throw new Error('The order could not be placed. Please try again.');
   }
   return res;

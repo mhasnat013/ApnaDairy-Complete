@@ -280,6 +280,7 @@ export default function CheckoutScreen() {
       return;
     }
     let alive = true;
+    setQuote(null); // never place/show a stale fee while re-quoting
     setQuoting(true);
     getDeliveryQuote(quoteManagerId, customerCoords.latitude, customerCoords.longitude)
       .then((q) => { if (alive) setQuote(q); })
@@ -383,6 +384,7 @@ export default function CheckoutScreen() {
   }, []);
 
   const onPlaceOrder = useCallback(async () => {
+    if (quoting) return; // fee not settled yet
     if (!selectedAddress) {
       setPlaceError(`${t(STR.selectAddress)} — ${t(STR.selectAddressBody)}`);
       return;
@@ -474,7 +476,7 @@ export default function CheckoutScreen() {
     } finally {
       setPlacing(false);
     }
-  }, [selectedAddress, payment, receipt, sender, cart, direct, directProduct, directProductId, directQty, deliveryNote, orderComment, fulfilment, customerCoords, feeAmount, feeDistanceKm, t]);
+  }, [selectedAddress, payment, receipt, sender, cart, direct, directProduct, directProductId, directQty, deliveryNote, orderComment, fulfilment, customerCoords, feeAmount, feeDistanceKm, quoting, t]);
 
   // Delivery-fee rows for the order summary, shown BEFORE Place Order in
   // both cart and direct mode. Pickup is Rs 0; a quoted delivery fee
@@ -818,7 +820,7 @@ export default function CheckoutScreen() {
             variant="order"
             onPress={onPlaceOrder}
             loading={placing}
-            disabled={!selectedAddress || (payment === 'jazzcash' && (!receipt || Object.values(sender).some((v) => !v.trim()))) || (direct ? !directProduct : (cart?.total_items ?? 0) === 0)}
+            disabled={quoting || !selectedAddress || (payment === 'jazzcash' && (!receipt || Object.values(sender).some((v) => !v.trim()))) || (direct ? !directProduct : (cart?.total_items ?? 0) === 0)}
           />
         </View>
         <ErrorPopup
