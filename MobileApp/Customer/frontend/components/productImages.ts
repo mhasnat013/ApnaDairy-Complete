@@ -55,7 +55,7 @@ export function productImageFor(
   index?: number | null,
 ): ImageSourcePropType {
   for (const v of [product.image_url, product.photo_url, product.product_image_url, product.image_path]) {
-    if (typeof v === 'string' && v.trim()) return { uri: v.trim() };
+    if (typeof v === 'string' && /^(https?:|data:|file:)/.test(v.trim())) return { uri: v.trim() };
   }
   const hay = [product.name, product.category, product.milk_type]
     .filter(Boolean)

@@ -10,10 +10,10 @@
       [
         "expo-splash-screen",
         {
-          "image": "./assets/splash.png",
+          "image": "./assets/boot-bottle.png",
           "backgroundColor": "#07301f",
-          "resizeMode": "cover",
-          "imageWidth": 1080
+          "resizeMode": "contain",
+          "imageWidth": 280
         }
       ],
       "expo-secure-store",
@@ -32,7 +32,7 @@
     "scheme": "apnadairy",
     "slug": "apnadairy",
     "userInterfaceStyle": "automatic",
-    "version": "1.2.1",
+    "version": "1.2.2",
     "icon": "./assets/icon.png",
     "android": {
       "adaptiveIcon": {
@@ -40,7 +40,7 @@
         "backgroundColor": "#1f4d36"
       },
       "package": "com.hasnatfakhar.apnadairy",
-      "versionCode": 22
+      "versionCode": 23
     },
     "web": {
       "favicon": "./assets/favicon.png"

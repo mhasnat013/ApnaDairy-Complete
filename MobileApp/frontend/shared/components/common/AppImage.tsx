@@ -5,9 +5,11 @@
 // (phone test 2026-12-14, v1.0.3). Glide downsamples to the view size
 // and caches, so pictures actually show. Same props shape as RN Image
 // for the usages in this app: source, style, resizeMode -> contentFit.
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { Image, type ImageProps } from 'expo-image';
 import type { ImageStyle, StyleProp } from 'react-native';
+
+const FALLBACK = require('../../../assets/boot-bottle.png');
 
 interface Props {
   source: ImageProps['source'];
@@ -27,16 +29,18 @@ export function AppImage({
   onLoad,
   onError,
 }: Props) {
+  const [failed, setFailed] = useState(false);
+  useEffect(() => { setFailed(false); }, [source]);
   return (
     <Image
-      source={source}
+      source={failed ? FALLBACK : source}
       style={style as ImageProps['style']}
-      contentFit={resizeMode === 'stretch' ? 'fill' : resizeMode === 'center' ? 'none' : resizeMode}
+      contentFit={failed ? 'contain' : resizeMode === 'stretch' ? 'fill' : resizeMode === 'center' ? 'none' : resizeMode}
       cachePolicy="memory-disk"
       transition={0}
       accessibilityLabel={accessibilityLabel}
       onLoad={onLoad}
-      onError={onError}
+      onError={() => { if (!failed) setFailed(true); onError?.(); }}
     />
   );
 }

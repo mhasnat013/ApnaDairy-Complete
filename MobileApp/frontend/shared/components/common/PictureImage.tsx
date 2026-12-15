@@ -15,7 +15,7 @@
 // farmer manager vs rider vs hero vs story), and the kind is salted
 // into the hash, so the same shop does not get the same artwork on
 // two different screens.
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { StyleProp, ImageStyle } from 'react-native';
 import { AppImage } from './AppImage';
 
@@ -113,9 +113,12 @@ export function PictureImage({ uri, kind = 'shop', seed, index, style, label }: 
   label?: string;
 }) {
   const real = typeof uri === 'string' && uri.trim() ? uri.trim() : null;
+  const [failed, setFailed] = useState(false);
+  useEffect(() => { setFailed(false); }, [real]);
   return (
     <AppImage
-      source={real ? { uri: real } : pictureArtFor(kind, seed ?? label, index)}
+      onError={() => setFailed(true)}
+      source={real && !failed ? { uri: real } : pictureArtFor(kind, seed ?? label, index)}
       style={style}
       resizeMode="cover"
       accessibilityLabel={label ?? (real ? 'Photo' : 'ApnaDairy picture')}
