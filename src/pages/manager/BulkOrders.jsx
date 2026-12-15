@@ -77,7 +77,7 @@ export default function BulkOrders() {
       {assigning && <AssignDriverSheet key={assigning.id} order={assigning} sellerId={center?.id} sellerName={center?.center_name} onClose={() => setAssigning(null)} onDone={reload} />}
       {tracking && <TrackSheet key={tracking.id} order={tracking} viewer="seller" sellerName={center?.center_name} onClose={() => setTracking(null)} onChanged={reload}
         onAssign={() => { setAssigning(tracking); setTracking(null) }} onDeliver={() => { setDelivering(tracking); setTracking(null) }} onCancel={() => move(tracking, 'cancelled')} />}
-      <DeliverySheet key={delivering?.id ?? 'closed'} order={delivering} kind="bulk" demo={center?.is_demo}
+      <DeliverySheet key={delivering?.id ?? 'closed'} order={delivering} kind="bulk"
         title={delivering ? (delivering.delivery_method === 'collect' ? `Collected by ${delivering.buyer?.business_name}` : `Deliver to ${delivering.buyer?.business_name}`) : ''} subtitle={delivering ? `${orderNo(delivering.order_no)} · ${qtyText(delivering.quantity_l, delivering.requirement?.unit)} · ${rs(delivering.total_amount)}` : ''}
         submit={(code) => updateBulkOrder(delivering.id, 'delivered', code)}
         onClose={() => setDelivering(null)} onDone={() => { toast(delivering?.delivery_method === 'collect' ? 'Collected. It now counts in your sales.' : 'Delivered. It now counts in your sales.'); reload() }} />

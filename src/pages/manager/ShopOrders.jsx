@@ -1,10 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useLoad } from '../../lib/useLoad'
-import { useAuth } from '../../context/AuthContext'
 import { useUi } from '../../context/UiContext'
 import {
-  activeOrders, pastOrders, myCenter, myFirstDay, updateShopOrder, todayKey,
+  activeOrders, pastOrders, myFirstDay, updateShopOrder, todayKey,
   orderStatusLabel, orderTone, nextOrderStep, timeOf, categoryLabel, paymentMethodLabel,
   receiptUrlOf, paymentDetailsOf, paymentStatusOf, isCod, isPaymentPending, needsPaymentVerify, codBreakdown,
 } from '../../lib/center'
@@ -129,8 +128,6 @@ function Board({ data, loading, reload, category, newIds }) {
   const [now, setNow] = useState(() => Date.now())
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 30000); return () => clearInterval(t) }, [])
   const { toast, confirm } = useUi()
-  const { profile } = useAuth()
-  const { data: center } = useLoad(() => myCenter(profile.id), [profile.id])
   const [busy, setBusy] = useState(null)
   const [delivering, setDelivering] = useState(null)
   const move = async (o, status) => {
@@ -166,7 +163,7 @@ function Board({ data, loading, reload, category, newIds }) {
           ))}
         </div>
       )}
-      <DeliverySheet key={delivering?.id ?? 'closed'} order={delivering} kind="shop" demo={center?.is_demo}
+      <DeliverySheet key={delivering?.id ?? 'closed'} order={delivering} kind="shop"
         title={delivering ? `Deliver to ${delivering.customer_name}` : ''} subtitle={delivering ? `${rs(delivering.total_amount)} · ${delivering.delivery_address ?? ''}` : ''}
         submit={(code) => updateShopOrder(delivering.id, 'delivered', code)}
         onClose={() => setDelivering(null)} onDone={() => { toast(`${delivering.customer_name}: delivered.`); reload() }} />
@@ -210,7 +207,6 @@ function Board({ data, loading, reload, category, newIds }) {
                 <div><dt className="text-muted">Rider</dt><dd className="truncate font-semibold">{o.rider_name ?? (o.ride_id ? 'Assigned' : '—')}</dd></div>
                 <div><dt className="text-muted">Live step</dt><dd className="font-semibold">{o.ride_status ? cap(o.ride_status) : orderStatusLabel[o.status]}</dd></div>
                 {o.pickup_code && <div><dt className="text-muted">Pickup code (rider)</dt><dd className="num text-[15px] font-bold tracking-widest">{o.pickup_code}</dd></div>}
-                {o.delivery_code && <div><dt className="text-muted">Delivery code</dt><dd className="num text-[15px] font-bold tracking-widest">{o.delivery_code}</dd></div>}
               </dl>
               {cod && (
                 <p className="num mt-3 rounded-xl bg-cream-2 px-3 py-2 text-[12.5px] font-semibold">

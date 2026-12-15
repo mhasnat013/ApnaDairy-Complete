@@ -1,7 +1,8 @@
 // One shop order, in full: customer, items, Foodpanda-style timeline,
 // payment sub-tabs (Receipt / Payment pending / Verify, from the staff-API
 // fields payment_details + receipt_url + payment_status), pickup_code for
-// the rider + delivery_code, COD order+ride+total, live rider position,
+// the rider (the delivery code stays with the customer, never shown here),
+// COD order+ride+total, live rider position,
 // the live map and the 3-way order chat. Anything the order row does not
 // carry yet is said honestly, never faked.
 import { useEffect, useState } from 'react'
@@ -99,7 +100,7 @@ export default function ShopOrderDetail() {
       </div>
       <Alert>{order.error}</Alert>
 
-      <DeliverySheet key={delivering ? o.id : 'closed'} order={delivering ? o : null} kind="shop" demo={center?.is_demo}
+      <DeliverySheet key={delivering ? o.id : 'closed'} order={delivering ? o : null} kind="shop"
         title={`Deliver to ${o.customer_name}`} subtitle={`${rs(o.total_amount)} · ${o.delivery_address ?? ''}`}
         submit={(code) => updateShopOrder(o.id, 'delivered', code)}
         onClose={() => setDelivering(false)} onDone={() => { toast(`${o.customer_name}: delivered.`); order.reload() }} />
@@ -250,23 +251,15 @@ export default function ShopOrderDetail() {
           </section>
 
           <section className="panel">
-            <h2 className="text-[15px] font-semibold">Pickup &amp; delivery codes</h2>
-            {(o.pickup_code || o.delivery_code) ? (
+            <h2 className="text-[15px] font-semibold">Pickup code</h2>
+            {o.pickup_code ? (
               <dl className="mt-3 grid gap-3">
-                {o.pickup_code && (
-                  <div className="rounded-2xl bg-cream-2 px-4 py-3">
-                    <dt className="text-[12px] text-muted">Pickup code — rider enters this at your shop</dt>
-                    <dd className="num mt-0.5 text-[24px] font-bold tracking-[0.3em]">{o.pickup_code}</dd>
-                  </div>
-                )}
-                {o.delivery_code && (
-                  <div className="rounded-2xl bg-cream-2 px-4 py-3">
-                    <dt className="text-[12px] text-muted">Delivery code — customer gives this to the rider; same code you verify here</dt>
-                    <dd className="num mt-0.5 text-[24px] font-bold tracking-[0.3em]">{o.delivery_code}</dd>
-                  </div>
-                )}
+                <div className="rounded-2xl bg-cream-2 px-4 py-3">
+                  <dt className="text-[12px] text-muted">Pickup code — rider enters this at your shop</dt>
+                  <dd className="num mt-0.5 text-[24px] font-bold tracking-[0.3em]">{o.pickup_code}</dd>
+                </div>
               </dl>
-            ) : <p className="mt-3 text-[13.5px] text-muted">No pickup or delivery code on this order yet. They appear here once the app order carries pickup_code / delivery_code.</p>}
+            ) : <p className="mt-3 text-[13.5px] text-muted">No pickup code on this order yet. It appears here once the app order carries one. The delivery code stays with the customer.</p>}
           </section>
 
           <RiderSection order={o} center={center} />

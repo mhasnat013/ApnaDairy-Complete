@@ -36,13 +36,13 @@ export const riderStepLabel = {
   finding: 'Finding a rider', assigned: 'Rider coming to your shop', picked_up: 'Rider on the way', arrived: 'Rider at the customer',
 }
 
-// a fair first fare from the straight distance (riders can offer more or less)
+// suggested fare: Rs 100 base + Rs 10/km from the straight distance, rounded to the nearest Rs 10 (riders can offer more or less)
 export const suggestFare = (a, b) => {
-  if (!a || !b || a.lat == null || b.lat == null) return 150
+  if (!a || !b || a.lat == null || b.lat == null) return 100
   const r = (d) => (d * Math.PI) / 180
   const x = Math.sin(r(b.lat - a.lat) / 2) ** 2 + Math.cos(r(a.lat)) * Math.cos(r(b.lat)) * Math.sin(r(b.lng - a.lng) / 2) ** 2
   const km = 2 * 6371 * Math.asin(Math.sqrt(x))
-  return Math.max(80, Math.min(1500, Math.round((60 + km * 25) / 10) * 10))
+  return Math.max(100, Math.min(1500, Math.round((100 + km * 10) / 10) * 10))
 }
 
 // ---------- chat with customers (and the order's rider) ----------

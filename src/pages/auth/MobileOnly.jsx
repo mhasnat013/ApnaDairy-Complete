@@ -8,7 +8,7 @@ export default function MobileOnly() {
   return (
     <AuthShell title="Use the ApnaDairy app" subtitle={profile ? roleLabel[profile.role] + ' account' : ''}>
       <p className="text-sm leading-relaxed text-ink">
-        Farmer and customer accounts are managed in the ApnaDairy mobile app. This web portal is for admins, area managers and business buyers.
+        Farmer, customer and rider accounts are managed in the ApnaDairy mobile app. This web portal is for admins, area managers and business buyers.
       </p>
       {profile?.role === 'customer' && (
         <Link to="/welcome" className="btn-secondary mt-6 h-auto w-full whitespace-normal py-3 text-center">Register a center or business instead</Link>

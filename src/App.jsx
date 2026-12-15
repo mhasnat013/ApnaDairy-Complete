@@ -86,7 +86,7 @@ export default function App() {
           <Route path="/terms" element={<Legal kind="terms" />} />
           <Route path="/d/:token" element={<DriverJob />} />
 
-          <Route element={<ProtectedRoute allow={['farmer', 'customer']} />}>
+          <Route element={<ProtectedRoute allow={['farmer', 'customer', 'rider']} />}>
             <Route path="/mobile-only" element={<MobileOnly />} />
           </Route>
 

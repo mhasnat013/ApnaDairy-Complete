@@ -377,7 +377,6 @@ export const adminUsageAudit = async () => must(await supabase.from('usage_audit
 export const auditLabel = { cancelled: 'Cancelled', corrected: 'Corrected', expired: 'Offer expired', usage_undone: 'Stock entry undone' }
 // ---------- stock and orders: fresh stock, delivery codes, bid limits ----------
 export const myMilkShelf = () => rpc('my_milk_shelf')
-export const demoDeliveryCode = (kind, id) => rpc('demo_delivery_code', { p_kind: kind, p_order: id })
 // ---------- the real iot device (esp32 → firebase → edge function → device_readings) ----------
 export const myDevice = async () => must(await supabase.from('iot_devices').select('*').maybeSingle())
 export const deviceLog = async (limit = 12) => must(await supabase.from('device_readings').select('*').order('received_at', { ascending: false }).limit(limit))

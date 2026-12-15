@@ -18,7 +18,7 @@ export default function Chats() {
   const [open, setOpen] = useState(null)
   const quiet = list.reload
   useEffect(() => {
-    const t = setInterval(() => quiet(true), 15000)
+    const t = setInterval(() => quiet(true), 3000)
     return () => clearInterval(t)
   }, [quiet])
 

@@ -6,7 +6,7 @@ import Icon from './Icon'
 const who = { customer: 'Customer', rider: 'Rider', shop: 'You' }
 
 // messages with a customer: about one order (the rider sees them too) or a direct chat.
-// new messages are checked every 5 seconds while it is open.
+// new messages are checked every 3 seconds while it is open.
 export default function ChatThread({ orderId, customerId, closed = false, height = 340 }) {
   const [rows, setRows] = useState(null)
   const [text, setText] = useState('')
@@ -19,7 +19,7 @@ export default function ChatThread({ orderId, customerId, closed = false, height
   }, [orderId, customerId])
   useEffect(() => {
     load()
-    const t = setInterval(load, 5000)
+    const t = setInterval(load, 3000)
     return () => clearInterval(t)
   }, [load])
   useEffect(() => { end.current?.scrollIntoView({ block: 'end' }) }, [rows?.length])

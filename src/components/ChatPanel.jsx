@@ -21,7 +21,7 @@ const ROLE_TONE = {
 // load: () => Promise<{ messages, closed }>   send: (text) => Promise<same|void>
 // closed + closedText: parent forces the closed state (e.g. order delivered)
 // without loading anything — the thread is closed and empty by rule.
-export default function ChatPanel({ load, send, closed = false, closedText, emptyText = 'No messages yet. Write the first one below.', pollMs = 5000, heightClass = 'max-h-[380px]' }) {
+export default function ChatPanel({ load, send, closed = false, closedText, emptyText = 'No messages yet. Write the first one below.', pollMs = 3000, heightClass = 'max-h-[380px]' }) {
   const [messages, setMessages] = useState(null)
   const [backendClosed, setBackendClosed] = useState(false)
   const [error, setError] = useState('')

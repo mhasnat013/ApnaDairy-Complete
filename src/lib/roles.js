@@ -6,6 +6,7 @@ export const homeFor = (role) =>
     area_manager: '/manager',
     business: '/business',
     customer: '/welcome',
+    rider: '/mobile-only',
   })[role] ?? '/mobile-only'
 
 export const roleLabel = {
