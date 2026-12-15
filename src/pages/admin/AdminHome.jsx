@@ -59,10 +59,12 @@ export default function AdminHome() {
         {[['/admin/approvals', '/media/farmer-hero.webp', 'Approvals', 'Centers, businesses, farmers, customers and riders waiting for a decision.'],
           ['/admin/iot-devices', '/media/ai-quality-monitoring.webp', 'IoT devices', 'Milk-testing devices, readings and calibration health.'],
           ['/admin/analytics', '/media/cold-chain-delivery.webp', 'Analytics', 'Sales, orders and delivery performance across ApnaDairy.']].map(([to, img, title, body]) => (
-          <Link key={to} to={to} className="panel gloss group overflow-hidden">
-            <img src={img} alt="" className="h-32 w-full object-cover transition-transform group-hover:scale-[1.03]" />
-            <span className="block p-4"><span className="display block text-[18px] text-forest-deep">{title}</span>
-            <span className="mt-1 block text-[13.5px] text-muted">{body}</span></span>
+          <Link key={to} to={to} className="panel group block overflow-hidden rounded-2xl border border-line bg-surface shadow-sm transition-shadow hover:shadow-md">
+            <span className="block aspect-[16/9] w-full overflow-hidden bg-cream-2">
+              <img src={img} alt={title} loading="lazy" className="h-full w-full object-cover object-center" />
+            </span>
+            <span className="block p-4"><span className="display block text-[18px] leading-snug text-forest-deep">{title}</span>
+            <span className="mt-1 block text-[13.5px] leading-relaxed text-muted">{body}</span></span>
           </Link>
         ))}
       </div>
