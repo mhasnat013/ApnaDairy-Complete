@@ -53,6 +53,7 @@ import {
   sendEmailVerificationLink,
 } from '@shared/api/client';
 import { getWebSupabaseClient } from '@shared/services/authService';
+import { markWelcomeSeen } from '@shared/utils/welcomeSeen';
 
 // Completes any pending web-auth session when the app cold-starts from the
 // OAuth redirect (required on Android).
@@ -173,6 +174,10 @@ async function startGoogleOAuthOnce(): Promise<GoogleOAuthOutcome> {
   const redirectTo = googleRedirectUri();
   const supabase = getWebSupabaseClient();
   await savePendingAuthRole('farmer');
+  // The user already passed the splash to reach login/signup: a
+  // relaunch after account select must never replay welcome/splash.
+  await markWelcomeSeen();
+  let keepPendingRole = false;
   try {
     const { data, error } = await supabase.auth.signInWithOAuth({
       provider: 'google',
@@ -230,6 +235,11 @@ async function startGoogleOAuthOnce(): Promise<GoogleOAuthOutcome> {
       (meta.full_name as string | undefined) ??
       (meta.name as string | undefined) ??
       null;
+    // Keep the pending lane stored (like the customer lane): if the
+    // app relaunches before Continue-as, the callback/index guard
+    // still knows this Google session belongs to the farmer project
+    // and resumes at role selection instead of splash/login.
+    keepPendingRole = true;
     return {
       kind: 'needs-role',
       userId: user.id,
@@ -237,7 +247,7 @@ async function startGoogleOAuthOnce(): Promise<GoogleOAuthOutcome> {
       fullName,
     };
   } finally {
-    await clearPendingAuthRole();
+    if (!keepPendingRole) await clearPendingAuthRole();
   }
 }
 

@@ -221,6 +221,7 @@ export default function ContinueAsScreen() {
       }
     } finally {
       await clearSession();
+      await clearPendingAuthRole();
       router.replace('/(auth)/login');
     }
   };

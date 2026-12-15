@@ -75,6 +75,7 @@ import { getB2CBaseUrl } from '@shared/api/b2cClient';
 import { linkCustomerGoogleProfile } from '@customer/services/customerAuthService';
 import { exchangeCodeOnce, wasCodeExchanged } from '@shared/api/pkceExchange';
 import { getSession } from '@shared/api/client';
+import { markWelcomeSeen } from '@shared/utils/welcomeSeen';
 
 // User-visible strings (English + Urdu) for this screen.
 const STR = {
@@ -297,9 +298,22 @@ export default function AuthCallbackScreen() {
     error?: string;
     error_description?: string;
   }>();
-  // Guard so the code is exchanged exactly once, even if the URL arrives
-  // through more than one source (initial URL + 'url' event).
-  const handledRef = useRef(false);
+  // Guard so each callback signal is handled exactly once, even if the
+  // URL arrives through more than one source (initial URL + 'url' event
+  // + late-hydrating router params). Keyed by the signal itself: an
+  // empty first mount must NOT consume the guard before the real code
+  // hydrates (that left the screen waiting, then failing to login).
+  const handledKeyRef = useRef<string | null>(null);
+  const codeParam = firstParam(params.code) ?? firstParam(globalParams.code);
+  const flowParam =
+    firstParam(params.sb_flow_id) ?? firstParam(globalParams.sb_flow_id);
+  const tokenHashParam =
+    firstParam(params.token_hash) ?? firstParam(globalParams.token_hash);
+  const typeParam = firstParam(params.type) ?? firstParam(globalParams.type);
+  const errorParam = firstParam(params.error) ?? firstParam(globalParams.error);
+  const errorDescParam =
+    firstParam(params.error_description) ??
+    firstParam(globalParams.error_description);
   const isEmailLink =
     firstParam(params.type) === 'signup' ||
     firstParam(params.type) === 'email' ||
@@ -312,6 +326,10 @@ export default function AuthCallbackScreen() {
     let alive = true;
     const fail = (e: unknown) => {
       if (!alive) return;
+      // A dead flow must not bounce the next cold start back here (or
+      // into the welcome splash) via a stale pending role.
+      void clearPendingAuthRole().catch(() => {});
+      void markWelcomeSeen();
       setMessage(/invalid flow state|code verifier|pkce/i.test(e instanceof Error ? e.message : '') ? 'Google sign-in could not finish. Please try again.' : e instanceof Error ? e.message : 'Sign-in failed. Please try again.');
       setTimeout(() => {
         if (alive) router.replace('/(auth)/login');
@@ -326,9 +344,16 @@ export default function AuthCallbackScreen() {
     // Handle one complete set of callback params. Runs exactly once per
     // mount (handledRef): the URL can arrive through the initial read AND
     // a late 'url' event, and the code must be exchanged only once.
-    const handleCallback = async (merged: CallbackParams) => {
-      if (handledRef.current) return;
-      handledRef.current = true;
+    const handleCallback = async (merged: CallbackParams, final = false) => {
+      const signalKey =
+        merged.code ??
+        merged.tokenHash ??
+        merged.accessToken ??
+        merged.error ??
+        merged.type ??
+        'existing-session';
+      if (handledKeyRef.current === signalKey) return;
+      handledKeyRef.current = signalKey;
       try {
         if (merged.error) {
           throw new Error(
@@ -353,6 +378,7 @@ export default function AuthCallbackScreen() {
         // session), go straight to that role's home; otherwise the
         // warm flow owns routing to Continue-as, so just go there once.
         if (merged.code && wasCodeExchanged(merged.code)) {
+          await markWelcomeSeen();
           const saved = await getSession().catch(() => null);
           if (!alive) return;
           if (saved?.role === 'farmer') router.replace('/(tabs)/home');
@@ -362,15 +388,11 @@ export default function AuthCallbackScreen() {
           return;
         }
 
-        if (!merged.code && !merged.tokenHash && !merged.accessToken) {
-          throw new Error('No authorization code received. Please try again.');
-        }
-
         const pending = await getPendingAuthRole();
         const roles = candidateRoles(pending);
 
         // Establish the Supabase session from whichever link form arrived.
-        let established: EstablishedSession;
+        let established: EstablishedSession | null = null;
         if (merged.tokenHash) {
           const { value, role } = await tryClients(roles, (client) =>
             verifyTokenHash(client, merged.tokenHash as string),
@@ -381,7 +403,7 @@ export default function AuthCallbackScreen() {
             exchangeCode(client, merged.code as string, merged.flowId),
           );
           established = { ...value, role };
-        } else {
+        } else if (merged.accessToken) {
           const { value, role } = await tryClients(roles, (client) =>
             setFragmentSession(
               client,
@@ -390,8 +412,46 @@ export default function AuthCallbackScreen() {
             ),
           );
           established = { ...value, role };
+        } else {
+          // No code reached this screen: the warm flow may already have
+          // exchanged it and the app relaunched at root/callback without
+          // params (index.tsx forwards that case here). Finish from the
+          // live Google session instead of failing — existing profile
+          // goes home below, a new user goes to Continue-as. Only when
+          // no session exists anywhere is this a dead flow: clear the
+          // stale pending flag and land on login, never splash/welcome.
+          for (const role of roles) {
+            try {
+              const { data } = await clientForRole(role).auth.getSession();
+              if (data.session) {
+                established = {
+                  session: data.session,
+                  user: data.session.user ?? null,
+                  role,
+                };
+                break;
+              }
+            } catch {
+              // Lane not configured — try the other project.
+            }
+          }
+          if (!established) {
+            if (!final) {
+              // Params/code may still be hydrating — do not consume
+              // the guard or bounce to login yet; the wait timer,
+              // 'url' listener, or param re-run finishes the job.
+              handledKeyRef.current = null;
+              return;
+            }
+            await clearPendingAuthRole();
+            await markWelcomeSeen();
+            if (alive) router.replace('/(auth)/login');
+            return;
+          }
         }
         const { session, role } = established;
+        // Proven Google session: the story splash never shows again.
+        await markWelcomeSeen();
         if (!alive) return;
 
         // The email is now verified in Supabase (email_confirmed_at is
@@ -466,13 +526,12 @@ export default function AuthCallbackScreen() {
     // also carries the #fragment for implicit-flow links). Router params win.
     const collectMerged = async (): Promise<CallbackParams> => {
       const merged: CallbackParams = {
-        code: firstParam(params.code) ?? firstParam(globalParams.code),
-        flowId: firstParam(params.sb_flow_id) ?? firstParam(globalParams.sb_flow_id),
-        tokenHash: firstParam(params.token_hash) ?? firstParam(globalParams.token_hash),
-        type: firstParam(params.type) ?? firstParam(globalParams.type),
-        error: firstParam(params.error) ?? firstParam(globalParams.error),
-        errorDescription:
-          firstParam(params.error_description) ?? firstParam(globalParams.error_description),
+        code: codeParam,
+        flowId: flowParam,
+        tokenHash: tokenHashParam,
+        type: typeParam,
+        error: errorParam,
+        errorDescription: errorDescParam,
       };
       try {
         const initialUrl = await Linking.getInitialURL();
@@ -495,37 +554,28 @@ export default function AuthCallbackScreen() {
       return merged;
     };
 
-    // Wait for a late deep link before giving up: only fail with
-    // "No authorization code received" once this wait expires with nothing.
+    // Wait briefly for a late deep link / late-hydrating params before
+    // finishing from any existing Google session (or landing on login).
     const waitTimer = setTimeout(() => {
-      if (!handledRef.current) {
-        void handleCallback({});
+      if (!handledKeyRef.current) {
+        void handleCallback({}, true);
       }
-    }, 10000);
+    }, 3000);
 
     // A deep link can arrive AFTER this screen mounts (Android cold start:
     // Expo Router hydrates the route params asynchronously and the
     // redirect can land while the first read is still empty). Listen for
     // it instead of failing on the first empty read.
     const subscription = Linking.addEventListener('url', ({ url }) => {
-      if (handledRef.current) return;
+      if (handledKeyRef.current) return;
       const fromUrl = parseCallbackUrl(url);
       const merged: CallbackParams = {
-        code: firstParam(params.code) ?? firstParam(globalParams.code) ?? fromUrl.code,
-        flowId:
-          firstParam(params.sb_flow_id) ??
-          firstParam(globalParams.sb_flow_id) ??
-          fromUrl.flowId,
-        tokenHash:
-          firstParam(params.token_hash) ??
-          firstParam(globalParams.token_hash) ??
-          fromUrl.tokenHash,
-        type: firstParam(params.type) ?? firstParam(globalParams.type) ?? fromUrl.type,
-        error: firstParam(params.error) ?? firstParam(globalParams.error) ?? fromUrl.error,
-        errorDescription:
-          firstParam(params.error_description) ??
-          firstParam(globalParams.error_description) ??
-          fromUrl.errorDescription,
+        code: codeParam ?? fromUrl.code,
+        flowId: flowParam ?? fromUrl.flowId,
+        tokenHash: tokenHashParam ?? fromUrl.tokenHash,
+        type: typeParam ?? fromUrl.type,
+        error: errorParam ?? fromUrl.error,
+        errorDescription: errorDescParam ?? fromUrl.errorDescription,
         accessToken: fromUrl.accessToken,
         refreshToken: fromUrl.refreshToken,
       };
@@ -540,8 +590,16 @@ export default function AuthCallbackScreen() {
       if (hasSignal(merged)) {
         clearTimeout(waitTimer);
         await handleCallback(merged);
+        return;
       }
-      // Otherwise the 'url' listener (or the wait timer) finishes the job.
+      // No params (yet): if a Google flow was in flight, finish from
+      // its live session now instead of sitting on this screen; the
+      // 'url' listener / param hydration / wait timer cover the rest.
+      const pending = await getPendingAuthRole().catch(() => null);
+      if (pending && !handledKeyRef.current) {
+        // Keep the wait timer armed as the final fallback.
+        await handleCallback({});
+      }
     })();
 
     return () => {
@@ -549,7 +607,10 @@ export default function AuthCallbackScreen() {
       clearTimeout(waitTimer);
       subscription.remove();
     };
-  }, []);
+    // Re-run when router params hydrate late (cold start): the keyed
+    // guard above ensures the code is still exchanged exactly once.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [codeParam, flowParam, tokenHashParam, typeParam, errorParam, errorDescParam]);
 
   return (
     <Screen hideBack title={t(STR.title)} subtitle={t(STR.subtitle)}>

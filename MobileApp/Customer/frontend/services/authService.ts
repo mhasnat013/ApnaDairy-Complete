@@ -28,6 +28,7 @@ import {
   isEmailNotConfirmedText,
 } from '@shared/api/client';
 import type { CustomerProfile } from '@customer/types/customerModels';
+import { markWelcomeSeen } from '@shared/utils/welcomeSeen';
 
 // Completes any pending web-auth session when the app cold-starts from the
 // OAuth redirect (required on Android). Idempotent — googleAuth.ts calls
@@ -122,6 +123,9 @@ async function signInWithGoogleOnce(): Promise<void> {
   // Stored BEFORE the browser opens so the cold-start callback route knows
   // this flow belongs to the mobile (customer) project.
   await savePendingAuthRole('customer');
+  // The user already passed the splash to reach login/signup: a
+  // relaunch after account select must never replay welcome/splash.
+  await markWelcomeSeen();
   try {
     const { data, error } = await supabase.auth.signInWithOAuth({
       provider: 'google',

@@ -21,12 +21,18 @@
 // (milk bottle flies in + loading indicator) before anything else —
 // including the first-install story screens. The boot splash stays up for
 // at least 1s AND until the session is resolved, whichever is later.
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { Redirect } from 'expo-router';
-import { getSession } from '@shared/api/client';
-import { getMe } from '@shared/services/authService';
+import * as Linking from 'expo-linking';
+import {
+  clearPendingAuthRole,
+  getPendingAuthRole,
+  getSession,
+  getSupabaseClient,
+} from '@shared/api/client';
+import { getMe, getWebSupabaseClient } from '@shared/services/authService';
 import { BootSplash } from '@shared/components/BootSplash';
-import { isWelcomeSeen } from '@shared/utils/welcomeSeen';
+import { isWelcomeSeen, markWelcomeSeen } from '@shared/utils/welcomeSeen';
 
 type EntryTarget =
   | '/(auth)/login'
@@ -35,11 +41,51 @@ type EntryTarget =
   | '/(tabs)/home'
   | '/(customer)/home'
   | '/(rider)/home'
-  | '/welcome';
+  | '/welcome'
+  | { pathname: '/auth/callback'; params: Record<string, string> };
+
+/** Auth-callback params from a cold-start deep link, or null when the
+ *  launch URL is not an OAuth / email-link callback. Android can deliver
+ *  apnadairy://auth/callback?code=... to the ROOT route instead of
+ *  /auth/callback (activity relaunch after the Custom Tab closes); the
+ *  code must still reach the callback screen, never the splash/welcome. */
+function callbackParamsFromUrl(url: string | null): Record<string, string> | null {
+  if (!url || !url.includes('auth/callback')) return null;
+  const params: Record<string, string> = {};
+  const query = url.split('?')[1]?.split('#')[0] ?? '';
+  const fragment = url.split('#')[1] ?? '';
+  for (const part of [query, fragment]) {
+    for (const [key, value] of new URLSearchParams(part)) {
+      if (value && !(key in params)) params[key] = value;
+    }
+  }
+  const hasSignal = Boolean(
+    params.code || params.token_hash || params.access_token || params.error,
+  );
+  if (!hasSignal || params.type === 'recovery') return null;
+  return params;
+}
+
+/** True when either Supabase project already holds a Google session
+ *  (warm flow exchanged the code, then the app relaunched at root). */
+async function hasGoogleSession(): Promise<boolean> {
+  for (const getClient of [getSupabaseClient, getWebSupabaseClient]) {
+    try {
+      const { data } = await getClient().auth.getSession();
+      if (data.session) return true;
+    } catch {
+      // Project not configured / storage unavailable — try the other lane.
+    }
+  }
+  return false;
+}
 
 export default function Index() {
   const [target, setTarget] = useState<EntryTarget | null>(null);
   const [bootDone, setBootDone] = useState(false);
+  // Stable callback: an inline arrow restarted BootSplash's timer on
+  // every re-render, stretching the splash well past its duration.
+  const handleBootFinish = useCallback(() => setBootDone(true), []);
 
   // Single splash timer lives in ApnaDairySplash (onFinish below).
 
@@ -50,8 +96,37 @@ export default function Index() {
       // login/signup, ONE TIME only (seen flag set on finish/skip).
       // Returning logged-out users go straight to login.
       let next: EntryTarget = '/(auth)/login';
+      // GOOGLE SPLASH-LOOP FIX: a returning OAuth deep link that lands
+      // on this root route goes straight to the callback screen with
+      // its code — never to the boot splash / welcome stories.
+      const callbackParams = callbackParamsFromUrl(
+        await Linking.getInitialURL().catch(() => null),
+      );
+      if (callbackParams) {
+        await markWelcomeSeen();
+        if (alive) {
+          setTarget({ pathname: '/auth/callback', params: callbackParams });
+        }
+        return;
+      }
       const sess = await getSession().catch(() => null);
-      if (!sess && !(await isWelcomeSeen().catch(() => true))) {
+      if (sess) {
+        // A signed-in user never sees the story splash again.
+        await markWelcomeSeen();
+      } else if (await getPendingAuthRole().catch(() => null)) {
+        // A Google/email flow was in flight when the app relaunched.
+        // With a live Google session the callback screen finishes it
+        // (existing profile -> home, new user -> Continue-as role
+        // pick); without one the flow died in the browser, so clear
+        // the stale flag and land on login. Never welcome/splash.
+        await markWelcomeSeen();
+        if (await hasGoogleSession()) {
+          next = { pathname: '/auth/callback', params: {} };
+        } else {
+          await clearPendingAuthRole().catch(() => {});
+          next = '/(auth)/login';
+        }
+      } else if (!(await isWelcomeSeen().catch(() => true))) {
         next = '/welcome';
       }
       if (sess) {
@@ -91,9 +166,13 @@ export default function Index() {
     };
   }, []);
 
+  // Returning from Google/email callback: no boot splash at all.
+  if (target && typeof target === 'object') {
+    return <Redirect href={target} />;
+  }
   // Boot splash until the 1s is up AND the target is known.
   if (!bootDone || !target) {
-    return <BootSplash onFinish={() => setBootDone(true)} />;
+    return <BootSplash onFinish={handleBootFinish} />;
   }
   return <Redirect href={target} />;
 }

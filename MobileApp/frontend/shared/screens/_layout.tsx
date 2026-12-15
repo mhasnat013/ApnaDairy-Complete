@@ -212,6 +212,13 @@ export default function RootLayout() {
                 <Stack.Screen name="index" />
                 <Stack.Screen name="(auth)" />
                 <Stack.Screen name="(tabs)" />
+                <Stack.Screen name="(customer)" />
+                <Stack.Screen name="(rider)" />
+                {/* OAuth/email deep-link target: must be a first-class
+                    route so apnadairy://auth/callback never falls back
+                    to the index splash after Google account select. */}
+                <Stack.Screen name="auth" />
+                <Stack.Screen name="welcome" />
                 <Stack.Screen name="chat" />
                 <Stack.Screen name="onboarding" />
                 <Stack.Screen name="verification" />
@@ -219,6 +226,9 @@ export default function RootLayout() {
                 <Stack.Screen name="notifications" />
                 <Stack.Screen name="payments" />
                 <Stack.Screen name="complaints" />
+                <Stack.Screen name="milk" />
+                <Stack.Screen name="profile" />
+                <Stack.Screen name="sales" />
               </Stack>
               <FloatingChatButton />
             <PopupHost />
