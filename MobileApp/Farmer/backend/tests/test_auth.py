@@ -463,6 +463,23 @@ class TestGoogleLink:
         assert r.status_code == 200, r.text
         assert r.json()["created"] is False
 
+    def test_link_claims_trigger_customer_row_as_farmer(self, fake_supabase, monkeypatch):
+        """Google signup trigger row (role customer) -> farmer, home loads."""
+        self._patch(monkeypatch)
+        fake_supabase._store.setdefault("profiles", []).append(
+            {"id": "google-user-001", "full_name": "G", "role": "customer", "status": "pending"}
+        )
+        r = client.post(
+            "/api/v1/auth/google-link",
+            json={"full_name": "Google Farmer", "phone": "03001112222"},
+            headers={"Authorization": "Bearer x"},
+        )
+        assert r.status_code == 200, r.text
+        assert r.json()["role"] == "farmer"
+        row = fake_supabase._store["profiles"][0]
+        assert row["role"] == "farmer"
+        assert row["phone"] == "03001112222"
+
     def test_link_without_bearer_is_401(self):
         r = client.post(
             "/api/v1/auth/google-link",

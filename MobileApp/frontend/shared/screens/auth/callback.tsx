@@ -246,7 +246,9 @@ async function hasFarmerProfile(accessToken: string): Promise<boolean> {
       method: 'POST',
       headers: { Authorization: `Bearer ${accessToken}` },
     });
-    return res.ok;
+    if (!res.ok) return false;
+    const body = (await res.json().catch(() => ({}))) as { role?: string };
+    return body.role === 'farmer';
   } catch {
     return false;
   }

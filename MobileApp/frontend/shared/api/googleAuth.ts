@@ -128,7 +128,12 @@ async function detectRole(accessToken: string): Promise<'farmer' | null> {
       method: 'POST',
       headers,
     });
-    if (res.ok) return 'farmer';
+    if (res.ok) {
+      const body = (await res.json().catch(() => ({}))) as { role?: string };
+      // Trigger-created rows carry role 'customer' until Continue-as
+      // links them as farmer — only a real farmer skips role pick.
+      if (body.role === 'farmer') return 'farmer';
+    }
   } catch {
     // Farmer backend unreachable — role stays unknown.
   }

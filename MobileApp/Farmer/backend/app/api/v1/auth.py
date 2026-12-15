@@ -373,16 +373,34 @@ def google_link(
         .limit(1)
         .execute()
     )
+    # Normalize phone to digits-only: DB trigger requires 11-digit format
+    phone = re.sub(r"\D", "", payload.phone) if payload.phone else None
     if existing is not None:
+        # The handle_new_user() trigger auto-creates a profiles row on
+        # Google signup with the default role ('customer'), before the
+        # user picks Farmer on Continue-as. That trigger row must not
+        # lock them out of the farmer portal ("Farmer access required"
+        # on home) — claim it as farmer. Real staff/manager roles are
+        # never downgraded.
+        if (existing.get("role") or "") in ("", "customer"):
+            updates = {"role": "farmer", "full_name": payload.full_name}
+            if phone:
+                updates["phone"] = phone
+            table(client, "profiles").update(updates).eq(
+                "id", auth_user_id
+            ).execute()
+            return GoogleLinkOut(
+                user_id=auth_user_id,
+                role="farmer",
+                full_name=payload.full_name,
+                created=False,
+            )
         return GoogleLinkOut(
             user_id=auth_user_id,
             role=existing.get("role") or "farmer",
             full_name=existing.get("full_name"),
             created=False,
         )
-
-    # Normalize phone to digits-only: DB trigger requires 11-digit format
-    phone = re.sub(r"\D", "", payload.phone) if payload.phone else None
     row = {
         "id": auth_user_id,  # profiles.id IS the auth user id (1:1 link)
         "full_name": payload.full_name,
