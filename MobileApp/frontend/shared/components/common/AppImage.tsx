@@ -1,10 +1,13 @@
 // AppImage — every app picture through expo-image (Glide on Android).
-// Why: product photos are 1920x1280 PNGs (1.5-2.8 MB each); React
-// Native's built-in Image decodes them at full size and Android left
-// the cards blank when many large bitmaps mounted in one list
-// (phone test 2026-12-14, v1.0.3). Glide downsamples to the view size
-// and caches, so pictures actually show. Same props shape as RN Image
-// for the usages in this app: source, style, resizeMode -> contentFit.
+// PICTURE FIX 2026-12-15 (Hasnat: pictures blank / same bottle logo
+// on cards, 5-6 builds): bundled art is 1600x1600 and product photos
+// 1920x1280 PNGs, and home mounts dozens of them at once in one
+// ScrollView. cachePolicy "memory-disk" kept every decoded bitmap in
+// Glide's memory cache on a low-RAM phone, so loads failed/evicted
+// and cards fell back to the bottle or a blank tinted box. Now:
+// disk cache only (decoded bitmaps are not hoarded in RAM), a short
+// fade transition so pictures visibly arrive, and a recyclingKey per
+// source so a reused view never shows the previous picture.
 import React, { useEffect, useState } from 'react';
 import { Image, type ImageProps } from 'expo-image';
 import { View, type ImageStyle, type StyleProp, type ViewStyle } from 'react-native';
@@ -21,6 +24,14 @@ interface Props {
   onError?: () => void;
 }
 
+function sourceKey(source: ImageProps['source']): string {
+  if (typeof source === 'number') return `asset:${source}`;
+  if (source && typeof source === 'object' && 'uri' in source) {
+    return `uri:${String((source as { uri?: unknown }).uri ?? '')}`;
+  }
+  return 'source';
+}
+
 export function AppImage({
   source,
   style,
@@ -31,7 +42,8 @@ export function AppImage({
 }: Props) {
   const [failed, setFailed] = useState(false);
   const [fallbackFailed, setFallbackFailed] = useState(false);
-  useEffect(() => { setFailed(false); setFallbackFailed(false); }, [source]);
+  const key = sourceKey(source);
+  useEffect(() => { setFailed(false); setFallbackFailed(false); }, [key]);
   // Both the picture AND the bundled fallback failed (e.g. a web deploy
   // missing the asset file): render a plain tinted box in the same frame
   // instead of the browser's broken-image X / grey triangle.
@@ -43,8 +55,10 @@ export function AppImage({
       source={failed ? FALLBACK : source}
       style={style as ImageProps['style']}
       contentFit={failed ? 'contain' : resizeMode === 'stretch' ? 'fill' : resizeMode === 'center' ? 'none' : resizeMode}
-      cachePolicy="memory-disk"
-      transition={0}
+      cachePolicy="disk"
+      priority="normal"
+      recyclingKey={failed ? 'fallback' : key}
+      transition={180}
       accessibilityLabel={accessibilityLabel}
       onLoad={onLoad}
       onError={() => { if (!failed) setFailed(true); else setFallbackFailed(true); onError?.(); }}
