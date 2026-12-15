@@ -14,7 +14,8 @@ from pydantic import BaseModel, Field
 
 from app.schemas.orders import OrderOut
 
-PaymentMethod = Literal["cod", "jazzcash", "bank_transfer", "test_card"]
+# Only COD and JazzCash are accepted (Easypaisa/bank/card are out).
+PaymentMethod = Literal["cod", "jazzcash"]
 
 
 class DirectCheckoutItem(BaseModel):

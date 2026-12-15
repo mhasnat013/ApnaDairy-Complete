@@ -6,9 +6,10 @@ Real-ready contract (v1.0.8):
   ``GROQ_TIMEOUT_SECONDS`` the request timeout (clamped 5-60s).
 - No key -> honest labelled demo reply (demo=True, rule-based dairy
   FAQ, EN or UR by the user's script — never presented as AI).
-- Key present but the call fails/times out/returns empty -> HTTP 503
-  with one simple popup-safe sentence; the app shows its failed bubble
-  + retry. No raw provider error, status text, or fake AI content.
+- Key present but the call fails/times out/returns empty -> same honest
+  labelled demo reply (demo=True, rule-based FAQ). A fallback reply is
+  never returned as demo=False / real AI, and no raw provider error or
+  status text is shown.
 Never invents order data — order-aware answers only use real rows from
 the mobile project, and the quoted total is items + delivery fee.
 """

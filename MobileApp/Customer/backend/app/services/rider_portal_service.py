@@ -1307,9 +1307,10 @@ def update_ride_status(
 ) -> dict[str, Any]:
     """accepted -> picked_up -> on_the_way -> delivered; cancelled only
     from accepted, with a reason. Anything else is a 422. Delivered
-    requires the customer's 4-digit delivery code when the delivery row
-    carries one (issued at checkout); orders placed before codes exist
-    have none stored and deliver without one. Every transition appends
+    requires the customer's 4-digit delivery code, and picked_up the
+    manager's pickup code. Both fail closed: a missing/empty stored
+    code blocks the transition instead of skipping verification.
+    Every transition appends
     a delivery event, notifies the customer, and — for picked_up /
     delivered — mirrors the status onto the web shop_orders row via
     order_service._sync_mirror_status (dispatched -> out_for_delivery)."""
@@ -1352,14 +1353,20 @@ def update_ride_status(
                     expected = str((orows[0].get("customer_checkout") or {}).get("pickup_code") or "").strip() or None
             except Exception:
                 expected = None
-        if expected:
-            entered_p = str(pickup_code).strip().zfill(4) if pickup_code and str(pickup_code).strip().isdigit() else ""
-            if entered_p != expected.zfill(4):
-                raise HTTPException(status_code=422, detail="Wrong pickup code. Ask the manager for the 4-digit pickup code.")
+        if not expected:
+            raise HTTPException(status_code=422, detail="Pickup code is not available yet. Ask the manager to check the order and try again.")
+        entered_p = str(pickup_code).strip().zfill(4) if pickup_code and str(pickup_code).strip().isdigit() else ""
+        if entered_p != expected.zfill(4):
+            raise HTTPException(status_code=422, detail="Wrong pickup code. Ask the manager for the 4-digit pickup code.")
     if status == "delivered":
         codes, checkout_code = _valid_delivery_codes(delivery, row.get("order_id"))
         entered = str(delivery_code).strip().zfill(4) if delivery_code and str(delivery_code).strip().isdigit() else (str(delivery_code).strip() if delivery_code else "")
-        if codes and entered not in codes:
+        if not codes:
+            raise HTTPException(
+                status_code=422,
+                detail="Delivery code is not available yet. Ask the manager to check the order and try again.",
+            )
+        if entered not in codes:
             raise HTTPException(
                 status_code=422,
                 detail="Wrong delivery code. Ask the customer for the 4-digit code.",

@@ -23,7 +23,7 @@ shop_order_items tables (see _sync_order_row_to_web, fail-open).
 """
 
 import logging
-import random
+import secrets
 from datetime import date, datetime, timezone
 
 from fastapi import HTTPException
@@ -45,6 +45,15 @@ from app.schemas.orders import (
 )
 
 logger = logging.getLogger(__name__)
+
+
+def _new_code(exclude: str | None = None) -> str:
+    """Cryptographically random 4-digit code, distinct from `exclude`
+    so pickup and delivery codes for one order never match."""
+    while True:
+        code = f"{1000 + secrets.randbelow(9000)}"
+        if code != exclude:
+            return code
 
 _ORDERS = "customer_orders"
 _ITEMS = "customer_order_items"
@@ -452,8 +461,10 @@ def _ensure_dispatch_delivery(order_row: dict) -> None:
         # verifies the SAME code. Older orders without one get a fresh
         # code here as before.
         checkout = dict(order_row.get("customer_checkout") or {})
-        code = str(checkout.get("delivery_code") or f"{random.randint(1000, 9999)}")
-        pickup_code = str(checkout.get("pickup_code") or f"{random.randint(1000, 9999)}")
+        code = str(checkout.get("delivery_code") or "").strip() or _new_code()
+        pickup_code = str(checkout.get("pickup_code") or "").strip()
+        if not pickup_code or pickup_code == code:
+            pickup_code = _new_code(exclude=code)
         if checkout.get("pickup_code") != pickup_code or checkout.get("delivery_code") != code:
             checkout["pickup_code"] = pickup_code
             checkout["delivery_code"] = code
@@ -519,7 +530,7 @@ def _ensure_pickup_code(order_row: dict) -> None:
         checkout = dict(order_row.get("customer_checkout") or {})
         code = str(checkout.get("delivery_code") or "")
         if not code:
-            code = f"{random.randint(1000, 9999)}"
+            code = _new_code(exclude=str(checkout.get("pickup_code") or "") or None)
             checkout["delivery_code"] = code
             order_row["customer_checkout"] = checkout
             get_mobile_client().table(_ORDERS).update(
@@ -652,8 +663,8 @@ def _sync_order_row_to_web(
     - channel: 'app' (the admin's app-order channel, same as its SQL flow).
     - delivery_address: address_line + city from the checkout snapshot.
     - status: 'pending' (the admin Board's first column).
-    - payment_method: checkout's payment_method ('cod' | 'bank_transfer' |
-      'test_card'; web SQL 46 column — the insert fails until 46 is applied,
+    - payment_method: checkout's payment_method ('cod' | 'jazzcash' only;
+      web SQL 46 column — the insert fails until 46 is applied,
       but the sync is fail-open so checkout itself is never affected).
     - total_amount: the mobile order total.
     Items go to shop_order_items (line_total is a generated column, so it
@@ -972,6 +983,7 @@ def checkout(
                 order_delivery_fee = quote["delivery_fee"]
             elif order_distance_km is not None:
                 delivery_fee_basis = "client_quoted"
+        _delivery_code = _new_code()
         checkout_payload = {
             "items": lines,
             "address_snapshot": address_snapshot,
@@ -985,11 +997,11 @@ def checkout(
             "delivery_fee_basis": delivery_fee_basis,
             # Unified 4-digit code for pickup AND delivery (see
             # _ensure_dispatch_delivery / _ensure_pickup_code).
-            "delivery_code": f"{random.randint(1000, 9999)}",
+            "delivery_code": _delivery_code,
             # SEPARATE manager->rider pickup code (never shown to
             # customer/rider payloads; manager reads it via staff API,
             # rider enters it at the shop to mark picked_up).
-            "pickup_code": f"{random.randint(1000, 9999)}",
+            "pickup_code": _new_code(exclude=_delivery_code),
         }
         ins = (
             mobile.table(_ORDERS)

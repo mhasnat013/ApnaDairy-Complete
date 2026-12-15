@@ -5,7 +5,7 @@ Reads/writes the MOBILE Supabase project only. Every mutation appends a row to
 audit_logs (best effort) and creates a customer_notifications entry.
 """
 import logging
-import random
+import secrets
 import re
 from datetime import datetime, timezone
 
@@ -19,6 +19,14 @@ from app.services.rider_portal_service import OFFER_STATUSES, _sync_customer_ord
 STAFF_ACTOR = "staff"
 
 logger = logging.getLogger(__name__)
+
+
+def _new_code(exclude: str | None = None) -> str:
+    """Cryptographically random 4-digit code distinct from `exclude`."""
+    while True:
+        code = f"{1000 + secrets.randbelow(9000)}"
+        if code != exclude:
+            return code
 
 #: Allowed order status transitions.
 ORDER_TRANSITIONS = {
@@ -150,11 +158,16 @@ def _ensure_manager_pickup_code(order: dict) -> None:
     pickup-fulfilment / terminal orders or when a code exists."""
     checkout = dict(order.get("customer_checkout") or {})
     fulfilment = order.get("fulfilment_type") or checkout.get("fulfilment_type")
-    if fulfilment != "delivery" or checkout.get("pickup_code"):
+    existing_pickup = str(checkout.get("pickup_code") or "").strip()
+    if fulfilment != "delivery" or (
+        existing_pickup and existing_pickup != str(checkout.get("delivery_code") or "").strip()
+    ):
         return
     if str(order.get("status")) in ("delivered", "cancelled", "rejected"):
         return
-    checkout["pickup_code"] = f"{random.randint(1000, 9999)}"
+    checkout["pickup_code"] = _new_code(
+        exclude=str(checkout.get("delivery_code") or "").strip() or None
+    )
     order["customer_checkout"] = checkout
     try:
         get_mobile_client().table("customer_orders").update(
@@ -381,7 +394,7 @@ def assign_rider(
         events.append(event)
         payload = {**fields, "events": events}
         # Unified code: customer-visible checkout code wins, never mint a second.
-        payload["delivery_code"] = str((order.get("customer_checkout") or {}).get("delivery_code") or existing.get("delivery_code") or f"{random.randint(1000, 9999)}")
+        payload["delivery_code"] = str((order.get("customer_checkout") or {}).get("delivery_code") or existing.get("delivery_code") or _new_code(exclude=str((order.get("customer_checkout") or {}).get("pickup_code") or "") or None))
         try:
             res = client.table("customer_deliveries").update(payload).eq("id", existing["id"]).execute()
         except Exception:
@@ -393,7 +406,7 @@ def assign_rider(
             "order_id": order_id,
             "customer_id": order.get("customer_id"),
             **fields,
-            "delivery_code": str((order.get("customer_checkout") or {}).get("delivery_code") or f"{random.randint(1000, 9999)}"),
+            "delivery_code": str((order.get("customer_checkout") or {}).get("delivery_code") or _new_code(exclude=str((order.get("customer_checkout") or {}).get("pickup_code") or "") or None)),
             "events": [event],
             "assigned_at": now,
         }

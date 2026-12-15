@@ -1184,9 +1184,9 @@ def update_ride_status(
 ) -> dict[str, Any]:
     """accepted -> picked_up -> on_the_way -> delivered; cancelled only
     from accepted, with a reason. Anything else is a 422. Delivered
-    requires the customer's 4-digit delivery code when the delivery row
-    carries one (issued at checkout); orders placed before codes exist
-    have none stored and deliver without one. Every transition appends
+    requires the customer's 4-digit delivery code. It fails closed:
+    a missing/empty stored code blocks delivery instead of skipping
+    verification. Every transition appends
     a delivery event, notifies the customer, and — for picked_up /
     delivered — mirrors the status onto the web shop_orders row via
     order_service._sync_mirror_status (dispatched -> out_for_delivery)."""
@@ -1218,7 +1218,12 @@ def update_ride_status(
     if status == "delivered":
         codes, checkout_code = _valid_delivery_codes(delivery, row.get("order_id"))
         entered = str(delivery_code).strip().zfill(4) if delivery_code and str(delivery_code).strip().isdigit() else (str(delivery_code).strip() if delivery_code else "")
-        if codes and entered not in codes:
+        if not codes:
+            raise HTTPException(
+                status_code=422,
+                detail="Delivery code is not available yet. Ask the manager to check the order and try again.",
+            )
+        if entered not in codes:
             raise HTTPException(
                 status_code=422,
                 detail="Wrong delivery code. Ask the customer for the 4-digit code.",
