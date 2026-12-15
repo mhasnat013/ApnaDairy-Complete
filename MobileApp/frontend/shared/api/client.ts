@@ -13,7 +13,7 @@
  *  points at an unreachable laptop address. */
 const ENV_URL =
   process.env.EXPO_PUBLIC_API_URL ??
-  'https://apna-dairy-complete-api.vercel.app';
+  'https://apnadairy-farmer-api.vercel.app';
 
 /** Resolve the backend base URL, or throw a readable wiring error. */
 function resolveBaseUrl(): string {
@@ -29,7 +29,7 @@ export function getApiBaseUrl(): string {
 }
 
 /** Abort any request that takes longer than this. */
-const TIMEOUT_MS = 15000;
+const TIMEOUT_MS = 45000;
 
 /** Callback fired on HTTP 401 (token expired/invalid) — screens redirect to login. */
 type UnauthorizedHandler = () => void;
@@ -352,6 +352,10 @@ async function fetchWithTimeout(url: string, init: RequestInit): Promise<Respons
   try {
     return await fetch(url, { ...init, signal: controller.signal });
   } catch (err) {
+    const method = (init.method ?? 'GET').toUpperCase();
+    if (method === 'GET' && !(init as any).__retried) {
+      return fetchWithTimeout(url, { ...init, __retried: true } as RequestInit);
+    }
     if ((err as Error).name === 'AbortError') throw new Error('Request timeout');
     throw err;
   } finally {

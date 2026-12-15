@@ -18,7 +18,7 @@ import { compressImage } from '@shared/utils/imageCompression';
 // direct process.env access + production fallback mechanism is unchanged.
 const ENV_URL = (
   process.env.EXPO_PUBLIC_B2C_API_URL ??
-  'https://apna-dairy-customer-api-hashes1.vercel.app'
+  'https://apnadairy-customer-api.vercel.app'
 ).replace(/\/$/, '');
 
 /** Resolve the B2C base URL, or throw a readable wiring error. */
@@ -30,7 +30,7 @@ export function getB2CBaseUrl(): string {
 }
 
 /** Abort any request that takes longer than this. */
-const TIMEOUT_MS = 20000;
+const TIMEOUT_MS = 45000;
 
 export { setOnUnauthorized };
 
@@ -47,6 +47,10 @@ async function fetchWithTimeout(url: string, init: RequestInit): Promise<Respons
   try {
     return await fetch(url, { ...init, signal: controller.signal });
   } catch (err) {
+    const method = (init.method ?? 'GET').toUpperCase();
+    if (method === 'GET' && !(init as any).__retried) {
+      return fetchWithTimeout(url, { ...init, __retried: true } as RequestInit);
+    }
     if ((err as Error).name === 'AbortError') throw new Error('Request timeout');
     throw err;
   } finally {

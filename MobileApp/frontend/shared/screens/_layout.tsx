@@ -28,6 +28,7 @@ import {
   BricolageGrotesque_700Bold,
   BricolageGrotesque_800ExtraBold,
 } from '@expo-google-fonts/bricolage-grotesque';
+import { Ionicons } from '@expo/vector-icons';
 import { setOnUnauthorized, clearSession, getSupabaseClient } from '@shared/api/client';
 import * as Linking from 'expo-linking';
 import * as WebBrowser from 'expo-web-browser';
@@ -152,6 +153,7 @@ export function ErrorBoundary({ error, retry }: { error: Error; retry: () => Pro
 
 export default function RootLayout() {
   const [fontsLoaded, fontError] = useFonts({
+    ...Ionicons.font,
     BricolageGrotesque_200ExtraLight,
     BricolageGrotesque_300Light,
     BricolageGrotesque_400Regular,

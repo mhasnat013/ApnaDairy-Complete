@@ -101,7 +101,7 @@ const PAGE_SIZE = 100;
 // The spinner must never hang: the fetch already aborts at 20s, but a
 // stalled silent token refresh has no timeout of its own, so the load
 // races this deadline and surfaces a retryable error instead.
-const LOAD_TIMEOUT_MS = 25000;
+const LOAD_TIMEOUT_MS = 45000;
 
 // 401 after the client's silent token-refresh retry means the session is
 // dead: clear it and send the user back to login instead of rendering

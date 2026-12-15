@@ -4,8 +4,8 @@
       "developmentClient": true,
       "distribution": "internal",
       "env": {
-        "EXPO_PUBLIC_API_URL": "https://apna-dairy-complete-api.vercel.app",
-        "EXPO_PUBLIC_B2C_API_URL": "https://apna-dairy-customer-api-hashes1.vercel.app",
+        "EXPO_PUBLIC_API_URL": "https://apnadairy-farmer-api.vercel.app",
+        "EXPO_PUBLIC_B2C_API_URL": "https://apnadairy-customer-api.vercel.app",
         "EXPO_PUBLIC_SUPABASE_ANON_KEY": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImJ4c3ZuYW1hcmVpcmRnanFuZ2JhIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTEyNTU4NTEsImV4cCI6MjEwNjgzMTg1MX0.f8W0i0UB29mAYMpo0fVfj49yTc4hvLtGLyiWWdUUVJw",
         "EXPO_PUBLIC_SUPABASE_URL": "https://bxsvnamareirdgjqngba.supabase.co",
         "EXPO_PUBLIC_WEB_SUPABASE_ANON_KEY": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImFxdWF0d3ducHZubWlya3FuaGxwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTA4Nzc1NjIsImV4cCI6MjEwNjQ1MzU2Mn0.lfW6q-1sy6qYeS7tT58UYCZyNAxKJorj5XzJKgejmhI",
@@ -18,8 +18,8 @@
       },
       "distribution": "internal",
       "env": {
-        "EXPO_PUBLIC_API_URL": "https://apna-dairy-complete-api.vercel.app",
-        "EXPO_PUBLIC_B2C_API_URL": "https://apna-dairy-customer-api-hashes1.vercel.app",
+        "EXPO_PUBLIC_API_URL": "https://apnadairy-farmer-api.vercel.app",
+        "EXPO_PUBLIC_B2C_API_URL": "https://apnadairy-customer-api.vercel.app",
         "EXPO_PUBLIC_SUPABASE_ANON_KEY": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImJ4c3ZuYW1hcmVpcmRnanFuZ2JhIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTEyNTU4NTEsImV4cCI6MjEwNjgzMTg1MX0.f8W0i0UB29mAYMpo0fVfj49yTc4hvLtGLyiWWdUUVJw",
         "EXPO_PUBLIC_SUPABASE_URL": "https://bxsvnamareirdgjqngba.supabase.co",
         "EXPO_PUBLIC_WEB_SUPABASE_ANON_KEY": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImFxdWF0d3ducHZubWlya3FuaGxwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTA4Nzc1NjIsImV4cCI6MjEwNjQ1MzU2Mn0.lfW6q-1sy6qYeS7tT58UYCZyNAxKJorj5XzJKgejmhI",
@@ -31,8 +31,8 @@
         "buildType": "app-bundle"
       },
       "env": {
-        "EXPO_PUBLIC_API_URL": "https://apna-dairy-complete-api.vercel.app",
-        "EXPO_PUBLIC_B2C_API_URL": "https://apna-dairy-customer-api-hashes1.vercel.app",
+        "EXPO_PUBLIC_API_URL": "https://apnadairy-farmer-api.vercel.app",
+        "EXPO_PUBLIC_B2C_API_URL": "https://apnadairy-customer-api.vercel.app",
         "EXPO_PUBLIC_SUPABASE_ANON_KEY": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImJ4c3ZuYW1hcmVpcmRnanFuZ2JhIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTEyNTU4NTEsImV4cCI6MjEwNjgzMTg1MX0.f8W0i0UB29mAYMpo0fVfj49yTc4hvLtGLyiWWdUUVJw",
         "EXPO_PUBLIC_SUPABASE_URL": "https://bxsvnamareirdgjqngba.supabase.co",
         "EXPO_PUBLIC_WEB_SUPABASE_ANON_KEY": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImFxdWF0d3ducHZubWlya3FuaGxwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTA4Nzc1NjIsImV4cCI6MjEwNjQ1MzU2Mn0.lfW6q-1sy6qYeS7tT58UYCZyNAxKJorj5XzJKgejmhI",

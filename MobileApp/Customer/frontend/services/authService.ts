@@ -47,7 +47,7 @@ function customerRedirectUri(): string {
 }
 
 
-const PROFILE_CHECK_TIMEOUT_MS = 15000;
+const PROFILE_CHECK_TIMEOUT_MS = 45000;
 
 /** Existing profile role for this Google user ('customer' | 'rider'), or null.
  *  Raw fetch on purpose: the 404 "no profile" answer is EXPECTED here and

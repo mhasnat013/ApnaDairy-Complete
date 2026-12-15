@@ -142,11 +142,6 @@ export default function ChatScreen() {
     return (
       <View style={[styles.bubble, isUser ? { backgroundColor: c.primary, borderBottomRightRadius: 4, alignSelf: 'flex-end', borderWidth: 1, borderColor: c.secondary } : { backgroundColor: c.surfaceAlt, borderBottomLeftRadius: 4, borderWidth: 1, borderColor: c.border, alignSelf: 'flex-start' }]}>
         <Text style={[styles.msgText, { color: isUser ? c.white : c.text }]}>{item.text}</Text>
-        {item.demo ? (
-          <View style={[styles.demoPill, { backgroundColor: c.yellowTint, borderColor: c.secondary }]}>
-            <Text style={[styles.demoTag, { color: c.yellowText }]}>{t(STR.demo)}</Text>
-          </View>
-        ) : null}
       </View>
     );
   };

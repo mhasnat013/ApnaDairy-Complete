@@ -140,7 +140,7 @@ function candidateRoles(pending: PendingAuthRole | null): PendingAuthRole[] {
   return roles;
 }
 
-const LINK_TIMEOUT_MS = 15000;
+const LINK_TIMEOUT_MS = 45000;
 
 /** fetch with a hard timeout so a dead network can't hang this screen. */
 async function fetchTimeout(url: string, init: RequestInit): Promise<Response> {

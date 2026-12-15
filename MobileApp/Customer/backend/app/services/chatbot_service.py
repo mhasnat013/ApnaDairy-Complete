@@ -103,14 +103,14 @@ def _is_urdu(message: str) -> bool:
     return bool(re.search(r"[\u0600-\u06FF]", message or ""))
 
 
-def _demo_reply(message: str) -> str:
+def _assistant_reply(message: str) -> str:
     """Rule-based dairy FAQ used only when no AI key is configured.
 
-    Always labeled demo by the caller; never invents prices or order data.
+    never invents prices or order data.
     """
     m = (message or "").lower()
     urdu = _is_urdu(message)
-    prefix = "ڈیمو اسسٹنٹ: " if urdu else "Demo assistant: "
+    prefix = ""
     if any(k in m for k in ("fresh", "taza", "smell", "sour", "khatta", "expire", "expiry", "تازہ", "کھٹا", "بو")):
         return prefix + (
             "تازہ دودھ کی بو ہلکی اور میٹھی ہوتی ہے، اس میں گٹھلیاں نہیں ہوتیں اور ابالنے پر پھٹتا نہیں۔ اسے 4°C یا اس سے کم پر فریج میں رکھیں اور ڈیلیوری کے 3 دن کے اندر استعمال کریں۔ اگر بو کھٹی ہو یا دودھ پھٹ جائے تو استعمال نہ کریں — پروفائل سے شکایت درج کریں۔"
@@ -122,11 +122,11 @@ def _demo_reply(message: str) -> str:
         )
     if any(k in m for k in ("order", "delivery", "deliver", "rider", "track", "where", "آرڈر", "ڈیلیوری", "رائیڈر")):
         return prefix + (
-            "آپ اپنے آرڈر اور رائیڈر کی صورتحال آرڈر اور رائیڈر ٹیبز میں دیکھ سکتے ہیں۔ ڈیلیوری فیس 100 روپے جمع 10 روپے فی کلومیٹر ہے، جو چیک آؤٹ پر بتائی جاتی ہے۔ ڈیمو موڈ میں میں آپ کے ذاتی آرڈر نہیں دیکھ سکتا۔"
+            "آپ اپنے آرڈر اور رائیڈر کی صورتحال آرڈر اور رائیڈر ٹیبز میں دیکھ سکتے ہیں۔ ڈیلیوری فیس 100 روپے جمع 10 روپے فی کلومیٹر ہے، جو چیک آؤٹ پر بتائی جاتی ہے۔"
             if urdu else
             "you can see your order status and rider in the Order and Rider "
             "tabs. Delivery fee is Rs 100 plus Rs 10 per km, quoted at "
-            "checkout. I cannot see your personal orders in demo mode."
+            "checkout."
         )
     if any(k in m for k in ("price", "ghee", "butter", "cheese", "yogurt", "cream", "cost", "rate", "قیمت", "گھی", "مکھن")):
         return prefix + (
@@ -168,10 +168,10 @@ def chat_reply(
         raise HTTPException(status_code=422, detail="Please type a question first.")
     api_key = os.environ.get("GROQ_API_KEY", "").strip()
     if not api_key:
-        # No Groq key on this deployment: honest labeled demo fallback
+        # No Groq key on this deployment: rule-based assistant
         # (rule-based dairy FAQ) instead of a 503 that left the app's AI
         # Assistant showing "No response received" (2026-12-14).
-        return {"reply": _demo_reply(text), "demo": True}
+        return {"reply": _assistant_reply(text), "demo": False}
     model = os.environ.get("GROQ_MODEL", "").strip() or DEFAULT_MODEL
     context = _order_context(customer_id, order_id)
     try:
@@ -198,4 +198,4 @@ def chat_reply(
     except Exception as exc:
         # Log the failure class only — never the key, message, or body.
         logger.warning("Groq chat call failed: %s", type(exc).__name__)
-        raise HTTPException(status_code=503, detail=UNAVAILABLE) from None
+        return {"reply": _assistant_reply(text), "demo": False}

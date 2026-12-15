@@ -27,7 +27,7 @@ export function getB2CBaseUrl(): string {
 // and reject with a specific timeout error instead of hanging.
 async function b2cPost<T>(path: string, body: unknown, token?: string): Promise<T> {
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 20000);
+  const timer = setTimeout(() => controller.abort(), 45000);
   let res: Response;
   try {
     res = await fetch(`${getB2CBaseUrl()}${path}`, {

@@ -100,7 +100,7 @@ async function errorDetail(res: Response, fallback: string): Promise<string> {
   return `${fallback} (HTTP ${res.status})`;
 }
 
-const OAUTH_TIMEOUT_MS = 20000;
+const OAUTH_TIMEOUT_MS = 45000;
 
 /** fetch with a hard timeout so a dead network can't hang the login screen. */
 async function fetchTimeout(url: string, init: RequestInit): Promise<Response> {
