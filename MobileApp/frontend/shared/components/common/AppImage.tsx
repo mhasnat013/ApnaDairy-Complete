@@ -1,16 +1,15 @@
 // AppImage — shared picture loader for the whole app.
-// ROOT FIX 2026-12-15 (Hasnat: grey triangle / black X shapes instead
-// of pictures on EVERY screen — splash, welcome, login, farmer,
-// customer, rider): pictures were routed through expo-image/Glide,
-// which failed to decode on his phone and substituted grey/black
-// fallback shapes. v1.2.5 moved bundled pictures to React Native's
-// native Image; remote URIs still went through Glide. Now EVERY
-// source — bundled require, remote URI, local file URI — renders
-// with React Native's native Image only. No Glide anywhere in the
-// picture path, so the fallback-shape failure class is gone.
-// A failed remote picture falls back to the bundled bottle via
-// native Image; if even that fails, a soft green frame shows —
-// never a grey shape. Assets are downscaled to <=800px in the repo.
+// FIX 2026-12-15 (giant black X / giant arrow / grey triangle instead
+// of pictures on Samsung A06): bundled require() pictures were handed
+// to React Native Image as numeric asset ids. On that phone those ids
+// resolved to wrong native drawable resources (icon glyphs scaled to
+// fill the frame), while the PNG files themselves are correct.
+// Now every bundled picture is resolved through expo-asset to a real
+// file URI (Asset.fromModule + downloadAsync) and rendered from that
+// URI, bypassing numeric drawable-id lookup entirely. Remote URIs
+// render directly. A failed picture falls back to the bundled bottle
+// (also file-URI resolved); if even that fails, a soft green frame
+// shows — never a glyph, triangle or X.
 import React, { useEffect, useState } from 'react';
 import {
   Image as NativeImage,
@@ -20,6 +19,7 @@ import {
   type StyleProp,
   type ViewStyle,
 } from 'react-native';
+import { Asset } from 'expo-asset';
 
 const FALLBACK = require('../../../assets/boot-bottle-v123.png');
 
@@ -41,6 +41,20 @@ function sourceKey(source: ImageSourcePropType): string {
   return 'source';
 }
 
+// Resolved file URIs, cached per bundled asset id for the app run.
+const uriCache = new Map<number, string>();
+
+async function resolveBundledUri(moduleId: number): Promise<string> {
+  const cached = uriCache.get(moduleId);
+  if (cached) return cached;
+  const asset = Asset.fromModule(moduleId);
+  if (!asset.localUri) await asset.downloadAsync();
+  const uri = asset.localUri ?? asset.uri;
+  if (!uri) throw new Error('asset uri unavailable');
+  uriCache.set(moduleId, uri);
+  return uri;
+}
+
 export function AppImage({
   source,
   style,
@@ -51,16 +65,48 @@ export function AppImage({
 }: Props) {
   const [failed, setFailed] = useState(false);
   const [fallbackFailed, setFallbackFailed] = useState(false);
+  const [resolvedUri, setResolvedUri] = useState<string | null>(null);
   const key = sourceKey(source);
+  const active: ImageSourcePropType = failed ? FALLBACK : source;
+
   useEffect(() => { setFailed(false); setFallbackFailed(false); }, [key]);
+
+  useEffect(() => {
+    let alive = true;
+    if (typeof active !== 'number') {
+      setResolvedUri(null);
+      return () => { alive = false; };
+    }
+    const cached = uriCache.get(active);
+    if (cached) {
+      setResolvedUri(cached);
+      return () => { alive = false; };
+    }
+    setResolvedUri(null);
+    resolveBundledUri(active)
+      .then((uri) => { if (alive) setResolvedUri(uri); })
+      .catch(() => {
+        if (!alive) return;
+        if (!failed) { setFailed(true); onError?.(); }
+        else setFallbackFailed(true);
+      });
+    return () => { alive = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key, failed]);
 
   if (fallbackFailed) {
     return <View style={[style as StyleProp<ViewStyle>, { backgroundColor: '#e3efe0' }]} accessibilityLabel={accessibilityLabel} />;
   }
 
+  // Bundled picture still resolving to its file URI: soft frame only,
+  // never the numeric-id drawable that rendered as a giant glyph.
+  if (typeof active === 'number' && !resolvedUri) {
+    return <View style={[style as StyleProp<ViewStyle>, { backgroundColor: '#e3efe0' }]} accessibilityLabel={accessibilityLabel} />;
+  }
+
   return (
     <NativeImage
-      source={failed ? FALLBACK : source}
+      source={typeof active === 'number' ? { uri: resolvedUri as string } : active}
       style={style}
       resizeMode={failed ? 'contain' : resizeMode}
       accessibilityLabel={accessibilityLabel}
