@@ -1,23 +1,20 @@
-// LiveMap — real map on web (Leaflet + OpenStreetMap tiles), honest
-// fallback card on native (coordinates + "Open in Maps" deep link; no
-// fake map, no invented position). Rider v2, 2026-12-13.
+// LiveMap — real map on web AND native (OpenStreetMap tiles), honest
+// empty card when no real point is known yet.
 //
-// Web: Leaflet JS comes from the `leaflet` npm dependency, loaded with a
-// dynamic import inside useEffect so native bundles never execute it.
-// Leaflet's stylesheet is injected from the unpkg CDN at runtime (same
-// pinned version) instead of a static CSS import, which Metro would try
-// to bundle for native too. Tiles: tile.openstreetmap.org, attribution
-// shown on the map as OSM requires.
+// Web: Leaflet + OSM tiles (dynamic import so native never executes it).
+// Native: OSM tile images positioned by Web-Mercator projection — no
+// extra native map dependency, works in the EAS build as-is. Tiles:
+// tile.openstreetmap.org, attribution shown as OSM requires.
 //
-// Markers (Google fills, white letters): shop = green "S", customer = red "C", rider = blue "R"
-// (dark letter), rider = blue "R". A dashed polyline joins shop ->
-// customer when both are known. The rider marker moves in place as
-// polling updates arrive (setLatLng, no map rebuild); bounds are fitted
-// when the shop/customer points or the set of visible points changes.
-// Any point may be null/absent — only real coordinates are drawn; with
-// no points at all the honest empty card shows instead of a map.
+// Markers (Google fills, white letters): shop = green "S", customer =
+// red "C", rider = blue "R". Route lines: rider -> customer solid blue
+// (the live leg the customer watches), shop -> customer dashed green.
+// Lines are straight-line guides between real pins, never claimed as
+// road directions. A chip shows the live rider -> customer distance
+// whenever both pins are known. The rider marker moves as 5s polling
+// updates arrive. Any point may be null — only real coordinates drawn.
 import React, { useEffect, useRef, useState } from 'react';
-import { Linking, Platform, Text, View } from 'react-native';
+import { Image, Linking, Platform, Text, View } from 'react-native';
 import { useTheme } from '@shared/theme/ThemeContext';
 import { useLanguage } from '@shared/i18n/LanguageContext';
 import { AppButton } from '@shared/components/common/AppButton';
@@ -32,7 +29,7 @@ export interface LiveMapProps {
   shop?: MapPoint | null;
   customer?: MapPoint | null;
   rider?: MapPoint | null;
-  /** Map height in px (web map and native card share it as a minimum). */
+  /** Map height in px. */
   height?: number;
 }
 
@@ -50,6 +47,9 @@ const STR = {
     en: 'The map could not load. The locations below are still exact.',
     ur: 'نقشہ لوڈ نہیں ہو سکا۔ نیچے دی گئی لوکیشنز درست ہیں۔',
   },
+  riderAway: { en: 'Rider is', ur: 'رائیڈر' },
+  kmAway: { en: 'km away', ur: 'کلومیٹر دور ہے' },
+  mAway: { en: 'm away', ur: 'میٹر دور ہے' },
 };
 
 type PointKind = 'shop' | 'customer' | 'rider';
@@ -66,19 +66,41 @@ function valid(p: MapPoint | null | undefined): p is MapPoint {
   );
 }
 
+/** Straight-line km between two real pins (haversine). */
+function distanceKm(a: MapPoint, b: MapPoint): number {
+  const rad = (deg: number) => (deg * Math.PI) / 180;
+  const dLat = rad(b.latitude - a.latitude);
+  const dLng = rad(b.longitude - a.longitude);
+  const h =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(rad(a.latitude)) * Math.cos(rad(b.latitude)) * Math.sin(dLng / 2) ** 2;
+  return 6371 * 2 * Math.atan2(Math.sqrt(h), Math.sqrt(1 - h));
+}
+
 const LEAFLET_CSS = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css';
+const TILE = 256;
+
+/** Web-Mercator world pixel coordinates at a zoom level. */
+function project(p: MapPoint, zoom: number): { x: number; y: number } {
+  const world = TILE * 2 ** zoom;
+  const latRad = (Math.max(-85.05, Math.min(85.05, p.latitude)) * Math.PI) / 180;
+  return {
+    x: ((p.longitude + 180) / 360) * world,
+    y: ((1 - Math.log(Math.tan(latRad) + 1 / Math.cos(latRad)) / Math.PI) / 2) * world,
+  };
+}
 
 export function LiveMap({ shop, customer, rider, height = 260 }: LiveMapProps): React.JSX.Element {
   const { colors: c } = useTheme();
   const { t } = useLanguage();
   const hostRef = useRef<View | null>(null);
-  // Leaflet objects are untyped here (no @types/leaflet; see
-  // src/types/leaflet.d.ts) — `any` is confined to this component.
   const mapRef = useRef<any>(null);
   const markersRef = useRef<Partial<Record<PointKind, any>>>({});
-  const lineRef = useRef<any>(null);
+  const routeRef = useRef<any>(null);
+  const shopLineRef = useRef<any>(null);
   const fitKeyRef = useRef<string>('');
   const [mapFailed, setMapFailed] = useState(false);
+  const [nativeWidth, setNativeWidth] = useState(0);
 
   const points: Array<{ kind: PointKind; point: MapPoint; label: string }> = [];
   if (valid(shop)) points.push({ kind: 'shop', point: shop, label: t(STR.shop) });
@@ -100,25 +122,49 @@ export function LiveMap({ shop, customer, rider, height = 260 }: LiveMapProps): 
   const fillRed = c.fillRed;
   const white = c.white;
   const overlay = c.overlay;
+  const greenText = c.greenText;
+  const riderKm =
+    valid(rider) && valid(customer) ? distanceKm(rider, customer) : null;
 
+  // ---- Web: Leaflet map, markers move in place, route lines update ----
   useEffect(() => {
     if (Platform.OS !== 'web' || !hasPoints) return;
     let cancelled = false;
 
     const iconFor = (L: any, kind: PointKind, label: string) => {
       const bg = kind === 'shop' ? fillGreen : kind === 'customer' ? fillRed : fillBlue;
-      const fg = white; // white on fillGreen/fillRed/fillBlue = 5.02/4.77/4.51:1
       const letter = kind === 'shop' ? 'S' : kind === 'customer' ? 'C' : 'R';
       return L.divIcon({
         className: 'apnadairy-map-marker',
         html:
           `<div title="${label}" style="width:30px;height:30px;border-radius:50%;` +
-          `background:${bg};color:${fg};border:2px solid ${white};` +
+          `background:${bg};color:${white};border:2px solid ${white};` +
           `box-shadow:0 1px 4px ${overlay};display:flex;align-items:center;` +
           `justify-content:center;font:700 14px sans-serif;">${letter}</div>`,
         iconSize: [30, 30],
         iconAnchor: [15, 15],
       });
+    };
+
+    const syncLine = (
+      L: any,
+      map: any,
+      ref: React.MutableRefObject<any>,
+      from: [number, number] | null,
+      to: [number, number] | null,
+      options: Record<string, unknown>,
+    ) => {
+      if (from && to) {
+        if (ref.current) {
+          ref.current.setLatLngs([from, to]);
+          ref.current.setStyle(options);
+        } else {
+          ref.current = L.polyline([from, to], options).addTo(map);
+        }
+      } else if (ref.current) {
+        ref.current.remove();
+        ref.current = null;
+      }
     };
 
     const sync = async () => {
@@ -133,7 +179,6 @@ export function LiveMap({ shop, customer, rider, height = 260 }: LiveMapProps): 
         const mod: any = await import('leaflet');
         const L = mod?.default ?? mod;
         if (cancelled || !hostRef.current) return;
-        // On web the RN View ref is the underlying DOM node.
         const host = hostRef.current as unknown as HTMLElement;
 
         const wanted: Array<{ kind: PointKind; lat: number; lng: number; label: string }> = [];
@@ -150,13 +195,10 @@ export function LiveMap({ shop, customer, rider, height = 260 }: LiveMapProps): 
               '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
           }).addTo(map);
           mapRef.current = map;
-          // The host may have been laid out after Leaflet measured it.
           setTimeout(() => { try { map.invalidateSize(); } catch { /* gone */ } }, 50);
         }
         const map = mapRef.current;
 
-        // Markers: create once per kind, then move in place — this is
-        // what makes the rider marker glide as polling updates arrive.
         for (const w of wanted) {
           const existing = markersRef.current[w.kind];
           if (existing) {
@@ -175,23 +217,20 @@ export function LiveMap({ shop, customer, rider, height = 260 }: LiveMapProps): 
           }
         }
 
-        // Dashed shop -> customer route line (straight line, not a road
-        // route — labelled by the markers, never claimed as directions).
-        if (shopLat != null && shopLng != null && custLat != null && custLng != null) {
-          const latlngs = [[shopLat, shopLng], [custLat, custLng]];
-          if (lineRef.current) lineRef.current.setLatLngs(latlngs);
-          else {
-            lineRef.current = L.polyline(latlngs, {
-              color: c.greenText, weight: 3, dashArray: '6 6', opacity: 0.8,
-            }).addTo(map);
-          }
-        } else if (lineRef.current) {
-          lineRef.current.remove();
-          lineRef.current = null;
-        }
+        const shopPt: [number, number] | null =
+          shopLat != null && shopLng != null ? [shopLat, shopLng] : null;
+        const custPt: [number, number] | null =
+          custLat != null && custLng != null ? [custLat, custLng] : null;
+        const riderPt: [number, number] | null =
+          riderLat != null && riderLng != null ? [riderLat, riderLng] : null;
+        // Live leg first (solid blue), shop -> customer dashed behind it.
+        syncLine(L, map, shopLineRef, shopPt, custPt, {
+          color: greenText, weight: 3, dashArray: '6 6', opacity: 0.7,
+        });
+        syncLine(L, map, routeRef, riderPt, custPt, {
+          color: fillBlue, weight: 5, opacity: 0.95,
+        });
 
-        // Fit bounds when shop/customer move or the visible set changes;
-        // rider-only moves just move the marker (no jarring refit).
         const fitKey = wanted.map((w) => w.kind).join(',') +
           `|${shopLat},${shopLng}|${custLat},${custLng}`;
         if (fitKey !== fitKeyRef.current) {
@@ -210,15 +249,16 @@ export function LiveMap({ shop, customer, rider, height = 260 }: LiveMapProps): 
   }, [
     hasPoints, shopLat, shopLng, custLat, custLng, riderLat, riderLng,
     shopLabel, customerLabel, riderLabel, fillBlue, fillGreen, fillRed, white,
+    overlay, greenText,
   ]);
 
-  // Tear the Leaflet map down on unmount so its DOM/listeners do not leak.
   useEffect(() => {
     return () => {
       try { mapRef.current?.remove(); } catch { /* already gone */ }
       mapRef.current = null;
       markersRef.current = {};
-      lineRef.current = null;
+      routeRef.current = null;
+      shopLineRef.current = null;
       fitKeyRef.current = '';
     };
   }, []);
@@ -243,6 +283,33 @@ export function LiveMap({ shop, customer, rider, height = 260 }: LiveMapProps): 
     );
   }
 
+  const distanceChip = riderKm != null ? (
+    <View
+      style={{
+        position: 'absolute', top: 10, left: 10, zIndex: 5,
+        backgroundColor: c.fillBlue, borderRadius: 999,
+        paddingHorizontal: 12, paddingVertical: 6,
+      }}
+    >
+      <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 13, color: c.white }}>
+        {t(STR.riderAway)}{' '}
+        {riderKm < 1
+          ? `${Math.round(riderKm * 1000)} ${t(STR.mAway)}`
+          : `${riderKm.toFixed(1)} ${t(STR.kmAway)}`}
+      </Text>
+    </View>
+  ) : null;
+
+  const legend = (
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12, paddingHorizontal: 12, paddingVertical: 8 }}>
+      {points.map((p) => (
+        <Text key={p.kind} style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 12, color: c.textMuted }}>
+          {p.label}: {p.point.latitude.toFixed(5)}, {p.point.longitude.toFixed(5)}
+        </Text>
+      ))}
+    </View>
+  );
+
   if (Platform.OS === 'web' && !mapFailed) {
     return (
       <View
@@ -251,20 +318,170 @@ export function LiveMap({ shop, customer, rider, height = 260 }: LiveMapProps): 
           overflow: 'hidden', backgroundColor: c.surface,
         }}
       >
-        <View ref={hostRef} testID="live-map" style={{ height, width: '100%' }} />
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12, paddingHorizontal: 12, paddingVertical: 8 }}>
-          {points.map((p) => (
-            <Text key={p.kind} style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 12, color: c.textMuted }}>
-              {p.label}: {p.point.latitude.toFixed(5)}, {p.point.longitude.toFixed(5)}
-            </Text>
-          ))}
+        <View>
+          <View ref={hostRef} testID="live-map" style={{ height, width: '100%' }} />
+          {distanceChip}
         </View>
+        {legend}
       </View>
     );
   }
 
-  // Native (or web map failed to load): honest fallback — exact
-  // coordinates plus an "Open in Maps" deep link per point.
+  if (Platform.OS !== 'web') {
+    // ---- Native: OSM tiles + projected markers/route, no native dep ----
+    const width = nativeWidth || 320;
+    // Highest zoom (10..17) where every point fits with padding.
+    let zoom = 15;
+    if (points.length > 1) {
+      zoom = 10;
+      for (let z = 17; z >= 10; z -= 1) {
+        const projected = points.map((p) => project(p.point, z));
+        const xs = projected.map((p) => p.x);
+        const ys = projected.map((p) => p.y);
+        if (
+          Math.max(...xs) - Math.min(...xs) <= width - 72 &&
+          Math.max(...ys) - Math.min(...ys) <= height - 72
+        ) {
+          zoom = z;
+          break;
+        }
+      }
+    }
+    const projected = points.map((p) => ({ ...p, ...project(p.point, zoom) }));
+    const centerX = (Math.min(...projected.map((p) => p.x)) + Math.max(...projected.map((p) => p.x))) / 2;
+    const centerY = (Math.min(...projected.map((p) => p.y)) + Math.max(...projected.map((p) => p.y))) / 2;
+    const originX = centerX - width / 2;
+    const originY = centerY - height / 2;
+    const tileCount = 2 ** zoom;
+    const tiles: Array<{ key: string; uri: string; left: number; top: number }> = [];
+    for (
+      let tx = Math.floor(originX / TILE);
+      tx <= Math.floor((originX + width) / TILE);
+      tx += 1
+    ) {
+      for (
+        let ty = Math.floor(originY / TILE);
+        ty <= Math.floor((originY + height) / TILE);
+        ty += 1
+      ) {
+        if (ty < 0 || ty >= tileCount) continue;
+        const wrappedX = ((tx % tileCount) + tileCount) % tileCount;
+        tiles.push({
+          key: `${zoom}/${tx}/${ty}`,
+          uri: `https://tile.openstreetmap.org/${zoom}/${wrappedX}/${ty}.png`,
+          left: tx * TILE - originX,
+          top: ty * TILE - originY,
+        });
+      }
+    }
+    const screen = (kind: PointKind) => {
+      const p = projected.find((entry) => entry.kind === kind);
+      return p ? { x: p.x - originX, y: p.y - originY } : null;
+    };
+    const segment = (
+      from: { x: number; y: number } | null,
+      to: { x: number; y: number } | null,
+      color: string,
+      thickness: number,
+      key: string,
+    ) => {
+      if (!from || !to) return null;
+      const length = Math.hypot(to.x - from.x, to.y - from.y);
+      if (length < 1) return null;
+      const angle = (Math.atan2(to.y - from.y, to.x - from.x) * 180) / Math.PI;
+      return (
+        <View
+          key={key}
+          pointerEvents="none"
+          style={{
+            position: 'absolute',
+            left: (from.x + to.x) / 2 - length / 2,
+            top: (from.y + to.y) / 2 - thickness / 2,
+            width: length,
+            height: thickness,
+            borderRadius: thickness / 2,
+            backgroundColor: color,
+            opacity: 0.9,
+            transform: [{ rotate: `${angle}deg` }],
+          }}
+        />
+      );
+    };
+    const markerColor = (kind: PointKind) =>
+      kind === 'shop' ? c.fillGreen : kind === 'customer' ? c.fillRed : c.fillBlue;
+
+    return (
+      <View
+        style={{
+          borderColor: c.border, borderWidth: 1, borderRadius: 20,
+          overflow: 'hidden', backgroundColor: c.surface,
+        }}
+      >
+        <View
+          testID="live-map-native"
+          onLayout={(e) => setNativeWidth(e.nativeEvent.layout.width)}
+          style={{ height, width: '100%', overflow: 'hidden', backgroundColor: c.surfaceAlt }}
+        >
+          {tiles.map((tile) => (
+            <Image
+              key={tile.key}
+              source={{ uri: tile.uri }}
+              style={{
+                position: 'absolute', left: tile.left, top: tile.top,
+                width: TILE, height: TILE,
+              }}
+            />
+          ))}
+          {segment(screen('shop'), screen('customer'), c.greenText, 3, 'shop-customer')}
+          {segment(screen('rider'), screen('customer'), c.fillBlue, 5, 'rider-customer')}
+          {projected.map((p) => (
+            <View
+              key={p.kind}
+              style={{
+                position: 'absolute',
+                left: p.x - originX - 15,
+                top: p.y - originY - 15,
+                width: 30, height: 30, borderRadius: 15,
+                backgroundColor: markerColor(p.kind),
+                borderWidth: 2, borderColor: c.white,
+                alignItems: 'center', justifyContent: 'center',
+              }}
+            >
+              <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 14, color: c.white }}>
+                {p.kind === 'shop' ? 'S' : p.kind === 'customer' ? 'C' : 'R'}
+              </Text>
+            </View>
+          ))}
+          {distanceChip}
+          <Text
+            style={{
+              position: 'absolute', right: 6, bottom: 4, fontSize: 9,
+              color: c.textMuted, backgroundColor: c.surface, paddingHorizontal: 4,
+            }}
+          >
+            © OpenStreetMap contributors
+          </Text>
+        </View>
+        {legend}
+        {valid(rider) ? (
+          <View style={{ paddingHorizontal: 12, paddingBottom: 12 }}>
+            <AppButton
+              label={`${t(STR.openMaps)} — ${t(STR.rider)}`}
+              variant="outline"
+              size="sm"
+              onPress={() => {
+                void Linking.openURL(
+                  `https://maps.google.com/?q=${rider.latitude},${rider.longitude}`,
+                );
+              }}
+            />
+          </View>
+        ) : null}
+      </View>
+    );
+  }
+
+  // Web map failed to load: honest fallback — exact coordinates + links.
   return (
     <View
       testID="live-map-fallback"
@@ -276,7 +493,7 @@ export function LiveMap({ shop, customer, rider, height = 260 }: LiveMapProps): 
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
         <Logo size={36} />
         <Text style={{ flex: 1, fontFamily: 'BricolageGrotesque_400Regular', fontSize: 13, color: c.textMuted }}>
-          {mapFailed ? t(STR.mapFailed) : t(STR.noLocationBody)}
+          {t(STR.mapFailed)}
         </Text>
       </View>
       {points.map((p) => (
