@@ -11,7 +11,7 @@ the unit price (price * (1 - discount_pct / 100)) and the product name at
 add time. Never insert/update/delete through the web client.
 """
 
-from datetime import date
+from datetime import date, datetime, timedelta, timezone
 
 from fastapi import HTTPException
 
@@ -39,7 +39,10 @@ def _fetch_product(product_id: str) -> dict:
 
 
 def _is_available(product: dict) -> bool:
-    """Orderable unless the row or an explicit availability flag says otherwise."""
+    """Orderable unless the row or an explicit availability flag says
+    otherwise. Expired products (expires_on before today Asia/Karachi)
+    are never orderable — same definition as the catalog gate in
+    marketplace_service._is_listable and order_service._is_expired."""
     if not product:
         return False
     if product.get("is_available") is False:
@@ -48,6 +51,9 @@ def _is_available(product: dict) -> bool:
         return False
     status = product.get("status")
     if status is not None and str(status).lower() not in ("active", "available"):
+        return False
+    days = _freshness_days(product.get("expires_on"))
+    if days is not None and days < 0:
         return False
     return True
 
@@ -76,9 +82,15 @@ def _product_names(product_ids: list[str]) -> dict[str, str]:
     return {str(r["id"]): _product_name(r) for r in (res.data or [])}
 
 
+# Asia/Karachi is UTC+5 year-round (no DST); fixed offset, no tzdata
+# needed. The server runs UTC, where date.today() lags PKT by 5 hours.
+_PKT = timezone(timedelta(hours=5))
+
+
 def _freshness_days(expires_on) -> int | None:
-    """(expires_on - today).days, the same figure the catalog uses for
-    freshness. None when the product has no (parseable) expiry date."""
+    """(expires_on - today Asia/Karachi).days, the same figure the
+    catalog uses for freshness. None when the product has no
+    (parseable) expiry date."""
     if not expires_on:
         return None
     if isinstance(expires_on, date):
@@ -88,7 +100,7 @@ def _freshness_days(expires_on) -> int | None:
             exp = date.fromisoformat(str(expires_on)[:10])
         except (ValueError, TypeError):
             return None
-    return (exp - date.today()).days
+    return (exp - datetime.now(_PKT).date()).days
 
 
 def _product_expiry(product_ids: list[str]) -> dict[str, dict]:
@@ -184,9 +196,17 @@ def get_cart(customer_id: str) -> CartOut:
     rows = res.data or []
     names = _product_names([str(r["product_id"]) for r in rows])
     expiry = _product_expiry([str(r["product_id"]) for r in rows])
+    # A product that expired while sitting in the cart is never
+    # returned (and never counted in the totals). The row itself is
+    # left in place — checkout already refuses expired items — it
+    # simply stops surfacing in the API.
     items = [
         _item_out(r, names.get(str(r["product_id"]), ""), expiry.get(str(r["product_id"])))
         for r in rows
+        if not (
+            (expiry.get(str(r["product_id"])) or {}).get("freshness_days") is not None
+            and expiry[str(r["product_id"])]["freshness_days"] < 0
+        )
     ]
     return CartOut(
         items=items,

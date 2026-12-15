@@ -5,7 +5,7 @@ module only ever issues .select() queries against get_web_client()).
 The wishlist lives in the MOBILE project table `customer_wishlist_items`
 (read+write via get_mobile_client()).
 """
-from datetime import date
+from datetime import date, datetime, timedelta, timezone
 from typing import Any, Dict, List, Optional
 
 from fastapi import HTTPException
@@ -241,6 +241,16 @@ def _final_price(price: Any, discount_pct: Any) -> float:
     return round(p * (1 - d / 100), 2)
 
 
+# Asia/Karachi is UTC+5 year-round (no DST), so a fixed offset is exact
+# and needs no tzdata on the server (which runs UTC — date.today() there
+# would keep yesterday's expired stock visible until 05:00 PKT).
+PKT = timezone(timedelta(hours=5))
+
+
+def _today_pkt() -> date:
+    return datetime.now(PKT).date()
+
+
 def _freshness_days(expires_on: Any) -> Optional[int]:
     if not expires_on:
         return None
@@ -251,7 +261,16 @@ def _freshness_days(expires_on: Any) -> Optional[int]:
             exp = date.fromisoformat(str(expires_on)[:10])
         except (ValueError, TypeError):
             return None
-    return (exp - date.today()).days
+    return (exp - _today_pkt()).days
+
+
+def _is_expired(row: Dict[str, Any]) -> bool:
+    """Expired = expires_on before today (Asia/Karachi). Expiring today
+    is still sellable; a missing/unparseable expires_on never counts as
+    expired. Same definition order_service._is_expired gates checkout
+    with, so catalog, cart and checkout agree."""
+    days = _freshness_days(row.get("expires_on"))
+    return days is not None and days < 0
 
 
 def _milk_litres(row: Dict[str, Any]) -> Optional[float]:
@@ -273,11 +292,16 @@ def _is_listable(row: Dict[str, Any]) -> bool:
     have stock_qty NULL, so a stock gate would hide every milk listing.
     A milk row with listed_l 0 is still listable (shown out of stock),
     never hidden for zero stock. Non-milk rows keep the stock_qty > 0
-    rule exactly as before.
+    rule exactly as before. Expired rows (expires_on before today PKT)
+    are never listable — this is the single gate behind the listing,
+    product detail and wishlist, so expired stock cannot surface
+    anywhere in the API.
     """
     if not row.get("is_available"):
         return False
     if row.get("is_sample"):
+        return False
+    if _is_expired(row):
         return False
     if str(row.get("category") or "").strip().lower() == "milk":
         return True
@@ -518,6 +542,12 @@ def list_products(
         query.eq("is_available", True)
         .eq("is_sample", False)
         .or_("category.eq.milk,stock_qty.gt.0")
+        # Expired stock never leaves the API: expires_on must be null
+        # or today-or-later (Asia/Karachi). Filtered in the query (not
+        # just _is_listable below) so pagination counts stay correct.
+        # Separate or_ params AND together in PostgREST, same as the
+        # stock gate above and the search or_ below.
+        .or_(f"expires_on.is.null,expires_on.gte.{_today_pkt().isoformat()}")
     )
     if db_category:
         query = query.eq("category", db_category)
@@ -636,7 +666,12 @@ def get_wishlist(customer_id: str) -> Dict[str, Any]:
     items = []
     for r in rows:
         pid = str(r.get("product_id"))
-        items.append({"product_id": pid, "product": get_product(pid)})
+        product = get_product(pid)
+        # Expired (or otherwise unlistable) products never surface in
+        # the wishlist — get_product already gates on _is_listable.
+        if product is None:
+            continue
+        items.append({"product_id": pid, "product": product})
     return {"items": items}
 
 
