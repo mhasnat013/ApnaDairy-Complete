@@ -93,7 +93,9 @@ export function parseOAuthRedirect(url: string): {
     params.get('error_description') ?? fragParams.get('error_description');
   const error = params.get('error') ?? fragParams.get('error');
   if (errorDescription || error) {
-    throw new Error(errorDescription || 'Google sign-in failed. Please try again.');
+    // Never show the provider's raw technical description (flow-state,
+    // PKCE, redirect errors) to the user — one simple message only.
+    throw new Error('Google sign-in could not finish. Please tap Continue with Google again.');
   }
   return {
     code: params.get('code') ?? fragParams.get('code'),

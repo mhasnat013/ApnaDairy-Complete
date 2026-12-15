@@ -5,8 +5,9 @@
 // drawable glyphs on that phone. Stage 1 resolves the bundled picture
 // through expo-asset to a real file URI. If that fails, hangs, or the
 // image errors, stage 2 loads the same picture from the internet
-// (the project's own public repository copy, assets/ then
-// assets/products/), stage 3 is the internet bottle logo. Only if
+// (the project's own public Vercel copy at /pictures/, then
+// /pictures/products/ — the GitHub repo is private, so raw
+// repository URLs do not work; Vercel serves these publicly), stage 3 is the internet bottle logo. Only if
 // every stage fails does a soft green frame show — never a glyph,
 // triangle or X.
 import React, { useEffect, useState } from 'react';
@@ -21,7 +22,7 @@ import {
 import { Asset } from 'expo-asset';
 
 const INTERNET_BASE =
-  'https://raw.githubusercontent.com/mhasnat013/ApnaDairy-Complete/apnadairy-mobile/MobileApp/frontend/assets';
+  'https://apnadairy-mobile-web.vercel.app/pictures';
 const INTERNET_BOTTLE = `${INTERNET_BASE}/boot-bottle-v123.png`;
 
 interface Props {
