@@ -26,16 +26,22 @@ export default function Complaints() {
   const needle = q.trim().toLowerCase()
   const shown = byTab.filter((t) => (!topic || t.topic === topic) && (!needle || [t.subject, t.opener_name, t.opener_org, t.center_name, String(t.ticket_no)]
     .some((s) => s?.toLowerCase().includes(needle))))
+  // how people rated the help on resolved tickets
+  const rated = rows.filter((t) => t.rating)
+  const avg = rated.length ? rated.reduce((n, t) => n + t.rating, 0) / rated.length : 0
+  const low = rated.filter((t) => t.rating <= 2).length
   const oldest = open.length ? Math.max(...open.map((t) => (Date.now() - new Date(t.last_at ?? t.updated_at)) / 36e5)) : 0
 
   return (
     <>
       <PageHeader title="Complaints & support" description="Tickets from businesses and area managers. Complaints about an order are also shown to that seller, who can reply, but a ticket stays here until ApnaDairy answers it. Only you or the person who opened a ticket can resolve it." />
 
-      <div className="mb-6"><StatRow cols={3}>
+      <div className="mb-6"><StatRow cols={4}>
         <StatCard label="Need a reply" value={open.length} tone={open.length ? 'haldi' : 'plain'} note={open.length ? `Oldest waiting ${oldest < 1 ? 'under an hour' : oldest < 48 ? `${Math.round(oldest)} hours` : `${Math.round(oldest / 24)} days`}` : 'All caught up'} />
         <StatCard label="Open order complaints" value={orderComplaints} note="About a seller's order" />
         <StatCard label="Resolved" value={resolved.length} note={`${rows.length} tickets in all`} />
+        <StatCard label="Rating of the help" value={rated.length ? `${avg.toFixed(1)} / 5` : '—'}
+          note={rated.length ? `From ${rated.length} rated ticket${rated.length > 1 ? 's' : ''}${low ? `, ${low} low` : ''}` : 'People rate once a ticket is resolved'} />
       </StatRow></div>
 
       <div className="mb-4 flex flex-wrap items-center gap-3">

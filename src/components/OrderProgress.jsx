@@ -1,22 +1,24 @@
-import { orderSteps } from '../lib/b2b'
-import { dateTime } from '../lib/format'
+import { planSteps, stepShort } from '../lib/delivery'
 
-const label = { confirmed: 'Confirmed', dispatched: 'On the way', delivered: 'Delivered' }
-
-// three-step track for a bulk order (a real sequence)
+// a bulk order's progress as dots: deliver has 6 steps, collect has 3 (supabase/52_delivery.sql)
 export default function OrderProgress({ order }) {
   if (order.status === 'cancelled') return <span className="text-[13px] text-muted">Cancelled</span>
-  const at = orderSteps.indexOf(order.status)
-  const when = { confirmed: order.created_at, dispatched: order.dispatched_at, delivered: order.delivered_at }
+  const method = order.delivery_method ?? 'deliver'
+  const plan = planSteps(method)
+  const step = order.delivery_step ?? { confirmed: 'confirmed', dispatched: 'packed', delivered: 'delivered' }[order.status]
+  const failed = step === 'failed'
+  const at = failed ? plan.indexOf('packed') : plan.indexOf(step)
   return (
-    <ol className="flex items-center gap-1.5" aria-label={`Order status: ${label[order.status]}`}>
-      {orderSteps.map((s, i) => (
-        <li key={s} className="flex items-center gap-1.5" title={when[s] ? `${label[s]} ${dateTime(when[s])}` : label[s]}>
-          <span className={`h-2 w-2 rounded-full ${i <= at ? 'bg-forest' : 'bg-line'}`} />
-          {i < orderSteps.length - 1 && <span className={`h-px w-5 ${i < at ? 'bg-forest' : 'bg-line'}`} />}
-        </li>
-      ))}
-      <li className="ml-1.5 text-[13px] font-medium">{label[order.status]}</li>
-    </ol>
+    <div>
+      <ol className="flex items-center gap-1" aria-label={`Order status: ${stepShort(step, method)}`}>
+        {plan.map((s, i) => (
+          <li key={s} className="flex items-center gap-1" title={stepShort(s, method)}>
+            <span className={`h-2 w-2 rounded-full ${i <= at ? 'bg-forest' : 'bg-line'} ${i === at + 1 && failed ? 'bg-danger' : ''}`} />
+            {i < plan.length - 1 && <span className={`h-px ${method === 'collect' ? 'w-6' : 'w-3'} ${i < at ? 'bg-forest' : 'bg-line'}`} />}
+          </li>
+        ))}
+      </ol>
+      <p className={`mt-1 text-[13px] font-medium ${failed ? 'text-danger' : ''}`}>{stepShort(step, method)}</p>
+    </div>
   )
 }

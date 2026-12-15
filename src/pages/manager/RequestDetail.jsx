@@ -242,7 +242,7 @@ export default function RequestDetail() {
           <dl className="panel divide-y divide-line">
             {[
               ['Needed on', date(req.required_date)],
-              ['Deliver to', req.delivery_city],
+              ['Delivery', req.delivery_method === 'collect' ? `Buyer collects from you` : `You deliver in ${req.delivery_city}`],
               ["Buyer's target", req.target_price ? `${rs(req.target_price)} per ${isMilk(req) ? 'litre' : perUnit(req.unit)}` : 'No target, best offer wins'],
               ['Bidding closes', `${dateTime(req.bid_deadline)}${open ? `, ${relative(req.bid_deadline)}` : ''}`],
             ].map(([k, v]) => (

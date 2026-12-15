@@ -142,6 +142,7 @@ export default function RequirementDetail() {
         <ProductImage category={req.product ?? 'milk'} size={44} className="mr-1" />
         {req.removed_at ? <Badge tone="red">Removed by ApnaDairy</Badge> : <Badge status={expired ? 'closed' : req.status} tone={expired ? 'grey' : undefined}>{expired ? 'Date passed' : biddingLive ? 'Taking bids' : isOpen ? 'Bidding closed, pick a bid' : req.status === 'closed' ? 'Stopped' : req.status === 'awarded' ? 'Covered' : undefined}</Badge>}
         {isMilk(req) && <span className="rounded-full bg-cream-2 px-3 py-1 text-[13px] font-medium">{qualityLabel[req.quality]}</span>}
+        <span className="rounded-full bg-cream-2 px-3 py-1 text-[13px] font-medium">{req.delivery_method === 'collect' ? 'You collect it' : 'Seller delivers'}</span>
         <span className="num rounded-full bg-cream-2 px-3 py-1 text-[13px] font-medium">Target {req.target_price ? `${rs(req.target_price)} / ${per}` : 'best offer'}</span>
         <span className="num rounded-full bg-cream-2 px-3 py-1 text-[13px] font-medium">
           {isOpen ? `Bids close ${relative(req.bid_deadline)}` : `Closed ${dateTime(req.bid_deadline)}`}

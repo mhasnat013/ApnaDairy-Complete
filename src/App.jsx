@@ -58,6 +58,9 @@ const Legal = lazy(() => import('./pages/Legal'))
 const Support = lazy(() => import('./pages/support/Support'))
 const TicketDetail = lazy(() => import('./pages/support/TicketDetail'))
 const Complaints = lazy(() => import('./pages/admin/Complaints'))
+const Deliveries = lazy(() => import('./pages/admin/Deliveries'))
+const Drivers = lazy(() => import('./pages/manager/Drivers'))
+const DriverJob = lazy(() => import('./pages/DriverJob'))
 import MilkOnly from './components/MilkOnly'
 
 
@@ -81,6 +84,7 @@ export default function App() {
           <Route path="/marketplace" element={<PublicMarketplace />} />
           <Route path="/privacy" element={<Legal kind="privacy" />} />
           <Route path="/terms" element={<Legal kind="terms" />} />
+          <Route path="/d/:token" element={<DriverJob />} />
 
           <Route element={<ProtectedRoute allow={['farmer', 'customer']} />}>
             <Route path="/mobile-only" element={<MobileOnly />} />
@@ -93,6 +97,7 @@ export default function App() {
               <Route path="riders" element={<Riders />} />
               <Route path="users" element={<Users />} />
               <Route path="bulk-market" element={<BulkMarket />} />
+              <Route path="deliveries" element={<Deliveries />} />
               <Route path="billing" element={<AdminBilling />} />
               <Route path="market-rates" element={<MarketRates />} />
               <Route path="audit" element={<Audit />} />
@@ -112,6 +117,7 @@ export default function App() {
               <Route path="bulk-requests" element={<BulkRequests />} />
               <Route path="bulk-requests/:id" element={<RequestDetail />} />
               <Route path="bulk-orders" element={<BulkOrders />} />
+              <Route path="drivers" element={<Drivers />} />
               <Route path="collection" element={<MilkOnly><Collection /></MilkOnly>} />
               <Route path="collection/new" element={<MilkOnly><RecordMilk /></MilkOnly>} />
               <Route path="farmers" element={<MilkOnly><Farmers /></MilkOnly>} />

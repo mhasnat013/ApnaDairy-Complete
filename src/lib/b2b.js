@@ -13,7 +13,6 @@ export const qualityHint = {
   premium: 'AI Model 1 rates it Good'
 }
 export const productQualityHint = { standard: 'Good everyday quality', premium: 'Best grade, pure and rich' }
-export const orderSteps = ['confirmed', 'dispatched', 'delivered']
 
 // what a business can ask for: fresh milk from milk centers, dairy products from byproduct sellers
 export const productLabel = { milk: 'Milk', ghee: 'Desi ghee', butter: 'Butter', yogurt: 'Yogurt (dahi)', cheese: 'Cheese', cream: 'Cream', lassi: 'Lassi', other: 'Other dairy' }
@@ -93,7 +92,7 @@ export async function trackRecord(ids) {
 export async function businessOrders() {
   const { data, error } = await supabase
     .from('bulk_orders')
-    .select('*, center:area_managers(center_name, city), requirement:bulk_requirements(milk_type, quality, product, unit), review:bulk_reviews(rating, comment)')
+    .select('*, center:area_managers(center_name, city), requirement:bulk_requirements(milk_type, quality, product, unit), review:bulk_reviews(rating, comment), driver:seller_drivers(full_name, phone, vehicle_type, vehicle_no)')
     .order('created_at', { ascending: false })
   if (error) throw error
   return data.map((o) => ({ ...o, review: one(o.review) }))
@@ -132,7 +131,7 @@ export async function requirementForCenter(id) {
 export async function centerOrders() {
   const { data, error } = await supabase
     .from('bulk_orders')
-    .select('*, buyer:business_profiles(business_name, business_type), requirement:bulk_requirements(milk_type, quality, product, unit), review:bulk_reviews(rating, comment)')
+    .select('*, buyer:business_profiles(business_name, business_type), requirement:bulk_requirements(milk_type, quality, product, unit), review:bulk_reviews(rating, comment), driver:seller_drivers(full_name, phone, vehicle_type, vehicle_no)')
     .order('created_at', { ascending: false })
   if (error) throw error
   return data.map((o) => ({ ...o, review: one(o.review) }))

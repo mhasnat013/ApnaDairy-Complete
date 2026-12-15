@@ -11,11 +11,13 @@ import Icon from '../components/Icon'
 import Loader from '../components/Loader'
 import NotificationBell from '../components/NotificationBell'
 import { usePortal } from '../lib/portal'
+import HelpBot from '../components/HelpBot'
 
 export default function DashboardLayout() {
   const { profile, signOut } = useAuth()
   const { theme, lang, toggleTheme, toggleLang, t } = usePortal()
   const [open, setOpen] = useState(false)
+  const [bot, setBot] = useState(false)
   // area managers are milk centers or byproduct sellers; each gets its own menu
   const { data: center } = useLoad(() => (profile.role === 'area_manager' ? myCenter(profile.id).catch(() => null) : Promise.resolve(null)), [profile.id, profile.role])
   const key = profile.role === 'area_manager' && center?.type === 'byproduct' ? 'byproduct' : profile.role
@@ -95,8 +97,9 @@ export default function DashboardLayout() {
           <Logo />
           <span className="ml-auto"><NotificationBell /></span>
         </header>
-        <main className="mx-auto max-w-[1180px] px-4 py-8 sm:px-8 lg:py-10"><Suspense fallback={<Loader />}><Outlet context={{ center, refreshSupport }} /></Suspense></main>
+        <main className="mx-auto max-w-[1180px] px-4 pb-24 pt-8 sm:px-8 lg:pb-24 lg:pt-10"><Suspense fallback={<Loader />}><Outlet context={{ center, refreshSupport, openAssistant: () => setBot(true) }} /></Suspense></main>
       </div>
+      {(profile.role !== 'area_manager' || center) && <HelpBot open={bot} onOpenChange={setBot} kind={key} base={base} />}
     </div>
   )
 }

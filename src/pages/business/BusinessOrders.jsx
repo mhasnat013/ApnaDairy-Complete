@@ -12,6 +12,8 @@ import Alert from '../../components/Alert'
 import EmptyState from '../../components/EmptyState'
 import Sheet from '../../components/Sheet'
 import { gradeLabel, dateTimeShort } from '../../lib/center'
+import TrackSheet from '../../components/delivery/TrackSheet'
+import { METHOD, orderNo, vehicleText } from '../../lib/delivery'
 
 export default function BusinessOrders() {
   const { data, error, loading, reload } = useLoad(async () => {
@@ -21,6 +23,7 @@ export default function BusinessOrders() {
   })
   const { toast, confirm } = useUi()
   const [rating, setRating] = useState(null)
+  const [tracking, setTracking] = useState(null)
 
   const cancel = async (o) => {
     const ok = await confirm({ title: 'Cancel this order?', body: `${qtyText(o.quantity_l, o.requirement?.unit)} from ${o.center?.center_name}. They haven't dispatched it yet.`, confirmLabel: 'Cancel order', danger: true, cancelLabel: 'Keep order' })
@@ -28,14 +31,16 @@ export default function BusinessOrders() {
     try { await updateBulkOrder(o.id, 'cancelled'); await reload(); toast('Order cancelled.') } catch (e) { toast(e.message, 'error') }
   }
   const received = async (o) => {
-    const ok = await confirm({ title: 'Did the order arrive?', body: `${qtyText(o.quantity_l, o.requirement?.unit)} from ${o.center?.center_name}. Confirm only once you have it.`, confirmLabel: 'Yes, received' })
+    const collect = o.delivery_method === 'collect'
+    const ok = await confirm({ title: collect ? 'Did you collect the order?' : 'Did the order arrive?', body: `${qtyText(o.quantity_l, o.requirement?.unit)} from ${o.center?.center_name}. Confirm only once you have it.`, confirmLabel: collect ? 'Yes, collected' : 'Yes, received' })
     if (!ok) return
-    try { await updateBulkOrder(o.id, 'delivered'); await reload(); toast('Marked as received. Thank you.') } catch (e) { toast(e.message, 'error') }
+    try { await updateBulkOrder(o.id, 'delivered'); await reload(); setTracking(null); toast(collect ? 'Marked as collected. Thank you.' : 'Marked as received. Thank you.') } catch (e) { toast(e.message, 'error') }
   }
 
   return (
     <>
-      <PageHeader title="Bulk orders" description="Bids you accepted. Give the delivery code to the driver when the milk arrives. You pay the center directly; ApnaDairy takes no cut." />
+      <PageHeader title="Bulk orders" description="Bids you accepted. Track each order step by step, and give your 4-digit code to the driver (or at the shop when you collect) once you have checked it. You pay the seller directly; ApnaDairy takes no cut." />
+      {tracking && <TrackSheet key={tracking.id} order={tracking} viewer="business" onClose={() => setTracking(null)} onChanged={reload} onReceived={() => received(tracking)} />}
       <Alert>{error}</Alert>
       <div className="panel overflow-x-auto">
         <table className="table min-w-[980px]">
@@ -49,20 +54,23 @@ export default function BusinessOrders() {
             )}
             {data?.map((o) => (
               <tr key={o.id}>
-                <td><p className="font-semibold">{o.center?.center_name}</p><p className="text-[13px] text-muted">{o.center?.city}</p></td>
+                <td><p className="font-semibold">{o.center?.center_name}</p><p className="text-[13px] text-muted">{o.center?.city}</p><p className="num mt-0.5 text-[12px] text-muted">{orderNo(o.order_no)}</p></td>
                 <td className="num"><div className="flex items-center gap-3"><ProductImage category={o.requirement?.product ?? 'milk'} size={36} /><div>{qtyText(o.quantity_l, o.requirement?.unit)}<p className="text-[13px] text-muted">{isMilk(o.requirement) ? `${milkLabel[o.requirement?.milk_type]}, ${qualityLabel[o.quality ?? o.requirement?.quality]?.toLowerCase()}` : productLabel[o.requirement?.product]}</p>
                   {isMilk(o.requirement) && o.quality && o.requirement?.quality && o.quality !== o.requirement.quality && (
                     <p className="mt-0.5 text-[12px] font-semibold text-amber">You asked for {qualityLabel[o.requirement.quality].toLowerCase()}</p>)}</div></div></td>
                 <td className="num text-right">{rs(o.price_per_l)}<span className="text-[12px] text-muted"> / {perUnit(o.requirement?.unit)}</span></td>
                 <td className="num text-right font-semibold">{rs(o.total_amount)}</td>
-                <td className="num">{date(o.delivery_date)}<p className="text-[13px] text-muted">{o.delivery_city}</p></td>
-                <td><OrderProgress order={o} /><DispatchNote q={o.dispatch_quality} /></td>
+                <td className="num">{date(o.delivery_date)}<p className="text-[13px] text-muted">{METHOD[o.delivery_method]?.short ?? METHOD.deliver.short}{o.delivery_method === 'collect' ? '' : `, ${o.delivery_city}`}</p></td>
+                <td><OrderProgress order={o} />
+                  {o.driver && o.status === 'dispatched' && <p className="mt-0.5 text-[12px] text-muted">{o.driver.full_name}, {vehicleText(o.driver)}</p>}
+                  <DispatchNote q={o.dispatch_quality} />
+                  {o.status !== 'cancelled' && <button className="mt-1 block text-[12.5px] font-semibold text-forest hover:underline" onClick={() => setTracking(o)}>Track order</button>}</td>
                 <td>{o.code && ['confirmed', 'dispatched'].includes(o.status)
-                  ? <span className="num rounded-xl bg-haldi-soft px-3 py-1.5 text-[17px] font-bold tracking-[0.25em] text-forest-deep" title="Give this code to the driver when the milk arrives">{o.code}</span>
+                  ? <span className="num rounded-xl bg-haldi-soft px-3 py-1.5 text-[17px] font-bold tracking-[0.25em] text-forest-deep" title={o.delivery_method === 'collect' ? 'Give this code at the shop when you collect it' : 'Give this code to the driver when the milk arrives'}>{o.code}</span>
                   : <span className="text-[13px] text-muted">{o.status === 'delivered' ? 'Used' : '—'}</span>}</td>
                 <td className="text-right">
                   {o.status === 'confirmed' && <button className="btn-danger btn-sm" onClick={() => cancel(o)}>Cancel</button>}
-                  {o.status === 'dispatched' && <button className="btn-primary btn-sm" onClick={() => received(o)}>Received</button>}
+                  {o.status === 'dispatched' && <button className="btn-primary btn-sm" onClick={() => received(o)}>{o.delivery_method === 'collect' ? 'Collected' : 'Received'}</button>}
                   {o.status === 'delivered' && (o.review
                     ? <button className="text-[13.5px] font-semibold text-forest hover:underline" onClick={() => setRating(o)} title="Change your rating"><span className="text-haldi">{'★'.repeat(o.review.rating)}</span><span className="text-line">{'★'.repeat(5 - o.review.rating)}</span></button>
                     : <button className="btn-secondary btn-sm" onClick={() => setRating(o)}>Rate</button>)}

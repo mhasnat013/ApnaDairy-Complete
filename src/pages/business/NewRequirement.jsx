@@ -9,6 +9,7 @@ import ChoiceCards from '../../components/ChoiceCards'
 import Alert from '../../components/Alert'
 import ProductImage from '../../components/ProductImage'
 import { numberError, cityError, firstError, tidyCity, CITIES } from '../../lib/validate'
+import { METHOD } from '../../lib/delivery'
 
 const iso = (d) => d.toLocaleDateString('en-CA', { timeZone: 'Asia/Karachi' })
 const plusDays = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return d }
@@ -30,7 +31,7 @@ export default function NewRequirement() {
       quantity_l: '', required_date: iso(plusDays(7)),
       quality: GRADES.includes(params.get('quality')) ? params.get('quality') : 'standard',
       target_price: '', deadline_date: iso(plusDays(5)), deadline_time: '18:00',
-      delivery_city: (params.get('city') ?? '').slice(0, 60), delivery_address: '', notes: '',
+      delivery_city: (params.get('city') ?? '').slice(0, 60), delivery_address: '', notes: '', delivery_method: 'deliver',
     }
   })
   const [error, setError] = useState('')
@@ -49,6 +50,7 @@ export default function NewRequirement() {
       !f.deadline_date || !f.deadline_time ? 'Pick when bidding closes.' : '',
       cityError(f.delivery_city),
       f.delivery_address.length > 200 ? 'The address is too long.' : '',
+      f.delivery_method === 'deliver' && f.delivery_address.trim().length < 5 ? 'Write the delivery address, so the driver can find you.' : '',
       f.notes.length > 500 ? 'The note is too long.' : '',
     )
     if (bad) return setError(bad)
@@ -71,6 +73,7 @@ export default function NewRequirement() {
       bid_deadline: deadline.toISOString(),
       delivery_city: tidyCity(f.delivery_city),
       delivery_address: f.delivery_address.trim() || null,
+      delivery_method: f.delivery_method,
       notes: f.notes.trim() || null,
     }).select('id').single()
     setBusy(false)
@@ -161,15 +164,22 @@ export default function NewRequirement() {
             </div>
           </div>
 
+          <div className="field">
+            <span className="label">Delivery</span>
+            <ChoiceCards name="Delivery" cols={2} value={f.delivery_method} onChange={set('delivery_method')}
+              options={['deliver', 'collect'].map((v) => ({ value: v, label: METHOD[v].label, hint: METHOD[v].hint }))} />
+          </div>
+
           <div className="grid gap-5 sm:grid-cols-[1fr_1.6fr]">
             <div className="field">
-              <label htmlFor="city">Delivery city</label>
+              <label htmlFor="city">{f.delivery_method === 'collect' ? 'Your city' : 'Delivery city'}</label>
               <input id="city" className="input" required maxLength={40} list="nr-cities" value={f.delivery_city} onChange={set('delivery_city')} placeholder="Islamabad" />
               <datalist id="nr-cities">{CITIES.map((c) => <option key={c} value={c} />)}</datalist>
             </div>
             <div className="field">
-              <label htmlFor="addr">Delivery address</label>
-              <input id="addr" className="input" maxLength={200} value={f.delivery_address} onChange={set('delivery_address')} placeholder="Only shared with the center you choose" />
+              <label htmlFor="addr">{f.delivery_method === 'collect' ? <>Your address <span className="font-normal text-muted">(optional)</span></> : 'Delivery address'}</label>
+              <input id="addr" className="input" maxLength={200} value={f.delivery_address} onChange={set('delivery_address')} placeholder={f.delivery_method === 'collect' ? 'Sellers in your city can bid' : 'Shop 12, Main Boulevard, Gulberg'} />
+              <span className="hint">Only the seller you choose and their driver see it.</span>
             </div>
           </div>
 
@@ -198,7 +208,8 @@ export default function NewRequirement() {
             {f.product === 'milk' ? <div className="mx-6 mb-5 inline-flex rounded-full bg-haldi px-3 py-1 text-[13px] font-semibold text-forest-deep">{qualityLabel[f.quality]}</div> : <div className="mb-5" />}
             <dl className="space-y-2.5 bg-cream/5 px-6 py-5 text-[14px]">
               <div className="flex justify-between gap-4"><dt className="text-cream/65">Needed on</dt><dd className="num">{date(f.required_date)}</dd></div>
-              <div className="flex justify-between gap-4"><dt className="text-cream/65">Deliver to</dt><dd>{f.delivery_city || '—'}</dd></div>
+              <div className="flex justify-between gap-4"><dt className="text-cream/65">{f.delivery_method === 'collect' ? 'Collect in' : 'Deliver to'}</dt><dd>{f.delivery_city || '—'}</dd></div>
+              <div className="flex justify-between gap-4"><dt className="text-cream/65">Delivery</dt><dd>{METHOD[f.delivery_method].short}</dd></div>
               <div className="flex justify-between gap-4"><dt className="text-cream/65">Target</dt><dd className="num">{f.target_price ? `${rs(f.target_price)} / ${perUnit(f.unit)}` : 'Best offer'}</dd></div>
               <div className="flex justify-between gap-4"><dt className="text-cream/65">Bids close</dt><dd className="num">{date(f.deadline_date)}, {f.deadline_time}</dd></div>
             </dl>

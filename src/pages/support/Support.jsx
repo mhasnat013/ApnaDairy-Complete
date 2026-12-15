@@ -1,9 +1,9 @@
 import { useState } from 'react'
-import { Link, useNavigate, useOutletContext, useSearchParams } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useOutletContext, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../../context/AuthContext'
 import { useUi } from '../../context/UiContext'
 import { useLoad } from '../../lib/useLoad'
-import { supportInbox, openTicket, topics, topicsFor, ticketState, orderText, sideName } from '../../lib/support'
+import { supportInbox, openTicket, addTicketPhotos, topics, topicsFor, ticketState, orderText, sideName } from '../../lib/support'
 import { businessOrders, centerOrders, qtyText, whatText } from '../../lib/b2b'
 import { relative, date } from '../../lib/format'
 import PageHeader from '../../components/PageHeader'
@@ -15,12 +15,15 @@ import Icon from '../../components/Icon'
 import ProductImage from '../../components/ProductImage'
 import { SkeletonBlock } from '../../components/Skeleton'
 import EmptyState from '../../components/EmptyState'
+import PhotoPicker from '../../components/PhotoPicker'
 
 // businesses and area managers: their own tickets with apnadairy, and (sellers) complaints about their orders
 export default function Support() {
   const { profile } = useAuth()
-  const { center } = useOutletContext() ?? {}
+  const { center, openAssistant } = useOutletContext() ?? {}
   const nav = useNavigate()
+  // the assistant's "Talk to a person" opens a new ticket with the questions already filled in
+  const draft = useLocation().state?.draft ?? null
   const [params, setParams] = useSearchParams()
   const seller = profile.role === 'area_manager'
   const base = seller ? '/manager' : '/business'
@@ -68,10 +71,11 @@ export default function Support() {
       </div>
 
       <p className="mt-6 text-[13.5px] text-muted">
-        Quick answers to common questions are on the <Link to={`${base}/help`} className="font-semibold text-forest hover:underline">Help</Link> page.
+        Quick answers to common questions are on the <Link to={`${base}/help`} className="font-semibold text-forest hover:underline">Help</Link> page
+        {openAssistant && <>, or <button type="button" onClick={openAssistant} className="font-semibold text-forest hover:underline">ask the assistant</button></>}.
       </p>
 
-      <NewTicket open={newOpen} onClose={closeNew} role={profile.role} center={center} presetOrder={params.get('order')}
+      <NewTicket key={draft?.at ?? 'new'} open={newOpen} onClose={closeNew} role={profile.role} userId={profile.id} center={center} presetOrder={params.get('order')} draft={draft}
         onDone={(id) => { reload(); nav(`${base}/support/${id}`) }} />
     </>
   )
@@ -97,6 +101,8 @@ export function TicketRow({ t, to, viewer, showFrom = false }) {
           <span className="num">#{t.ticket_no}</span> · {topics[t.topic]}
           {showFrom && <> · {t.opener_org || t.opener_name}</>}
           {t.order_info && <> · {orderText(t.order_info)}</>}
+          {t.photos > 0 && <> · {t.photos} photo{t.photos > 1 ? 's' : ''}</>}
+          {showFrom && t.rating && <> · <span className="whitespace-nowrap font-semibold text-ink/80"><Icon name="star" size={12} className="-mt-0.5 inline fill-haldi text-haldi" /> {t.rating}/5</span></>}
         </p>
         {t.last_body && <p className="mt-2 line-clamp-2 text-[14px] text-ink/80"><span className="font-semibold">{last}</span>{t.last_body}</p>}
       </div>
@@ -105,17 +111,19 @@ export function TicketRow({ t, to, viewer, showFrom = false }) {
   )
 }
 
-function NewTicket({ open, onClose, role, center, presetOrder, onDone }) {
+function NewTicket({ open, onClose, role, userId, center, presetOrder, draft, onDone }) {
   const { toast } = useUi()
   const [f, setF] = useState(null)
+  const [photos, setPhotos] = useState([])
   const [err, setErr] = useState('')
   const [busy, setBusy] = useState(false)
   const { data: orders } = useLoad(() => (open ? (role === 'business' ? businessOrders() : centerOrders()).catch(() => []) : Promise.resolve(null)), [open, role])
   if (!open) return null
-  const form = f ?? { topic: presetOrder ? 'order' : topicsFor(role)[0], subject: '', body: '', order: presetOrder ?? '' }
+  const drafted = draft && (topicsFor(role).includes(draft.topic) ? draft.topic : draft.topic === 'billing' ? 'payment' : 'other')
+  const form = f ?? { topic: presetOrder ? 'order' : drafted || topicsFor(role)[0], subject: draft?.subject ?? '', body: draft?.body ?? '', order: presetOrder ?? '' }
   const set = (k) => (e) => setF({ ...form, [k]: e.target.value })
   const orderTopic = ['order', 'quality', 'payment'].includes(form.topic)
-  const close = () => { setF(null); setErr(''); onClose() }
+  const close = () => { setF(null); setPhotos([]); setErr(''); onClose() }
 
   const submit = async (e) => {
     e.preventDefault()
@@ -124,8 +132,10 @@ function NewTicket({ open, onClose, role, center, presetOrder, onDone }) {
     setErr(''); setBusy(true)
     try {
       const id = await openTicket({ topic: form.topic, subject: form.subject, body: form.body, bulkOrderId: orderTopic ? form.order : null })
-      toast('Ticket sent. ApnaDairy will reply here.')
-      setF(null); onClose(); onDone(id)
+      let sent = 'Ticket sent. ApnaDairy will reply here.'
+      try { await addTicketPhotos(id, userId, photos) } catch { sent = 'Ticket sent, but the photos did not upload. Add them with a reply.' }
+      toast(sent, sent.includes('did not') ? 'error' : undefined)
+      setF(null); setPhotos([]); onClose(); onDone(id)
     } catch (e2) { setErr(e2.message) }
     setBusy(false)
   }
@@ -160,6 +170,10 @@ function NewTicket({ open, onClose, role, center, presetOrder, onDone }) {
           <textarea id="t-body" className="input min-h-[140px] py-3" maxLength={2000} value={form.body} onChange={set('body')}
             placeholder="Give the details: what you expected, what happened, and when." />
           <span className="hint num">{form.body.length} / 2000</span></div>
+        <div className="field"><span className="label">Photos <span className="font-normal text-muted">(optional, up to 3)</span></span>
+          <PhotoPicker files={photos} onChange={setPhotos} onError={(m) => m && setErr(m)} disabled={busy} />
+          <span className="hint">A photo of the milk, the packing or the receipt helps us sort it out faster.</span></div>
+        {draft && <p className="rounded-2xl bg-cream px-4 py-3 text-[13px] text-muted">We filled this in from your chat with the assistant. Add the details, and change anything before you send.</p>}
         {center && role === 'area_manager' && <p className="text-[13px] text-muted">Sent as {center.center_name}.</p>}
       </form>
     </Sheet>
