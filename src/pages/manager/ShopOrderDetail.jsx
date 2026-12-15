@@ -15,7 +15,7 @@ import {
   updateShopOrder, paymentMethodLabel, timeOf,
   receiptUrlOf, paymentDetailsOf, paymentStatusOf, isCod, isPaymentPending, needsPaymentVerify, codBreakdown, scheduledOf, haversineKm,
 } from '../../lib/center'
-import { fetchRideLive, riderApiConfigured, verifyOrderPayment, staffApiConfigured } from '../../lib/rider'
+import { fetchRideLive, riderApiConfigured, verifyOrderPayment, staffApiConfigured, fetchStaffPickupCodes } from '../../lib/rider'
 import { rs, date, relative, cap } from '../../lib/format'
 import PageHeader from '../../components/PageHeader'
 import Badge from '../../components/Badge'
@@ -44,7 +44,16 @@ export default function ShopOrderDetail() {
   const [proofOpen, setProofOpen] = useState(false)
   const [payTab, setPayTab] = useState('receipt')
   const [verifying, setVerifying] = useState(false)
-  const o = order.data
+  const [pickupCode, setPickupCode] = useState(null)
+  useEffect(() => {
+    if (!staffApiConfigured) return undefined
+    let alive = true
+    fetchStaffPickupCodes()
+      .then((map) => { if (alive) setPickupCode(map[String(id)] ?? null) })
+      .catch(() => { /* honest no-code state below */ })
+    return () => { alive = false }
+  }, [id])
+  const o = order.data ? { ...order.data, pickup_code: order.data.pickup_code ?? pickupCode } : order.data
 
   const move = async (status) => {
     if (!o) return
@@ -265,7 +274,9 @@ export default function ShopOrderDetail() {
                   <dd className="num mt-0.5 text-[24px] font-bold tracking-[0.3em]">{o.pickup_code}</dd>
                 </div>
               </dl>
-            ) : <p className="mt-3 text-[13.5px] text-muted">No pickup code on this order yet. It appears here once the app order carries one. The delivery code stays with the customer.</p>}
+            ) : <p className="mt-3 text-[13.5px] text-muted">{staffApiConfigured
+              ? 'No pickup code for this order yet. It appears here for app delivery orders once the order carries one. The delivery code stays with the customer.'
+              : 'Pickup code unavailable: the staff API is not connected yet (VITE_CUSTOMER_API_URL / VITE_STAFF_API_KEY on the web admin). The delivery code stays with the customer.'}</p>}
           </section>
 
           <RiderSection order={o} center={center} />

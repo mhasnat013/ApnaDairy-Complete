@@ -7,7 +7,7 @@ import {
   orderStatusLabel, orderTone, nextOrderStep, timeOf, categoryLabel, paymentMethodLabel,
   receiptUrlOf, paymentDetailsOf, paymentStatusOf, isCod, isPaymentPending, needsPaymentVerify, codBreakdown, scheduledOf,
 } from '../../lib/center'
-import { verifyOrderPayment, staffApiConfigured } from '../../lib/rider'
+import { verifyOrderPayment, staffApiConfigured, fetchStaffPickupCodes } from '../../lib/rider'
 import { rs, date, cap } from '../../lib/format'
 import PageHeader from '../../components/PageHeader'
 import Segmented from '../../components/Segmented'
@@ -49,6 +49,22 @@ export default function ShopOrders() {
   const [checkedAt, setCheckedAt] = useState(null)
   const seenRef = useRef(null)
   const active = useLoad(activeOrders)
+  // Pickup codes come from the staff API (manager channel), merged by
+  // web order id; shop_orders itself never carries the code.
+  const [pickupCodes, setPickupCodes] = useState({})
+  useEffect(() => {
+    if (!staffApiConfigured) return undefined
+    let alive = true
+    const loadCodes = () => fetchStaffPickupCodes()
+      .then((map) => { if (alive) setPickupCodes(map) })
+      .catch(() => { /* board stays honest: no code shown */ })
+    loadCodes()
+    const t = setInterval(loadCodes, 30000)
+    return () => { alive = false; clearInterval(t) }
+  }, [])
+  const withPickup = (rows) => (rows ?? []).map((o) => (
+    o.pickup_code || !pickupCodes[String(o.id)] ? o : { ...o, pickup_code: pickupCodes[String(o.id)] }
+  ))
   const first = useLoad(myFirstDay)
   const past = useLoad(() => (tab === 'active' ? Promise.resolve(null) : pastOrders(tab, day)), [tab, day])
 // New-order watch: the portal has no push, so poll the existing orders
@@ -113,7 +129,7 @@ export default function ShopOrders() {
           { value: 'delivery', label: 'Delivery', count: active.data?.filter((o) => ['picked_up','on_the_way'].includes(stageOf(o))).length },
         ]} /></div>
       )}
-      {tab === 'active' ? <Board data={(active.data ?? []).filter((o) => subTab === 'all'
+      {tab === 'active' ? <Board data={withPickup(active.data).filter((o) => subTab === 'all'
         || (subTab === 'new' && o.status === 'pending')
         || (subTab === 'receipt' && receiptUrlOf(o))
         || (subTab === 'payment' && isPaymentPending(o))

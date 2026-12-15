@@ -149,3 +149,25 @@ export async function verifyOrderPayment(orderId, approved) {
     body: { approved, payment_status: approved ? 'verified' : 'rejected' },
   })
 }
+
+// ---------- manager pickup codes (staff API) ----------
+// The pickup code lives in the mobile order's checkout JSON and is
+// served ONLY on the staff channel (GET /api/v1/staff/orders returns
+// pickup_code per order; the delivery code is never sent there). It is
+// deliberately NOT a shop_orders column: shop_orders is readable by
+// the customer/rider RLS policies, which would leak it. Returns a map
+// of web shop_order id -> 4-digit pickup code for app orders. Throws
+// when the staff API is not connected; callers keep the honest
+// "no code yet" state.
+export async function fetchStaffPickupCodes() {
+  const body = await staffFetch('/api/v1/staff/orders?page=1&page_size=100')
+  const items = Array.isArray(body?.items) ? body.items : []
+  const map = {}
+  for (const o of items) {
+    const code = typeof o?.pickup_code === 'string' ? o.pickup_code.trim() : ''
+    if (!/^\d{4}$/.test(code)) continue
+    if (o.web_order_id) map[String(o.web_order_id)] = code
+    if (o.id) map[String(o.id)] = code
+  }
+  return map
+}
