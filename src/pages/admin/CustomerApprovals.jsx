@@ -5,7 +5,7 @@ import Alert from '../../components/Alert'
 import Badge from '../../components/Badge'
 import EmptyState from '../../components/EmptyState'
 import { date, cap } from '../../lib/format'
-import { listCustomers, setCustomerVerification } from '../../lib/rider'
+import { listCustomers, setCustomerVerification, apiStatus } from '../../lib/rider'
 
 const docLinks = [
   ['cnic_front_url', 'CNIC (front)'],
@@ -28,7 +28,7 @@ export default function CustomerApprovals({ status }) {
   const load = useCallback(async () => {
     setLoading(true)
     try {
-      const { items } = await listCustomers(status)
+      const { items } = await listCustomers(apiStatus(status))
       setRows(items)
       setError('')
     } catch (e) {
@@ -43,6 +43,16 @@ export default function CustomerApprovals({ status }) {
   const act = async (row, next) => {
     const name = [row.first_name, row.last_name].filter(Boolean).join(' ') || row.email || 'This customer'
     let reason = null
+    if (next === 'suspended') {
+      const answer = await confirm({
+        title: `Suspend ${name}?`,
+        body: 'They cannot place orders until you reactivate them.',
+        input: 'Reason (optional, shown to them)',
+        confirmLabel: 'Suspend', danger: true,
+      })
+      if (!answer) return
+      reason = typeof answer === 'string' ? answer : null
+    }
     if (next === 'rejected') {
       const answer = await confirm({
         title: `Reject ${name}?`,
@@ -57,7 +67,7 @@ export default function CustomerApprovals({ status }) {
     setBusy(row.id)
     try {
       await setCustomerVerification(row.id, next, reason)
-      toast(next === 'approved' ? `${name} approved — they can buy now.` : `${name} rejected.`)
+      toast(next === 'approved' ? (row.verification_status === 'suspended' ? `${name} reactivated — they can buy again.` : `${name} approved — they can buy now.`) : next === 'suspended' ? `${name} suspended.` : `${name} rejected.`)
       load()
     } catch (e) { toast(e.message, 'error') }
     setBusy(null)
@@ -110,8 +120,8 @@ export default function CustomerApprovals({ status }) {
                   </td>
                   <td className="num text-muted">{date(sub?.created_at ?? r.created_at)}</td>
                   <td>
-                    <Badge status={r.verification_status} />
-                    {r.verification_status === 'rejected' && sub?.rejection_reason && (
+                    <Badge status={r.verification_status}>{r.verification_status === 'approved' ? 'Active' : undefined}</Badge>
+                    {(r.verification_status === 'rejected' || r.verification_status === 'suspended') && sub?.rejection_reason && (
                       <p className="mt-1 max-w-[220px] text-[12px] text-muted">{sub.rejection_reason}</p>
                     )}
                   </td>
@@ -123,6 +133,12 @@ export default function CustomerApprovals({ status }) {
                             title={sub ? undefined : 'They have not submitted verification yet'}>Approve</button>
                           <button onClick={() => act(r, 'rejected')} className="btn-danger btn-sm">Reject</button>
                         </>
+                      )}
+                      {r.verification_status === 'approved' && (
+                        <button onClick={() => act(r, 'suspended')} className="btn-secondary btn-sm">Suspend</button>
+                      )}
+                      {r.verification_status === 'suspended' && (
+                        <button onClick={() => act(r, 'approved')} className="btn-primary btn-sm">Reactivate</button>
                       )}
                     </div>
                   </td>

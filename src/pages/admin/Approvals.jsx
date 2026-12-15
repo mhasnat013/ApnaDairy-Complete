@@ -2,6 +2,7 @@ import { useEffect, useState, useCallback } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import FarmerApprovals from './FarmerApprovals'
 import CustomerApprovals from './CustomerApprovals'
+import Riders from './Riders'
 import { supabase } from '../../lib/supabase'
 import { useUi } from '../../context/UiContext'
 import { SkeletonRows } from '../../components/Skeleton'
@@ -20,10 +21,9 @@ const tabs = [
   { id: 'business', label: 'Businesses', table: 'business_profiles', fk: 'business_profiles_user_id_fkey' },
   { id: 'farmer', label: 'Farmers' },
   { id: 'customer', label: 'Customers' },
+  { id: 'rider', label: 'Riders' },
 ]
 const statuses = ['pending', 'active', 'rejected', 'suspended']
-// App customers use the mobile verification vocabulary instead.
-const customerStatuses = ['pending', 'approved', 'rejected']
 
 
 export default function Approvals() {
@@ -112,16 +112,16 @@ export default function Approvals() {
 
   return (
     <>
-      <PageHeader title="Approvals" description="Area managers, businesses, farmers and app customers can only use ApnaDairy after you check their details." />
+      <PageHeader title="Approvals" description="Area managers, businesses, farmers, app customers and riders can only use ApnaDairy after you check their details." />
 
       <div className="mb-5 flex flex-wrap items-center gap-3">
         <Segmented value={tab.id} onChange={(id) => { setTab(tabs.find((t) => t.id === id)); setStatus('pending') }}
           options={tabs.map((t) => ({ value: t.id, label: t.label }))} />
         <Segmented value={status} onChange={setStatus}
-          options={(tab.id === 'customer' ? customerStatuses : statuses).map((s) => ({ value: s, label: cap(s) }))} />
+          options={statuses.map((s) => ({ value: s, label: cap(s) }))} />
       </div>
 
-      {tab.id === 'customer' ? <CustomerApprovals status={status} /> : tab.id === 'farmer' ? <FarmerApprovals status={status} /> : <>
+      {tab.id === 'customer' ? <CustomerApprovals status={status} /> : tab.id === 'rider' ? <Riders embedded status={status} /> : tab.id === 'farmer' ? <FarmerApprovals status={status} /> : <>
       <Alert>{error}</Alert>
 
       <div className="panel mt-3 overflow-x-auto">

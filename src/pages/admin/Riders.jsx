@@ -10,19 +10,22 @@ import { date, relative, rs, cap } from '../../lib/format'
 import { timeOf } from '../../lib/center'
 import { riderDocLabel } from '../../lib/docs'
 import {
-  listRiders, setRiderVerification, unassignedOrders, riderStatusLabel,
+  listRiders, setRiderVerification, unassignedOrders, riderStatusLabel, apiStatus,
 } from '../../lib/rider'
 
-const statuses = ['pending', 'approved', 'rejected']
+const statuses = ['pending', 'active', 'rejected', 'suspended']
 
 // SuperAdmin riders: who delivers app orders. Riders sign up in the app;
 // this page reads the MOBILE rider_profiles through the customer API staff
 // endpoints, and Approve / Reject writes the same verification_status the
 // app's incoming/accept gate checks — approval takes effect immediately.
-export default function Riders() {
-  const [status, setStatus] = useState('pending')
+// embedded = the Riders tab inside Approvals: the parent owns the tab +
+// status filter, and the waiting-for-a-rider section stays on /admin/riders.
+export default function Riders({ embedded = false, status: statusProp }) {
+  const [ownStatus, setStatus] = useState('pending')
+  const status = embedded ? statusProp : ownStatus
   const [rows, setRows] = useState([])
-  const [counts, setCounts] = useState({ pending: 0, approved: 0, rejected: 0 })
+  const [counts, setCounts] = useState({ pending: 0, active: 0, rejected: 0, suspended: 0 })
   const [docsByRider, setDocsByRider] = useState({})
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -34,11 +37,12 @@ export default function Riders() {
   const load = useCallback(async () => {
     setLoading(true)
     try {
-      const { items, counts: c } = await listRiders(status)
+      const { items, counts: c } = await listRiders(apiStatus(status))
       setCounts({
         pending: (c.pending ?? 0) + (c.submitted ?? 0),
-        approved: c.approved ?? 0,
+        active: c.approved ?? 0,
         rejected: c.rejected ?? 0,
+        suspended: c.suspended ?? 0,
       })
       setRows(items)
       const grouped = {}
@@ -49,15 +53,25 @@ export default function Riders() {
       setError(e.message)
       setRows([])
     }
-    try { setWaiting(await unassignedOrders()) } catch { setWaiting([]) }
+    if (!embedded) { try { setWaiting(await unassignedOrders()) } catch { setWaiting([]) } }
     setLoading(false)
-  }, [status])
+  }, [status, embedded])
 
   useEffect(() => { load() }, [load])
 
   const act = async (row, next) => {
     const name = row.full_name ?? row.email ?? 'This rider'
     let reason = null
+    if (next === 'suspended') {
+      const answer = await confirm({
+        title: `Suspend ${name}?`,
+        body: 'They cannot take deliveries until you reactivate them.',
+        input: 'Reason (optional, shown to them)',
+        confirmLabel: 'Suspend', danger: true,
+      })
+      if (!answer) return
+      reason = typeof answer === 'string' ? answer : null
+    }
     if (next === 'rejected') {
       const answer = await confirm({
         title: `Reject ${name}?`,
@@ -72,7 +86,7 @@ export default function Riders() {
     setBusy(row.id)
     try {
       await setRiderVerification(row.id, next, reason)
-      toast(next === 'approved' ? `${name} approved.` : `${name} rejected.`)
+      toast(next === 'approved' ? (row.verification_status === 'suspended' ? `${name} reactivated.` : `${name} approved.`) : next === 'suspended' ? `${name} suspended.` : `${name} rejected.`)
       load()
     } catch (e) { toast(e.message, 'error') }
     setBusy(null)
@@ -80,12 +94,13 @@ export default function Riders() {
 
   return (
     <>
-      <PageHeader title="Riders" description="Riders deliver app orders. Approve them only after checking their bike, CNIC and selfie documents." />
-
-      <div className="mb-5 flex flex-wrap items-center gap-3">
-        <Segmented value={status} onChange={setStatus}
-          options={statuses.map((s) => ({ value: s, label: riderStatusLabel[s], count: counts[s] }))} />
-      </div>
+      {!embedded && <>
+        <PageHeader title="Riders" description="Riders deliver app orders. Approve them only after checking their bike, CNIC and selfie documents." />
+        <div className="mb-5 flex flex-wrap items-center gap-3">
+          <Segmented value={status} onChange={setStatus}
+            options={statuses.map((s) => ({ value: s, label: riderStatusLabel[s], count: counts[s] }))} />
+        </div>
+      </>}
 
       <Alert>{error}</Alert>
 
@@ -124,17 +139,23 @@ export default function Riders() {
                   </td>
                   <td className="num text-muted">{date(r.created_at)}</td>
                   <td>
-                    <Badge status={r.verification_status} />
-                    {r.verification_status === 'rejected' && r.rejection_reason && <p className="mt-1 max-w-[220px] text-[12px] text-muted">{r.rejection_reason}</p>}
+                    <Badge status={r.verification_status}>{r.verification_status === 'approved' ? 'Active' : undefined}</Badge>
+                    {(r.verification_status === 'rejected' || r.verification_status === 'suspended') && r.rejection_reason && <p className="mt-1 max-w-[220px] text-[12px] text-muted">{r.rejection_reason}</p>}
                   </td>
                   <td>
                     <div className={`flex justify-end gap-2 ${busy === r.id ? 'pointer-events-none opacity-50' : ''}`}>
-                      {r.verification_status === 'pending' && (
+                      {(r.verification_status === 'pending' || r.verification_status === 'submitted') && (
                         <>
-                          <button onClick={() => act(r, 'approved')} className="btn-primary btn-sm" disabled={!r.verification_status === 'submitted'}
+                          <button onClick={() => act(r, 'approved')} className="btn-primary btn-sm" disabled={r.verification_status !== 'submitted'}
                             title={r.verification_status === 'submitted' ? undefined : 'They have not submitted their documents yet'}>Approve</button>
                           <button onClick={() => act(r, 'rejected')} className="btn-danger btn-sm">Reject</button>
                         </>
+                      )}
+                      {r.verification_status === 'approved' && (
+                        <button onClick={() => act(r, 'suspended')} className="btn-secondary btn-sm">Suspend</button>
+                      )}
+                      {r.verification_status === 'suspended' && (
+                        <button onClick={() => act(r, 'approved')} className="btn-primary btn-sm">Reactivate</button>
                       )}
                     </div>
                   </td>
@@ -145,7 +166,7 @@ export default function Riders() {
         </table>
       </div>
 
-      <section className="panel mt-5 overflow-x-auto">
+      {!embedded && <section className="panel mt-5 overflow-x-auto">
         <div className="px-5 pt-4">
           <h2 className="text-[15px] font-semibold">Waiting for a rider</h2>
           <p className="mt-1 text-[13.5px] text-muted">
@@ -172,7 +193,7 @@ export default function Riders() {
             ))}
           </tbody>
         </table>
-      </section>
+      </section>}
 
       {viewing && <RiderDocsDrawer row={viewing} docs={docsByRider[viewing.id] ?? []} onClose={() => setViewing(null)} />}
     </>

@@ -78,7 +78,10 @@ export async function fetchRideLive(rideId) {
 // Riders and customers sign up in the app; approval writes the MOBILE
 // rider_profiles / customer_profiles verification_status the app itself
 // gates on (rider incoming/accept, customer buying). No web mirror.
-export const riderStatusLabel = { pending: 'Pending', approved: 'Approved', rejected: 'Rejected' }
+export const riderStatusLabel = { pending: 'Pending', approved: 'Approved', active: 'Active', rejected: 'Rejected', suspended: 'Suspended' }
+// Approvals tabs use the web vocabulary (pending/active/rejected/suspended);
+// the mobile rows say 'approved' for active. Map before querying.
+export const apiStatus = (s) => (s === 'active' ? 'approved' : s)
 
 // status 'pending' = awaiting a decision (pending + submitted server-side).
 export async function listRiders(status) {
@@ -87,11 +90,17 @@ export async function listRiders(status) {
   return { items: body?.items ?? [], counts: body?.counts ?? {} }
 }
 
+// next: 'approved' | 'rejected' | 'suspended'. Suspend sends status too;
+// if the backend does not support it yet it answers with the old status,
+// and we say so instead of pretending the rider was suspended.
 export async function setRiderVerification(id, next, reason) {
-  return staffFetch(`/api/v1/staff/riders/${encodeURIComponent(id)}/verify`, {
+  const body = await staffFetch(`/api/v1/staff/riders/${encodeURIComponent(id)}/verify`, {
     method: 'POST',
-    body: { approved: next === 'approved', rejection_reason: reason ?? null },
+    body: { approved: next === 'approved', status: next, rejection_reason: reason ?? null },
   })
+  if (next === 'suspended' && body?.verification_status !== 'suspended')
+    throw new Error('Suspend is not supported by the customer API yet — the rider is still active.')
+  return body
 }
 
 export async function listCustomers(status) {
@@ -101,10 +110,13 @@ export async function listCustomers(status) {
 }
 
 export async function setCustomerVerification(id, next, reason) {
-  return staffFetch(`/api/v1/staff/customers/${encodeURIComponent(id)}/verify`, {
+  const body = await staffFetch(`/api/v1/staff/customers/${encodeURIComponent(id)}/verify`, {
     method: 'POST',
-    body: { approved: next === 'approved', rejection_reason: reason ?? null },
+    body: { approved: next === 'approved', status: next, rejection_reason: reason ?? null },
   })
+  if (next === 'suspended' && body?.verification_status !== 'suspended')
+    throw new Error('Suspend is not supported by the customer API yet — the customer is still active.')
+  return body
 }
 
 // ---------- orders waiting for a rider ----------
