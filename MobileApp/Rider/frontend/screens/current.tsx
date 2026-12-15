@@ -135,7 +135,7 @@ export default function RiderCurrentScreen(): React.JSX.Element {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [notice, setNotice] = useState<string | null>(null);
+  const [notice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [liveState, setLiveState] = useState<LiveLocationState>('idle');
   const [liveReason, setLiveReason] = useState<string | null>(null);

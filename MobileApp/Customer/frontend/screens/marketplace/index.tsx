@@ -32,7 +32,6 @@ import { isExpiredProduct } from '@customer/types/customerModels';
 import { productImageFor, productImages } from '@customer/components/productImages';
 import { ErrorPopup } from '@shared/components/common/ErrorPopup';
 import { EmptyState } from '@shared/components/common/EmptyState';
-import { font } from '@shared/theme/theme';
 import { Ionicons } from '@expo/vector-icons';
 import { CategoryIcon } from '@customer/components/marketplace/CategoryIcon';
 import { ShopBadge } from '@shared/components/common/ShopBadge';
@@ -46,7 +45,6 @@ import { Logo } from '@shared/components/common/Logo';
 const INK = '#14231a';
 
 
-const F = font.family;
 
 const STR = {
   categories: { en: 'Categories', ur: 'زمرے' },
@@ -126,11 +124,6 @@ function normalizeCategoryParam(param: string | undefined): string {
   return LEGACY_CATEGORY_VALUES[key] ?? '';
 }
 
-const SORTS: Array<{ key: 'newest' | 'price_asc' | 'price_desc'; label: string }> = [
-  { key: 'newest', label: 'Newest' },
-  { key: 'price_asc', label: 'Price: low to high' },
-  { key: 'price_desc', label: 'Price: high to low' },
-];
 
 // Grade word, same mapping as Home: freshness score >= 90 Excellent,
 // 70-89 Good, below 70 Fair. Falls back to the freshness_category

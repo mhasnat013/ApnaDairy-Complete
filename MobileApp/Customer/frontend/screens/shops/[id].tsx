@@ -21,7 +21,6 @@ import {
 import { router, useLocalSearchParams } from 'expo-router';
 import { useTheme } from '@shared/theme/ThemeContext';
 import { useLanguage } from '@shared/i18n/LanguageContext';
-import { STR_COMMON } from '@shared/i18n/common';
 import { getShop } from '@customer/services/marketplaceService';
 import type { Product, ShopDetail } from '@customer/types/customerModels';
 import { isExpiredProduct } from '@customer/types/customerModels';

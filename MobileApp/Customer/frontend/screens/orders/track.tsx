@@ -163,7 +163,6 @@ export default function TrackOrderScreen() {
     });
   }, [oid, delivery, router]);
 
-  const riderInitial = (delivery?.rider?.name ?? 'R').trim().charAt(0).toUpperCase() || 'R';
 
   if (loading) {
     return (

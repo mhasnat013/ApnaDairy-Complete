@@ -75,7 +75,7 @@ export function RiderDrawer({ visible, onClose }: { visible: boolean; onClose: (
       onPress={() => go(path)}
       accessibilityRole="button"
       accessibilityLabel={label}
-      style={({ pressed }) => ({
+      style={() => ({
         flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', gap: 16,
         paddingHorizontal: 20, paddingVertical: 16,
         backgroundColor: c.surfaceAlt,

@@ -87,7 +87,6 @@ const DOCS: { key: DocType; labelKey: 'cnicFront' | 'cnicBack' | 'profilePhoto';
 
 // Docs the backend actually links on submit (VerificationSubmitIn has no
 // profile_photo field, so the photo stays optional and is not sent).
-const REQUIRED_DOCS: DocType[] = ['cnic_front', 'cnic_back'];
 
 type DocState = Record<DocType, { path?: string; uploading: boolean; error?: string }>;
 

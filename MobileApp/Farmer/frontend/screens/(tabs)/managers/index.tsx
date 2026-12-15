@@ -107,14 +107,6 @@ const STR = {
 
 type Phase = 'loading' | 'linked' | 'pending' | 'pick';
 
-/** First and last name initials, e.g. "Ali Raza" -> "AR". */
-function initials(name: string | null | undefined): string {
-  if (!name) return '';
-  const parts = name.trim().split(/\s+/);
-  const first = parts[0]?.charAt(0) ?? '';
-  const last = parts.length > 1 ? parts[parts.length - 1].charAt(0) : '';
-  return (first + last).toUpperCase();
-}
 
 /** Managers tab screen. */
 export default function ManagersScreen() {

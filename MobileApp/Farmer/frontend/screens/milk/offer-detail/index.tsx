@@ -11,7 +11,7 @@ import {
 // Good blue / Fair yellow), yellow price card, green accept / red decline
 // fills with white labels. AppButton has no green/red-filled variant for
 // accept/decline, so those are local rectangular Pressables (radius 8).
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { Screen } from '@shared/components/common/Screen';
 import { FarmerBanner } from '@farmer/components/FarmerBits';
 import { Card } from '@shared/components/common/Card';
@@ -184,7 +184,6 @@ export default function OfferDetailScreen() {
   const { colors: c } = useTheme();
   const { t } = useLanguage();
   const S = makeStyles(c);
-  const router = useRouter();
   // Sale id comes from the route: /milk/offer-detail?id=<sale_id>
   const { id } = useLocalSearchParams<{ id: string }>();
   const [offer, setOffer] = useState<OfferView | null>(null);

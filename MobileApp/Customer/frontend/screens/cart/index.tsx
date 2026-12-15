@@ -27,8 +27,6 @@ import { AppImage } from '@shared/components/common/AppImage';
 import { productImageFor } from '@customer/components/productImages';
 
 // Ink label on yellow fills (Google yellow #e2a93b) — same in both modes;
-// the palette contract has no ink token, so this local const is the label colour.
-const INK = '#14231a';
 
 
 const STR = {

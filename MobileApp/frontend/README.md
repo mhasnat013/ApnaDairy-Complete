@@ -107,5 +107,6 @@ Never commit `.env`.
   chat uses `@customer/services/chatService`. They were already shared in
   practice before the restructure.
 - Binary assets all live in `frontend/assets/` (see app.json icon/splash/
-  adaptive-icon/favicon). `assets/splash-v123.png`, `assets/logo-v123.png`,
-  `assets/logo.svg` were deleted earlier as unreferenced and stay deleted.
+  adaptive-icon/favicon). Unreferenced pre-v123 duplicate PNGs and
+  `assets/splash-v123.png` / `assets/logo-v123.png` were deleted in the
+  2026-12-15 ponytail audit (the `-v123` files in use stay).

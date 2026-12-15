@@ -190,17 +190,6 @@ function orderFreshToday(products: Product[]): Product[] {
     .map(({ p }) => p);
 }
 
-// Category enum -> home section title. Only categories in
-// CATEGORY_ORDER get a Home section.
-const CATEGORY_LABELS: Record<string, keyof typeof STR> = {
-  milk: 'catMilk',
-  ghee: 'catGhee',
-  cheese: 'catCheese',
-  butter: 'catButter',
-  yogurt: 'catYogurt',
-  cream: 'catCream',
-  lassi: 'catLassi',
-};
 
 // The Fresh today rail is a preview: the first few same-day products,
 // milk first. The FULL same-day list lives behind its "See all"
@@ -327,7 +316,7 @@ const makeStyles = (c: Palette) =>
 
 export default function CustomerHomeScreen() {
   const { colors: c } = useTheme();
-  const { t, lang } = useLanguage();
+  const { t } = useLanguage();
   const s = makeStyles(c);
   const router = useRouter();
   const [me, setMe] = useState<CustomerProfile | null>(null);
@@ -429,7 +418,6 @@ export default function CustomerHomeScreen() {
   const discountOffers = dedupeProducts(pool).filter(
     (p) => isLowerGrade(p) && (!p.id || (!freshRailIds.has(p.id) && !valueIds.has(p.id) && !featuredIds.has(p.id))),
   );
-  const discountIds = new Set(discountOffers.map((p) => p.id).filter(Boolean));
   const nearbyManagers = feed?.nearby_managers ?? [];
   const testedToday = countTestedToday(pool);
 
@@ -496,11 +484,6 @@ export default function CustomerHomeScreen() {
   );
 
   const firstName = displayName ? displayName.split(' ')[0] : '';
-  const greetingSub = firstName
-    ? lang === 'ur'
-      ? `خوش آمدید، ${firstName} — ${t(STR.welcomeBack)}`
-      : `Welcome back, ${firstName} — ${t(STR.welcomeBack)}`
-    : t(STR.welcomeBack);
 
   // v4: section subtitles are item counts ("8 fresh products"), built
   // from the bundled EN/UR words above — no new data, just depth.

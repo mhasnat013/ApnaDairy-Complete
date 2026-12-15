@@ -27,7 +27,6 @@ import type { Product } from '@customer/types/customerModels';
 import { isExpiredProduct } from '@customer/types/customerModels';
 import { AppButton } from '@shared/components/common/AppButton';
 import { ErrorPopup } from '@shared/components/common/ErrorPopup';
-import { font } from '@shared/theme/theme';
 import { AiMilkReading } from '@customer/components/AiMilkReading';
 import { ShopBadge } from '@shared/components/common/ShopBadge';
 import { BackButton } from '@shared/components/common/BackButton';
@@ -37,7 +36,6 @@ import { productImageFor } from '@customer/components/productImages';
 
 
 
-const F = font.family;
 
 const STR = {
   excellent: { en: 'Excellent', ur: 'بہترین' },

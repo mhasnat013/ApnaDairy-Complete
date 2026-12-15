@@ -170,7 +170,7 @@ export function PartnerShopBanner({ shops, onPress }: Props) {
   const cardStyle = CARD_COLOURS.map(() => ({ borderWidth: 2, borderColor: c.primary }));
   // Text/pill colours per card variant, contrast-checked pairings:
   // white on forest, primaryDeep on amber, forest/ink on cream.
-  const ink = CARD_COLOURS.map((col) => ({
+  const ink = CARD_COLOURS.map(() => ({
     name: c.text, meta: c.textMuted, pillBg: c.accent, pillText: c.primaryDeep, view: c.greenText,
   }));
 
