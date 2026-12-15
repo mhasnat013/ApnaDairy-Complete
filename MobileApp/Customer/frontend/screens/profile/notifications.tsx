@@ -32,6 +32,24 @@ const STR: Record<string, LangEntry> = {
 // 401 after the client's silent token-refresh retry means the session is
 // dead: clear it and send the user back to login instead of rendering
 // stale data or a retry loop.
+// Kind chip label + where a tap lands (order/ride/delivered → orders,
+// fresh-milk promo → home). Unknown kinds just mark read.
+const KIND_LABEL: Record<string, LangEntry> = {
+  order: { en: 'Order', ur: 'آرڈر' },
+  ride: { en: 'Rider', ur: 'رائیڈر' },
+  delivery: { en: 'Delivered', ur: 'ڈیلیور ہو گیا' },
+  promo: { en: 'Fresh milk', ur: 'تازہ دودھ' },
+  payment: { en: 'Payment', ur: 'ادائیگی' },
+  complaint: { en: 'Complaint', ur: 'شکایت' },
+  verification: { en: 'Verification', ur: 'تصدیق' },
+};
+
+function routeForKind(kind: string): string | null {
+  if (kind === 'order' || kind === 'ride' || kind === 'delivery') return '/(customer)/orders';
+  if (kind === 'promo') return '/(customer)/home';
+  return null;
+}
+
 function isUnauthorized(e: unknown): boolean {
   return e instanceof Error && /failed: 401\b/.test(e.message);
 }
@@ -59,6 +77,8 @@ export default function NotificationsScreen() {
   useFocusEffect(useCallback(() => { load(); }, [load]));
 
   const markRead = async (n: AppNotification) => {
+    const route = routeForKind(n.kind);
+    if (route) router.push(route as never);
     if (n.is_read) return;
     try {
       await markNotificationRead(n.id);
@@ -100,6 +120,9 @@ export default function NotificationsScreen() {
                 <View style={styles.row}>
                   {!n.is_read && <View style={styles.dot} />}
                   <View style={styles.info}>
+                    {KIND_LABEL[n.kind] ? (
+                      <Text style={styles.kindChip}>{t(KIND_LABEL[n.kind])}</Text>
+                    ) : null}
                     <Text style={[styles.titleText, !n.is_read && styles.titleUnread]}>{n.title}</Text>
                     {n.body ? <Text style={styles.body}>{n.body}</Text> : null}
                     <Text style={styles.time}>
@@ -132,6 +155,7 @@ function makeStyles(c: ReturnType<typeof useTheme>['colors']) {
     row: { flexDirection: 'row', alignItems: 'flex-start' },
     dot: { width: 10, height: 10, borderRadius: 5, backgroundColor: c.danger, marginTop: 6, marginRight: 10 },
     info: { flex: 1 },
+    kindChip: { alignSelf: 'flex-start', fontSize: 11, fontWeight: '700', color: INK, backgroundColor: c.fillYellow, borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2, marginBottom: 6, overflow: 'hidden' },
     titleText: { fontSize: 16, color: c.text, fontFamily: 'BricolageGrotesque_600SemiBold' },
     titleUnread: { fontWeight: '700' },
     body: { fontSize: 14, color: c.textMuted, marginTop: 4, lineHeight: 20 },

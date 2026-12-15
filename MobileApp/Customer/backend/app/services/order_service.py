@@ -93,6 +93,10 @@ def _notify(customer_id: str, title: str, body: str, kind: str = "order") -> Non
         ).execute()
     except Exception as exc:  # noqa: BLE001 - notifications must not break orders
         logger.warning("notification insert failed: %s", exc)
+    # Phone push mirrors the in-app row (best-effort, never raises).
+    from app.services import push_service
+
+    push_service.push_to_user(customer_id, title, body, kind=kind)
 
 
 # ---------- web catalog (read-only) ----------

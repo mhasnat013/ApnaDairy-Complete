@@ -2,8 +2,12 @@
 
 Table (mobile project, EXISTS): customer_notifications
     id, customer_id, title, body, kind, is_read, created_at
-kind values: order, payment, complaint, delivery, verification,
-             subscription, general.
+kind values: order, payment, complaint, delivery, ride, promo,
+             verification, subscription, general.
+
+Every row created here also fires a best-effort Expo push to the
+customer's registered devices (push_service; fails open until
+54_push_tokens.sql + EAS/FCM credentials are in place).
 
 The WEB project is never touched here (read-only lane).
 
@@ -16,6 +20,7 @@ from datetime import datetime, timezone
 from fastapi import HTTPException
 
 from app.db.supabase_client import get_mobile_client
+from app.services import push_service
 
 TABLE = "customer_notifications"
 
@@ -24,6 +29,8 @@ KINDS = {
     "payment",
     "complaint",
     "delivery",
+    "ride",
+    "promo",
     "verification",
     "subscription",
     "general",
@@ -138,4 +145,33 @@ def create_notification(
     rows = _rows(res)
     if not rows:
         raise HTTPException(status_code=502, detail="Could not create notification.")
+    push_service.push_to_user(customer_id, title, body, kind=kind)
     return rows[0]
+
+
+def broadcast_fresh_milk_promo() -> dict:
+    """Fresh-milk promo to every customer with a registered device:
+    one in-app row (kind="promo") + one Expo push each. Staff-triggered
+    (POST /notifications/promo/fresh-milk) so it only goes out when
+    fresh milk is actually listed. Best-effort per recipient."""
+    title = "Fresh milk is here"
+    body = "Today's fresh milk has arrived. Order now for home delivery."
+    client = get_mobile_client()
+    try:
+        rows = _rows(
+            client.table(push_service.TABLE)
+            .select("user_id")
+            .eq("role", "customer")
+            .execute()
+        )
+    except Exception:
+        rows = []  # push_tokens not migrated yet — nobody to reach
+    recipients = sorted({r["user_id"] for r in rows if r.get("user_id")})
+    notified = 0
+    for customer_id in recipients:
+        try:
+            create_notification(customer_id, title, body, kind="promo")
+            notified += 1
+        except Exception:  # noqa: BLE001 - one bad row must not stop the rest
+            continue
+    return {"recipients": len(recipients), "notified": notified}

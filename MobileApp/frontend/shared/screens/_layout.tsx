@@ -40,6 +40,7 @@ import { BootSplash } from '@shared/components/BootSplash';
 import { PopupHost } from '@shared/components/common/Popup';
 import { getWebSupabaseClient } from '@shared/services/authService';
 import { exchangeCodeOnce } from '@shared/api/pkceExchange';
+import { usePushNotifications } from '@shared/services/pushNotifications';
 
 // Keep the splash screen up until fonts are ready (or have failed).
 SplashScreen.preventAutoHideAsync().catch(() => {});
@@ -77,6 +78,13 @@ function UnauthorizedWatcher() {
       setOnUnauthorized(null);
     };
   }, [router]);
+  return null;
+}
+
+/** Phone push: register the Expo token once logged in + handle taps. */
+function PushNotificationsWatcher() {
+  const router = useRouter();
+  usePushNotifications(router);
   return null;
 }
 
@@ -194,6 +202,7 @@ export default function RootLayout() {
           <>
             <ThemedStatusBar />
             <UnauthorizedWatcher />
+            <PushNotificationsWatcher />
             <RecoveryLinkHandler />
             {/* Flat farmer-only routes. Headers stay hidden; screens render their own UI.
             The four tabbed sections (home, milk, managers, profile)

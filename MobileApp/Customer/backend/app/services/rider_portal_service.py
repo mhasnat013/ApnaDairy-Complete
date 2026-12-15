@@ -713,10 +713,14 @@ def _order_info(order_id: Optional[str]) -> dict[str, Any]:
     }
 
 
-def _notify_customer(customer_id: Optional[str], title: str, body: str) -> None:
-    """Insert into mobile.customer_notifications (kind="delivery");
-    failures never break the caller. Same fail-open pattern as
-    order_service._notify. Skipped when the customer cannot be determined."""
+def _notify_customer(
+    customer_id: Optional[str], title: str, body: str, kind: str = "ride"
+) -> None:
+    """Insert into mobile.customer_notifications + Expo push to the
+    customer's phone; failures never break the caller. Same fail-open
+    pattern as order_service._notify. Skipped when the customer cannot
+    be determined. kind: "ride" while the rider is coming,
+    "delivery" once delivered."""
     if not customer_id:
         return
     try:
@@ -725,11 +729,14 @@ def _notify_customer(customer_id: Optional[str], title: str, body: str) -> None:
                 "customer_id": customer_id,
                 "title": title,
                 "body": body,
-                "kind": "delivery",
+                "kind": kind,
             }
         ).execute()
     except Exception as exc:  # noqa: BLE001 - notifications must not break rides
         logger.warning("rider notification insert failed: %s", exc)
+    from app.services import push_service
+
+    push_service.push_to_user(customer_id, title, body, kind=kind)
 
 
 def _customer_id_for_order(order_id: Optional[str]) -> Optional[str]:
@@ -1547,6 +1554,7 @@ def update_ride_status(
             customer_id,
             "Your order was delivered",
             "Your order has been delivered. Thank you!",
+            kind="delivery",
         )
     else:
         _notify_customer(
