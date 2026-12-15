@@ -7,9 +7,13 @@
 // image errors, stage 2 loads the same picture from the internet
 // (the project's own public Vercel copy at /pictures/, then
 // /pictures/products/ — the GitHub repo is private, so raw
-// repository URLs do not work; Vercel serves these publicly), stage 3 is the internet bottle logo. Only if
-// every stage fails does a soft green frame show — never a glyph,
-// triangle or X.
+// repository URLs do not work; Vercel serves these publicly). A
+// caller may pass fallbackSource (its own distinct bundled artwork):
+// that is tried before the bottle logo, so a failed shop/product
+// photo never collapses every card to the same bottle picture
+// (screenshot fix 2026-12-15). The bottle is only the last resort
+// for logo-type pictures. Only if every stage fails does a soft
+// green frame show — never a glyph, triangle or X.
 import React, { useEffect, useState } from 'react';
 import {
   Image as NativeImage,
@@ -27,6 +31,8 @@ const INTERNET_BOTTLE = `${INTERNET_BASE}/boot-bottle-v123.png`;
 
 interface Props {
   source: ImageSourcePropType;
+  /** Distinct bundled artwork to show if `source` fails to load. */
+  fallbackSource?: ImageSourcePropType;
   style?: StyleProp<ImageStyle>;
   resizeMode?: 'cover' | 'contain' | 'stretch' | 'center';
   accessibilityLabel?: string;
@@ -48,7 +54,9 @@ const candidateCache = new Map<number, string[]>();
 
 function internetCandidates(asset: Asset): string[] {
   const rawName = String(asset.name ?? '').split('/').pop() ?? '';
-  const name = rawName.replace(/\.(png|jpe?g|webp)$/i, '');
+  const name = rawName
+    .replace(/\.(png|jpe?g|webp)$/i, '')
+    .replace(/@\d+x$/i, '');
   const type = /^(png|jpe?g|webp)$/i.test(String(asset.type ?? ''))
     ? String(asset.type).toLowerCase()
     : 'png';
@@ -89,6 +97,7 @@ async function bundledCandidates(moduleId: number): Promise<string[]> {
 
 export function AppImage({
   source,
+  fallbackSource,
   style,
   resizeMode = 'cover',
   accessibilityLabel,
@@ -97,27 +106,33 @@ export function AppImage({
 }: Props) {
   const [candidates, setCandidates] = useState<string[] | null>(null);
   const [stage, setStage] = useState(0);
-  const key = sourceKey(source);
+  const key = `${sourceKey(source)}|${fallbackSource ? sourceKey(fallbackSource) : ''}`;
 
   useEffect(() => {
     let alive = true;
     setStage(0);
-    if (typeof source === 'number') {
-      const cached = candidateCache.get(source);
-      if (cached) {
-        setCandidates(cached);
-        return () => { alive = false; };
-      }
-      setCandidates(null);
-      bundledCandidates(source)
-        .then((list) => { if (alive) setCandidates(list); })
-        .catch(() => { if (alive) setCandidates([INTERNET_BOTTLE]); });
-    } else if (source && typeof source === 'object' && 'uri' in source) {
-      const uri = String((source as { uri?: unknown }).uri ?? '');
-      setCandidates(uri ? [uri, INTERNET_BOTTLE] : [INTERNET_BOTTLE]);
-    } else {
-      setCandidates([INTERNET_BOTTLE]);
-    }
+    setCandidates(null);
+    (async () => {
+      // Primary candidates first, then the caller's distinct fallback
+      // artwork, then (last resort only) the bottle logo. De-duped so
+      // a failing URL is never retried as the next stage.
+      const primary: string[] =
+        typeof source === 'number'
+          ? await bundledCandidates(source).catch(() => [] as string[])
+          : source && typeof source === 'object' && 'uri' in source
+            ? [String((source as { uri?: unknown }).uri ?? '')].filter(Boolean)
+            : [];
+      const fallback: string[] =
+        typeof fallbackSource === 'number' && fallbackSource !== source
+          ? await bundledCandidates(fallbackSource).catch(() => [] as string[])
+          : [];
+      const list = [
+        ...primary.filter((u) => u !== INTERNET_BOTTLE),
+        ...fallback.filter((u) => u !== INTERNET_BOTTLE),
+        INTERNET_BOTTLE,
+      ].filter((u, i, all) => u && all.indexOf(u) === i);
+      if (alive) setCandidates(list.length ? list : [INTERNET_BOTTLE]);
+    })();
     return () => { alive = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);

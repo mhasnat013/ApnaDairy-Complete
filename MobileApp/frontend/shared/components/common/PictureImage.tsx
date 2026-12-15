@@ -1,7 +1,10 @@
 // PictureImage — cards carry PICTURES, not just colour (2026-12-14).
-// Real photo URI from data wins; only when none exists does it fall
-// back to bundled male-only dairy artwork (honest generic picture,
-// never presented as that person's/shop's own photo).
+// Single/detail pictures: a real photo URI from data wins. In a LIST
+// (caller passes `index`) distinct bundled artwork wins instead:
+// seeded data gave every shop/product the same bottle picture, so
+// rails showed one identical bottle on every card (screenshot
+// 2026-12-15). Artwork is honest generic dairy art (male-only),
+// never presented as that person's/shop's own photo.
 //
 // VARIETY FIX (2026-12-14, Hasnat: "same cartoon picture repeating
 // everywhere"): each kind now has a POOL of distinct bundled pictures
@@ -46,25 +49,30 @@ const ART = {
   lassi: require('../../../assets/products/lassi-v123.png'),
   yogurt: require('../../../assets/products/yogurt-v123.png'),
   cream: require('../../../assets/products/cream-v123.png'),
+  butter: require('../../../assets/products/butter-v123.png'),
+  cheese: require('../../../assets/products/cheese-v123.png'),
+  desiGhee: require('../../../assets/products/desi-ghee-v123.png'),
+  welcomeFarm: require('../../../assets/welcome-farm-v123.png'),
+  welcomeMilk: require('../../../assets/welcome-milk-v123.png'),
 } as const;
 
 const POOLS = {
   // Home partner-shop banner: shopfront / crates / loading / handover.
-  partner: [ART.shopfront, ART.bottlesCrate, ART.customer2, ART.customer4, ART.farmer1, ART.cow],
+  partner: [ART.shopfront, ART.bottlesCrate, ART.customer2, ART.welcomeFarm, ART.customer4, ART.farmer1, ART.cow, ART.welcomeMilk],
   // Home nearby-shops rail: different scenes from the partner banner.
-  nearby: [ART.customer3, ART.buffaloFarm, ART.customer1, ART.farmer2, ART.farmer4, ART.managerCounter],
+  nearby: [ART.customer3, ART.buffaloFarm, ART.customer1, ART.farmer2, ART.welcomeMilk, ART.farmer4, ART.managerCounter, ART.shopfront],
   // Generic shop card / shop header.
-  shop: [ART.farmer1, ART.shopfront, ART.customer1, ART.bottlesCrate, ART.cow, ART.customer3],
+  shop: [ART.farmer1, ART.shopfront, ART.customer1, ART.bottlesCrate, ART.cow, ART.customer3, ART.welcomeFarm],
   // Farmer's area-manager cards: counter / weighing / ledger scenes.
-  manager: [ART.managerCounter, ART.farmer3, ART.farmer4, ART.customer4, ART.farmer1, ART.shopfront],
+  manager: [ART.managerCounter, ART.farmer3, ART.farmer4, ART.customer4, ART.farmer1, ART.shopfront, ART.bottlesCrate],
   // Farm banners.
   farm: [ART.buffaloFarm, ART.cow, ART.farmer2, ART.customer1, ART.farmer4],
   // Rider cards/avatars/heroes.
   rider: [ART.riderWelcome, ART.riderEarn, ART.riderChat, ART.riderVerify, ART.customer3],
   // Generic milk/product thumb (real product photo wins when present).
-  milk: [ART.cowMilk, ART.mixedMilk, ART.buffaloMilk, ART.lassi, ART.yogurt, ART.cream],
+  milk: [ART.cowMilk, ART.mixedMilk, ART.buffaloMilk, ART.lassi, ART.yogurt, ART.cream, ART.butter, ART.cheese, ART.desiGhee],
   // Home hero artwork (not the bottle logo repeated).
-  hero: [ART.buffaloFarm, ART.cow, ART.bottlesCrate, ART.customer2],
+  hero: [ART.buffaloFarm, ART.welcomeFarm, ART.cow, ART.bottlesCrate, ART.customer2],
   // Story/welcome accents.
   story: [ART.cow, ART.shopfront, ART.buffaloFarm, ART.customer1, ART.farmer1, ART.riderWelcome],
 } as const;
@@ -91,9 +99,13 @@ export function pictureArtFor(
   index?: number | null,
 ): number {
   const pool = POOLS[kind] ?? POOLS.shop;
+  if (typeof index === 'number' && Number.isFinite(index)) {
+    const offset = pictureHash(kind) % pool.length;
+    const step = Math.floor(index);
+    return pool[(((offset + step) % pool.length) + pool.length) % pool.length];
+  }
   const base = pictureHash(`${kind}:${seed ?? ''}`) % pool.length;
-  const step = typeof index === 'number' && Number.isFinite(index) ? Math.floor(index) : 0;
-  return pool[(((base + step) % pool.length) + pool.length) % pool.length];
+  return pool[base];
 }
 
 /** First non-empty photo URL among candidate data fields, else null. */
@@ -103,7 +115,7 @@ export function isUsablePhoto(v: unknown): v is string {
   if (!/^https?:\/\//i.test(u)) return false;
   // Seeded placeholder art (black X / grey triangle) must never win over
   // bundled shop artwork.
-  if (/placeholder|placehold|no[-_ ]?(image|photo)|default[-_ ]?(shop|avatar|image|photo)|\/x\.(png|jpe?g|webp)|black[-_ ]?(x|arrow)|gr[ae]y[-_ ]?triangle|broken[-_ ]?image|dummy[-_ ]?image|logo|boot[-_ ]?bottle|app[-_ ]?icon|missing[-_ ]?(image|photo)|image[-_ ]?not[-_ ]?found/i.test(u)) return false;
+  if (/placeholder|placehold|no[-_ ]?(image|photo)|default[-_ ]?(shop|avatar|image|photo)|\/x\.(png|jpe?g|webp)|black[-_ ]?(x|arrow)|gr[ae]y[-_ ]?triangle|broken[-_ ]?image|dummy[-_ ]?image|logo|boot[-_ ]?bottle|milk[-_ ]?bottle|(^|[/_-])bottle([._/-]|$)|app[-_ ]?icon|app[-_ ]?logo|brand[-_ ]?logo|missing[-_ ]?(image|photo)|image[-_ ]?not[-_ ]?found/i.test(u)) return false;
   return true;
 }
 export function pickPhoto(...candidates: Array<string | null | undefined>): string | null {
@@ -121,13 +133,16 @@ export function PictureImage({ uri, kind = 'shop', seed, index, style, label }: 
   style?: StyleProp<ImageStyle>;
   label?: string;
 }) {
-  const real = isUsablePhoto(uri) ? uri.trim() : null;
+  const inList = typeof index === 'number' && Number.isFinite(index);
+  const real = !inList && isUsablePhoto(uri) ? uri.trim() : null;
+  const art = pictureArtFor(kind, seed ?? label, index);
   const [failed, setFailed] = useState(false);
   useEffect(() => { setFailed(false); }, [real]);
   return (
     <AppImage
       onError={() => setFailed(true)}
-      source={real && !failed ? { uri: real } : pictureArtFor(kind, seed ?? label, index)}
+      source={real && !failed ? { uri: real } : art}
+      fallbackSource={art}
       style={style}
       resizeMode="cover"
       accessibilityLabel={label ?? (real ? 'Photo' : 'ApnaDairy picture')}

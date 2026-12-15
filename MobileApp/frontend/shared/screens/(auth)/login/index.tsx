@@ -332,7 +332,7 @@ export default function LoginScreen() {
             <AppButton label={t(STR.login)} variant="continue" onPress={handleLogin} loading={loading} />
           </View>
           <View style={S.gap}>
-            <AppButton label={t(STR.google)} variant="outline" leftIcon={<GoogleG size={22} />} onPress={handleGoogle} loading={googleLoading} />
+            <AppButton label={t(STR.google)} variant="google" leftIcon={<GoogleG size={20} />} onPress={handleGoogle} loading={googleLoading} />
           </View>
 
           <Pressable

@@ -1,7 +1,10 @@
 // productImages.ts — product pictures for customer cards.
-// VARIETY FIX (2026-12-14): the product's REAL photo (image_url and
-// friends from the API) always wins — it was previously ignored, so
-// every card showed bundled art. With no real photo, byproducts keep
+// VARIETY FIX (2026-12-15, screenshot: every card the same bottle):
+// in a LIST (caller passes index) milk cards rotate the distinct
+// bundled milk photos by position — seeded image_url gave every
+// product the same bottle picture, so a real-photo-first rule made
+// neighbouring cards identical. Single/detail (no index) keeps the
+// product's real photo. Byproducts keep
 // their exact type photo (ghee/cheese/butter/yogurt/cream/lassi are
 // visually distinct), while milk rotates across the three unlabelled
 // milk photos by stable product-id hash + list index, so a rail of
@@ -61,7 +64,8 @@ export function productImageFor(
   if (hay0.includes('yogurt') || hay0.includes('yoghurt') || hay0.includes('curd')) return IMAGES.yogurt;
   if (hay0.includes('cream')) return IMAGES.cream;
   if (hay0.includes('lassi')) return IMAGES.lassi;
-  for (const v of [product.image_url, product.photo_url, product.product_image_url, product.image_path]) {
+  const inList = typeof index === 'number' && Number.isFinite(index);
+  for (const v of inList ? [] : [product.image_url, product.photo_url, product.product_image_url, product.image_path]) {
     // Seeded placeholder art (black X / black arrow / grey triangle)
     // must never win over the bundled product photo below.
     if (isUsablePhoto(v)) return { uri: v.trim() };
@@ -84,8 +88,12 @@ export function productImageFor(
   // photo stays in the rotation; seed+index only picks which of the
   // three generic milk pictures this card shows.
   const milkPool = [IMAGES.cowMilk, IMAGES.buffaloMilk, IMAGES.mixedMilk];
+  if (typeof index === 'number' && Number.isFinite(index)) {
+    // Pure position rotation: neighbouring milk cards never match
+    // (hash(seed)+index could still collide for adjacent seeds).
+    const step = Math.floor(index);
+    return milkPool[((step % milkPool.length) + milkPool.length) % milkPool.length];
+  }
   const seed = String(product.id ?? product.name ?? 'milk');
-  const base = pictureHash(`product:${seed}`) % milkPool.length;
-  const step = typeof index === 'number' && Number.isFinite(index) ? Math.floor(index) : 0;
-  return milkPool[(((base + step) % milkPool.length) + milkPool.length) % milkPool.length];
+  return milkPool[pictureHash(`product:${seed}`) % milkPool.length];
 }

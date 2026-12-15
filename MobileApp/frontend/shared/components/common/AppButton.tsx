@@ -8,7 +8,7 @@ import { useTheme } from '@shared/theme/ThemeContext';
 interface Props {
   label: string;
   onPress: () => void;
-  variant?: 'primary' | 'secondary' | 'info' | 'success' | 'warning' | 'error' | 'yellow' | 'outline' | 'danger' | 'red' | 'order' | 'cart' | 'checkout' | 'pay' | 'continue';
+  variant?: 'primary' | 'secondary' | 'info' | 'success' | 'warning' | 'error' | 'yellow' | 'outline' | 'google' | 'danger' | 'red' | 'order' | 'cart' | 'checkout' | 'pay' | 'continue';
   size?: 'md' | 'sm';
   loading?: boolean;
   disabled?: boolean;
@@ -36,6 +36,8 @@ export function AppButton({ label, onPress, variant = 'primary', size = 'md', lo
     error: { bg: c.fillRed, fg: c.white },
     danger: { bg: c.fillRed, fg: c.white },
     outline: { bg: '#ffffff', fg: '#1f2937', border: '#6b7280' },
+    // Official Google sign-in button: white, #747775 border, #1f1f1f text.
+    google: { bg: '#ffffff', fg: '#1f1f1f', border: '#747775' },
   };
   const v = fills[variant] ?? fills.primary;
   return (
@@ -47,14 +49,15 @@ export function AppButton({ label, onPress, variant = 'primary', size = 'md', lo
       style={({ pressed }) => [
         styles.base,
         size === 'sm' && styles.small,
-        { backgroundColor: v.bg, borderColor: v.border ?? v.bg, borderWidth: 2, shadowColor: v.bg },
-        variant !== 'outline' && styles.depth,
+        { backgroundColor: v.bg, borderColor: v.border ?? v.bg, borderWidth: variant === 'google' ? 1 : 2, shadowColor: v.bg },
+        variant === 'google' && styles.google,
+        variant !== 'outline' && variant !== 'google' && styles.depth,
         pressed && styles.pressed,
         isDisabled && styles.dim,
       ]}
     >
       {loading ? <ActivityIndicator color={v.fg} /> : (
-        <View style={styles.row}>
+        <View style={[styles.row, variant === 'google' && styles.rowLtr]}>
           {leftIcon}
           <Text style={[styles.text, size === 'sm' && styles.textSmall, { color: v.fg }]}>{text}</Text>
         </View>
@@ -71,6 +74,8 @@ const styles = StyleSheet.create({
   pressed: { opacity: 0.88 },
   dim: { opacity: 0.5 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  rowLtr: { flexDirection: 'row', direction: 'ltr' },
+  google: { borderRadius: 28, height: 52 },
   text: { fontSize: 17, fontFamily: 'BricolageGrotesque_800ExtraBold' },
   textSmall: { fontSize: 14 },
 });
