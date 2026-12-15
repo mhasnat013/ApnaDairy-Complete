@@ -27,15 +27,7 @@
           "isIosBackgroundLocationEnabled": false
         }
       ],
-      "expo-asset",
-      [
-        "expo-notifications",
-        {
-          "icon": "./assets/icon-v123.png",
-          "color": "#1f4d36",
-          "defaultChannel": "default"
-        }
-      ]
+      "expo-asset"
     ],
     "scheme": "apnadairy",
     "slug": "apnadairy",

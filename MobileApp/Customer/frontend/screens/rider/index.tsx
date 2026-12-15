@@ -344,13 +344,13 @@ export default function RiderScreen(): React.JSX.Element {
               </Text>
             ) : null;
           })()}
-          {delivery?.delivery_code && !chatClosed ? (
+          {(delivery?.delivery_code || order.delivery_code) && !chatClosed ? (
             <View style={{ marginTop: 16, backgroundColor: c.card, borderRadius: 16, padding: 16, alignItems: 'center', borderWidth: 2, borderColor: c.accent, borderStyle: 'dashed' }}>
               <Text style={{ fontFamily: 'BricolageGrotesque_600SemiBold', fontSize: 13, color: c.textMuted }}>
                 {t(STR.deliveryCode)}
               </Text>
               <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 36, letterSpacing: 8, color: c.text, marginTop: 4 }}>
-                {delivery.delivery_code}
+                {delivery?.delivery_code || order.delivery_code}
               </Text>
               <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 12, color: c.textMuted, textAlign: 'center', marginTop: 4 }}>
                 {t(STR.deliveryCodeHint)}

@@ -93,10 +93,6 @@ def _notify(customer_id: str, title: str, body: str, kind: str = "order") -> Non
         ).execute()
     except Exception as exc:  # noqa: BLE001 - notifications must not break orders
         logger.warning("notification insert failed: %s", exc)
-    # Phone push mirrors the in-app row (best-effort, never raises).
-    from app.services import push_service
-
-    push_service.push_to_user(customer_id, title, body, kind=kind)
 
 
 # ---------- web catalog (read-only) ----------
@@ -450,22 +446,62 @@ def _ensure_dispatch_delivery(order_row: dict) -> None:
     order_id = str(order_row.get("id"))
     try:
         mobile = get_mobile_client()
-        existing = (
-            mobile.table(_DELIVERIES)
-            .select("id")
-            .eq("order_id", order_id)
-            .limit(1)
-            .execute()
-        )
+        try:
+            existing = (
+                mobile.table(_DELIVERIES)
+                .select("id,delivery_code,pickup_code")
+                .eq("order_id", order_id)
+                .limit(1)
+                .execute()
+            )
+        except Exception:  # pickup_code column is staged SQL 20
+            existing = (
+                mobile.table(_DELIVERIES)
+                .select("id,delivery_code")
+                .eq("order_id", order_id)
+                .limit(1)
+                .execute()
+            )
         if existing.data:
+            # Heal code copies: checkout JSON is the source of truth
+            # (manager shows pickup, customer shows delivery). Mint
+            # only missing/equal codes, persist, mirror to the row so
+            # every screen and the rider verify agree on one pair.
+            checkout = dict(order_row.get("customer_checkout") or {})
+            code = str(checkout.get("delivery_code") or "").strip() or \
+                str(existing.data[0].get("delivery_code") or "").strip() or _new_code()
+            pickup_code = str(checkout.get("pickup_code") or "").strip() or \
+                str(existing.data[0].get("pickup_code") or "").strip()
+            if not pickup_code or pickup_code == code:
+                pickup_code = _new_code(exclude=code)
+            if checkout.get("delivery_code") != code or checkout.get("pickup_code") != pickup_code:
+                checkout["delivery_code"] = code
+                checkout["pickup_code"] = pickup_code
+                order_row["customer_checkout"] = checkout
+                try:
+                    mobile.table(_ORDERS).update(
+                        {"customer_checkout": checkout}).eq("id", order_id).execute()
+                except Exception:
+                    pass
+            if str(existing.data[0].get("delivery_code") or "") != code or \
+                    str(existing.data[0].get("pickup_code") or "") != pickup_code:
+                try:
+                    mobile.table(_DELIVERIES).update(
+                        {"delivery_code": code, "pickup_code": pickup_code}
+                    ).eq("id", existing.data[0]["id"]).execute()
+                except Exception:
+                    try:
+                        mobile.table(_DELIVERIES).update(
+                            {"delivery_code": code}
+                        ).eq("id", existing.data[0]["id"]).execute()
+                    except Exception:
+                        pass
             return
         now = datetime.now(timezone.utc).isoformat()
-                # ONE unified delivery code: generated once at checkout (in
-        # customer_checkout JSON, so order detail/success show it for
-        # pickup AND delivery), reused here, entered by rider, and
-        # written over the web delivery_codes row so manager web
-        # verifies the SAME code. Older orders without one get a fresh
-        # code here as before.
+                # Separate stable pair, generated once at checkout in
+        # customer_checkout JSON: delivery_code (customer shows it,
+        # rider enters it at the door) and pickup_code (manager
+        # shows it, rider enters it at the shop). Never equal.
         checkout = dict(order_row.get("customer_checkout") or {})
         code = str(checkout.get("delivery_code") or "").strip() or _new_code()
         pickup_code = str(checkout.get("pickup_code") or "").strip()

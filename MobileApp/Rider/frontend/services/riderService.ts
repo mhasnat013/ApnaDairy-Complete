@@ -94,10 +94,9 @@ export interface RiderRide extends FareFields {
   accepted_at: string | null;
   picked_up_at: string | null;
   delivered_at: string | null;
-  /** 4-digit delivery code the customer gives at handover, when the flow
-   *  has one. Null/absent when the backend issues no code for this ride —
-   *  the rider then confirms delivery without a code (see updateRideStatus). */
-  delivery_code?: string | null;
+  /* No pickup/delivery code field here, ever: the manager shows the
+   * pickup code and the customer shows the delivery code; the rider
+   * only enters them (backend verifies, fail-closed). */
   /** Customer drop-point coordinates, when the backend returns them.
    *  Null until then — the Current screen falls back to the address. */
   customer_latitude?: number | null;

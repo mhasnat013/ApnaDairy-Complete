@@ -144,8 +144,9 @@ def _payment_view(order: dict) -> dict:
         "payment_details": details or None,
         "receipt_path": receipt_path,
         "receipt_url": receipt_url,
+        # Manager sees ONLY the pickup code. The delivery code stays
+        # with the customer; it is never sent on the staff channel.
         "pickup_code": checkout.get("pickup_code"),
-        "delivery_code": checkout.get("delivery_code"),
         "order_price": total,
         "ride_price": fee,
         "distance_km": order.get("distance_km") if order.get("distance_km") is not None else checkout.get("distance_km"),
@@ -207,6 +208,13 @@ def list_orders(
     for i in items:
         _ensure_manager_pickup_code(i)
         i.update(_payment_view(i))
+        # Raw checkout JSON carries both codes — strip them from the
+        # staff payload (pickup_code above is the manager's copy).
+        if isinstance(i.get("customer_checkout"), dict):
+            i["customer_checkout"] = {
+                k: v for k, v in i["customer_checkout"].items()
+                if k not in ("pickup_code", "delivery_code")
+            }
     return {
         "items": items,
         "page": page,
@@ -384,6 +392,21 @@ def assign_rider(
         "rider_phone": rider_phone,
         "by": STAFF_ACTOR,
     }
+    # One stable, separate pair in the checkout JSON (source of truth):
+    # manager shows pickup_code, customer shows delivery_code. Mint
+    # only what is missing/equal, persist, then mirror to the row.
+    _ensure_manager_pickup_code(order)
+    checkout = dict(order.get("customer_checkout") or {})
+    if not str(checkout.get("delivery_code") or "").strip() or \
+            str(checkout.get("delivery_code")).strip() == str(checkout.get("pickup_code") or "").strip():
+        checkout["delivery_code"] = _new_code(
+            exclude=str(checkout.get("pickup_code") or "").strip() or None)
+        order["customer_checkout"] = checkout
+        try:
+            get_mobile_client().table("customer_orders").update(
+                {"customer_checkout": checkout}).eq("id", str(order_id)).execute()
+        except Exception:
+            pass
     existing = _latest_delivery(order_id)
     client = get_mobile_client()
     fields = {
@@ -398,28 +421,38 @@ def assign_rider(
         events = existing.get("events") or []
         events.append(event)
         payload = {**fields, "events": events}
-        # Unified code: customer-visible checkout code wins, never mint a second.
-        payload["delivery_code"] = str((order.get("customer_checkout") or {}).get("delivery_code") or existing.get("delivery_code") or _new_code(exclude=str((order.get("customer_checkout") or {}).get("pickup_code") or "") or None))
+        # Checkout pair wins, never mint a second code on the row.
+        payload["delivery_code"] = checkout["delivery_code"]
+        payload["pickup_code"] = checkout.get("pickup_code")
         try:
             res = client.table("customer_deliveries").update(payload).eq("id", existing["id"]).execute()
         except Exception:
-            payload.pop("delivery_code", None)  # SQL 15 not applied yet
-            res = client.table("customer_deliveries").update(payload).eq("id", existing["id"]).execute()
+            payload.pop("pickup_code", None)  # SQL 20 not applied yet
+            try:
+                res = client.table("customer_deliveries").update(payload).eq("id", existing["id"]).execute()
+            except Exception:
+                payload.pop("delivery_code", None)  # SQL 15 not applied yet
+                res = client.table("customer_deliveries").update(payload).eq("id", existing["id"]).execute()
         delivery = (res.data or [{**existing, **payload}])[0]
     else:
         payload = {
             "order_id": order_id,
             "customer_id": order.get("customer_id"),
             **fields,
-            "delivery_code": str((order.get("customer_checkout") or {}).get("delivery_code") or _new_code(exclude=str((order.get("customer_checkout") or {}).get("pickup_code") or "") or None)),
+            "delivery_code": checkout["delivery_code"],
+            "pickup_code": checkout.get("pickup_code"),
             "events": [event],
             "assigned_at": now,
         }
         try:
             res = client.table("customer_deliveries").insert(payload).execute()
         except Exception:
-            payload.pop("delivery_code", None)
-            res = client.table("customer_deliveries").insert(payload).execute()
+            payload.pop("pickup_code", None)  # SQL 20 not applied yet
+            try:
+                res = client.table("customer_deliveries").insert(payload).execute()
+            except Exception:
+                payload.pop("delivery_code", None)  # SQL 15 not applied yet
+                res = client.table("customer_deliveries").insert(payload).execute()
         delivery = (res.data or [])[0]
 
     ride = None

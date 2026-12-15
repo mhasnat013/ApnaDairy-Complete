@@ -713,14 +713,10 @@ def _order_info(order_id: Optional[str]) -> dict[str, Any]:
     }
 
 
-def _notify_customer(
-    customer_id: Optional[str], title: str, body: str, kind: str = "ride"
-) -> None:
-    """Insert into mobile.customer_notifications + Expo push to the
-    customer's phone; failures never break the caller. Same fail-open
-    pattern as order_service._notify. Skipped when the customer cannot
-    be determined. kind: "ride" while the rider is coming,
-    "delivery" once delivered."""
+def _notify_customer(customer_id: Optional[str], title: str, body: str) -> None:
+    """Insert into mobile.customer_notifications (kind="delivery");
+    failures never break the caller. Same fail-open pattern as
+    order_service._notify. Skipped when the customer cannot be determined."""
     if not customer_id:
         return
     try:
@@ -729,14 +725,11 @@ def _notify_customer(
                 "customer_id": customer_id,
                 "title": title,
                 "body": body,
-                "kind": kind,
+                "kind": "delivery",
             }
         ).execute()
     except Exception as exc:  # noqa: BLE001 - notifications must not break rides
         logger.warning("rider notification insert failed: %s", exc)
-    from app.services import push_service
-
-    push_service.push_to_user(customer_id, title, body, kind=kind)
 
 
 def _customer_id_for_order(order_id: Optional[str]) -> Optional[str]:
@@ -1331,28 +1324,32 @@ def delivery_steps(
     return steps, current
 
 
-def _valid_delivery_codes(delivery, order_id):
-    """All copies of the ONE unified code: delivery row, checkout JSON
-    (what the customer sees), web delivery_codes (manager). Older orders
-    could diverge when staff/dispatch minted a second code; accept any
-    copy and re-sync them to the customer-visible code."""
-    codes=set()
-    def add(v):
-        if v is not None and str(v).strip(): codes.add(str(v).strip().zfill(4) if str(v).strip().isdigit() else str(v).strip())
-    if delivery: add(delivery.get("delivery_code"))
-    checkout_code=None; web_order_id=None
+def _order_codes(delivery, order_id):
+    """(pickup_code, delivery_code) — the ONE stable pair for an order.
+
+    Source of truth is the checkout JSON: the manager web shows its
+    pickup_code (via the staff API) and the customer app shows its
+    delivery_code, so those exact values are what the rider must enter.
+    The delivery-row copies are only a fallback for legacy orders whose
+    checkout JSON never carried a code. Copies elsewhere (web
+    delivery_codes) are never accepted: a code nobody was shown must
+    not complete a pickup or a delivery. Returns (None, None) pieces
+    when a code is missing/malformed — callers fail closed."""
+    checkout = {}
     try:
-        rows=get_mobile_client().table(_ORDERS).select("customer_checkout,web_order_id").eq("id",str(order_id)).limit(1).execute().data or []
+        rows = get_mobile_client().table(_ORDERS).select(
+            "customer_checkout").eq("id", str(order_id)).limit(1).execute().data or []
         if rows:
-            checkout_code=(rows[0].get("customer_checkout") or {}).get("delivery_code")
-            web_order_id=rows[0].get("web_order_id"); add(checkout_code)
-    except Exception: pass
-    if web_order_id:
-        try:
-            rows=get_web_client().table("delivery_codes").select("code").eq("order_kind","shop").eq("order_id",str(web_order_id)).limit(1).execute().data or []
-            if rows: add(rows[0].get("code"))
-        except Exception: pass
-    return codes, (str(checkout_code).strip() if checkout_code else None)
+            checkout = rows[0].get("customer_checkout") or {}
+    except Exception:
+        checkout = {}
+    def pick(key):
+        for src in (checkout, delivery or {}):
+            v = str(src.get(key) or "").strip()
+            if len(v) == 4 and v.isdigit():
+                return v
+        return None
+    return pick("pickup_code"), pick("delivery_code")
 
 
 def update_ride_status(
@@ -1397,42 +1394,37 @@ def update_ride_status(
         raise HTTPException(
             status_code=503, detail="Could not update the ride. Try again."
         ) from exc
+    if status in ("picked_up", "delivered"):
+        expected_pickup, expected_delivery = _order_codes(
+            delivery, row.get("order_id"))
+        # Separate codes, always: a legacy pair that somehow matches
+        # fails closed instead of letting one code do both jobs.
+        if expected_pickup and expected_pickup == expected_delivery:
+            raise HTTPException(status_code=422, detail="Order codes need a manager check. Ask the manager to check the order and try again.")
     if status == "picked_up":
         # Manager's random 4-digit pickup code: rider enters the code
         # the manager shows him at the shop; match -> picked up.
-        # Source: delivery row pickup_code (SQL 20) or checkout JSON.
-        expected = None
-        if delivery and delivery.get("pickup_code"):
-            expected = str(delivery["pickup_code"]).strip()
-        if not expected:
-            try:
-                orows = get_mobile_client().table(_ORDERS).select("customer_checkout").eq("id", str(row.get("order_id"))).limit(1).execute().data or []
-                if orows:
-                    expected = str((orows[0].get("customer_checkout") or {}).get("pickup_code") or "").strip() or None
-            except Exception:
-                expected = None
-        if not expected:
+        if not expected_pickup:
             raise HTTPException(status_code=422, detail="Pickup code is not available yet. Ask the manager to check the order and try again.")
-        entered_p = str(pickup_code).strip().zfill(4) if pickup_code and str(pickup_code).strip().isdigit() else ""
-        if entered_p != expected.zfill(4):
+        entered_p = str(pickup_code or "").strip()
+        if len(entered_p) != 4 or not entered_p.isdigit() or entered_p != expected_pickup:
             raise HTTPException(status_code=422, detail="Wrong pickup code. Ask the manager for the 4-digit pickup code.")
     if status == "delivered":
-        codes, checkout_code = _valid_delivery_codes(delivery, row.get("order_id"))
-        entered = str(delivery_code).strip().zfill(4) if delivery_code and str(delivery_code).strip().isdigit() else (str(delivery_code).strip() if delivery_code else "")
-        if not codes:
+        if not expected_delivery:
             raise HTTPException(
                 status_code=422,
-                detail="Delivery code is not available yet. Ask the manager to check the order and try again.",
+                detail="Delivery code is not available yet. Ask the customer to check the order and try again.",
             )
-        if entered not in codes:
+        entered = str(delivery_code or "").strip()
+        if len(entered) != 4 or not entered.isdigit() or entered != expected_delivery:
             raise HTTPException(
                 status_code=422,
                 detail="Wrong delivery code. Ask the customer for the 4-digit code.",
             )
-        # Re-sync delivery row to customer-visible code for manager web.
-        if delivery and checkout_code and str(delivery.get("delivery_code") or "") != checkout_code:
+        # Re-sync the delivery-row copy to the customer-visible code.
+        if delivery and str(delivery.get("delivery_code") or "") != expected_delivery:
             try:
-                get_mobile_client().table(_DELIVERIES).update({"delivery_code": checkout_code}).eq("id", delivery["id"]).execute()
+                get_mobile_client().table(_DELIVERIES).update({"delivery_code": expected_delivery}).eq("id", delivery["id"]).execute()
             except Exception:
                 pass
     patch: dict[str, Any] = {"status": status, "updated_at": _now_iso()}
@@ -1554,7 +1546,6 @@ def update_ride_status(
             customer_id,
             "Your order was delivered",
             "Your order has been delivered. Thank you!",
-            kind="delivery",
         )
     else:
         _notify_customer(
