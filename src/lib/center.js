@@ -33,6 +33,37 @@ export const orderTone = { pending: 'amber', preparing: 'blue', out_for_delivery
 // 'Not recorded' until the staged 46_shop_order_payment.sql is applied.
 export const orderPaymentLabel = { cod: 'Cash on delivery', bank_transfer: 'Bank transfer', jazzcash: 'JazzCash', test_card: 'Card (demo)', card: 'Card' }
 export const paymentMethodLabel = (m) => orderPaymentLabel[m] ?? (m ? m.charAt(0).toUpperCase() + m.slice(1).replace(/_/g, ' ') : 'Not recorded')
+
+// Staff-API / mirror payment fields on a shop order (2026-12-15): the
+// customer backend sends payment_details + receipt_url + payment_status
+// (older mirror rows used payment_proof_url). Read every spelling, never
+// invent a value: a missing field stays null and the UI says so.
+export const paymentDetailsOf = (o) => {
+  const d = o?.payment_details
+  if (!d) return null
+  if (typeof d === 'object') return d
+  try { const parsed = JSON.parse(d); return parsed && typeof parsed === 'object' ? parsed : null } catch { return null }
+}
+export const receiptUrlOf = (o) => o?.receipt_url ?? o?.payment_proof_url ?? paymentDetailsOf(o)?.receipt_url ?? paymentDetailsOf(o)?.proof_url ?? null
+export const paymentStatusOf = (o) => (o?.payment_status ?? paymentDetailsOf(o)?.payment_status ?? null)?.toLowerCase?.() ?? null
+export const isCod = (o) => o?.payment_method === 'cod'
+export const isPaymentPending = (o) => !isCod(o)
+  && (['jazzcash', 'bank_transfer'].includes(o?.payment_method) || paymentStatusOf(o) === 'pending')
+  && paymentStatusOf(o) !== 'verified'
+// Ready for the manager to verify: a receipt is attached and the payment
+// has not been verified/rejected yet.
+export const needsPaymentVerify = (o) => Boolean(receiptUrlOf(o)) && isPaymentPending(o)
+  && !['verified', 'rejected'].includes(paymentStatusOf(o))
+// COD cash to collect = order price + ride price (2026-12-13 rule).
+// Order price is the items sum when present (total_amount may already
+// carry the fee); ride price is delivery_fee/ride_fee when recorded.
+export const codBreakdown = (o) => {
+  const itemsTotal = (o?.items ?? []).reduce((n, i) => n + (Number(i.line_total) || 0), 0)
+  const order = itemsTotal > 0 ? itemsTotal : Number(o?.total_amount) || 0
+  const rideRaw = o?.delivery_fee ?? o?.ride_fee ?? o?.ride_price ?? null
+  const ride = rideRaw == null ? null : Number(rideRaw) || 0
+  return { order, ride, total: order + (ride ?? 0) }
+}
 export const nextOrderStep = {
   pending: ['preparing', 'Start preparing'],
   preparing: ['out_for_delivery', 'Send for delivery'],

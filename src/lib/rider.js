@@ -114,3 +114,20 @@ export async function unassignedOrders() {
   const body = await staffFetch('/api/v1/staff/unassigned-deliveries')
   return body?.items ?? []
 }
+
+// ---------- manager payment verification (staff API) ----------
+// JazzCash / bank-transfer orders carry payment_details + receipt_url +
+// payment_status from the customer backend. The manager verifies the
+// receipt here; the write goes to the staff API with the same X-Staff-Key
+// as chat/live tracking (VITE_CUSTOMER_API_URL + VITE_STAFF_API_KEY).
+// NOTE for the backend owner: this follows the existing staff pattern
+// (POST /api/v1/staff/riders/{id}/verify, .../customers/{id}/verify,
+// .../orders/{id}/chat). If the backend names this route differently,
+// change only this one path — the UI never fakes a verified state, it
+// reloads the order and shows payment_status as the backend returns it.
+export async function verifyOrderPayment(orderId, approved) {
+  return staffFetch(`/api/v1/staff/orders/${encodeURIComponent(orderId)}/verify-payment`, {
+    method: 'POST',
+    body: { approved, payment_status: approved ? 'verified' : 'rejected' },
+  })
+}

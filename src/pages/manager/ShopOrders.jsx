@@ -6,7 +6,9 @@ import { useUi } from '../../context/UiContext'
 import {
   activeOrders, pastOrders, myCenter, myFirstDay, updateShopOrder, todayKey,
   orderStatusLabel, orderTone, nextOrderStep, timeOf, categoryLabel, paymentMethodLabel,
+  receiptUrlOf, paymentDetailsOf, paymentStatusOf, isCod, isPaymentPending, needsPaymentVerify, codBreakdown,
 } from '../../lib/center'
+import { verifyOrderPayment, staffApiConfigured } from '../../lib/rider'
 import { rs, date, cap } from '../../lib/format'
 import PageHeader from '../../components/PageHeader'
 import Segmented from '../../components/Segmented'
@@ -18,17 +20,16 @@ import EmptyState from '../../components/EmptyState'
 import { SkeletonRows } from '../../components/Skeleton'
 import DeliverySheet from '../../components/DeliverySheet'
 
-// All open orders on one board, in delivery order. The mirror's order
-// status has three steps (pending / preparing / out_for_delivery); when
-// the mirror carries ride_status, a picked-up ride gets its own column
-// between preparing and on the way. Until then that column is honestly
-// empty and out-for-delivery orders sit under "On the way".
-const COLUMNS = [
-  { key: 'pending', label: 'New · placed', tone: 'amber' },
-  { key: 'preparing', label: 'Preparing', tone: 'blue' },
-  { key: 'picked_up', label: 'Picked up', tone: 'blue' },
-  { key: 'on_the_way', label: 'On the way', tone: 'blue' },
-]
+// All open orders on one full-width board (2026-12-15): no narrow
+// up-down stage columns — cards flow across the whole width in a
+// repeat(auto-fit, minmax(280px, 1fr)) grid, sorted by stage then time,
+// with the stage shown as a badge on each card.
+const STAGES = {
+  pending: { label: 'New · placed', tone: 'amber', rank: 0 },
+  preparing: { label: 'Preparing', tone: 'blue', rank: 1 },
+  picked_up: { label: 'Picked up', tone: 'blue', rank: 2 },
+  on_the_way: { label: 'On the way', tone: 'blue', rank: 3 },
+}
 const stageOf = (o) => (o.ride_status === 'picked_up' ? 'picked_up' : o.status === 'out_for_delivery' ? 'on_the_way' : o.status)
 const fulfilOf = (o) => o.fulfilment_type ?? o.delivery_type ?? (o.channel === 'app' ? null : 'pickup')
 const needsRider = (o) => o.channel === 'app' && !o.ride_id && !o.rider_name
@@ -104,14 +105,21 @@ export default function ShopOrders() {
         </div>
       )}
       {tab === 'active' && (
-        <div className="mb-4"><Segmented value={subTab} onChange={setSubTab} options={[
+        <div className="mb-4 w-full overflow-x-auto pb-1"><Segmented value={subTab} onChange={setSubTab} options={[
           { value: 'all', label: 'All orders', count: active.data?.length },
           { value: 'new', label: 'New', count: active.data?.filter((o) => o.status === 'pending').length },
-          { value: 'payment', label: 'Payment pending', count: active.data?.filter((o) => ['jazzcash','bank_transfer'].includes(o.payment_method) && o.payment_status !== 'verified').length },
+          { value: 'receipt', label: 'Receipt', count: active.data?.filter((o) => receiptUrlOf(o)).length },
+          { value: 'payment', label: 'Payment pending', count: active.data?.filter(isPaymentPending).length },
+          { value: 'verify', label: 'Verify', count: active.data?.filter(needsPaymentVerify).length },
           { value: 'delivery', label: 'Delivery', count: active.data?.filter((o) => ['picked_up','on_the_way'].includes(stageOf(o))).length },
         ]} /></div>
       )}
-      {tab === 'active' ? <Board data={(active.data ?? []).filter((o) => subTab === 'all' || (subTab === 'new' && o.status === 'pending') || (subTab === 'payment' && ['jazzcash','bank_transfer'].includes(o.payment_method) && o.payment_status !== 'verified') || (subTab === 'delivery' && ['picked_up','on_the_way'].includes(stageOf(o))))} loading={active.loading} reload={active.reload} category={category} newIds={newIds} /> : <History rows={past.data} loading={past.loading} status={tab} />}
+      {tab === 'active' ? <Board data={(active.data ?? []).filter((o) => subTab === 'all'
+        || (subTab === 'new' && o.status === 'pending')
+        || (subTab === 'receipt' && receiptUrlOf(o))
+        || (subTab === 'payment' && isPaymentPending(o))
+        || (subTab === 'verify' && needsPaymentVerify(o))
+        || (subTab === 'delivery' && ['picked_up','on_the_way'].includes(stageOf(o))))} loading={active.loading} reload={active.reload} category={category} newIds={newIds} /> : <History rows={past.data} loading={past.loading} status={tab} />}
     </>
   )
 }
@@ -136,13 +144,18 @@ function Board({ data, loading, reload, category, newIds }) {
     try { await updateShopOrder(o.id, status); toast(status === 'cancelled' ? 'Order cancelled.' : `${o.customer_name}: ${orderStatusLabel[status].toLowerCase()}.`); await reload() } catch (e) { toast(e.message, 'error') }
     setBusy(null)
   }
+  const verifyPayment = async (o, approved) => {
+    setBusy(o.id)
+    try { await verifyOrderPayment(o.id, approved); toast(approved ? `${o.customer_name}: payment verified.` : `${o.customer_name}: payment rejected.`); await reload() } catch (e) { toast(e.message, 'error') }
+    setBusy(null)
+  }
   if (!loading && data?.length === 0) {
-    return <div className="panel"><EmptyState title="No open orders">New orders from the customer app appear here.</EmptyState></div>
+    return <div className="panel"><EmptyState title="No orders here">Nothing matches this tab right now. New orders from the customer app appear under All orders.</EmptyState></div>
   }
   const open = data ?? []
   const attention = open.filter((o) => newIds?.includes(o.id) || needsRider(o)).length
   return (
-    <div className="grid gap-4">
+    <div className="grid w-full gap-4">
       {!loading && open.length > 0 && (
         <div className="grid grid-cols-3 gap-3">
           {[['Open orders', open.length], ['Needs attention', attention], ['On the way', open.filter((o) => stageOf(o) === 'on_the_way' || stageOf(o) === 'picked_up').length]].map(([k, v]) => (
@@ -157,62 +170,74 @@ function Board({ data, loading, reload, category, newIds }) {
         title={delivering ? `Deliver to ${delivering.customer_name}` : ''} subtitle={delivering ? `${rs(delivering.total_amount)} · ${delivering.delivery_address ?? ''}` : ''}
         submit={(code) => updateShopOrder(delivering.id, 'delivered', code)}
         onClose={() => setDelivering(null)} onDone={() => { toast(`${delivering.customer_name}: delivered.`); reload() }} />
-      <div className="grid items-start gap-4 md:grid-cols-2 xl:grid-cols-4">
-      {COLUMNS.map((col) => {
-        const list = (data ?? []).filter((o) => stageOf(o) === col.key).filter((o) => category === 'all' || o.items.some((i) => i.category === category))
-        return (
-          <section key={col.key} className="rounded-[22px] bg-cream-2/70 p-3">
-            <header className="flex items-center justify-between px-2 pb-3 pt-1">
-              <h2 className="flex items-center gap-2 text-[15px] font-semibold"><Badge tone={col.tone}>{col.label}</Badge></h2>
-              <span className="num text-[13px] font-semibold text-muted">{list.length}</span>
-            </header>
-            <div className="grid gap-3">
-              {loading && <div className="skeleton h-40 rounded-[18px]" />}
-              {!loading && list.length === 0 && <p className="rounded-[18px] border border-dashed border-line px-4 py-6 text-center text-[13.5px] text-muted">Nothing here</p>}
-              {list.map((o) => {
-                const isNew = newIds?.includes(o.id)
-                const noRider = needsRider(o)
-                const fulfil = fulfilOf(o)
-                return (
-                <article key={o.id} onClick={() => navigate(`/manager/orders/${o.id}`)} title="Open order"
-                  className={`animate-rise cursor-pointer rounded-[18px] border bg-surface p-4 shadow-[0_8px_20px_-18px_rgb(30_43_34/.6)] ${busy === o.id ? 'pointer-events-none opacity-50' : ''} ${isNew || noRider ? 'border-haldi ring-1 ring-haldi' : 'border-line'}`}>
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="min-w-0">
-                      <p className="truncate font-semibold">{o.customer_name}</p>
-                      <p className="num text-[12.5px] text-muted">{timeOf(o.created_at)} · waiting {ageText(o, now)}</p>
-                    </div>
-                    <p className="num shrink-0 font-bold">{rs(o.total_amount)}</p>
-                  </div>
-                  {(isNew || noRider) && (
-                    <p className="mt-2 flex flex-wrap gap-1.5">
-                      {isNew && <Badge tone="amber">New order</Badge>}
-                      {noRider && <Badge tone="red">Needs a rider</Badge>}
-                    </p>
-                  )}
-                  <ul className="mt-3 grid gap-1 text-[13.5px]">
-                    {o.items.map((i) => <li key={i.id} className="flex justify-between gap-2"><span className="truncate">{i.name}</span><span className="num shrink-0 text-muted">{qtyText(i)}</span></li>)}
-                  </ul>
-                  {o.delivery_address && <p className="mt-3 flex items-start gap-1.5 text-[12.5px] text-muted"><Icon name="truck" size={14} className="mt-0.5 shrink-0" />{o.delivery_address}</p>}
-                  <dl className="mt-3 grid grid-cols-2 gap-x-3 gap-y-1.5 border-t border-line pt-3 text-[12.5px]">
-                    <div><dt className="text-muted">Fulfilment</dt><dd className="font-semibold capitalize">{fulfil ?? '—'}</dd></div>
-                    <div><dt className="text-muted">Distance · fee</dt><dd className="num font-semibold">{o.distance_km != null ? `${Number(o.distance_km)} km` : '—'} · {o.delivery_fee != null ? rs(o.delivery_fee) : '—'}</dd></div>
-                    <div><dt className="text-muted">Rider</dt><dd className="truncate font-semibold">{o.rider_name ?? (o.ride_id ? 'Assigned' : '—')}</dd></div>
-                    <div><dt className="text-muted">Live step</dt><dd className="font-semibold">{o.ride_status ? cap(o.ride_status) : orderStatusLabel[o.status]}</dd></div>
-                  </dl>
-                  {o.payment_method && <p className="mt-2 flex flex-wrap gap-1.5"><Badge tone={o.payment_method === 'cod' ? 'grey' : 'amber'}>{paymentMethodLabel(o.payment_method)}{o.payment_method !== 'cod' && o.payment_status !== 'verified' ? ' · Payment pending' : ''}</Badge>{o.payment_proof_url && <Badge tone="blue">Receipt attached</Badge>}</p>}
-                  {o.payment_proof_url && <img src={o.payment_proof_url} alt="Payment receipt" className="mt-2 h-24 w-full rounded-xl object-cover" />}
-                  <div className="mt-4 flex gap-2" onClick={(e) => e.stopPropagation()}>
-                    <button className="btn-primary btn-sm flex-1" onClick={() => move(o, nextOrderStep[o.status][0])}>{nextOrderStep[o.status][1]}</button>
-                    {o.status !== 'out_for_delivery' && <button className="btn-ghost btn-sm text-danger" onClick={() => move(o, 'cancelled')}>Cancel</button>}
-                  </div>
-                  <Link to={`/manager/orders/${o.id}`} onClick={(e) => e.stopPropagation()} className="mt-3 block text-[13px] font-semibold text-forest hover:underline">View details, live map &amp; chat →</Link>
-                </article>
-                )
-              })}
-            </div>
-          </section>
-        )
-      })}
+      <div className="w-full" style={{ display: 'grid', width: '100%', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '1rem', alignItems: 'start' }}>
+        {loading && [1, 2, 3].map((n) => <div key={n} className="skeleton h-40 rounded-[18px]" />)}
+        {!loading && open.length === 0 && <p className="rounded-[18px] border border-dashed border-line px-4 py-6 text-center text-[13.5px] text-muted">Nothing here</p>}
+        {[...open]
+          .filter((o) => category === 'all' || o.items.some((i) => i.category === category))
+          .sort((a, b) => (STAGES[stageOf(a)]?.rank ?? 9) - (STAGES[stageOf(b)]?.rank ?? 9) || new Date(a.created_at) - new Date(b.created_at))
+          .map((o) => {
+            const isNew = newIds?.includes(o.id)
+            const noRider = needsRider(o)
+            const fulfil = fulfilOf(o)
+            const stage = STAGES[stageOf(o)] ?? { label: orderStatusLabel[o.status] ?? o.status, tone: 'grey' }
+            const receipt = receiptUrlOf(o)
+            const details = paymentDetailsOf(o)
+            const payStatus = paymentStatusOf(o)
+            const cod = isCod(o) ? codBreakdown(o) : null
+            return (
+            <article key={o.id} onClick={() => navigate(`/manager/orders/${o.id}`)} title="Open order"
+              className={`animate-rise w-full cursor-pointer rounded-[18px] border bg-surface p-4 shadow-[0_8px_20px_-18px_rgb(30_43_34/.6)] ${busy === o.id ? 'pointer-events-none opacity-50' : ''} ${isNew || noRider ? 'border-haldi ring-1 ring-haldi' : 'border-line'}`}>
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="truncate font-semibold">{o.customer_name}</p>
+                  <p className="num text-[12.5px] text-muted">{timeOf(o.created_at)} · waiting {ageText(o, now)}</p>
+                </div>
+                <p className="num shrink-0 font-bold">{rs(cod ? cod.total : o.total_amount)}</p>
+              </div>
+              <p className="mt-2 flex flex-wrap gap-1.5">
+                <Badge tone={stage.tone}>{stage.label}</Badge>
+                {isNew && <Badge tone="amber">New order</Badge>}
+                {noRider && <Badge tone="red">Needs a rider</Badge>}
+              </p>
+              <ul className="mt-3 grid gap-1 text-[13.5px]">
+                {o.items.map((i) => <li key={i.id} className="flex justify-between gap-2"><span className="truncate">{i.name}</span><span className="num shrink-0 text-muted">{qtyText(i)}</span></li>)}
+              </ul>
+              {o.delivery_address && <p className="mt-3 flex items-start gap-1.5 text-[12.5px] text-muted"><Icon name="truck" size={14} className="mt-0.5 shrink-0" />{o.delivery_address}</p>}
+              <dl className="mt-3 grid grid-cols-2 gap-x-3 gap-y-1.5 border-t border-line pt-3 text-[12.5px]">
+                <div><dt className="text-muted">Fulfilment</dt><dd className="font-semibold capitalize">{fulfil ?? '—'}</dd></div>
+                <div><dt className="text-muted">Distance · fee</dt><dd className="num font-semibold">{o.distance_km != null ? `${Number(o.distance_km)} km` : '—'} · {o.delivery_fee != null ? rs(o.delivery_fee) : '—'}</dd></div>
+                <div><dt className="text-muted">Rider</dt><dd className="truncate font-semibold">{o.rider_name ?? (o.ride_id ? 'Assigned' : '—')}</dd></div>
+                <div><dt className="text-muted">Live step</dt><dd className="font-semibold">{o.ride_status ? cap(o.ride_status) : orderStatusLabel[o.status]}</dd></div>
+                {o.pickup_code && <div><dt className="text-muted">Pickup code (rider)</dt><dd className="num text-[15px] font-bold tracking-widest">{o.pickup_code}</dd></div>}
+                {o.delivery_code && <div><dt className="text-muted">Delivery code</dt><dd className="num text-[15px] font-bold tracking-widest">{o.delivery_code}</dd></div>}
+              </dl>
+              {cod && (
+                <p className="num mt-3 rounded-xl bg-cream-2 px-3 py-2 text-[12.5px] font-semibold">
+                  COD collect {rs(cod.total)} <span className="font-medium text-muted">= order {rs(cod.order)} + ride {cod.ride == null ? 'not recorded' : rs(cod.ride)}</span>
+                </p>
+              )}
+              {o.payment_method && <p className="mt-2 flex flex-wrap gap-1.5"><Badge tone={isCod(o) ? 'grey' : payStatus === 'verified' ? 'green' : 'amber'}>{paymentMethodLabel(o.payment_method)}{isPaymentPending(o) ? ' · Payment pending' : payStatus === 'verified' ? ' · Verified' : ''}</Badge>{receipt && <Badge tone="blue">Receipt attached</Badge>}</p>}
+              {details && (details.sender_name || details.sender_number || details.amount || details.tracking_id) && (
+                <p className="num mt-2 text-[12.5px] text-muted">
+                  {[details.sender_name, details.sender_number, details.amount ? rs(details.amount) : null, details.tracking_id ? `ID ${details.tracking_id}` : null].filter(Boolean).join(' · ')}
+                </p>
+              )}
+              {receipt && <img src={receipt} alt="Payment receipt" className="mt-2 h-24 w-full rounded-xl object-cover" />}
+              {needsPaymentVerify(o) && (
+                <div className="mt-3 flex gap-2" onClick={(e) => e.stopPropagation()}>
+                  <button className="btn-primary btn-sm flex-1" disabled={!staffApiConfigured || busy === o.id} title={staffApiConfigured ? 'Verify this payment receipt' : 'Staff API not connected (VITE_CUSTOMER_API_URL / VITE_STAFF_API_KEY)'} onClick={() => verifyPayment(o, true)}>Verify payment</button>
+                  <button className="btn-ghost btn-sm text-danger" disabled={!staffApiConfigured || busy === o.id} onClick={() => verifyPayment(o, false)}>Reject</button>
+                </div>
+              )}
+              <div className="mt-4 flex gap-2" onClick={(e) => e.stopPropagation()}>
+                <button className="btn-primary btn-sm flex-1" onClick={() => move(o, nextOrderStep[o.status][0])}>{nextOrderStep[o.status][1]}</button>
+                {o.status !== 'out_for_delivery' && <button className="btn-ghost btn-sm text-danger" onClick={() => move(o, 'cancelled')}>Cancel</button>}
+              </div>
+              <Link to={`/manager/orders/${o.id}`} onClick={(e) => e.stopPropagation()} className="mt-3 block text-[13px] font-semibold text-forest hover:underline">View details, live map &amp; chat →</Link>
+            </article>
+            )
+          })}
       </div>
     </div>
   )

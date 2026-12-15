@@ -1,10 +1,9 @@
-// One shop order, in full: customer, items, Foodpanda-style timeline, payment
-// (method + bank-transfer receipt screenshot), live rider position and the
-// manager's next step, the live map and the 3-way order chat. Payment and rider data only show when the order
-// carries them — the web shop_orders row has no payment columns yet (see
-// supabase/46, staged, not applied), and no rider or ride id until the
-// mirror carries one, so neither is faked: the rider section reads the live
-// endpoint only when the order has a ride_id (see src/lib/rider.js).
+// One shop order, in full: customer, items, Foodpanda-style timeline,
+// payment sub-tabs (Receipt / Payment pending / Verify, from the staff-API
+// fields payment_details + receipt_url + payment_status), pickup_code for
+// the rider + delivery_code, COD order+ride+total, live rider position,
+// the live map and the 3-way order chat. Anything the order row does not
+// carry yet is said honestly, never faked.
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { useLoad } from '../../lib/useLoad'
@@ -13,8 +12,9 @@ import { useUi } from '../../context/UiContext'
 import {
   myCenter, orderStatusLabel, orderTone, nextOrderStep, shopOrderById,
   updateShopOrder, paymentMethodLabel, timeOf,
+  receiptUrlOf, paymentDetailsOf, paymentStatusOf, isCod, isPaymentPending, needsPaymentVerify, codBreakdown,
 } from '../../lib/center'
-import { fetchRideLive, riderApiConfigured } from '../../lib/rider'
+import { fetchRideLive, riderApiConfigured, verifyOrderPayment, staffApiConfigured } from '../../lib/rider'
 import { rs, date, relative, cap } from '../../lib/format'
 import PageHeader from '../../components/PageHeader'
 import Badge from '../../components/Badge'
@@ -22,6 +22,7 @@ import Alert from '../../components/Alert'
 import Icon from '../../components/Icon'
 import EmptyState from '../../components/EmptyState'
 import DeliverySheet from '../../components/DeliverySheet'
+import Segmented from '../../components/Segmented'
 import ShopOrderTimeline from '../../components/ShopOrderTimeline'
 import LiveMap from '../../components/LiveMap'
 import ChatPanel from '../../components/ChatPanel'
@@ -40,6 +41,8 @@ export default function ShopOrderDetail() {
   const [busy, setBusy] = useState(false)
   const [delivering, setDelivering] = useState(false)
   const [proofOpen, setProofOpen] = useState(false)
+  const [payTab, setPayTab] = useState('receipt')
+  const [verifying, setVerifying] = useState(false)
   const o = order.data
 
   const move = async (status) => {
@@ -53,6 +56,13 @@ export default function ShopOrderDetail() {
     setBusy(true)
     try { await updateShopOrder(o.id, status); toast(status === 'cancelled' ? 'Order cancelled.' : `${o.customer_name}: ${orderStatusLabel[status].toLowerCase()}.`); await order.reload() } catch (e) { toast(e.message, 'error') }
     setBusy(false)
+  }
+
+  const verifyPayment = async (approved) => {
+    if (!o) return
+    setVerifying(true)
+    try { await verifyOrderPayment(o.id, approved); toast(approved ? 'Payment verified.' : 'Payment rejected.'); await order.reload() } catch (e) { toast(e.message, 'error') }
+    setVerifying(false)
   }
 
   if (order.loading) {
@@ -74,7 +84,11 @@ export default function ShopOrderDetail() {
   }
 
   const method = o.payment_method ?? null
-  const proof = o.payment_proof_url ?? null
+  const proof = receiptUrlOf(o)
+  const details = paymentDetailsOf(o)
+  const payStatus = paymentStatusOf(o)
+  const cod = isCod(o) ? codBreakdown(o) : null
+  const breakdown = codBreakdown(o)
   const next = nextOrderStep[o.status]
 
   return (
@@ -106,8 +120,16 @@ export default function ShopOrderDetail() {
                   </tr>
                 ))}
                 <tr>
-                  <td colSpan={3} className="text-right font-semibold">Total</td>
-                  <td className="num text-right font-bold">{rs(o.total_amount)}</td>
+                  <td colSpan={3} className="text-right font-semibold">Order total</td>
+                  <td className="num text-right font-semibold">{rs(breakdown.order)}</td>
+                </tr>
+                <tr>
+                  <td colSpan={3} className="text-right text-muted">Ride price</td>
+                  <td className="num text-right">{breakdown.ride == null ? 'Not recorded' : rs(breakdown.ride)}</td>
+                </tr>
+                <tr>
+                  <td colSpan={3} className="text-right font-semibold">{cod ? 'COD — cash to collect' : 'Total'}</td>
+                  <td className="num text-right font-bold">{rs(breakdown.total)}</td>
                 </tr>
               </tbody>
             </table>
@@ -149,28 +171,102 @@ export default function ShopOrderDetail() {
           </section>
 
           <section className="panel">
-            <h2 className="text-[15px] font-semibold">Payment</h2>
-            <p className="mt-3"><Badge tone={paymentTone(method)}>{method ? paymentMethodLabel(method) : 'Not recorded'}</Badge></p>
-            {method === 'cod' && <p className="mt-3 text-[13.5px] text-muted">Cash on delivery — the customer pays in cash when the order arrives. No screenshot needed.</p>}
-            {(method === 'jazzcash' || method === 'bank_transfer') && <p className="mt-2"><Badge tone="amber">Payment pending — verify receipt</Badge></p>}
-            {o.payment_details && (
-              <dl className="mt-3 grid gap-1.5 text-[13.5px]">
-                {[['Sender name', o.payment_details.sender_name], ['Sender number', o.payment_details.sender_number], ['Amount', o.payment_details.amount], ['Sent to account', o.payment_details.account], ['Tracking ID', o.payment_details.tracking_id]].filter(([,v]) => v).map(([k,v]) => (
-                  <div key={k} className="flex justify-between gap-3"><dt className="text-muted">{k}</dt><dd className="num font-semibold">{v}</dd></div>
-                ))}
+            <div className="flex flex-wrap items-start justify-between gap-2">
+              <h2 className="text-[15px] font-semibold">Payment</h2>
+              <Badge tone={payStatus === 'verified' ? 'green' : isPaymentPending(o) ? 'amber' : paymentTone(method)}>
+                {method ? paymentMethodLabel(method) : 'Not recorded'}{payStatus ? ` · ${cap(payStatus)}` : isPaymentPending(o) ? ' · Payment pending' : ''}
+              </Badge>
+            </div>
+            <div className="mt-3 overflow-x-auto pb-1">
+              <Segmented size="sm" value={payTab} onChange={setPayTab} options={[
+                { value: 'receipt', label: 'Receipt', count: proof ? 1 : 0 },
+                { value: 'payment', label: 'Payment pending', count: isPaymentPending(o) ? 1 : 0 },
+                { value: 'verify', label: 'Verify', count: needsPaymentVerify(o) ? 1 : 0 },
+              ]} />
+            </div>
+
+            {payTab === 'receipt' && (
+              <div className="mt-3">
+                {details && (
+                  <dl className="grid gap-1.5 text-[13.5px]">
+                    {[['Sender name', details.sender_name], ['Sender number', details.sender_number], ['Amount sent', details.amount ? rs(details.amount) : null], ['Sent to account', details.account ?? details.receiver_account], ['Tracking ID', details.tracking_id]].filter(([, v]) => v).map(([k, v]) => (
+                      <div key={k} className="flex justify-between gap-3"><dt className="text-muted">{k}</dt><dd className="num font-semibold">{v}</dd></div>
+                    ))}
+                  </dl>
+                )}
+                {proof ? (
+                  <>
+                    <button onClick={() => setProofOpen(true)} className="mt-3 block w-full overflow-hidden rounded-2xl border border-line transition-opacity hover:opacity-90" title="Open the receipt screenshot full size">
+                      <img src={proof} alt="Payment receipt" className="max-h-44 w-full object-cover" />
+                    </button>
+                    <p className="mt-2 text-[12.5px] text-muted">Tap the receipt to see it full size.</p>
+                  </>
+                ) : <p className="mt-3 text-[13.5px] text-muted">{cod ? 'Cash on delivery — no receipt screenshot needed.' : 'No receipt picture attached yet (receipt_url is empty on this order).'}</p>}
+              </div>
+            )}
+
+            {payTab === 'payment' && (
+              <div className="mt-3 grid gap-2 text-[13.5px]">
+                {cod ? (
+                  <>
+                    <p className="text-muted">Cash on delivery — collect this cash when the order arrives:</p>
+                    <dl className="grid gap-1.5">
+                      <div className="flex justify-between"><dt className="text-muted">Order price</dt><dd className="num font-semibold">{rs(cod.order)}</dd></div>
+                      <div className="flex justify-between"><dt className="text-muted">Ride price</dt><dd className="num font-semibold">{cod.ride == null ? 'Not recorded' : rs(cod.ride)}</dd></div>
+                      <div className="flex justify-between border-t border-line pt-1.5"><dt className="font-semibold">Total to collect</dt><dd className="num font-bold">{rs(cod.total)}</dd></div>
+                    </dl>
+                  </>
+                ) : isPaymentPending(o) ? (
+                  <>
+                    <p><Badge tone="amber">Payment pending — verify receipt</Badge></p>
+                    <p className="text-muted">Expected {rs(breakdown.total)} (order {rs(breakdown.order)} + ride {breakdown.ride == null ? 'not recorded' : rs(breakdown.ride)}).{details?.amount ? ` Receipt says ${rs(details.amount)}.` : ''} Check the Receipt tab, then verify.</p>
+                  </>
+                ) : payStatus === 'verified' ? (
+                  <p className="text-muted">Payment verified. Nothing pending on this order.</p>
+                ) : (
+                  <p className="text-muted">{method ? 'No payment is pending on this order.' : 'This order does not carry payment details yet. They appear here once the order records how it was paid.'}</p>
+                )}
+              </div>
+            )}
+
+            {payTab === 'verify' && (
+              <div className="mt-3 grid gap-3 text-[13.5px]">
+                {cod ? <p className="text-muted">Cash on delivery — nothing to verify. Collect {rs(cod.total)} in cash (order {rs(cod.order)} + ride {cod.ride == null ? 'not recorded' : rs(cod.ride)}).</p>
+                : payStatus === 'verified' ? <p className="text-muted">Already verified.</p>
+                : payStatus === 'rejected' ? <p className="text-muted">This payment was rejected. Ask the customer to send it again.</p>
+                : !proof ? <p className="text-muted">No receipt attached yet, so there is nothing to verify. The Verify button appears once receipt_url arrives.</p>
+                : (
+                  <>
+                    <p className="text-muted">Match the receipt against {rs(breakdown.total)} expected{details?.sender_name ? ` from ${details.sender_name}` : ''}{details?.tracking_id ? `, tracking ID ${details.tracking_id}` : ''}, then confirm.</p>
+                    {!staffApiConfigured && <p className="text-muted">Staff API is not connected yet (VITE_CUSTOMER_API_URL / VITE_STAFF_API_KEY on the web admin), so verification cannot be sent from here.</p>}
+                    <div className="flex gap-2">
+                      <button className="btn-primary btn-sm flex-1" disabled={!staffApiConfigured || verifying} onClick={() => verifyPayment(true)}>{verifying ? 'Verifying…' : 'Verify payment'}</button>
+                      <button className="btn-ghost btn-sm text-danger" disabled={!staffApiConfigured || verifying} onClick={() => verifyPayment(false)}>Reject</button>
+                    </div>
+                  </>
+                )}
+              </div>
+            )}
+          </section>
+
+          <section className="panel">
+            <h2 className="text-[15px] font-semibold">Pickup &amp; delivery codes</h2>
+            {(o.pickup_code || o.delivery_code) ? (
+              <dl className="mt-3 grid gap-3">
+                {o.pickup_code && (
+                  <div className="rounded-2xl bg-cream-2 px-4 py-3">
+                    <dt className="text-[12px] text-muted">Pickup code — rider enters this at your shop</dt>
+                    <dd className="num mt-0.5 text-[24px] font-bold tracking-[0.3em]">{o.pickup_code}</dd>
+                  </div>
+                )}
+                {o.delivery_code && (
+                  <div className="rounded-2xl bg-cream-2 px-4 py-3">
+                    <dt className="text-[12px] text-muted">Delivery code — customer gives this to the rider; same code you verify here</dt>
+                    <dd className="num mt-0.5 text-[24px] font-bold tracking-[0.3em]">{o.delivery_code}</dd>
+                  </div>
+                )}
               </dl>
-            )}
-            {(method === 'jazzcash' || method === 'bank_transfer') && (
-              proof ? (
-                <>
-                  <button onClick={() => setProofOpen(true)} className="mt-3 block overflow-hidden rounded-2xl border border-line transition-opacity hover:opacity-90" title="Open the receipt screenshot full size">
-                    <img src={proof} alt="Payment receipt" className="max-h-44 w-full object-cover" />
-                  </button>
-                  <p className="mt-2 text-[12.5px] text-muted">Tap the receipt to see it full size.</p>
-                </>
-              ) : <p className="mt-3 text-[13.5px] text-muted">No receipt picture attached yet.</p>
-            )}
-            {!method && <p className="mt-3 text-[13.5px] text-muted">This order does not carry payment details yet. They appear here once the order records how it was paid.</p>}
+            ) : <p className="mt-3 text-[13.5px] text-muted">No pickup or delivery code on this order yet. They appear here once the app order carries pickup_code / delivery_code.</p>}
           </section>
 
           <RiderSection order={o} center={center} />
