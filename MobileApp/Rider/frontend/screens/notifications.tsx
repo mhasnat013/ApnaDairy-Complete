@@ -53,6 +53,8 @@ export default function RiderNotificationsScreen(): React.JSX.Element {
 
   useEffect(() => {
     load().finally(() => setLoading(false));
+    const id = setInterval(() => { void load(); }, 10_000);
+    return () => clearInterval(id);
   }, [load]);
 
   const onRefresh = useCallback(async () => {

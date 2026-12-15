@@ -89,8 +89,13 @@ class RideOut(BaseModel):
     current_step: str = "placed"
     customer_name: Optional[str] = None
     customer_phone: Optional[str] = None
+    shop_name: Optional[str] = None
     pickup_address: Optional[str] = None
+    pickup_latitude: Optional[float] = None
+    pickup_longitude: Optional[float] = None
     delivery_address: Optional[str] = None
+    customer_latitude: Optional[float] = None
+    customer_longitude: Optional[float] = None
     total_amount: float = 0
     payment_method: Optional[str] = None
     # Rider v2: shop->customer distance + the variable delivery fee for
@@ -128,8 +133,13 @@ class AvailableRideOut(BaseModel):
     order_id: Optional[str] = None
     order_number: Optional[int] = None
     customer_name: Optional[str] = None
+    shop_name: Optional[str] = None
     pickup_address: Optional[str] = None
+    pickup_latitude: Optional[float] = None
+    pickup_longitude: Optional[float] = None
     delivery_address: Optional[str] = None
+    customer_latitude: Optional[float] = None
+    customer_longitude: Optional[float] = None
     drop_address: Optional[str] = None  # alias of delivery_address
     distance_km: Optional[float] = None
     delivery_fee: Optional[float] = None
@@ -169,6 +179,9 @@ class RideStatusIn(BaseModel):
     the delivery row carries one (4-digit code issued at checkout)."""
 
     status: Literal["picked_up", "on_the_way", "delivered", "cancelled"]
+    # Manager's random 4-digit pickup code, entered by rider at shop.
+    pickup_code: Optional[str] = None
+    # Customer's separate random 4-digit delivery code, entered at door.
     delivery_code: Optional[str] = None
     cancel_reason: Optional[str] = None
 

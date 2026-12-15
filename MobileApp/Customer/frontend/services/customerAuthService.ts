@@ -185,7 +185,8 @@ export async function linkCustomerGoogleProfile(
   firstName: string,
   lastName: string,
   phone: string,
-  supabaseAccessToken: string
+  supabaseAccessToken: string,
+  role: 'customer' | 'rider' = 'customer'
 ): Promise<CustomerLinkOut> {
   return b2cPost<CustomerLinkOut>(
     '/api/v1/auth/link-profile',
@@ -193,6 +194,7 @@ export async function linkCustomerGoogleProfile(
       first_name: firstName.trim(),
       last_name: lastName.trim(),
       phone: phone.trim(),
+      role,
     },
     supabaseAccessToken
   );

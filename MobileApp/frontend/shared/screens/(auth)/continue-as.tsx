@@ -1,80 +1,107 @@
-// REDESIGN v2 (2026-12-04): premium restyle — theme tokens via useTheme(),
-// EN/UR strings via useLanguage(). Logic, routes, service calls unchanged.
-// Continue-as screen: shown ONCE after a real Google sign-in when the Google
-// user has NO role yet (no farmer profile row and no customer profile row).
-// The user picks Farmer or Customer; the role is IMMUTABLE once saved.
+// Continue-as: the role page shown ONCE after a real Google sign-in when
+// the Google user has no profile yet. Pick Customer, Farmer or Rider ->
+// profile created -> DIRECTLY to that role's home (no onboarding detour).
+// The role is IMMUTABLE once saved; if a profile already exists the
+// backend returns it and that existing role's home wins.
 // Back signs the Google session out and returns to login WITHOUT saving.
-// Farmer links via the farmer backend; Customer links via the customer (B2C)
-// backend — both are real API calls, no mock data.
-// Session discovery tries BOTH Supabase projects (web first, then mobile):
-// a customer Google session lives on the mobile project, a farmer one on
-// the web project — reading only the web client broke customer Google users.
+// Customer/Rider link via the B2C backend (mobile project); Farmer via
+// the farmer backend (web project — a second, usually silent, Google
+// consent on that lane). Session discovery tries BOTH projects.
 import React, { useEffect, useState } from 'react';
-import { View, Text, TextInput, Pressable, StyleSheet, ActivityIndicator } from 'react-native';
+import {
+  View, Text, TextInput, Pressable, StyleSheet, ActivityIndicator, ScrollView,
+} from 'react-native';
 import { useRouter } from 'expo-router';
+import { Ionicons } from '@expo/vector-icons';
 import { Screen } from '@shared/components/common/Screen';
 import { AppButton } from '@shared/components/common/AppButton';
+import { GoogleG } from '@shared/components/common/GoogleG';
 import { useTheme } from '@shared/theme/ThemeContext';
 import { useLanguage } from '@shared/i18n/LanguageContext';
 import { ErrorPopup } from '@shared/components/common/ErrorPopup';
 import { clearSession, saveSession, getSupabaseClient } from '@shared/api/client';
 import { linkGoogleProfile, signInWithGoogle as signInWithGoogleFarmer } from '@shared/api/googleAuth';
 import { linkCustomerGoogleProfile } from '@customer/services/customerAuthService';
-import { Role, getWebSupabaseClient } from '@shared/services/authService';
+import { getWebSupabaseClient } from '@shared/services/authService';
 import type { Session, User } from '@supabase/supabase-js';
 
-// User-visible strings (English + Urdu) for this screen.
+type GoogleRole = 'customer' | 'farmer' | 'rider';
+
 const STR = {
   title: { en: 'Continue as?', ur: 'کس طور پر جاری رکھیں؟' },
-  subtitle: { en: 'What is your role in ApnaDairy?', ur: 'اپنا ڈیری میں آپ کا کردار کیا ہے؟' },
+  subtitle: { en: 'Pick your role — we will take you straight home', ur: 'اپنا کردار منتخب کریں — ہم آپ کو سیدھا ہوم لے جائیں گے' },
   yourName: { en: 'Your name', ur: 'آپ کا نام' },
   phone: { en: 'Phone number (optional)', ur: 'فون نمبر (اختیاری)' },
   continue: { en: 'Continue', ur: 'جاری رکھیں' },
   goBack: { en: 'Go back', ur: 'واپس جائیں' },
-  note: { en: 'This selection is permanent. If you need the other role, create a separate account.', ur: 'یہ انتخاب مستقل ہے۔ اگر آپ کو دوسرا کردار چاہیے تو الگ اکاؤنٹ بنائیں۔' },
-  farmer: { en: 'Farmer', ur: 'کسان' },
+  note: { en: 'This selection is permanent. If you need another role, create a separate account.', ur: 'یہ انتخاب مستقل ہے۔ اگر آپ کو دوسرا کردار چاہیے تو الگ اکاؤنٹ بنائیں۔' },
   customer: { en: 'Customer', ur: 'گاہک' },
+  farmer: { en: 'Farmer', ur: 'کسان' },
+  rider: { en: 'Rider', ur: 'رائیڈر' },
+  customerDesc: { en: 'Buy pure milk for your home', ur: 'اپنے گھر کے لیے خالص دودھ خریدیں' },
   farmerDesc: { en: 'Sell your milk to area managers', ur: 'اپنا دودھ ایریا مینیجرز کو بیچیں' },
-  customerDesc: { en: 'Buy pure milk', ur: 'خالص دودھ خریدیں' },
+  riderDesc: { en: 'Deliver orders and earn per ride', ur: 'آرڈر پہنچائیں اور فی رائیڈ کمائیں' },
+  signedInAs: { en: 'Signed in with Google as', ur: 'گوگل سے سائن ان' },
 };
 
+const ROLE_META: Record<GoogleRole, { icon: string; home: string }> = {
+  customer: { icon: 'cart-outline', home: '/(customer)/home' },
+  farmer: { icon: 'leaf-outline', home: '/(tabs)/home' },
+  rider: { icon: 'bicycle-outline', home: '/(rider)/home' },
+};
 
-/** One big selectable role card, tinted by role (Farmer green,
- *  Customer blue); the selected card gets the matching hue border. */
+/** One full-width selectable role card: icon disc, title, description,
+ *  radio check. Selected = role-hue border + tint + filled check. */
 function RoleCard({
   role, title, desc, selected, onPress,
 }: {
-  role: Role; title: string; desc: string; selected: boolean; onPress: (r: Role) => void;
+  role: GoogleRole; title: string; desc: string; selected: boolean;
+  onPress: (r: GoogleRole) => void;
 }) {
   const { colors: c } = useTheme();
+  const { isRTL } = useLanguage();
   const S = makeStyles(c);
-  // Farmer = green, Customer = blue (Google-theme role tints).
-  const tint = c.card;
-  const hue = role === 'farmer' ? c.primary : c.secondary;
-  const titleColor = c.text;
+  const hue = role === 'farmer' ? c.primary : role === 'customer' ? c.gBlue : c.secondary;
+  const tint = role === 'farmer' ? c.greenTint : role === 'customer' ? c.blueTint : c.amberTint;
   return (
     <Pressable
       onPress={() => onPress(role)}
-      style={[S.card, { backgroundColor: tint }, selected && { borderColor: hue }]}
+      accessibilityRole="radio"
+      accessibilityState={{ selected }}
+      accessibilityLabel={title}
+      style={({ pressed }) => [
+        S.card,
+        { flexDirection: isRTL ? 'row-reverse' : 'row' },
+        selected && { borderColor: hue, backgroundColor: tint },
+        pressed && S.cardPressed,
+      ]}
     >
-      <Text style={[S.cardTitle, { color: titleColor }]}>{title}</Text>
-      <Text style={S.cardDesc}>{desc}</Text>
+      <View style={[S.iconDisc, { backgroundColor: selected ? hue : tint }]}>
+        <Ionicons
+          name={ROLE_META[role].icon as never}
+          size={26}
+          color={selected ? c.white : hue}
+        />
+      </View>
+      <View style={S.cardText}>
+        <Text style={[S.cardTitle, { textAlign: isRTL ? 'right' : 'left' }]}>{title}</Text>
+        <Text style={[S.cardDesc, { textAlign: isRTL ? 'right' : 'left' }]}>{desc}</Text>
+      </View>
+      <View style={[S.radio, selected && { borderColor: hue, backgroundColor: hue }]}>
+        {selected ? <Ionicons name="checkmark" size={16} color={c.white} /> : null}
+      </View>
     </Pressable>
   );
 }
 
-/** Which Supabase project holds the Google session: 'web' = farmer lane,
- *  'mobile' = customer lane. */
 type SessionLane = 'web' | 'mobile';
 
-/** The Supabase client for a lane. */
 function clientForLane(lane: SessionLane) {
   return lane === 'web' ? getWebSupabaseClient() : getSupabaseClient();
 }
 
 /** Find the Google session on EITHER Supabase project (web first, then
- *  mobile). A session issued by one project is invisible to the other, so
- *  trying both is safe. Returns null when no Google session exists. */
+ *  mobile). A session issued by one project is invisible to the other. */
 async function findGoogleSession(): Promise<{
   lane: SessionLane;
   user: User;
@@ -93,13 +120,12 @@ async function findGoogleSession(): Promise<{
   return null;
 }
 
-/** Post-Google role picker (real flow — no mock tokens). */
 export default function ContinueAsScreen() {
   const { colors: c } = useTheme();
-  const { t } = useLanguage();
+  const { t, isRTL } = useLanguage();
   const S = makeStyles(c);
   const router = useRouter();
-  const [selected, setSelected] = useState<Role | null>(null);
+  const [selected, setSelected] = useState<GoogleRole | null>(null);
   const [fullName, setFullName] = useState('');
   const [phone, setPhone] = useState('');
   const [email, setEmail] = useState<string | null>(null);
@@ -108,7 +134,6 @@ export default function ContinueAsScreen() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  // Prefill name/email from the Google session created by signInWithGoogle().
   useEffect(() => {
     let alive = true;
     (async () => {
@@ -139,59 +164,55 @@ export default function ContinueAsScreen() {
     };
   }, []);
 
-  /** Create the profile row, save the session with the IMMUTABLE role, route on. */
   const handleContinue = async () => {
     if (!selected) {
-      setError('Select Farmer or Customer to continue.');
+      setError('Select Customer, Farmer or Rider to continue.');
+      return;
+    }
+    if (!fullName.trim()) {
+      setError('Please enter your name.');
       return;
     }
     setError(null);
     setSaving(true);
     try {
-      if (selected === 'customer') {
-        // Real customer linking via the B2C backend: the Supabase access
-        // token proves the Google identity; the backend reads the email
-        // from the validated JWT. Then save the session as customer.
-        // The Google session may live on either project (mobile when the
-        // user signed in as a customer, web when as a farmer) — read the
-        // client that actually holds it.
-        const found = await findGoogleSession();
-        const session = found?.session;
-        if (!session) {
-          throw new Error('Google session is missing. Please sign in with Google again.');
+      if (selected === 'farmer') {
+        // Farmer linking needs a WEB-project Google session; the login
+        // Google button runs the mobile lane first, so run the farmer
+        // lane now when needed (usually silent consent, same account).
+        const foundFarmer = await findGoogleSession();
+        if (foundFarmer?.lane !== 'web') {
+          await signInWithGoogleFarmer();
         }
-        const nameParts = fullName.trim().split(/\s+/);
-        const firstName = nameParts[0] || 'Customer';
-        const lastName = nameParts.slice(1).join(' ') || '';
-        await linkCustomerGoogleProfile(firstName, lastName, phone.trim(), session.access_token);
-        await saveSession(session.access_token, 'customer', session.refresh_token ?? undefined);
-        router.replace('/(customer)/home');
+        await linkGoogleProfile('farmer', { fullName, phone });
+        router.replace(ROLE_META.farmer.home as never);
         return;
       }
-      // Farmer linking needs a WEB-project Google session. Login's
-      // Google button runs the customer (mobile) lane first, so an
-      // existing/new farmer lands here with only a mobile session and
-      // linking used to fail with "Google session is missing". Run
-      // the farmer-lane Google sign-in now (usually a silent consent
-      // for the same Google account; on web it redirects and the
-      // auth callback routes by the pending farmer role), then link.
-      const foundFarmer = await findGoogleSession();
-      if (foundFarmer?.lane !== 'web') {
-        await signInWithGoogleFarmer();
+      // Customer / Rider: same B2C backend + mobile project. The
+      // backend returns the EXISTING role when a row already exists —
+      // that role's home wins over the card just tapped.
+      const found = await findGoogleSession();
+      const session = found?.session;
+      if (!session) {
+        throw new Error('Google session is missing. Please sign in with Google again.');
       }
-      const { created } = await linkGoogleProfile(selected, { fullName, phone });
-      router.replace(created ? '/onboarding/personal' : '/(tabs)/home');
+      const nameParts = fullName.trim().split(/\s+/);
+      const firstName = nameParts[0] || 'Customer';
+      const lastName = nameParts.slice(1).join(' ');
+      const linked = await linkCustomerGoogleProfile(
+        firstName, lastName, phone.trim(), session.access_token, selected,
+      );
+      const finalRole: GoogleRole = linked.role === 'rider' ? 'rider' : 'customer';
+      await saveSession(session.access_token, finalRole, session.refresh_token ?? undefined);
+      router.replace(ROLE_META[finalRole].home as never);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Save failed. Please try again.');
       setSaving(false);
     }
   };
 
-  /** Leave without choosing: drop the Google session, back to login. */
   const handleBack = async () => {
     try {
-      // Sign out of the project that holds the Google session (both when
-      // the lane is unknown, so no session is left behind).
       const lanes: SessionLane[] = sessionLane ? [sessionLane] : ['web', 'mobile'];
       for (const lane of lanes) {
         await clientForLane(lane).auth.signOut();
@@ -213,81 +234,130 @@ export default function ContinueAsScreen() {
   }
 
   return (
-    <Screen title={t(STR.title)} subtitle={t(STR.subtitle)}>
-      {email ? <Text style={S.email}>{email}</Text> : null}
+    <Screen hideBack title={t(STR.title)} subtitle={t(STR.subtitle)}>
+      <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+        {email ? (
+          <View style={[S.emailChip, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
+            <GoogleG size={18} />
+            <View style={S.emailText}>
+              <Text style={[S.emailLabel, { textAlign: isRTL ? 'right' : 'left' }]}>
+                {t(STR.signedInAs)}
+              </Text>
+              <Text
+                numberOfLines={1}
+                style={[S.email, { textAlign: isRTL ? 'right' : 'left' }]}
+              >
+                {email}
+              </Text>
+            </View>
+          </View>
+        ) : null}
 
-      <Text style={S.label}>{t(STR.yourName)}</Text>
-      <TextInput
-        style={S.input}
-        value={fullName}
-        onChangeText={setFullName}
-        placeholder={t(STR.yourName)}
-        placeholderTextColor={c.textMuted}
-      />
+        <View style={S.list} accessibilityRole="radiogroup">
+          <RoleCard
+            role="customer"
+            title={t(STR.customer)}
+            desc={t(STR.customerDesc)}
+            selected={selected === 'customer'}
+            onPress={(r) => { setSelected(r); setError(null); }}
+          />
+          <RoleCard
+            role="farmer"
+            title={t(STR.farmer)}
+            desc={t(STR.farmerDesc)}
+            selected={selected === 'farmer'}
+            onPress={(r) => { setSelected(r); setError(null); }}
+          />
+          <RoleCard
+            role="rider"
+            title={t(STR.rider)}
+            desc={t(STR.riderDesc)}
+            selected={selected === 'rider'}
+            onPress={(r) => { setSelected(r); setError(null); }}
+          />
+        </View>
 
-      <Text style={S.label}>{t(STR.phone)}</Text>
-      <TextInput
-        style={S.input}
-        value={phone}
-        onChangeText={setPhone}
-        placeholder="03xx-xxxxxxx"
-        placeholderTextColor={c.textMuted}
-        keyboardType="phone-pad"
-      />
-
-      <View style={S.list}>
-        <RoleCard
-          role="farmer"
-          title={t(STR.farmer)}
-          desc={t(STR.farmerDesc)}
-          selected={selected === 'farmer'}
-          onPress={(r) => { setSelected(r); setError(null); }}
+        <Text style={S.label}>{t(STR.yourName)}</Text>
+        <TextInput
+          style={S.input}
+          value={fullName}
+          onChangeText={setFullName}
+          placeholder={t(STR.yourName)}
+          placeholderTextColor={c.textMuted}
+          autoComplete="name"
+          textContentType="name"
         />
-        <RoleCard
-          role="customer"
-          title={t(STR.customer)}
-          desc={t(STR.customerDesc)}
-          selected={selected === 'customer'}
-          onPress={(r) => { setSelected(r); setError(null); }}
+
+        <Text style={S.label}>{t(STR.phone)}</Text>
+        <TextInput
+          style={S.input}
+          value={phone}
+          onChangeText={setPhone}
+          placeholder="03xx-xxxxxxx"
+          placeholderTextColor={c.textMuted}
+          keyboardType="phone-pad"
+          autoComplete="tel"
+          textContentType="telephoneNumber"
         />
-      </View>
 
-      <Text style={S.note}>
-        {t(STR.note)}
-      </Text>
+        <Text style={S.note}>{t(STR.note)}</Text>
 
-      <ErrorPopup visible={!!error} message={error} onClose={() => setError(null)} />
+        <ErrorPopup visible={!!error} message={error} onClose={() => setError(null)} />
 
-      <View style={S.gap}>
-        <AppButton label={t(STR.continue)} variant="continue" onPress={handleContinue} loading={saving} />
-      </View>
-      <Pressable onPress={handleBack} style={S.linkRow}>
-        <Text style={S.link}>{t(STR.goBack)}</Text>
-      </Pressable>
+        <View style={S.gap}>
+          <AppButton
+            label={t(STR.continue)}
+            variant="continue"
+            onPress={handleContinue}
+            loading={saving}
+            disabled={!selected || !fullName.trim()}
+          />
+        </View>
+        <Pressable onPress={handleBack} style={S.linkRow} accessibilityRole="button">
+          <Text style={S.link}>{t(STR.goBack)}</Text>
+        </Pressable>
+      </ScrollView>
     </Screen>
   );
 }
 
 const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.create({
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: 60 },
-  email: { fontSize: 14, color: c.textMuted, textAlign: 'center', marginTop: 4 },
+  emailChip: {
+    alignItems: 'center', gap: 12, marginTop: 16, padding: 12,
+    backgroundColor: c.card, borderRadius: 18, borderWidth: 1, borderColor: c.line,
+  },
+  emailText: { flex: 1 },
+  emailLabel: { fontSize: 12, color: c.textMuted, fontWeight: '600' },
+  email: { fontSize: 15, color: c.text, fontWeight: '700', marginTop: 2 },
   label: { fontSize: 15, fontWeight: '700', color: c.text, marginTop: 16, marginBottom: 8 },
   input: {
     backgroundColor: c.input, borderRadius: 16,
     paddingHorizontal: 16, height: 56, fontSize: 16, color: c.text,
     borderWidth: 1, borderColor: c.line,
   },
-  list: { marginTop: 8 },
+  list: { marginTop: 4 },
   card: {
-    minHeight: 110, backgroundColor: c.card, borderRadius: 20, padding: 16,
-    marginTop: 12, borderWidth: 2, borderColor: c.line,
-    justifyContent: 'center',
+    width: '100%', minHeight: 92, backgroundColor: c.card, borderRadius: 22,
+    padding: 16, marginTop: 12, borderWidth: 2, borderColor: c.line,
+    alignItems: 'center', gap: 14,
+    shadowColor: c.shadow, shadowOpacity: 0.12, shadowRadius: 8,
+    shadowOffset: { width: 0, height: 3 }, elevation: 3,
   },
-  cardTitle: { fontSize: 24, fontWeight: '700', color: c.text },
-  cardDesc: { fontSize: 15, color: c.textMuted, marginTop: 6 },
+  cardPressed: { opacity: 0.85 },
+  iconDisc: {
+    width: 54, height: 54, borderRadius: 27,
+    alignItems: 'center', justifyContent: 'center',
+  },
+  cardText: { flex: 1 },
+  cardTitle: { fontSize: 22, fontWeight: '700', color: c.text },
+  cardDesc: { fontSize: 14, color: c.textMuted, marginTop: 4, lineHeight: 19 },
+  radio: {
+    width: 28, height: 28, borderRadius: 14, borderWidth: 2,
+    borderColor: c.line, alignItems: 'center', justifyContent: 'center',
+  },
   note: { fontSize: 13, color: c.textMuted, marginTop: 16, textAlign: 'center', lineHeight: 19 },
-  error: { color: c.redText, backgroundColor: c.redTint, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 10, overflow: 'hidden', fontSize: 14, marginTop: 12, fontWeight: '600', textAlign: 'center' },
-  gap: { marginTop: 12 },
-  linkRow: { alignItems: 'center', marginTop: 16 },
+  gap: { marginTop: 14 },
+  linkRow: { alignItems: 'center', marginTop: 16, marginBottom: 24, paddingVertical: 6 },
   link: { color: c.accentText, fontWeight: '700', fontSize: 15 },
 });

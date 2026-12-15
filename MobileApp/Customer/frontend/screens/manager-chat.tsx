@@ -104,7 +104,7 @@ export default function ManagerChatScreen(): React.JSX.Element {
 
   useEffect(() => {
     void refresh();
-    const timer = setInterval(() => { void refresh(); }, 10_000);
+    const timer = setInterval(() => { void refresh(); }, 3_000);
     return () => clearInterval(timer);
   }, [refresh]);
 

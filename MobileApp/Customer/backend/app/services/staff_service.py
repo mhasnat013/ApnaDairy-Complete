@@ -11,7 +11,8 @@ from datetime import datetime, timezone
 
 from fastapi import HTTPException
 
-from app.db.supabase_client import get_mobile_client
+from app.db.supabase_client import get_mobile_client, get_web_client
+from app.services import payment_service
 from app.services.order_service import _sync_mirror_status, customer_order_number, pull_web_status
 from app.services.rider_portal_service import OFFER_STATUSES, _sync_customer_order_status, items_summary
 
@@ -100,6 +101,67 @@ def _latest_delivery(order_id: str) -> dict | None:
     return rows[0] if rows else None
 
 
+
+def _payment_view(order: dict) -> dict:
+    """Manager order-tab payment sub-tab fields for one order: method,
+    status (pending/submitted/verified/rejected), JazzCash sender
+    details, signed receipt picture URL, both codes, COD breakdown.
+    Fail-open display data."""
+    checkout = dict(order.get("customer_checkout") or {})
+    details = checkout.get("payment_details") or {}
+    payment = None
+    try:
+        payment = payment_service.get_active_payment_for_order(get_mobile_client(), str(order.get("id")))
+    except Exception:
+        payment = None
+    receipt_path = (payment or {}).get("receipt_path") or order.get("payment_receipt_path")
+    receipt_url = None
+    if receipt_path:
+        try:
+            receipt_url = payment_service.receipt_signed_url(get_mobile_client(), str(receipt_path))
+        except Exception:
+            receipt_url = None
+    method = (payment or {}).get("method") or details.get("method") or checkout.get("payment_method")
+    pstatus = (payment or {}).get("status") or details.get("status")
+    # Normalise for manager sub-tabs: submitted == payment pending.
+    tab = {"submitted": "payment_pending", "pending": "payment_pending",
+           "verified": "verified", "paid": "verified", "rejected": "rejected"}.get(str(pstatus or ""), pstatus)
+    fee = order.get("delivery_fee") if order.get("delivery_fee") is not None else checkout.get("delivery_fee")
+    total = float(order.get("total_amount") or 0)
+    return {
+        "payment_id": (payment or {}).get("id"),
+        "payment_method": method,
+        "payment_status": pstatus,
+        "payment_tab": tab,
+        "payment_details": details or None,
+        "receipt_path": receipt_path,
+        "receipt_url": receipt_url,
+        "pickup_code": checkout.get("pickup_code"),
+        "delivery_code": checkout.get("delivery_code"),
+        "order_price": total,
+        "ride_price": fee,
+        "cash_to_collect": (total + float(fee or 0)) if str(method or "").lower() == "cod" else 0,
+    }
+
+
+def _ensure_manager_pickup_code(order: dict) -> None:
+    """Legacy delivery orders placed before pickup codes: mint+persist
+    one so manager can show it and rider entry can match. No-op for
+    pickup-fulfilment / terminal orders or when a code exists."""
+    checkout = dict(order.get("customer_checkout") or {})
+    fulfilment = order.get("fulfilment_type") or checkout.get("fulfilment_type")
+    if fulfilment != "delivery" or checkout.get("pickup_code"):
+        return
+    if str(order.get("status")) in ("delivered", "cancelled", "rejected"):
+        return
+    checkout["pickup_code"] = f"{random.randint(1000, 9999)}"
+    order["customer_checkout"] = checkout
+    try:
+        get_mobile_client().table("customer_orders").update(
+            {"customer_checkout": checkout}).eq("id", str(order.get("id"))).execute()
+    except Exception:
+        pass
+
 # ---------------------------------------------------------------- orders ----
 
 
@@ -124,6 +186,9 @@ def list_orders(
     pull_web_status(items)
     if status:
         items = [i for i in items if i.get("status") == status]
+    for i in items:
+        _ensure_manager_pickup_code(i)
+        i.update(_payment_view(i))
     return {
         "items": items,
         "page": page,
@@ -477,16 +542,34 @@ def list_unassigned_deliveries() -> dict:
 
 
 def list_payments(status: str | None) -> dict:
+    # Manager sub-tabs: ?status=payment_pending (JazzCash submitted +
+    # COD pending), verified, rejected. Raw statuses still accepted.
     q = (
         get_mobile_client()
         .table("customer_payments")
         .select("*")
         .order("created_at", desc=True)
     )
-    if status:
+    if status == "payment_pending":
+        q = q.in_("status", ["submitted", "pending"])
+    elif status:
         q = q.eq("status", status)
-    res = q.execute()
-    return {"items": res.data or []}
+    items = q.execute().data or []
+    for pay in items:
+        order = {}
+        try:
+            rows = get_mobile_client().table("customer_orders").select("*").eq("id", str(pay.get("order_id"))).limit(1).execute().data or []
+            order = rows[0] if rows else {}
+        except Exception:
+            order = {}
+        view = _payment_view(order) if order else {}
+        pay["receipt_url"] = view.get("receipt_url")
+        pay["payment_details"] = view.get("payment_details")
+        pay["payment_tab"] = view.get("payment_tab")
+        pay["order_total"] = order.get("total_amount")
+        pay["area_manager_id"] = order.get("area_manager_id")
+        pay["web_order_id"] = order.get("web_order_id")
+    return {"items": items}
 
 
 def verify_payment(payment_id: str, verified: bool, note: str | None) -> dict:
@@ -500,6 +583,31 @@ def verify_payment(payment_id: str, verified: bool, note: str | None) -> dict:
         .execute()
     )
     updated = (res.data or [payment])[0]
+    # Mirror decision to order checkout JSON + web shop order so the
+    # manager web sub-tab and customer view agree (fail-open).
+    try:
+        orows = get_mobile_client().table("customer_orders").select("*").eq("id", str(payment.get("order_id"))).limit(1).execute().data or []
+        if orows:
+            order = orows[0]
+            checkout = dict(order.get("customer_checkout") or {})
+            details = dict(checkout.get("payment_details") or {})
+            details["status"] = new_status
+            checkout["payment_details"] = details
+            get_mobile_client().table("customer_orders").update({"customer_checkout": checkout}).eq("id", str(order.get("id"))).execute()
+            if order.get("web_order_id"):
+                try:
+                    get_web_client().table("shop_orders").update(
+                        {"payment_status": new_status, "payment_details": details}
+                    ).eq("id", str(order["web_order_id"])).execute()
+                except Exception:
+                    try:
+                        get_web_client().table("shop_orders").update(
+                            {"payment_status": new_status}
+                        ).eq("id", str(order["web_order_id"])).execute()
+                    except Exception:
+                        pass
+    except Exception:
+        pass
     _notify(
         payment.get("customer_id"),
         f"Payment {new_status}",

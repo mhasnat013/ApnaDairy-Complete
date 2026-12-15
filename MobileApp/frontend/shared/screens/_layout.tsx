@@ -37,6 +37,7 @@ import { FloatingChatButton } from '@shared/components/FloatingChatButton';
 import { BootSplash } from '@shared/components/BootSplash';
 import { PopupHost } from '@shared/components/common/Popup';
 import { getWebSupabaseClient } from '@shared/services/authService';
+import { exchangeCodeOnce } from '@shared/api/pkceExchange';
 
 // Keep the splash screen up until fonts are ready (or have failed).
 SplashScreen.preventAutoHideAsync().catch(() => {});
@@ -94,10 +95,19 @@ function RecoveryLinkHandler() {
         const fragParams = Object.fromEntries(new URLSearchParams(fragment));
         for (const sb of clients) {
           if (typeof params.code === 'string' && params.code) {
-            // PKCE flow: exchange the code for a recovery session.
-            const { error } = await sb.auth.exchangeCodeForSession(params.code);
-            if (!error) { router.push('/(auth)/reset-password'); return; }
-            continue;
+            // PKCE flow: exchange once, with the flow id so this link's
+            // own verifier slot is used (not the latest flow's).
+            try {
+              await exchangeCodeOnce(
+                sb,
+                params.code,
+                typeof params.sb_flow_id === 'string' ? params.sb_flow_id : null,
+              );
+              router.push('/(auth)/reset-password');
+              return;
+            } catch {
+              continue;
+            }
           }
           // Implicit flow: tokens arrive in the URL fragment.
           const access_token = fragParams.access_token;

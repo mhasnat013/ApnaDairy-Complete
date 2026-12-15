@@ -104,7 +104,7 @@ export default function RiderChatScreen() {
     refresh();
     const timer = setInterval(() => {
       if (!closedRef.current) refresh();
-    }, 10000);
+    }, 3000);
     return () => clearInterval(timer);
   }, [refresh]);
 

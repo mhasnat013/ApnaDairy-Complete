@@ -451,14 +451,23 @@ def _ensure_dispatch_delivery(order_row: dict) -> None:
         # written over the web delivery_codes row so manager web
         # verifies the SAME code. Older orders without one get a fresh
         # code here as before.
-        checkout = order_row.get("customer_checkout") or {}
+        checkout = dict(order_row.get("customer_checkout") or {})
         code = str(checkout.get("delivery_code") or f"{random.randint(1000, 9999)}")
-        mobile.table(_DELIVERIES).insert(
-            {
+        pickup_code = str(checkout.get("pickup_code") or f"{random.randint(1000, 9999)}")
+        if checkout.get("pickup_code") != pickup_code or checkout.get("delivery_code") != code:
+            checkout["pickup_code"] = pickup_code
+            checkout["delivery_code"] = code
+            order_row["customer_checkout"] = checkout
+            try:
+                mobile.table(_ORDERS).update({"customer_checkout": checkout}).eq("id", order_id).execute()
+            except Exception:
+                pass
+        _dispatch_row = {
                 "order_id": order_id,
                 "customer_id": order_row.get("customer_id"),
                 "status": "pending",
                 "delivery_code": code,
+                "pickup_code": pickup_code,
                 "events": [
                     {
                         "status": "pending",
@@ -468,7 +477,13 @@ def _ensure_dispatch_delivery(order_row: dict) -> None:
                 ],
                 "assigned_at": now,
             }
-        ).execute()
+        try:
+            mobile.table(_DELIVERIES).insert(_dispatch_row).execute()
+        except Exception:
+            # pickup_code column is staged SQL 20; retry without it
+            # (code still lives in customer_checkout JSON).
+            _dispatch_row.pop("pickup_code", None)
+            mobile.table(_DELIVERIES).insert(_dispatch_row).execute()
         web_order_id = order_row.get("web_order_id")
         if web_order_id:
             try:
@@ -971,6 +986,10 @@ def checkout(
             # Unified 4-digit code for pickup AND delivery (see
             # _ensure_dispatch_delivery / _ensure_pickup_code).
             "delivery_code": f"{random.randint(1000, 9999)}",
+            # SEPARATE manager->rider pickup code (never shown to
+            # customer/rider payloads; manager reads it via staff API,
+            # rider enters it at the shop to mark picked_up).
+            "pickup_code": f"{random.randint(1000, 9999)}",
         }
         ins = (
             mobile.table(_ORDERS)

@@ -177,8 +177,13 @@ class LinkProfileIn(BaseModel):
     """
 
     first_name: str = Field(..., min_length=1, max_length=100)
-    last_name: str = Field(..., min_length=1, max_length=100)
+    # Single-word Google names have no last name — must not 422.
+    last_name: str = Field(default="", max_length=100)
     phone: str = Field(default="", max_length=20)
+    # Role picked on the post-Google Continue-as page. Customer and rider
+    # share this backend/project; farmer links on the farmer backend.
+    # Ignored when a profile row already exists (role is immutable).
+    role: Literal["customer", "rider"] = "customer"
 
 
 class LinkProfileOut(BaseModel):

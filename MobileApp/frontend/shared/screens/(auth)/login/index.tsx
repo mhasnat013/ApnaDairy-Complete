@@ -186,21 +186,24 @@ export default function LoginScreen() {
     }
   };
 
-  /** Google sign-in, customer lane first (mobile project). A saved
-   *  session routes by its role; a brand-new Google user (no session
-   *  saved) goes to Continue-as to pick Farmer or Customer. Riders do
-   *  not use Google. Farmers: Continue-as -> Farmer runs the
-   *  farmer-lane Google sign-in and routes to the farmer home. */
+  /** Google sign-in, customer/rider lane first (mobile project). An
+   *  existing profile routes DIRECTLY to its home (customer or rider);
+   *  a brand-new Google user (no session saved) goes to Continue-as to
+   *  pick Customer, Farmer or Rider, then straight home. Farmers:
+   *  Continue-as -> Farmer runs the farmer-lane (web project) Google
+   *  sign-in and routes to the farmer home. */
   const handleGoogle = async () => {
     setError(null);
     setGoogleLoading(true);
     try {
       await signInWithGoogleCustomer();
       const sess = await getSession();
-      // Customer lane saves role='customer' only; a stale other-role
-      // session means this Google user still needs Continue-as.
-      if (sess && sess.role === 'customer') {
+      // The lane saves a session only when a profile already exists,
+      // with that profile's real role — route straight to its home.
+      if (sess?.role === 'customer') {
         router.replace('/(customer)/home');
+      } else if (sess?.role === 'rider') {
+        router.replace('/(rider)/home');
       } else {
         router.replace('/(auth)/continue-as');
       }

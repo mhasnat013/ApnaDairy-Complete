@@ -210,6 +210,7 @@ def ride_status(
         profile["id"],
         ride_id,
         payload.status,
+        pickup_code=payload.pickup_code,
         delivery_code=payload.delivery_code,
         cancel_reason=payload.cancel_reason,
     )
@@ -409,6 +410,7 @@ def dispatch_ride_status(
         profile["id"],
         ride_id,
         payload.status,
+        pickup_code=payload.pickup_code,
         delivery_code=payload.delivery_code,
         cancel_reason=payload.cancel_reason,
     )

@@ -90,6 +90,7 @@ function firstParam(v: string | string[] | undefined): string | undefined {
 /** Everything this route can be given, from router params or the raw URL. */
 interface CallbackParams {
   code?: string;
+  flowId?: string;
   tokenHash?: string;
   type?: string;
   error?: string;
@@ -105,6 +106,7 @@ function parseCallbackUrl(url: string): CallbackParams {
     const parsed = Linking.parse(url);
     const q = (parsed.queryParams ?? {}) as Record<string, unknown>;
     if (typeof q.code === 'string') out.code = q.code;
+    if (typeof q.sb_flow_id === 'string') out.flowId = q.sb_flow_id;
     if (typeof q.token_hash === 'string') out.tokenHash = q.token_hash;
     if (typeof q.type === 'string') out.type = q.type;
     if (typeof q.error === 'string') out.error = q.error;
@@ -182,12 +184,16 @@ async function tryClients<T>(
   throw lastError instanceof Error ? lastError : new Error('Could not complete sign-in.');
 }
 
-/** Exchange a PKCE `code` for a session on the given client. */
+/** Exchange a PKCE `code` for a session on the given client. The
+ *  sb_flow_id from the redirect selects this flow's verifier slot —
+ *  without it supabase-js reads the most-recent flow's verifier and
+ *  GoTrue answers "invalid flow state" (see pkceExchange.ts). */
 async function exchangeCode(
   client: SupabaseClient,
   code: string,
+  flowId?: string,
 ): Promise<{ session: Session; user: User | null }> {
-  return exchangeCodeOnce(client, code);
+  return exchangeCodeOnce(client, code, flowId);
 }
 
 /** Verify an email-link token_hash on the given client. The confirmation
@@ -248,15 +254,19 @@ async function hasFarmerProfile(accessToken: string): Promise<boolean> {
 
 /** Does this access token have a customer profile row? Same raw-fetch
  *  reasoning as hasFarmerProfile — no app session is saved yet. */
-async function hasCustomerProfile(accessToken: string): Promise<boolean> {
+async function customerProfileRole(
+  accessToken: string,
+): Promise<'customer' | 'rider' | null> {
   try {
     const res = await fetchTimeout(`${getB2CBaseUrl()}/api/v1/auth/me`, {
       method: 'POST',
       headers: { Authorization: `Bearer ${accessToken}` },
     });
-    return res.ok;
+    if (!res.ok) return null;
+    const body = (await res.json().catch(() => ({}))) as { role?: string };
+    return body.role === 'rider' ? 'rider' : 'customer';
   } catch {
-    return false;
+    return null;
   }
 }
 
@@ -267,6 +277,7 @@ export default function AuthCallbackScreen() {
   const router = useRouter();
   const params = useLocalSearchParams<{
     code?: string;
+    sb_flow_id?: string;
     token_hash?: string;
     type?: string;
     error?: string;
@@ -277,6 +288,7 @@ export default function AuthCallbackScreen() {
   // inside the effect alongside the local params and the launch URL.
   const globalParams = useGlobalSearchParams<{
     code?: string;
+    sb_flow_id?: string;
     token_hash?: string;
     type?: string;
     error?: string;
@@ -347,7 +359,7 @@ export default function AuthCallbackScreen() {
           established = { ...value, role };
         } else if (merged.code) {
           const { value, role } = await tryClients(roles, (client) =>
-            exchangeCode(client, merged.code as string),
+            exchangeCode(client, merged.code as string, merged.flowId),
           );
           established = { ...value, role };
         } else {
@@ -380,13 +392,15 @@ export default function AuthCallbackScreen() {
           return;
         }
 
-        // Customer lane (mobile project).
-        if (await hasCustomerProfile(session.access_token)) {
-          await saveSession(session.access_token, 'customer', session.refresh_token ?? undefined);
+        // Customer/rider lane (mobile project). An existing profile
+        // routes directly to its own home — rider included.
+        const profileRole = await customerProfileRole(session.access_token);
+        if (profileRole) {
+          await saveSession(session.access_token, profileRole, session.refresh_token ?? undefined);
           await clearPendingAuthRole();
           if (alive) {
             setMessage('Your email is verified. Signing you in...');
-            router.replace('/(customer)/home');
+            router.replace(profileRole === 'rider' ? '/(rider)/home' : '/(customer)/home');
           }
           return;
         }
@@ -404,17 +418,20 @@ export default function AuthCallbackScreen() {
           const lastName =
             typeof meta.last_name === 'string' ? meta.last_name.trim() : '';
           const phone = typeof meta.phone === 'string' ? meta.phone.trim() : '';
-          await linkCustomerGoogleProfile(
+          const metaRole = meta.role === 'rider' ? 'rider' : 'customer';
+          const linked = await linkCustomerGoogleProfile(
             firstName,
             lastName,
             phone,
             session.access_token,
+            metaRole,
           );
-          await saveSession(session.access_token, 'customer', session.refresh_token ?? undefined);
+          const finalRole = linked.role === 'rider' ? 'rider' : 'customer';
+          await saveSession(session.access_token, finalRole, session.refresh_token ?? undefined);
           await clearPendingAuthRole();
           if (alive) {
             setMessage('Your email is verified. Signing you in...');
-            router.replace('/(customer)/home');
+            router.replace(finalRole === 'rider' ? '/(rider)/home' : '/(customer)/home');
           }
           return;
         }
@@ -431,6 +448,7 @@ export default function AuthCallbackScreen() {
     const collectMerged = async (): Promise<CallbackParams> => {
       const merged: CallbackParams = {
         code: firstParam(params.code) ?? firstParam(globalParams.code),
+        flowId: firstParam(params.sb_flow_id) ?? firstParam(globalParams.sb_flow_id),
         tokenHash: firstParam(params.token_hash) ?? firstParam(globalParams.token_hash),
         type: firstParam(params.type) ?? firstParam(globalParams.type),
         error: firstParam(params.error) ?? firstParam(globalParams.error),
@@ -443,6 +461,7 @@ export default function AuthCallbackScreen() {
           const fromUrl = parseCallbackUrl(initialUrl);
           return {
             code: merged.code ?? fromUrl.code,
+            flowId: merged.flowId ?? fromUrl.flowId,
             tokenHash: merged.tokenHash ?? fromUrl.tokenHash,
             type: merged.type ?? fromUrl.type,
             error: merged.error ?? fromUrl.error,
@@ -474,6 +493,10 @@ export default function AuthCallbackScreen() {
       const fromUrl = parseCallbackUrl(url);
       const merged: CallbackParams = {
         code: firstParam(params.code) ?? firstParam(globalParams.code) ?? fromUrl.code,
+        flowId:
+          firstParam(params.sb_flow_id) ??
+          firstParam(globalParams.sb_flow_id) ??
+          fromUrl.flowId,
         tokenHash:
           firstParam(params.token_hash) ??
           firstParam(globalParams.token_hash) ??

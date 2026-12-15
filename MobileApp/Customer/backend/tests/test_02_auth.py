@@ -515,3 +515,50 @@ def test_link_profile_bad_body_422():
     mobile, _ = _make_mobile()
     r = _link(mobile, {"Authorization": "Bearer <redacted>"}, {"first_name": "", "last_name": "User"})
     assert r.status_code == 422
+
+
+def test_link_profile_rider_role_and_single_name():
+    """Continue-as Rider pick: row created with role='rider'; a Google
+    account with a single-word name (empty last_name) must not 422."""
+    mobile, table = _make_mobile()
+    rider_row = {**_PROFILE_ROW, "role": "rider", "last_name": ""}
+    table.execute.side_effect = [
+        MagicMock(data=[]),
+        MagicMock(data=[rider_row]),
+        MagicMock(data=[rider_row]),
+    ]
+    r = _link(
+        mobile,
+        {"Authorization": "Bearer token"},
+        {"first_name": "Google", "last_name": "", "phone": "", "role": "rider"},
+    )
+    assert r.status_code == 200, r.text
+    assert r.json()["role"] == "rider"
+    assert table.insert.call_args[0][0]["role"] == "rider"
+
+
+def test_link_profile_existing_role_is_immutable():
+    """Picking Rider when a customer row already exists returns the
+    existing customer row unchanged — no second row, no role flip."""
+    mobile, table = _make_mobile()
+    table.execute.return_value = MagicMock(data=[_PROFILE_ROW])
+    r = _link(
+        mobile,
+        {"Authorization": "Bearer token"},
+        {**_LINK_BODY, "role": "rider"},
+    )
+    assert r.status_code == 200, r.text
+    assert r.json()["created"] is False
+    assert r.json()["role"] == "customer"
+    table.insert.assert_not_called()
+
+
+def test_link_profile_farmer_role_rejected_422():
+    """Farmer links on the farmer backend/project, never here."""
+    mobile, _ = _make_mobile()
+    r = _link(
+        mobile,
+        {"Authorization": "Bearer token"},
+        {**_LINK_BODY, "role": "farmer"},
+    )
+    assert r.status_code == 422

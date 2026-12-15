@@ -9,7 +9,7 @@
 // neighbouring cards never match. Matching is by product name +
 // category + milk_type, lowercased.
 import type { ImageSourcePropType } from 'react-native';
-import { pictureHash } from '@shared/components/common/PictureImage';
+import { isUsablePhoto, pictureHash } from '@shared/components/common/PictureImage';
 
 type ProductLike = {
   id?: string | number | null;
@@ -55,7 +55,11 @@ export function productImageFor(
   index?: number | null,
 ): ImageSourcePropType {
   for (const v of [product.image_url, product.photo_url, product.product_image_url, product.image_path]) {
-    if (typeof v === 'string' && /^(https?:|data:|file:)/.test(v.trim())) return { uri: v.trim() };
+    // Seeded placeholder art (black X / black arrow / grey triangle)
+    // must never win over the bundled product photo below.
+    if (isUsablePhoto(v)) return { uri: v.trim() };
+    const local = v as string | null | undefined;
+    if (typeof local === 'string' && /^(data:image\/(png|jpe?g|webp)|file:)/.test(local.trim())) return { uri: local.trim() };
   }
   const hay = [product.name, product.category, product.milk_type]
     .filter(Boolean)

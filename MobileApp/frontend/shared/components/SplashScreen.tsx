@@ -171,7 +171,7 @@ export function SplashScreen({
           <AppImage
             key={shownArt}
             source={ART[shownArt] ?? ART.cow}
-            style={[S.art, !artLoaded && S.artHidden]}
+            style={S.art}
             resizeMode="cover"
             accessibilityLabel={artLabel ?? 'Illustration'}
             onLoad={() => { if (shownArtRef.current === shownArt) setLoadedArt(shownArt); }}
@@ -312,7 +312,6 @@ const makeStyles = (
     },
     artSpinner: { position: 'absolute', alignSelf: 'center', top: '45%', zIndex: 1 },
     art: { width: '100%', height: '100%' },
-    artHidden: { opacity: 0 },
     chipRow: {
       flexDirection: isRTL ? 'row-reverse' : 'row', gap: 8,
       paddingHorizontal: 16, marginTop: 18,

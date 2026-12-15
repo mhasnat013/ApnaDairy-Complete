@@ -418,6 +418,7 @@ def submit_verification(rider_id: str) -> str:
 # Shop display strings per area_manager_id, cached for the process:
 # area_managers rows change rarely and _order_info runs per offer/ride.
 _SHOP_ADDRESS_CACHE: dict[str, Optional[str]] = {}
+_SHOP_NAME_CACHE: dict[str, Optional[str]] = {}
 
 
 def _shop_pickup_address(manager_id: Optional[str]) -> Optional[str]:
@@ -449,6 +450,7 @@ def _shop_pickup_address(manager_id: Optional[str]) -> Optional[str]:
                 str(shop.get("city") or "").strip(),
             ]
             label = ", ".join(p for p in parts if p) or None
+            _SHOP_NAME_CACHE[key] = parts[0] or None
     except Exception as exc:  # noqa: BLE001 - pickup label is display-only
         logger.warning("shop pickup lookup failed for %s: %s", key, exc)
         return None
@@ -617,6 +619,25 @@ def _order_info(order_id: Optional[str]) -> dict[str, Any]:
                 delivery_fee = quote["delivery_fee"]
     is_cod = str(payment_method or "").lower() == "cod"
     items_text, item_image_url = _item_details(order_id)
+    pickup_address = (
+        row.get("pickup_address") or row.get("shop_address")
+        or row.get("manager_address")
+        or _shop_pickup_address(row.get("area_manager_id"))
+    )
+    shop_name = _SHOP_NAME_CACHE.get(str(row.get("area_manager_id"))) if row.get("area_manager_id") else None
+    shop_lat = shop_lng = None
+    if row.get("area_manager_id"):
+        try:
+            coords = pricing_service.shop_coordinates(str(row["area_manager_id"]))
+            if coords:
+                shop_lat, shop_lng = coords
+        except Exception:
+            pass
+    _snap = (checkout.get("address_snapshot") or {}) if isinstance(checkout, dict) else {}
+    cust_lat = _as_float_or_none(_snap.get("latitude"))
+    cust_lng = _as_float_or_none(_snap.get("longitude"))
+    if cust_lat is None or cust_lng is None:
+        cust_lat, cust_lng = _customer_coords(order_id)
     return {
         "customer_id": customer_id,
         "customer_name": (f"{first} {last}".strip()) or None,
@@ -624,12 +645,12 @@ def _order_info(order_id: Optional[str]) -> dict[str, Any]:
         # Pickup = the shop the order belongs to (web area_managers
         # center_name/address/city via area_manager_id). Typed columns
         # first for any legacy row that carries them.
-        "pickup_address": (
-            row.get("pickup_address")
-            or row.get("shop_address")
-            or row.get("manager_address")
-            or _shop_pickup_address(row.get("area_manager_id"))
-        ),
+        "shop_name": shop_name,
+        "pickup_address": pickup_address,
+        "pickup_latitude": shop_lat,
+        "pickup_longitude": shop_lng,
+        "customer_latitude": cust_lat,
+        "customer_longitude": cust_lng,
         "delivery_address": (
             row.get("delivery_address")
             or row.get("address")
@@ -732,8 +753,13 @@ def _ride_out(row: dict[str, Any]) -> dict[str, Any]:
         "current_step": current_step,
         "customer_name": info.get("customer_name"),
         "customer_phone": info.get("customer_phone"),
+        "shop_name": info.get("shop_name"),
         "pickup_address": info.get("pickup_address"),
+        "pickup_latitude": info.get("pickup_latitude"),
+        "pickup_longitude": info.get("pickup_longitude"),
         "delivery_address": info.get("delivery_address"),
+        "customer_latitude": info.get("customer_latitude"),
+        "customer_longitude": info.get("customer_longitude"),
         "total_amount": info.get("total_amount", 0),
         "payment_method": info.get("payment_method"),
         # Rider v2: distance + fee on the current/active ride too (not
@@ -835,7 +861,12 @@ def list_available_rides(rider_id: Optional[str] = None) -> list[dict[str, Any]]
                 "order_id": row.get("order_id"),
                 "order_number": order_number,
                 "customer_name": info.get("customer_name"),
+                "shop_name": info.get("shop_name"),
                 "pickup_address": info.get("pickup_address"),
+                "pickup_latitude": info.get("pickup_latitude"),
+                "pickup_longitude": info.get("pickup_longitude"),
+                "customer_latitude": info.get("customer_latitude"),
+                "customer_longitude": info.get("customer_longitude"),
                 "delivery_address": delivery_address,
                 "drop_address": delivery_address,
                 "distance_km": info.get("distance_km"),
@@ -1270,6 +1301,7 @@ def update_ride_status(
     rider_id: str,
     ride_id: str,
     status: str,
+    pickup_code: Optional[str] = None,
     delivery_code: Optional[str] = None,
     cancel_reason: Optional[str] = None,
 ) -> dict[str, Any]:
@@ -1306,6 +1338,24 @@ def update_ride_status(
         raise HTTPException(
             status_code=503, detail="Could not update the ride. Try again."
         ) from exc
+    if status == "picked_up":
+        # Manager's random 4-digit pickup code: rider enters the code
+        # the manager shows him at the shop; match -> picked up.
+        # Source: delivery row pickup_code (SQL 20) or checkout JSON.
+        expected = None
+        if delivery and delivery.get("pickup_code"):
+            expected = str(delivery["pickup_code"]).strip()
+        if not expected:
+            try:
+                orows = get_mobile_client().table(_ORDERS).select("customer_checkout").eq("id", str(row.get("order_id"))).limit(1).execute().data or []
+                if orows:
+                    expected = str((orows[0].get("customer_checkout") or {}).get("pickup_code") or "").strip() or None
+            except Exception:
+                expected = None
+        if expected:
+            entered_p = str(pickup_code).strip().zfill(4) if pickup_code and str(pickup_code).strip().isdigit() else ""
+            if entered_p != expected.zfill(4):
+                raise HTTPException(status_code=422, detail="Wrong pickup code. Ask the manager for the 4-digit pickup code.")
     if status == "delivered":
         codes, checkout_code = _valid_delivery_codes(delivery, row.get("order_id"))
         entered = str(delivery_code).strip().zfill(4) if delivery_code and str(delivery_code).strip().isdigit() else (str(delivery_code).strip() if delivery_code else "")
@@ -1655,6 +1705,24 @@ def list_notifications(rider_id: str) -> list[dict[str, Any]]:
         .limit(20)
         .execute()
     )
+    # In-app new-request notifications: unpicked offers waiting now
+    # (derived from the same dispatch list; no extra table).
+    offers = []
+    try:
+        for o in list_available_rides(rider_id)[:20]:
+            offers.append({
+                "id": f"offer-{o.get('delivery_id')}",
+                "ride_id": None,
+                "order_id": o.get("order_id"),
+                "type": "new_request",
+                "title": "New delivery request",
+                "message": f"{o.get('shop_name') or o.get('pickup_address') or 'Shop'} -> {o.get('customer_name') or 'Customer'}"
+                           + (f" · Rs {o['ride_fare']} fare" if o.get("ride_fare") is not None else "")
+                           + (f" · {o['distance_km']} km" if o.get("distance_km") is not None else ""),
+                "created_at": o.get("created_at"),
+            })
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("offer notifications failed: %s", exc)
     titles = {
         "accepted": "Ride accepted",
         "picked_up": "Order picked up",
@@ -1677,4 +1745,4 @@ def list_notifications(rider_id: str) -> list[dict[str, Any]]:
                 "created_at": r.get("updated_at") or r.get("created_at"),
             }
         )
-    return out
+    return offers + out

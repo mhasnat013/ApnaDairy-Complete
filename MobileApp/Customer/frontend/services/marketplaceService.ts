@@ -2,7 +2,7 @@
 // Products come from the WEB project (read-only); wishlist is customer-isolated
 // server-side (identity from JWT).
 import { b2cGet, b2cPost, b2cDelete, qs } from '@shared/api/b2cClient';
-import type { Product, ProductList, ShopDetail, WishlistItem } from '@customer/types/customerModels';
+import { isExpiredProduct, type Product, type ProductList, type ShopDetail, type WishlistItem } from '@customer/types/customerModels';
 
 export interface ProductFilters {
   category?: string;
@@ -68,12 +68,18 @@ export async function listAllProducts(
     }
     if (res.items.length < pageSize || items.length >= total) break;
   }
-  return { items, total: Math.max(total, items.length), page: 1, page_size: items.length };
+  // Expired products are hidden from every catalogue list (2026-12-15);
+  // filtered after paging so page walks above stay exact. Cart/detail
+  // still surface expiry so an already-carted item can be removed.
+  const visible = items.filter((item) => !isExpiredProduct(item));
+  return { items: visible, total: visible.length, page: 1, page_size: visible.length };
 }
 
 /** One shop storefront: the shop plus its products. */
 export async function getShop(managerId: string): Promise<ShopDetail> {
-  return b2cGet<ShopDetail>(`/api/v1/marketplace/shops/${encodeURIComponent(managerId)}`);
+  const res = await b2cGet<ShopDetail>(`/api/v1/marketplace/shops/${encodeURIComponent(managerId)}`);
+  const products = (Array.isArray(res?.products) ? res.products : []).filter((item) => !isExpiredProduct(item));
+  return { ...res, products, total: products.length };
 }
 
 /** Single product detail. */
@@ -102,7 +108,7 @@ export async function listWishlist(): Promise<WishlistItem[]> {
   const out: WishlistItem[] = [];
   for (const item of items) {
     const n = normalizeWishlistItem(item);
-    if (n) out.push(n);
+    if (n && !(n.product && isExpiredProduct(n.product))) out.push(n);
   }
   return out;
 }

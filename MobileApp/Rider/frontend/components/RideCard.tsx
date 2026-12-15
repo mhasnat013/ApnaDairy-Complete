@@ -182,7 +182,7 @@ export function RideCard({
           </Text>
         </View>
       </View>
-      {place('storefront', t(STR.pickup), item.pickup_address, false)}
+      {place('storefront', (item as any).shop_name ? `${t(STR.pickup)} · ${(item as any).shop_name}` : t(STR.pickup), item.pickup_address, false)}
       {place('home', t(STR.deliverTo), item.delivery_address, true)}
       <CodBreakdown item={item} />
       <View style={{ marginTop: 14 }}>

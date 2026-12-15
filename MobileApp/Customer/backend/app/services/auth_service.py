@@ -484,12 +484,15 @@ def link_google_profile(
     first_name: str,
     last_name: str,
     phone: str,
+    role: str = "customer",
 ) -> dict:
     """Create the customer_profiles row for a Google-OAuth auth user.
 
     Idempotent: returns {"created": False, "profile": <existing row>} when
-    the row already exists. id = auth user UUID everywhere (customer_id is
-    auth.users.id; old tables FK to auth.users).
+    the row already exists — the existing role wins, `role` only applies
+    to a brand-new row (role is immutable once saved). id = auth user
+    UUID everywhere (customer_id is auth.users.id; old tables FK to
+    auth.users). Rider Google signups land here too (same project).
     """
     existing = profile_by_auth_user_id(auth_user_id)
     if existing is not None:
@@ -501,7 +504,7 @@ def link_google_profile(
         "last_name": last_name,
         "email": email,
         "phone": phone,
-        "role": "customer",
+        "role": role if role in ("customer", "rider") else "customer",
         "verification_status": _VERIFICATION_PENDING,
     }
     try:

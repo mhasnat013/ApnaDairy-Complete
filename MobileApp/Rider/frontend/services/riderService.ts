@@ -80,6 +80,7 @@ export interface RiderRide extends FareFields {
   status: 'accepted' | 'picked_up' | 'on_the_way' | 'delivered' | 'cancelled';
   customer_name: string | null;
   customer_phone: string | null;
+  shop_name?: string | null;
   pickup_address: string | null;
   delivery_address: string | null;
   total_amount: number;
@@ -121,7 +122,9 @@ export interface IncomingRequest extends FareFields {
   order_id: string;
   order_number: number | null;
   customer_name: string | null;
+  shop_name?: string | null;
   pickup_address: string | null;
+  delivery_address?: string | null;
   drop_address: string | null;
   distance_km: number | null;
   delivery_fee: number | null;
@@ -145,7 +148,12 @@ export interface AvailableRide extends FareFields {
   delivery_fee?: number | null;
   order_id: string | null;
   customer_name: string | null;
+  shop_name?: string | null;
   pickup_address: string | null;
+  pickup_latitude?: number | null;
+  pickup_longitude?: number | null;
+  customer_latitude?: number | null;
+  customer_longitude?: number | null;
   delivery_address: string | null;
   total_amount: number;
   payment_method: string | null;
@@ -276,20 +284,35 @@ export async function submitRiderVerification(): Promise<{ status: string }> {
   return b2cPost<{ status: string }>('/api/v1/rider-portal/submit-verification', {});
 }
 
+/** Unwrap/validate a ride payload: envelope ({ride}/{active_ride}/{data}),
+ *  empty object, or unknown status all normalize to null. Without this a
+ *  truthy {} reached Current with status undefined and rendered a blank
+ *  timeline with no card or buttons (2026-12-15). */
+export function normalizeRide(res: unknown): RiderRide | null {
+  if (!res || typeof res !== 'object') return null;
+  const obj = res as Record<string, unknown>;
+  const inner = obj.ride ?? obj.active_ride ?? obj.data;
+  const ride = (inner && typeof inner === 'object' ? inner : obj) as Partial<RiderRide>;
+  const statuses = ['accepted', 'picked_up', 'on_the_way', 'delivered', 'cancelled'];
+  if (!ride.id || !statuses.includes(ride.status ?? '')) return null;
+  return ride as RiderRide;
+}
+
 /** The rider's single active ride (accepted/picked_up), or null. One ride at a time. */
 export async function getActiveRide(): Promise<RiderRide | null> {
-  const res = await b2cGet<RiderRide | null>('/api/v1/rider-portal/rides/active');
-  return res ?? null;
+  const res = await b2cGet<unknown>('/api/v1/rider-portal/rides/active');
+  return normalizeRide(res);
 }
 
 /** Past rides (delivered/cancelled), newest first. */
 export async function listRides(): Promise<RiderRide[]> {
   const res = await b2cGet<RiderRide[] | { rides: RiderRide[] }>('/api/v1/rider-portal/rides');
-  if (Array.isArray(res)) return res;
-  if (res && Array.isArray((res as { rides?: unknown }).rides)) {
-    return (res as { rides: RiderRide[] }).rides;
-  }
-  return [];
+  const rows = Array.isArray(res)
+    ? res
+    : res && Array.isArray((res as { rides?: unknown }).rides)
+      ? (res as { rides: RiderRide[] }).rides
+      : [];
+  return rows.map(normalizeRide).filter((r): r is RiderRide => r !== null);
 }
 
 // ---------------------------------------------------------------------------
@@ -343,9 +366,10 @@ export async function declineIncomingRequest(orderId: string): Promise<void> {
 export async function updateRideStatus(
   rideId: string,
   status: 'picked_up' | 'on_the_way' | 'delivered' | 'cancelled',
-  opts: { delivery_code?: string; cancel_reason?: string } = {},
+  opts: { pickup_code?: string; delivery_code?: string; cancel_reason?: string } = {},
 ): Promise<RiderRide> {
   const body: Record<string, string> = { status };
+  if (opts.pickup_code) body.pickup_code = opts.pickup_code;
   if (opts.delivery_code) body.delivery_code = opts.delivery_code;
   if (opts.cancel_reason) body.cancel_reason = opts.cancel_reason;
   return b2cPost<RiderRide>(

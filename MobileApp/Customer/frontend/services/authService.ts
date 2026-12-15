@@ -12,7 +12,7 @@
 // SuperAdmin KYC state (name / phone / CNIC / photo) and only SuperAdmin
 // approval changes it. This file never imports or calls the KYC
 // verification services.
-import { exchangeCodeOnce } from '@shared/api/pkceExchange';
+import { exchangeCodeOnce, parseOAuthRedirect } from '@shared/api/pkceExchange';
 import * as WebBrowser from 'expo-web-browser';
 import { Platform } from 'react-native';
 import { b2cPost, getB2CBaseUrl } from '@shared/api/b2cClient';
@@ -46,30 +46,16 @@ function customerRedirectUri(): string {
   return getAuthCallbackUrl();
 }
 
-/** Pull the PKCE `code` out of the redirect URL Supabase sent us to.
- *  Provider errors (?error=...&error_description=..., query or fragment)
- *  throw their readable description instead of a generic "no code". */
-function extractCode(url: string): string | null {
-  const query = url.split('?')[1]?.split('#')[0] ?? '';
-  const fragment = url.split('#')[1] ?? '';
-  const params = new URLSearchParams(query);
-  const fragParams = new URLSearchParams(fragment);
-  const errorDescription =
-    params.get('error_description') ?? fragParams.get('error_description');
-  const error = params.get('error') ?? fragParams.get('error');
-  if (errorDescription || error) {
-    throw new Error(errorDescription || 'Google sign-in failed. Please try again.');
-  }
-  return params.get('code') ?? fragParams.get('code');
-}
 
 const PROFILE_CHECK_TIMEOUT_MS = 15000;
 
-/** Does this Google user already have a customer profile row?
+/** Existing profile role for this Google user ('customer' | 'rider'), or null.
  *  Raw fetch on purpose: the 404 "no profile" answer is EXPECTED here and
  *  must never trip the global 401 logout watcher, and no app session is
  *  saved yet so the shared b2cPost header helper cannot be used. */
-async function hasCustomerProfile(accessToken: string): Promise<boolean> {
+async function customerProfileRole(
+  accessToken: string,
+): Promise<'customer' | 'rider' | null> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), PROFILE_CHECK_TIMEOUT_MS);
   try {
@@ -78,10 +64,14 @@ async function hasCustomerProfile(accessToken: string): Promise<boolean> {
       headers: { Authorization: `Bearer ${accessToken}` },
       signal: controller.signal,
     });
-    return res.ok;
+    if (!res.ok) return null;
+    const body = (await res.json().catch(() => ({}))) as { role?: string };
+    // Riders live on this same backend/project: an existing rider Google
+    // user must land on the rider home, never be saved as a customer.
+    return body.role === 'rider' ? 'rider' : 'customer';
   } catch {
     // Customer backend unreachable — treat as "no profile known".
-    return false;
+    return null;
   } finally {
     clearTimeout(timer);
   }
@@ -113,7 +103,20 @@ async function hasCustomerProfile(accessToken: string): Promise<boolean> {
  *   /(auth)/continue-as, which creates the profile row via
  *   linkCustomerGoogleProfile()).
  */
-export async function signInWithGoogle(): Promise<void> {
+let googleInFlight: Promise<void> | null = null;
+
+/** Guarded entry: a double tap must not start a second OAuth flow that
+ *  overwrites the first flow's PKCE verifier ("invalid flow state"). */
+export function signInWithGoogle(): Promise<void> {
+  if (!googleInFlight) {
+    googleInFlight = signInWithGoogleOnce().finally(() => {
+      googleInFlight = null;
+    });
+  }
+  return googleInFlight;
+}
+
+async function signInWithGoogleOnce(): Promise<void> {
   const redirectTo = customerRedirectUri();
   const supabase = getSupabaseClient();
   // Stored BEFORE the browser opens so the cold-start callback route knows
@@ -152,15 +155,16 @@ export async function signInWithGoogle(): Promise<void> {
       throw new Error('Google sign-in failed. Please try again.');
     }
 
-    const code = extractCode(result.url);
+    const { code, flowId } = parseOAuthRedirect(result.url);
     if (!code) {
       throw new Error('Could not receive the authorization code from Google. Please try again.');
     }
 
-    const { session } = await exchangeCodeOnce(supabase, code);
+    const { session } = await exchangeCodeOnce(supabase, code, flowId);
 
-    if (await hasCustomerProfile(session.access_token)) {
-      await saveSession(session.access_token, 'customer', session.refresh_token ?? undefined);
+    const profileRole = await customerProfileRole(session.access_token);
+    if (profileRole) {
+      await saveSession(session.access_token, profileRole, session.refresh_token ?? undefined);
       await clearPendingAuthRole();
     }
     // No customer profile yet: resolve with the Google session established

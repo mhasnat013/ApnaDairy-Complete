@@ -77,6 +77,9 @@ const STR = {
   onTheWay: { en: 'On the way', ur: 'راستے میں ہوں' },
   delivered: { en: 'Mark delivered', ur: 'ڈیلیور نشان زد کریں' },
   deliveryCode: { en: 'Delivery code (4 digits)', ur: 'ڈیلیوری کوڈ (4 ہندسے)' },
+  pickupCode: { en: 'Pickup code (4 digits)', ur: 'پک اپ کوڈ (4 ہندسے)' },
+  pickupCodeHint: { en: 'Ask the manager at the shop for the 4-digit pickup code. Enter it to mark picked up.', ur: 'دکان پر مینیجر سے 4 ہندسوں کا پک اپ کوڈ پوچھیں۔ پک اپ نشان زد کرنے کے لیے درج کریں۔' },
+  invalidPickupCode: { en: 'Enter the 4-digit pickup code from the manager.', ur: 'مینیجر کا 4 ہندسوں کا پک اپ کوڈ درج کریں۔' },
   deliveryCodeHint: { en: 'Ask the customer for the 4-digit code. If there is no code for this order, confirm without one.', ur: 'گاہک سے 4 ہندسوں کا کوڈ پوچھیں۔ اگر اس آرڈر کا کوئی کوڈ نہیں ہے تو بغیر کوڈ کے تصدیق کریں۔' },
   confirmDelivered: { en: 'Confirm delivered', ur: 'ڈیلیور کی تصدیق کریں' },
   cancelRide: { en: 'Cancel ride', ur: 'رائیڈ منسوخ کریں' },
@@ -89,6 +92,7 @@ const STR = {
   reasonOther: { en: 'Other reason', ur: 'کوئی اور وجہ' },
   cash: { en: 'Collect cash on delivery', ur: 'کیش آن ڈیلیوری وصول کریں' },
   failedLoad: { en: 'The ride could not be loaded.', ur: 'رائیڈ لوڈ نہیں ہو سکی۔' },
+  loadingRide: { en: 'Loading your current ride…', ur: 'آپ کی موجودہ رائیڈ لوڈ ہو رہی ہے…' },
   invalidCode: { en: 'Enter the 4-digit code, or confirm without one.', ur: '4 ہندسوں کا کوڈ درج کریں، یا بغیر کوڈ کے تصدیق کریں۔' },
   stepPlaced: { en: 'Order placed', ur: 'آرڈر دیا گیا' },
   stepAccepted: { en: 'Ride accepted', ur: 'رائیڈ قبول کر لی گئی' },
@@ -138,6 +142,8 @@ export default function RiderCurrentScreen(): React.JSX.Element {
   const [lastSharedAt, setLastSharedAt] = useState<Date | null>(null);
   const [showCode, setShowCode] = useState(false);
   const [code, setCode] = useState('');
+  const [pickupCode, setPickupCode] = useState('');
+  const [showPickupCode, setShowPickupCode] = useState(false);
   const [showCancel, setShowCancel] = useState(false);
   // Rider v2: own GPS fix (same fix POSTed for the customer) for the map.
   const [ownPos, setOwnPos] = useState<{ latitude: number; longitude: number } | null>(null);
@@ -221,11 +227,12 @@ export default function RiderCurrentScreen(): React.JSX.Element {
     setRefreshing(false);
   }, [load]);
 
-  const advance = useCallback(async (status: 'picked_up' | 'on_the_way' | 'delivered', deliveryCode?: string) => {
+  const advance = useCallback(async (status: 'picked_up' | 'on_the_way' | 'delivered', deliveryCode?: string, pickupCodeArg?: string) => {
     if (!ride || busy) return;
     setBusy(true);
     try {
-      const next = await updateRideStatus(ride.id, status, deliveryCode ? { delivery_code: deliveryCode } : {});
+      const next = await updateRideStatus(ride.id, status, { ...(deliveryCode ? { delivery_code: deliveryCode } : {}), ...(pickupCodeArg ? { pickup_code: pickupCodeArg } : {}) });
+      if (status === 'picked_up') { setShowPickupCode(false); setPickupCode(''); }
       setRide(next);
       if (status === 'delivered') {
         stopLiveLocation();
@@ -249,6 +256,12 @@ export default function RiderCurrentScreen(): React.JSX.Element {
     }
     void advance('delivered', trimmed === '' ? undefined : trimmed);
   }, [code, advance, t]);
+
+  const confirmPickedUp = useCallback(() => {
+    const trimmed = pickupCode.trim();
+    if (!/^\d{4}$/.test(trimmed)) { setError(t(STR.invalidPickupCode)); return; }
+    void advance('picked_up', undefined, trimmed);
+  }, [pickupCode, advance, t]);
 
   const cancel = useCallback(async () => {
     if (!ride || busy || !cancelReason) return;
@@ -278,10 +291,16 @@ export default function RiderCurrentScreen(): React.JSX.Element {
   }, [ride]);
 
   if (loading) {
+    // Header + label stay on screen while loading — never a blank page.
     return (
-      <View style={{ flex: 1, backgroundColor: c.background, alignItems: 'center', justifyContent: 'center' }}>
-        <ActivityIndicator size="large" color={c.blueText} />
-      </View>
+      <RiderScreen title={t(STR.title)}>
+        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 16 }}>
+          <ActivityIndicator size="large" color={c.blueText} />
+          <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 16, color: c.text, textAlign: 'center' }}>
+            {t(STR.loadingRide)}
+          </Text>
+        </View>
+      </RiderScreen>
     );
   }
 
@@ -438,7 +457,7 @@ export default function RiderCurrentScreen(): React.JSX.Element {
           <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 10, marginTop: 12 }}>
             <Ionicons name="storefront" size={22} color={c.blueText} />
             <Text style={{ flex: 1, fontFamily: 'BricolageGrotesque_400Regular', fontSize: 14, color: c.textMuted }}>
-              {t(STR.pickup)}: {ride.pickup_address}
+              {t(STR.pickup)}{ride.shop_name ? ` · ${ride.shop_name}` : ''}: {ride.pickup_address}
             </Text>
           </View>
         ) : null}
@@ -499,7 +518,27 @@ export default function RiderCurrentScreen(): React.JSX.Element {
       {isActive ? (
         <View style={{ gap: 12, marginTop: 16 }}>
           {ride.status === 'accepted' ? (
-            <AppButton label={t(STR.pickedUp)} variant="info" onPress={() => void advance('picked_up')} loading={busy} />
+            showPickupCode ? (
+              <>
+                <Text style={{ alignSelf: 'flex-start', backgroundColor: c.blueTint, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6, overflow: 'hidden', fontFamily: 'BricolageGrotesque_700Bold', fontSize: 15, color: c.blueText }}>
+                  {t(STR.pickupCode)}
+                </Text>
+                <TextInput
+                  value={pickupCode}
+                  onChangeText={(v) => setPickupCode(v.replace(/\D/g, '').slice(0, 4))}
+                  placeholder="••••"
+                  placeholderTextColor={c.textMuted}
+                  keyboardType="number-pad"
+                  maxLength={4}
+                  testID="pickup-code-input"
+                  style={{ backgroundColor: c.blueTint, borderColor: c.gBlue, borderWidth: 2, borderRadius: 20, paddingHorizontal: 16, height: 56, fontSize: 20, color: c.blueText, letterSpacing: 8, fontFamily: 'BricolageGrotesque_700Bold', textAlign: 'center' }}
+                />
+                <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 13, color: c.textMuted, textAlign: 'center' }}>{t(STR.pickupCodeHint)}</Text>
+                <AppButton label={t(STR.pickedUp)} variant="info" onPress={confirmPickedUp} loading={busy} />
+              </>
+            ) : (
+              <AppButton label={t(STR.pickedUp)} variant="info" onPress={() => setShowPickupCode(true)} loading={busy} />
+            )
           ) : ride.status === 'picked_up' ? (
             <AppButton label={t(STR.onTheWay)} variant="order" onPress={() => void advance('on_the_way')} loading={busy} />
           ) : showCode ? (

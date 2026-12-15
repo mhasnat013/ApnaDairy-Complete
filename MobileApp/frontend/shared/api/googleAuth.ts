@@ -41,7 +41,7 @@
 //   - Supabase dashboard: Authentication -> URL Configuration -> Redirect URLs
 //     must contain  https://<project-ref>.supabase.co/auth/v1/callback
 //   - Google Cloud console: the SAME callback URL in Authorized redirect URIs
-import { exchangeCodeOnce } from '@shared/api/pkceExchange';
+import { exchangeCodeOnce, parseOAuthRedirect } from '@shared/api/pkceExchange';
 import * as WebBrowser from 'expo-web-browser';
 import { Platform } from 'react-native';
 import {
@@ -88,22 +88,6 @@ export type GoogleOAuthOutcome =
       fullName: string | null;
     };
 
-/** Pull the PKCE `code` out of the redirect URL Supabase sent us to.
- *  Provider errors (?error=...&error_description=..., query or fragment)
- *  throw their readable description instead of a generic "no code". */
-function extractCode(url: string): string | null {
-  const query = url.split('?')[1]?.split('#')[0] ?? '';
-  const fragment = url.split('#')[1] ?? '';
-  const params = new URLSearchParams(query);
-  const fragParams = new URLSearchParams(fragment);
-  const errorDescription =
-    params.get('error_description') ?? fragParams.get('error_description');
-  const error = params.get('error') ?? fragParams.get('error');
-  if (errorDescription || error) {
-    throw new Error(errorDescription || 'Google sign-in failed. Please try again.');
-  }
-  return params.get('code') ?? fragParams.get('code');
-}
 
 /** Readable detail from a failed link/me response. */
 async function errorDetail(res: Response, fallback: string): Promise<string> {
@@ -167,7 +151,20 @@ async function detectRole(accessToken: string): Promise<'farmer' | null> {
  * If the app is killed while the browser is open the flag survives in
  * storage, which is exactly when the callback needs it.
  */
-export async function startGoogleOAuth(): Promise<GoogleOAuthOutcome> {
+let googleInFlight: Promise<GoogleOAuthOutcome> | null = null;
+
+/** Guarded entry: a double tap (or login + Continue-as racing) must not
+ *  start a second OAuth flow that overwrites the first flow's verifier. */
+export function startGoogleOAuth(): Promise<GoogleOAuthOutcome> {
+  if (!googleInFlight) {
+    googleInFlight = startGoogleOAuthOnce().finally(() => {
+      googleInFlight = null;
+    });
+  }
+  return googleInFlight;
+}
+
+async function startGoogleOAuthOnce(): Promise<GoogleOAuthOutcome> {
   const redirectTo = googleRedirectUri();
   const supabase = getWebSupabaseClient();
   await savePendingAuthRole('farmer');
@@ -204,12 +201,12 @@ export async function startGoogleOAuth(): Promise<GoogleOAuthOutcome> {
       throw new Error('Google sign-in failed. Please try again.');
     }
 
-    const code = extractCode(result.url);
+    const { code, flowId } = parseOAuthRedirect(result.url);
     if (!code) {
       throw new Error('Could not receive the authorization code from Google. Please try again.');
     }
 
-    const { session } = await exchangeCodeOnce(supabase, code);
+    const { session } = await exchangeCodeOnce(supabase, code, flowId);
 
     const { data: userData, error: userError } = await supabase.auth.getUser();
     const user = userData?.user;

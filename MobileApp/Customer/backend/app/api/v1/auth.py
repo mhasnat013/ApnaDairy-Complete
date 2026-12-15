@@ -137,6 +137,7 @@ def link_profile(request: Request, payload: LinkProfileIn):
         first_name=payload.first_name,
         last_name=payload.last_name,
         phone=payload.phone,
+        role=payload.role,
     )
     profile = result["profile"]
     return LinkProfileOut(

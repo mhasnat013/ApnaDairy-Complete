@@ -16,7 +16,7 @@ import { listProducts } from '@customer/services/marketplaceService';
 import { ShopBadge } from '@shared/components/common/ShopBadge';
 import { productImageFor } from '@customer/components/productImages';
 import { clearSession } from '@shared/api/client';
-import type { Product } from '@customer/types/customerModels';
+import { isExpiredProduct, type Product } from '@customer/types/customerModels';
 
 const STR = {
   search: { en: 'Search', ur: 'تلاش' },
@@ -138,7 +138,7 @@ export default function CustomerSearch() {
       const list = await listProducts({ q: term, page_size: 30 });
       // Ignore stale responses (a newer search was started meanwhile).
       if (seq !== requestSeq.current) return;
-      setResults(list.items ?? []);
+      setResults((list.items ?? []).filter((item) => !isExpiredProduct(item)));
       setSubmitted(term);
       setRecent((prev) => {
         const next = [term, ...prev.filter((r) => r !== term)].slice(0, MAX_RECENT);

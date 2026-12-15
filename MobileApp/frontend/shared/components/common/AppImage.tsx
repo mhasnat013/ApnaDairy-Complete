@@ -7,7 +7,7 @@
 // for the usages in this app: source, style, resizeMode -> contentFit.
 import React, { useEffect, useState } from 'react';
 import { Image, type ImageProps } from 'expo-image';
-import type { ImageStyle, StyleProp } from 'react-native';
+import { View, type ImageStyle, type StyleProp, type ViewStyle } from 'react-native';
 
 const FALLBACK = require('../../../assets/boot-bottle-v123.png');
 
@@ -30,7 +30,14 @@ export function AppImage({
   onError,
 }: Props) {
   const [failed, setFailed] = useState(false);
-  useEffect(() => { setFailed(false); }, [source]);
+  const [fallbackFailed, setFallbackFailed] = useState(false);
+  useEffect(() => { setFailed(false); setFallbackFailed(false); }, [source]);
+  // Both the picture AND the bundled fallback failed (e.g. a web deploy
+  // missing the asset file): render a plain tinted box in the same frame
+  // instead of the browser's broken-image X / grey triangle.
+  if (fallbackFailed) {
+    return <View style={[style as StyleProp<ViewStyle>, { backgroundColor: '#e3efe0' }]} accessibilityLabel={accessibilityLabel} />;
+  }
   return (
     <Image
       source={failed ? FALLBACK : source}
@@ -40,7 +47,7 @@ export function AppImage({
       transition={0}
       accessibilityLabel={accessibilityLabel}
       onLoad={onLoad}
-      onError={() => { if (!failed) setFailed(true); onError?.(); }}
+      onError={() => { if (!failed) setFailed(true); else setFallbackFailed(true); onError?.(); }}
     />
   );
 }

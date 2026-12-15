@@ -62,7 +62,6 @@ const STR = {
   customerDesc: { en: 'Buy pure milk', ur: 'خالص دودھ خریدیں' },
   riderDesc: { en: 'Deliver orders and earn per ride', ur: 'آرڈر پہنچائیں اور فی رائیڈ کمائیں' },
   brandTag: { en: 'Pure milk, sold fairly', ur: 'خالص دودھ، منصفانہ قیمت' },
-  riderGoogle: { en: 'Rider accounts use email signup. Please create your account with email and password.', ur: 'رائیڈر اکاؤنٹ ای میل سے بنتا ہے۔ براہ کرم ای میل اور پاس ورڈ سے اکاؤنٹ بنائیں۔' },
 };
 
 
@@ -244,28 +243,28 @@ export default function SignupScreen() {
    *  session is saved, route home; new Google user -> no app session saved,
    *  route to Continue-as to create the profile row. */
   const handleGoogle = async () => {
-    if (pickedRole === 'rider') {
-      setError(t(STR.riderGoogle));
-      return;
-    }
-    if (!role) {
-      setError('Please select Farmer or Customer first.');
-      return;
-    }
     setError(null);
     setGoogleLoading(true);
     try {
-      if (role === 'customer') {
-        await signInWithGoogleCustomer();
-      } else {
+      // Farmer pick runs the farmer (web project) lane; customer, rider
+      // and no-pick-yet run the mobile lane. A brand-new Google user
+      // then picks Customer / Farmer / Rider on Continue-as.
+      if (role === 'farmer') {
         await signInWithGoogleFarmer();
+      } else {
+        await signInWithGoogleCustomer();
       }
       await markWelcomeSeen();
       const sess = await getSession();
-      // Only a session for THIS role counts — a stale other-role session
-      // must not route a brand-new Google user to the wrong home.
-      if (sess && sess.role === role) {
-        router.replace(role === 'customer' ? '/(customer)/home' : '/(tabs)/home');
+      // A saved session means a profile already exists — its role is
+      // immutable, so route directly to THAT role's home even when a
+      // different card was picked here.
+      if (sess?.role === 'customer') {
+        router.replace('/(customer)/home');
+      } else if (sess?.role === 'rider') {
+        router.replace('/(rider)/home');
+      } else if (sess?.role === 'farmer') {
+        router.replace('/(tabs)/home');
       } else {
         router.replace('/(auth)/continue-as');
       }
