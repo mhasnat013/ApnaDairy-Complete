@@ -67,6 +67,8 @@ def create_app() -> FastAPI:
             "https://apna-dairy-complete.vercel.app",
             "https://apnadairy-psi.vercel.app",
             "https://apna-dairy-mobile-web.vercel.app",
+            "https://apnadairy-web.vercel.app",
+            "https://apnadairy-mobile-web.vercel.app",
             "http://localhost:5173",
             "http://localhost:8081",
         ],
