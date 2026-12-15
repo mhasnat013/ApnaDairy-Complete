@@ -31,7 +31,7 @@ export const orderTone = { pending: 'amber', preparing: 'blue', out_for_delivery
 // how the customer pays (mobile checkout): cod, bank_transfer, test_card.
 // Filled by the customer-backend mirror into shop_orders.payment_method;
 // 'Not recorded' until the staged 46_shop_order_payment.sql is applied.
-export const orderPaymentLabel = { cod: 'Cash on delivery', bank_transfer: 'Bank transfer', test_card: 'Card (demo)', card: 'Card' }
+export const orderPaymentLabel = { cod: 'Cash on delivery', bank_transfer: 'Bank transfer', jazzcash: 'JazzCash', test_card: 'Card (demo)', card: 'Card' }
 export const paymentMethodLabel = (m) => orderPaymentLabel[m] ?? (m ? m.charAt(0).toUpperCase() + m.slice(1).replace(/_/g, ' ') : 'Not recorded')
 export const nextOrderStep = {
   pending: ['preparing', 'Start preparing'],

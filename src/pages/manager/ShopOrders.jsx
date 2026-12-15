@@ -43,6 +43,7 @@ export default function ShopOrders() {
   const [tab, setTab] = useState('active')
   const [day, setDay] = useState(todayKey)
   const [category, setCategory] = useState('all')
+  const [subTab, setSubTab] = useState('all')
   const [newIds, setNewIds] = useState([])
   const [newCount, setNewCount] = useState(0)
   const [checkedAt, setCheckedAt] = useState(null)
@@ -102,7 +103,15 @@ export default function ShopOrders() {
           ))}
         </div>
       )}
-      {tab === 'active' ? <Board data={active.data} loading={active.loading} reload={active.reload} category={category} newIds={newIds} /> : <History rows={past.data} loading={past.loading} status={tab} />}
+      {tab === 'active' && (
+        <div className="mb-4"><Segmented value={subTab} onChange={setSubTab} options={[
+          { value: 'all', label: 'All orders', count: active.data?.length },
+          { value: 'new', label: 'New', count: active.data?.filter((o) => o.status === 'pending').length },
+          { value: 'payment', label: 'Payment pending', count: active.data?.filter((o) => ['jazzcash','bank_transfer'].includes(o.payment_method) && o.payment_status !== 'verified').length },
+          { value: 'delivery', label: 'Delivery', count: active.data?.filter((o) => ['picked_up','on_the_way'].includes(stageOf(o))).length },
+        ]} /></div>
+      )}
+      {tab === 'active' ? <Board data={(active.data ?? []).filter((o) => subTab === 'all' || (subTab === 'new' && o.status === 'pending') || (subTab === 'payment' && ['jazzcash','bank_transfer'].includes(o.payment_method) && o.payment_status !== 'verified') || (subTab === 'delivery' && ['picked_up','on_the_way'].includes(stageOf(o))))} loading={active.loading} reload={active.reload} category={category} newIds={newIds} /> : <History rows={past.data} loading={past.loading} status={tab} />}
     </>
   )
 }
@@ -190,7 +199,8 @@ function Board({ data, loading, reload, category, newIds }) {
                     <div><dt className="text-muted">Rider</dt><dd className="truncate font-semibold">{o.rider_name ?? (o.ride_id ? 'Assigned' : '—')}</dd></div>
                     <div><dt className="text-muted">Live step</dt><dd className="font-semibold">{o.ride_status ? cap(o.ride_status) : orderStatusLabel[o.status]}</dd></div>
                   </dl>
-                  {o.payment_method && <p className="mt-2 text-[12.5px] text-muted">{paymentMethodLabel(o.payment_method)}</p>}
+                  {o.payment_method && <p className="mt-2 flex flex-wrap gap-1.5"><Badge tone={o.payment_method === 'cod' ? 'grey' : 'amber'}>{paymentMethodLabel(o.payment_method)}{o.payment_method !== 'cod' && o.payment_status !== 'verified' ? ' · Payment pending' : ''}</Badge>{o.payment_proof_url && <Badge tone="blue">Receipt attached</Badge>}</p>}
+                  {o.payment_proof_url && <img src={o.payment_proof_url} alt="Payment receipt" className="mt-2 h-24 w-full rounded-xl object-cover" />}
                   <div className="mt-4 flex gap-2" onClick={(e) => e.stopPropagation()}>
                     <button className="btn-primary btn-sm flex-1" onClick={() => move(o, nextOrderStep[o.status][0])}>{nextOrderStep[o.status][1]}</button>
                     {o.status !== 'out_for_delivery' && <button className="btn-ghost btn-sm text-danger" onClick={() => move(o, 'cancelled')}>Cancel</button>}

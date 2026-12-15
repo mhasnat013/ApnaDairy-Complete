@@ -29,7 +29,7 @@ import { fetchOrderChat, sendOrderChat } from '../../lib/chat'
 
 const point = (lat, lng, label) => (lat != null && lng != null && Number.isFinite(Number(lat)) && Number.isFinite(Number(lng)) ? { lat: Number(lat), lng: Number(lng), label } : null)
 const qtyText = (i) => `${Number(i.quantity)} ${i.unit === 'litre' ? 'L' : i.unit === 'kg' || Number(i.quantity) === 1 ? i.unit : `${i.unit}s`}`
-const paymentTone = (m) => (m === 'bank_transfer' || m === 'test_card' || m === 'card' ? 'blue' : 'grey')
+const paymentTone = (m) => (m === 'jazzcash' || m === 'bank_transfer' ? 'amber' : 'grey')
 
 export default function ShopOrderDetail() {
   const { id } = useParams()
@@ -152,15 +152,23 @@ export default function ShopOrderDetail() {
             <h2 className="text-[15px] font-semibold">Payment</h2>
             <p className="mt-3"><Badge tone={paymentTone(method)}>{method ? paymentMethodLabel(method) : 'Not recorded'}</Badge></p>
             {method === 'cod' && <p className="mt-3 text-[13.5px] text-muted">Cash on delivery — the customer pays in cash when the order arrives. No screenshot needed.</p>}
-            {method === 'bank_transfer' && (
+            {(method === 'jazzcash' || method === 'bank_transfer') && <p className="mt-2"><Badge tone="amber">Payment pending — verify receipt</Badge></p>}
+            {o.payment_details && (
+              <dl className="mt-3 grid gap-1.5 text-[13.5px]">
+                {[['Sender name', o.payment_details.sender_name], ['Sender number', o.payment_details.sender_number], ['Amount', o.payment_details.amount], ['Sent to account', o.payment_details.account], ['Tracking ID', o.payment_details.tracking_id]].filter(([,v]) => v).map(([k,v]) => (
+                  <div key={k} className="flex justify-between gap-3"><dt className="text-muted">{k}</dt><dd className="num font-semibold">{v}</dd></div>
+                ))}
+              </dl>
+            )}
+            {(method === 'jazzcash' || method === 'bank_transfer') && (
               proof ? (
                 <>
                   <button onClick={() => setProofOpen(true)} className="mt-3 block overflow-hidden rounded-2xl border border-line transition-opacity hover:opacity-90" title="Open the receipt screenshot full size">
-                    <img src={proof} alt="Bank transfer receipt" className="max-h-44 w-full object-cover" />
+                    <img src={proof} alt="Payment receipt" className="max-h-44 w-full object-cover" />
                   </button>
                   <p className="mt-2 text-[12.5px] text-muted">Tap the receipt to see it full size.</p>
                 </>
-              ) : <p className="mt-3 text-[13.5px] text-muted">No receipt screenshot attached yet. The customer attaches it when they pay by bank transfer.</p>
+              ) : <p className="mt-3 text-[13.5px] text-muted">No receipt picture attached yet.</p>
             )}
             {!method && <p className="mt-3 text-[13.5px] text-muted">This order does not carry payment details yet. They appear here once the order records how it was paid.</p>}
           </section>
@@ -184,7 +192,7 @@ export default function ShopOrderDetail() {
       {proofOpen && proof && (
         <div className="fixed inset-0 z-[70] grid place-items-center bg-forest-deep/80 p-4" role="dialog" aria-modal="true" aria-label="Bank transfer receipt" onClick={() => setProofOpen(false)}>
           <div className="relative max-w-full" onClick={(e) => e.stopPropagation()}>
-            <img src={proof} alt="Bank transfer receipt, full size" className="max-h-[82svh] w-auto max-w-[92vw] rounded-2xl bg-white object-contain" />
+            <img src={proof} alt="Payment receipt, full size" className="max-h-[82svh] w-auto max-w-[92vw] rounded-2xl bg-white object-contain" />
             <div className="mt-3 flex justify-between gap-2">
               <a href={proof} target="_blank" rel="noreferrer" className="btn-secondary btn-sm">Open original</a>
               <button className="btn-secondary btn-sm" onClick={() => setProofOpen(false)}><span className="flex items-center gap-1.5"><Icon name="x" size={14} /> Close</span></button>
