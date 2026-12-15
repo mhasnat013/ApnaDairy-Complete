@@ -73,7 +73,8 @@ import {
 } from '@shared/api/client';
 import { getB2CBaseUrl } from '@shared/api/b2cClient';
 import { linkCustomerGoogleProfile } from '@customer/services/customerAuthService';
-import { exchangeCodeOnce } from '@shared/api/pkceExchange';
+import { exchangeCodeOnce, wasCodeExchanged } from '@shared/api/pkceExchange';
+import { getSession } from '@shared/api/client';
 
 // User-visible strings (English + Urdu) for this screen.
 const STR = {
@@ -342,6 +343,22 @@ export default function AuthCallbackScreen() {
         // screen. This screen stands aside for them.
         if (merged.type === 'recovery') {
           if (alive) setMessage('Opening password reset...');
+          return;
+        }
+
+        // LOOP FIX: this code was already exchanged by the warm flow
+        // (login/Continue-as). This late callback mount must NOT show
+        // "Completing Google sign-in..." and bounce the user back to
+        // role selection. If a role was already picked (saved app
+        // session), go straight to that role's home; otherwise the
+        // warm flow owns routing to Continue-as, so just go there once.
+        if (merged.code && wasCodeExchanged(merged.code)) {
+          const saved = await getSession().catch(() => null);
+          if (!alive) return;
+          if (saved?.role === 'farmer') router.replace('/(tabs)/home');
+          else if (saved?.role === 'rider') router.replace('/(rider)/home');
+          else if (saved?.role === 'customer') router.replace('/(customer)/home');
+          else router.replace('/(auth)/continue-as');
           return;
         }
 

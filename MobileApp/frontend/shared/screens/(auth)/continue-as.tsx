@@ -19,7 +19,7 @@ import { GoogleG } from '@shared/components/common/GoogleG';
 import { useTheme } from '@shared/theme/ThemeContext';
 import { useLanguage } from '@shared/i18n/LanguageContext';
 import { ErrorPopup } from '@shared/components/common/ErrorPopup';
-import { clearSession, saveSession, getSupabaseClient } from '@shared/api/client';
+import { clearSession, saveSession, getSupabaseClient, clearPendingAuthRole } from '@shared/api/client';
 import { linkGoogleProfile, signInWithGoogle as signInWithGoogleFarmer } from '@shared/api/googleAuth';
 import { linkCustomerGoogleProfile } from '@customer/services/customerAuthService';
 import { getWebSupabaseClient } from '@shared/services/authService';
@@ -185,6 +185,7 @@ export default function ContinueAsScreen() {
           await signInWithGoogleFarmer();
         }
         await linkGoogleProfile('farmer', { fullName, phone });
+        await clearPendingAuthRole();
         router.replace(ROLE_META.farmer.home as never);
         return;
       }
@@ -204,6 +205,7 @@ export default function ContinueAsScreen() {
       );
       const finalRole: GoogleRole = linked.role === 'rider' ? 'rider' : 'customer';
       await saveSession(session.access_token, finalRole, session.refresh_token ?? undefined);
+      await clearPendingAuthRole();
       router.replace(ROLE_META[finalRole].home as never);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Save failed. Please try again.');

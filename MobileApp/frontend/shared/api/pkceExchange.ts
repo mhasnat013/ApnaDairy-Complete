@@ -24,6 +24,19 @@ import * as WebBrowser from 'expo-web-browser';
 // the same code, and exchanging twice burns it. Keying by code alone
 // (the old version) also handed one project's result to the other
 // project when the callback tried both clients.
+// Codes already exchanged successfully in this app run. The deep link
+// ALSO mounts the /auth/callback route (Expo Router), often AFTER the
+// warm flow already routed to Continue-as — and sometimes after the
+// user picked a role and reached home. That late callback mount showed
+// "Completing Google sign-in..." again and bounced the user back to
+// role selection in a loop. The callback checks this set first: an
+// already-exchanged code never re-runs the completing flow.
+const exchangedCodes = new Set<string>();
+
+export function wasCodeExchanged(code: string): boolean {
+  return exchangedCodes.has(code);
+}
+
 const inflight = new WeakMap<
   SupabaseClient,
   Map<string, Promise<{ session: Session; user: User | null }>>
@@ -47,6 +60,7 @@ export function exchangeCodeOnce(
       flowId ? { flowId } : undefined,
     );
     if (!error && data.session) {
+      exchangedCodes.add(code);
       return { session: data.session, user: data.session.user ?? null };
     }
     // No getSession() fallback: a pre-existing session on this client is
