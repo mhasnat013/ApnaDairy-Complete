@@ -103,7 +103,7 @@ export function isUsablePhoto(v: unknown): v is string {
   if (!/^https?:\/\//i.test(u)) return false;
   // Seeded placeholder art (black X / grey triangle) must never win over
   // bundled shop artwork.
-  if (/placeholder|placehold|no[-_ ]?(image|photo)|default[-_ ]?(shop|avatar|image|photo)|\/x\.(png|jpe?g|webp)|black[-_ ]?(x|arrow)|gr[ae]y[-_ ]?triangle|broken[-_ ]?image|dummy[-_ ]?image|missing[-_ ]?(image|photo)|image[-_ ]?not[-_ ]?found/i.test(u)) return false;
+  if (/placeholder|placehold|no[-_ ]?(image|photo)|default[-_ ]?(shop|avatar|image|photo)|\/x\.(png|jpe?g|webp)|black[-_ ]?(x|arrow)|gr[ae]y[-_ ]?triangle|broken[-_ ]?image|dummy[-_ ]?image|logo|boot[-_ ]?bottle|app[-_ ]?icon|missing[-_ ]?(image|photo)|image[-_ ]?not[-_ ]?found/i.test(u)) return false;
   return true;
 }
 export function pickPhoto(...candidates: Array<string | null | undefined>): string | null {

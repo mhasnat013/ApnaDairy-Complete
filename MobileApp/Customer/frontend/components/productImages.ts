@@ -54,6 +54,13 @@ export function productImageFor(
   product: ProductLike,
   index?: number | null,
 ): ImageSourcePropType {
+  const hay0 = [product.name, product.category, product.milk_type].filter(Boolean).join(' ').toLowerCase();
+  if (hay0.includes('ghee')) return IMAGES.desiGhee;
+  if (hay0.includes('cheese') || hay0.includes('paneer')) return IMAGES.cheese;
+  if (hay0.includes('butter')) return IMAGES.butter;
+  if (hay0.includes('yogurt') || hay0.includes('yoghurt') || hay0.includes('curd')) return IMAGES.yogurt;
+  if (hay0.includes('cream')) return IMAGES.cream;
+  if (hay0.includes('lassi')) return IMAGES.lassi;
   for (const v of [product.image_url, product.photo_url, product.product_image_url, product.image_path]) {
     // Seeded placeholder art (black X / black arrow / grey triangle)
     // must never win over the bundled product photo below.
