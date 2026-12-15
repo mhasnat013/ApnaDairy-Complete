@@ -25,7 +25,7 @@ from typing import Any, Optional
 from fastapi import HTTPException
 
 from app.db.supabase_client import get_mobile_client, get_web_client
-from app.services import pricing_service, rider_service
+from app.services import delivery_schedule, pricing_service, rider_service
 from app.services.order_service import _sync_mirror_status, customer_order_number
 
 logger = logging.getLogger(__name__)
@@ -284,10 +284,14 @@ def _customer_coords(order_id: Optional[str]) -> tuple[Optional[float], Optional
             logger.warning("customer coords lookup failed for %s: %s", order_id, exc)
     snapshot = _checkout_dict(row)
     addr = snapshot.get("address_snapshot") or {}
-    return (
-        _as_float_or_none(addr.get("latitude")),
-        _as_float_or_none(addr.get("longitude")),
-    )
+    lat = _as_float_or_none(addr.get("latitude"))
+    lng = _as_float_or_none(addr.get("longitude"))
+    if lat is None or lng is None:
+        # Pin the fee was quoted to at checkout (device pin when the
+        # saved address had none) — same point the customer chose.
+        lat = _as_float_or_none(snapshot.get("delivery_latitude"))
+        lng = _as_float_or_none(snapshot.get("delivery_longitude"))
+    return lat, lng
 
 
 def delivery_map_coords(order_id: Optional[str]) -> dict[str, Optional[float]]:
@@ -318,6 +322,20 @@ def delivery_map_coords(order_id: Optional[str]) -> dict[str, Optional[float]]:
     except Exception as exc:  # noqa: BLE001 - map pins are best-effort
         logger.warning("delivery map coords lookup failed for %s: %s", order_id, exc)
     return out
+
+
+def order_delivery_fields(order_id: Optional[str]) -> dict[str, Any]:
+    """Distance/fee/schedule for the customer track payload, from the
+    same _order_info the rider sees — one truth on every surface."""
+    info = _order_info(order_id)
+    return {
+        "distance_km": info.get("distance_km"),
+        "delivery_fee": info.get("delivery_fee"),
+        "delivery_timing": info.get("delivery_timing"),
+        "scheduled_date": info.get("scheduled_date"),
+        "scheduled_time_slot": info.get("scheduled_time_slot"),
+        "scheduled_label": info.get("scheduled_label"),
+    }
 
 
 def _declined_delivery_ids(rider_id: str) -> set[str]:
@@ -638,6 +656,17 @@ def _order_info(order_id: Optional[str]) -> dict[str, Any]:
     cust_lng = _as_float_or_none(_snap.get("longitude"))
     if cust_lat is None or cust_lng is None:
         cust_lat, cust_lng = _customer_coords(order_id)
+    # Shop -> customer distance from the real pins when no stored/quote
+    # distance exists yet (fare then follows Rs 100 + Rs 10/km).
+    if distance_km is None and fulfilment_type != "pickup":
+        distance_km = delivery_schedule.distance_km(
+            shop_lat, shop_lng, cust_lat, cust_lng
+        )
+        if distance_km is not None and delivery_fee is None:
+            try:
+                delivery_fee = pricing_service.delivery_fee_for_distance(distance_km)
+            except ValueError:
+                delivery_fee = None
     return {
         "customer_id": customer_id,
         "customer_name": (f"{first} {last}".strip()) or None,
@@ -675,6 +704,7 @@ def _order_info(order_id: Optional[str]) -> dict[str, Any]:
         "distance_km": distance_km,
         "delivery_fee": delivery_fee,
         "ride_fare": delivery_fee,
+        **delivery_schedule.schedule_fields(checkout),
         "items_summary": items_text,
         "item_image_url": item_image_url,
         "web_order_id": row.get("web_order_id"),
@@ -767,6 +797,21 @@ def _ride_out(row: dict[str, Any]) -> dict[str, Any]:
         "distance_km": info.get("distance_km"),
         "delivery_fee": info.get("delivery_fee"),
         "ride_fare": info.get("ride_fare"),
+        # Live straight-line km from the rider's last fix to the shop
+        # (before pickup) and to the customer home; null until the
+        # rider shares location or a pin is missing. Ends at delivery.
+        "rider_to_shop_distance_km": None if delivered else delivery_schedule.distance_km(
+            live_latitude, live_longitude,
+            info.get("pickup_latitude"), info.get("pickup_longitude"),
+        ),
+        "rider_to_customer_distance_km": None if delivered else delivery_schedule.distance_km(
+            live_latitude, live_longitude,
+            info.get("customer_latitude"), info.get("customer_longitude"),
+        ),
+        "delivery_timing": info.get("delivery_timing"),
+        "scheduled_date": info.get("scheduled_date"),
+        "scheduled_time_slot": info.get("scheduled_time_slot"),
+        "scheduled_label": info.get("scheduled_label"),
         "order_total": info.get("order_total", 0),
         "is_cod": info.get("is_cod", False),
         "cash_to_collect": info.get("cash_to_collect", 0),
@@ -872,6 +917,10 @@ def list_available_rides(rider_id: Optional[str] = None) -> list[dict[str, Any]]
                 "distance_km": info.get("distance_km"),
                 "delivery_fee": info.get("delivery_fee"),
                 "ride_fare": info.get("ride_fare"),
+                "delivery_timing": info.get("delivery_timing"),
+                "scheduled_date": info.get("scheduled_date"),
+                "scheduled_time_slot": info.get("scheduled_time_slot"),
+                "scheduled_label": info.get("scheduled_label"),
                 "order_total": info.get("order_total", 0),
                 "is_cod": info.get("is_cod", False),
                 "cash_to_collect": info.get("cash_to_collect", 0),

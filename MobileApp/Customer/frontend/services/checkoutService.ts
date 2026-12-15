@@ -20,6 +20,11 @@ export interface CheckoutInput {
   // not price the delivery. Null/absent = no coordinates known.
   latitude?: number | null;
   longitude?: number | null;
+  // Scheduled delivery, structured so manager web + rider show the
+  // exact chosen date/time (the note keeps a human-readable copy).
+  delivery_timing?: 'now' | 'fast' | 'schedule';
+  scheduled_date?: string | null;
+  scheduled_time_slot?: string | null;
   // Direct (Order Now) mode: order these items instead of the cart.
   // Absent means cart mode. Prices stay server-side.
   items?: Array<{ product_id: string; quantity: number }>;

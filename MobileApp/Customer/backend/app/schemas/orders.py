@@ -78,6 +78,12 @@ class OrderOut(BaseModel):
     fulfilment_type: Optional[str] = None
     distance_km: Optional[float] = None
     delivery_fee: Optional[float] = None
+    # Scheduled delivery (structured at checkout; legacy orders parsed
+    # from the note). scheduled_label is the ready-to-show date + time.
+    delivery_timing: Optional[str] = None
+    scheduled_date: Optional[str] = None
+    scheduled_time_slot: Optional[str] = None
+    scheduled_label: Optional[str] = None
     # ONE unified 4-digit code (pickup + delivery), generated at
     # checkout into customer_checkout JSON; rider/manager verifies
     # the same code. None on orders placed before it existed.

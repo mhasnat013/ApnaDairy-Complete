@@ -74,6 +74,8 @@ const STR = {
   order: { en: 'Order', ur: 'آرڈر' },
   feePending: { en: 'Delivery price not set yet', ur: 'ڈیلیوری کی قیمت ابھی طے نہیں ہوئی' },
   distancePending: { en: 'Distance not available yet', ur: 'فاصلہ ابھی دستیاب نہیں ہے' },
+  scheduled: { en: 'Scheduled delivery', ur: 'طے شدہ ڈیلیوری' },
+  shopToCustomer: { en: 'Shop to customer', ur: 'دکان سے گاہک تک' },
   greeting: { en: 'Assalam-o-Alaikum, Rider', ur: 'السلام علیکم، رائیڈر' },
   greetingSub: { en: 'Fresh milk, delivered by you today', ur: 'تازہ دودھ، آج آپ کے ذریعے پہنچایا جائے گا' },
 };
@@ -156,11 +158,20 @@ function IncomingCard({
           </Text>
         </View>
       ) : null}
-      {item.distance_km != null ? (
+      {item.scheduled_label ? (
         <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 14, color: c.text, marginTop: 8 }}>
-          {Number(item.distance_km).toFixed(1)} km · Fare Rs {item.ride_fare ?? item.delivery_fee ?? Math.max(100, Math.round((100 + 10 * Number(item.distance_km)) / 10) * 10)}
+          {t(STR.scheduled)}: {item.scheduled_label}
         </Text>
       ) : null}
+      {item.distance_km != null ? (
+        <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 14, color: c.text, marginTop: 8 }}>
+          {t(STR.shopToCustomer)}: {Number(item.distance_km).toFixed(1)} km · Fare Rs {item.ride_fare ?? item.delivery_fee ?? Math.max(100, Math.round((100 + 10 * Number(item.distance_km)) / 10) * 10)}
+        </Text>
+      ) : (
+        <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 13, color: c.textMuted, marginTop: 8 }}>
+          {t(STR.distancePending)}
+        </Text>
+      )}
       <CodBreakdown item={item} />
       {/* Rider v2: pickup -> drop map when the backend sends coordinates. */}
       {((item.pickup_latitude ?? item.shop_latitude) != null &&

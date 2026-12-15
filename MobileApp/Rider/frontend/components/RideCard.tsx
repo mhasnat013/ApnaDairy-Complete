@@ -21,6 +21,8 @@ const STR = {
   accept: { en: 'Accept ride', ur: 'رائیڈ قبول کریں' },
   open: { en: 'Open ride', ur: 'رائیڈ کھولیں' },
   order: { en: 'Order', ur: 'آرڈر' },
+  scheduled: { en: 'Scheduled delivery', ur: 'طے شدہ ڈیلیوری' },
+  shopToCustomer: { en: 'Shop to customer', ur: 'دکان سے گاہک تک' },
 };
 
 export type RideCardItem = RiderRide | AvailableRide;
@@ -184,6 +186,16 @@ export function RideCard({
       </View>
       {place('storefront', (item as any).shop_name ? `${t(STR.pickup)} · ${(item as any).shop_name}` : t(STR.pickup), item.pickup_address, false)}
       {place('home', t(STR.deliverTo), item.delivery_address, true)}
+      {item.scheduled_label ? (
+        <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 14, color: c.text, marginTop: 10, textAlign: isRTL ? 'right' : 'left' }}>
+          {t(STR.scheduled)}: {item.scheduled_label}
+        </Text>
+      ) : null}
+      {item.distance_km != null ? (
+        <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 14, color: c.text, marginTop: 6, textAlign: isRTL ? 'right' : 'left' }}>
+          {t(STR.shopToCustomer)}: {Number(item.distance_km).toFixed(1)} km · Fare Rs {item.ride_fare ?? item.delivery_fee ?? Math.max(100, Math.round((100 + 10 * Number(item.distance_km)) / 10) * 10)}
+        </Text>
+      ) : null}
       <CodBreakdown item={item} />
       <View style={{ marginTop: 14 }}>
         <AppButton

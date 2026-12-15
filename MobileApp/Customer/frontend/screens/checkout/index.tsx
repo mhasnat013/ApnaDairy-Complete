@@ -419,13 +419,19 @@ export default function CheckoutScreen() {
               // the fee shown here instead of dropping to manager-confirm.
               distance_km: fulfilment === 'delivery' ? feeDistanceKm : null,
               delivery_fee: fulfilment === 'pickup' ? 0 : feeAmount,
+              delivery_timing: delivery,
+              scheduled_date: delivery === 'schedule' ? scheduleDate : null,
+              scheduled_time_slot: delivery === 'schedule' ? scheduleSlot : null,
               items: [{ product_id: directProductId, quantity: directQty }] }
           : { address_id: selectedAddress, payment_method: payment, note: deliveryNote(),
               fulfilment_type: fulfilment,
               latitude: fulfilment === 'delivery' ? customerCoords?.latitude ?? null : null,
               longitude: fulfilment === 'delivery' ? customerCoords?.longitude ?? null : null,
               distance_km: fulfilment === 'delivery' ? feeDistanceKm : null,
-              delivery_fee: fulfilment === 'pickup' ? 0 : feeAmount },
+              delivery_fee: fulfilment === 'pickup' ? 0 : feeAmount,
+              delivery_timing: delivery,
+              scheduled_date: delivery === 'schedule' ? scheduleDate : null,
+              scheduled_time_slot: delivery === 'schedule' ? scheduleSlot : null },
         idempotencyKey.current,
       );
       const orders = res.orders ?? [];

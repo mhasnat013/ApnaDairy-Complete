@@ -48,6 +48,17 @@ class DeliveryOut(BaseModel):
     shop_longitude: Optional[float] = None
     customer_latitude: Optional[float] = None
     customer_longitude: Optional[float] = None
+    # Shop -> customer distance + fare (Rs 100 + Rs 10/km) and the live
+    # rider -> customer straight-line distance; null when coordinates
+    # are missing, never invented.
+    distance_km: Optional[float] = None
+    delivery_fee: Optional[float] = None
+    rider_to_customer_distance_km: Optional[float] = None
+    rider_to_shop_distance_km: Optional[float] = None
+    delivery_timing: Optional[str] = None
+    scheduled_date: Optional[str] = None
+    scheduled_time_slot: Optional[str] = None
+    scheduled_label: Optional[str] = None
     # Stamp of the latest live-location update (None until migration 09
     # adds customer_deliveries.updated_at); the app shows "updated HH:MM"
     # only when this is present.

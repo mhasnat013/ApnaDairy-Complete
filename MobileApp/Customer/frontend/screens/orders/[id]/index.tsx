@@ -56,7 +56,8 @@ const STR = {
   fulfilment: { en: 'Pickup or delivery', ur: 'پک اپ یا ڈیلیوری' },
   pickup: { en: 'Pickup', ur: 'پک اپ' },
   delivery: { en: 'Delivery', ur: 'ڈیلیوری' },
-  distance: { en: 'Distance', ur: 'فاصلہ' },
+  distance: { en: 'Shop to your home', ur: 'دکان سے آپ کے گھر تک' },
+  scheduled: { en: 'Scheduled delivery', ur: 'طے شدہ ڈیلیوری' },
   deliveryFee: { en: 'Delivery fee', ur: 'ڈیلیوری فیس' },
   notRecorded: { en: 'Not recorded yet', ur: 'ابھی درج نہیں ہوا' },
   notSet: { en: 'Not set yet', ur: 'ابھی مقرر نہیں ہوا' },
@@ -272,7 +273,9 @@ export default function OrderDetailScreen() {
     fulfilment_type?: string | null;
     distance_km?: number | null;
     delivery_fee?: number | null;
+    scheduled_label?: string | null;
   };
+  const scheduledLabel = fulfilmentFields.scheduled_label ?? delivery?.scheduled_label ?? null;
   const fulfilmentType =
     fulfilmentFields.fulfilment_type === 'pickup' ||
     fulfilmentFields.fulfilment_type === 'delivery'
@@ -381,6 +384,12 @@ export default function OrderDetailScreen() {
                   : t(STR.notSet)}
             </Text>
           </View>
+          {scheduledLabel ? (
+            <View style={styles.lineRow}>
+              <Text style={[styles.muted, { color: c.textMuted }]}>{t(STR.scheduled)}</Text>
+              <Text style={[styles.lineAmount, { color: c.text }]}>{scheduledLabel}</Text>
+            </View>
+          ) : null}
           {fulfilmentType !== 'pickup' && deliveryFee == null ? (
             <Text style={[styles.muted, { color: c.textMuted }]}>{t(STR.feeManagerConfirm)}</Text>
           ) : null}

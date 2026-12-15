@@ -107,6 +107,15 @@ class RideOut(BaseModel):
     delivery_fee: Optional[float] = None
     earnings: Optional[float] = None
     ride_fare: Optional[float] = None
+    # Live straight-line distances from the rider's last GPS fix
+    # (display only; fare stays shop -> customer Rs 100 + Rs 10/km).
+    rider_to_shop_distance_km: Optional[float] = None
+    rider_to_customer_distance_km: Optional[float] = None
+    # Scheduled delivery date/time chosen by the customer, if any.
+    delivery_timing: Optional[str] = None
+    scheduled_date: Optional[str] = None
+    scheduled_time_slot: Optional[str] = None
+    scheduled_label: Optional[str] = None
     order_total: float = 0
     is_cod: bool = False
     cash_to_collect: float = 0
@@ -143,6 +152,10 @@ class AvailableRideOut(BaseModel):
     drop_address: Optional[str] = None  # alias of delivery_address
     distance_km: Optional[float] = None
     delivery_fee: Optional[float] = None
+    delivery_timing: Optional[str] = None
+    scheduled_date: Optional[str] = None
+    scheduled_time_slot: Optional[str] = None
+    scheduled_label: Optional[str] = None
     # Rider earnings for accepting this offer = the delivery fee.
     earnings: Optional[float] = None
     ride_fare: Optional[float] = None

@@ -61,6 +61,10 @@ const STR = {
   statusPickedUp: { en: 'Order picked up by the rider', ur: 'رائیڈر نے آرڈر لے لیا ہے' },
   statusOnWay: { en: 'Rider is on the way to you', ur: 'رائیڈر آپ کی طرف آ رہا ہے' },
   statusDispatched: { en: 'Rider is on the way to you', ur: 'رائیڈر آپ کی طرف آ رہا ہے' },
+  scheduled: { en: 'Scheduled delivery', ur: 'طے شدہ ڈیلیوری' },
+  shopDistance: { en: 'Shop to your home', ur: 'دکان سے آپ کے گھر تک' },
+  riderDistance: { en: 'Rider is', ur: 'رائیڈر' },
+  kmAway: { en: 'km away', ur: 'کلومیٹر دور ہے' },
 };
 
 const ACTIVE = new Set(['pending', 'accepted', 'preparing', 'dispatched']);
@@ -305,6 +309,21 @@ export default function RiderScreen(): React.JSX.Element {
             {t(feeKnown == null ? STR.itemsTotal : order.payment_method === 'cod' ? STR.totalToPayCod : STR.totalToPay)}
             {': Rs '}{payableTotal.toFixed(2)}
           </Text>
+          {(order.scheduled_label ?? delivery?.scheduled_label) ? (
+            <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 14, color: c.text, marginTop: 8 }}>
+              {t(STR.scheduled)}: {order.scheduled_label ?? delivery?.scheduled_label}
+            </Text>
+          ) : null}
+          {(order.distance_km ?? delivery?.distance_km) != null ? (
+            <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 13, color: c.textMuted, marginTop: 4 }}>
+              {t(STR.shopDistance)}: {(order.distance_km ?? delivery?.distance_km)?.toFixed(1)} km{feeKnown != null ? ` · Rs ${feeKnown}` : ''}
+            </Text>
+          ) : null}
+          {delivery?.rider_to_customer_distance_km != null && !chatClosed ? (
+            <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 13, color: c.textMuted, marginTop: 4 }}>
+              {t(STR.riderDistance)} {delivery.rider_to_customer_distance_km.toFixed(1)} {t(STR.kmAway)}
+            </Text>
+          ) : null}
           {/* Live map + status: always for an active order, even before
               a rider is assigned (shop/customer points still draw). */}
           {(() => {

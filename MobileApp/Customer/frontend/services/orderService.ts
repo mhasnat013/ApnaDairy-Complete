@@ -44,6 +44,12 @@ export interface Delivery {
   customer_longitude?: number | null;
   distance_km?: number | null;
   delivery_fee?: number | null;
+  rider_to_customer_distance_km?: number | null;
+  rider_to_shop_distance_km?: number | null;
+  delivery_timing?: string | null;
+  scheduled_date?: string | null;
+  scheduled_time_slot?: string | null;
+  scheduled_label?: string | null;
   manager_id?: string | null;
   events: TimelineEvent[];
   // Rule 3 (2026-12-09): true once the order completes — the order chat
@@ -156,6 +162,12 @@ export async function trackOrder(orderId: string): Promise<Delivery> {
     customer_longitude: num('customer_longitude', 'delivery_longitude', 'drop_longitude'),
     distance_km: num('distance_km'),
     delivery_fee: num('delivery_fee'),
+    rider_to_customer_distance_km: num('rider_to_customer_distance_km'),
+    rider_to_shop_distance_km: num('rider_to_shop_distance_km'),
+    delivery_timing: typeof raw.delivery_timing === 'string' ? raw.delivery_timing : null,
+    scheduled_date: typeof raw.scheduled_date === 'string' ? raw.scheduled_date : null,
+    scheduled_time_slot: typeof raw.scheduled_time_slot === 'string' ? raw.scheduled_time_slot : null,
+    scheduled_label: typeof raw.scheduled_label === 'string' ? raw.scheduled_label : null,
     manager_id:
       typeof raw.manager_id === 'string' ? raw.manager_id
       : typeof raw.area_manager_id === 'string' ? raw.area_manager_id

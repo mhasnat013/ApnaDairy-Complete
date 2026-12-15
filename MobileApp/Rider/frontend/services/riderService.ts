@@ -32,6 +32,11 @@ export interface RiderProfile {
 export interface FareFields {
   order_total?: number | null;
   ride_fare?: number | null;
+  // Scheduled delivery chosen by the customer (date + time slot).
+  delivery_timing?: string | null;
+  scheduled_date?: string | null;
+  scheduled_time_slot?: string | null;
+  scheduled_label?: string | null;
   is_cod?: boolean | null;
   cash_to_collect?: number | null;
   items_summary?: string | null;
@@ -106,6 +111,8 @@ export interface RiderRide extends FareFields {
    *  until the backend prices it — earnings sum only real fees. */
   distance_km?: number | null;
   delivery_fee?: number | null;
+  rider_to_shop_distance_km?: number | null;
+  rider_to_customer_distance_km?: number | null;
   /** Live GPS from the rider's phone (SQL 14: location_updated_at).
    *  Null until the rider's app has shared a fix for this ride. */
   live_latitude?: number | null;
@@ -439,4 +446,20 @@ export async function listRiderNotifications(): Promise<RiderNotificationItem[]>
     '/api/v1/rider-portal/notifications',
   );
   return Array.isArray(res?.items) ? res.items : [];
+}
+
+/** Straight-line km between two real points; null when either pin is
+ * missing — live distances are never invented. Fare stays the backend
+ * shop -> customer quote (Rs 100 + Rs 10/km). */
+export function liveDistanceKm(
+  fromLat?: number | null, fromLng?: number | null,
+  toLat?: number | null, toLng?: number | null,
+): number | null {
+  if (fromLat == null || fromLng == null || toLat == null || toLng == null) return null;
+  const rad = (d: number) => (d * Math.PI) / 180;
+  const dLat = rad(toLat - fromLat);
+  const dLng = rad(toLng - fromLng);
+  const a = Math.sin(dLat / 2) ** 2
+    + Math.cos(rad(fromLat)) * Math.cos(rad(toLat)) * Math.sin(dLng / 2) ** 2;
+  return Math.round(2 * 6371 * Math.asin(Math.sqrt(a)) * 10) / 10;
 }

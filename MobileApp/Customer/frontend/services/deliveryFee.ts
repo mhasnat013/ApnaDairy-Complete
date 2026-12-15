@@ -1,7 +1,7 @@
 // Delivery fee — haversine distance from the shop to the customer's home.
 //
-// Fee rule (redesign v4, 2026-12-04): Rs 15 per km, with a Rs 90 minimum
-// floor — fee = max(Rs 90, distance_km x Rs 15). Pickup is always Rs 0
+// Fee rule (2026-12-13): Rs 100 base + Rs 10/km, nearest Rs 10 —
+// fee = max(Rs 100, round10(100 + distance_km x 10)). Pickup is Rs 0
 // (handled by the caller, not here).
 //
 // Honesty rule: if EITHER coordinate is missing, the fee is UNAVAILABLE —
@@ -22,8 +22,9 @@ export type DeliveryFeeResult =
   | { available: true; distanceKm: number; fee: number }
   | { available: false; distanceKm: null; fee: null };
 
-export const DELIVERY_FEE_PER_KM = 15;
-export const DELIVERY_FEE_MINIMUM = 90;
+export const DELIVERY_FEE_BASE = 100;
+export const DELIVERY_FEE_PER_KM = 10;
+export const DELIVERY_FEE_MINIMUM = 100;
 
 const EARTH_RADIUS_KM = 6371;
 
@@ -70,7 +71,7 @@ export function calculateDeliveryFee(
   const distanceKm = Math.round(haversineKm(shop, home) * 10) / 10;
   const fee = Math.max(
     DELIVERY_FEE_MINIMUM,
-    Math.round(distanceKm * DELIVERY_FEE_PER_KM),
+    Math.round((DELIVERY_FEE_BASE + distanceKm * DELIVERY_FEE_PER_KM) / 10) * 10,
   );
   return { available: true, distanceKm, fee };
 }

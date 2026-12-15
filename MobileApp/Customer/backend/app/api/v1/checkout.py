@@ -57,6 +57,11 @@ def place_order(
         fulfilment_type=payload.fulfilment_type,
         distance_km=payload.distance_km,
         delivery_fee=payload.delivery_fee,
+        latitude=payload.latitude,
+        longitude=payload.longitude,
+        delivery_timing=payload.delivery_timing,
+        scheduled_date=payload.scheduled_date,
+        scheduled_time_slot=payload.scheduled_time_slot,
         idempotency_key=idempotency_key,
         items=[item.model_dump() for item in payload.items]
         if payload.items is not None

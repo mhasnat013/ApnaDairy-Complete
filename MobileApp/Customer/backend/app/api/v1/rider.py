@@ -3,7 +3,7 @@ from fastapi import APIRouter, Depends, HTTPException
 
 from app.core.deps import get_current_customer, require_staff
 from app.schemas.rider import DeliveryOut, LocationIn, MessageIn, RateIn, RiderInfo
-from app.services import rider_portal_service, rider_service
+from app.services import delivery_schedule, rider_portal_service, rider_service
 
 router = APIRouter(prefix="/rider", tags=["rider"])
 
@@ -64,6 +64,7 @@ def _delivery_out(row: dict) -> DeliveryOut:
         }
     else:
         map_coords = rider_portal_service.delivery_map_coords(row.get("order_id"))
+        fields = rider_portal_service.order_delivery_fields(row.get("order_id"))
         if row.get("rider_name") or row.get("rider_id"):
             rider = RiderInfo(
                 name=row.get("rider_name"),
@@ -97,6 +98,20 @@ def _delivery_out(row: dict) -> DeliveryOut:
         shop_longitude=map_coords["shop_longitude"],
         customer_latitude=map_coords["customer_latitude"],
         customer_longitude=map_coords["customer_longitude"],
+        distance_km=None if delivered else fields.get("distance_km"),
+        delivery_fee=None if delivered else fields.get("delivery_fee"),
+        rider_to_customer_distance_km=None if delivered else delivery_schedule.distance_km(
+            live["latitude"], live["longitude"],
+            map_coords["customer_latitude"], map_coords["customer_longitude"],
+        ),
+        rider_to_shop_distance_km=None if delivered else delivery_schedule.distance_km(
+            live["latitude"], live["longitude"],
+            map_coords["shop_latitude"], map_coords["shop_longitude"],
+        ),
+        delivery_timing=None if delivered else fields.get("delivery_timing"),
+        scheduled_date=None if delivered else fields.get("scheduled_date"),
+        scheduled_time_slot=None if delivered else fields.get("scheduled_time_slot"),
+        scheduled_label=None if delivered else fields.get("scheduled_label"),
         live_updated_at=live_updated_at,
         delivery_code=row.get("delivery_code"),
         messages=messages,

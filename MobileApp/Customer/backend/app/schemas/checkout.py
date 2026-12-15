@@ -49,6 +49,17 @@ class CheckoutIn(BaseModel):
     fulfilment_type: Optional[Literal["pickup", "delivery"]] = None
     distance_km: Optional[float] = Field(default=None, ge=0)
     delivery_fee: Optional[float] = Field(default=None, ge=0)
+    # Customer coordinates (device/address pin) the app already sends:
+    # the server quotes shop -> customer from these when the saved
+    # address carries no pin, so distance/fee are real, not dropped.
+    latitude: Optional[float] = Field(default=None, ge=-90, le=90)
+    longitude: Optional[float] = Field(default=None, ge=-180, le=180)
+    # Scheduled delivery, structured (was note-only, so manager/rider
+    # could not show the chosen date/time properly). 'schedule' requires
+    # scheduled_date (YYYY-MM-DD) + scheduled_time_slot.
+    delivery_timing: Optional[Literal["now", "fast", "schedule"]] = None
+    scheduled_date: Optional[str] = Field(default=None, max_length=10)
+    scheduled_time_slot: Optional[str] = Field(default=None, max_length=40)
 
 
 class CheckoutOut(BaseModel):

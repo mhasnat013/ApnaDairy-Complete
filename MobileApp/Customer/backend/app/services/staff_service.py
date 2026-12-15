@@ -12,7 +12,7 @@ from datetime import datetime, timezone
 from fastapi import HTTPException
 
 from app.db.supabase_client import get_mobile_client, get_web_client
-from app.services import payment_service
+from app.services import delivery_schedule, payment_service
 from app.services.order_service import _sync_mirror_status, customer_order_number, pull_web_status
 from app.services.rider_portal_service import OFFER_STATUSES, _sync_customer_order_status, items_summary
 
@@ -148,6 +148,10 @@ def _payment_view(order: dict) -> dict:
         "delivery_code": checkout.get("delivery_code"),
         "order_price": total,
         "ride_price": fee,
+        "distance_km": order.get("distance_km") if order.get("distance_km") is not None else checkout.get("distance_km"),
+        "delivery_fee": fee,
+        "fulfilment_type": order.get("fulfilment_type") or checkout.get("fulfilment_type"),
+        **delivery_schedule.schedule_fields(checkout),
         "cash_to_collect": (total + float(fee or 0)) if str(method or "").lower() == "cod" else 0,
     }
 
@@ -451,6 +455,18 @@ def _unassigned_item(
     order_id = str(
         (delivery or {}).get("order_id") or (order or {}).get("id") or ""
     )
+    if order is None and order_id:
+        # Delivery-row path: read the order so distance/fee/schedule
+        # show on the manager board, not just on legacy rows.
+        try:
+            rows = (
+                get_mobile_client().table("customer_orders")
+                .select("customer_id,fulfilment_type,distance_km,delivery_fee,customer_checkout")
+                .eq("id", order_id).limit(1).execute().data or []
+            )
+            order = rows[0] if rows else None
+        except Exception:
+            order = None
     customer_id = (order or {}).get("customer_id") or (delivery or {}).get(
         "customer_id"
     )
@@ -489,6 +505,7 @@ def _unassigned_item(
         "fulfilment_type": (order or {}).get("fulfilment_type"),
         "distance_km": (order or {}).get("distance_km"),
         "delivery_fee": (order or {}).get("delivery_fee"),
+        **delivery_schedule.schedule_fields((order or {}).get("customer_checkout")),
         "items_summary": items_summary(order_id),
         "created_at": (
             (delivery or {}).get("assigned_at")
@@ -521,7 +538,7 @@ def list_unassigned_deliveries() -> dict:
     orders = (
         client.table("customer_orders")
         .select(
-            "id,customer_id,status,fulfilment_type,distance_km,delivery_fee,created_at"
+            "id,customer_id,status,fulfilment_type,distance_km,delivery_fee,created_at,customer_checkout"
         )
         .eq("fulfilment_type", "delivery")
         .in_("status", ["pending", "accepted", "preparing"])

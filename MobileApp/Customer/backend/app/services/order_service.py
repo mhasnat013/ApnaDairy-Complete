@@ -31,6 +31,7 @@ from fastapi import HTTPException
 from app.db.supabase_client import get_mobile_client, get_web_client
 from app.services.cart_service import _is_available, _resolve_cart_id
 from app.services import (
+    delivery_schedule,
     ledger_service,
     marketplace_service,
     payment_service,
@@ -303,6 +304,7 @@ def _order_out(row: dict, with_items: bool = True, with_timeline: bool = True, o
         distance_km=_opt_float(row.get("distance_km") if row.get("distance_km") is not None else checkout.get("distance_km")),
         delivery_fee=_opt_float(row.get("delivery_fee") if row.get("delivery_fee") is not None else checkout.get("delivery_fee")),
         delivery_code=(str(checkout.get("delivery_code")) if checkout.get("delivery_code") else None),
+        **delivery_schedule.schedule_fields(checkout),
         items=items,
         timeline=timeline,
     )
@@ -764,6 +766,28 @@ def _sync_order_row_to_web(
             return
         shop_id = str(shop.data[0]["id"])
         order_row["web_order_id"] = shop_id
+        # Scheduled date/time + shop->customer distance/fee for the
+        # manager web board. Separate best-effort update: if the web
+        # columns are not migrated yet (supabase/54), the mirror row
+        # above still stands and only these display fields wait.
+        try:
+            sched = delivery_schedule.schedule_fields(checkout)
+            extra = {
+                "note": checkout.get("note"),
+                "delivery_type": checkout.get("fulfilment_type") or "delivery",
+                "delivery_fee": checkout.get("delivery_fee"),
+                "distance_km": checkout.get("distance_km"),
+                "customer_lat": address_snapshot.get("latitude"),
+                "customer_lng": address_snapshot.get("longitude"),
+                "delivery_timing": sched["delivery_timing"],
+                "scheduled_date": sched["scheduled_date"],
+                "scheduled_time_slot": sched["scheduled_time_slot"],
+            }
+            web.table(_SHOP_ORDERS).update(
+                {k: v for k, v in extra.items() if v is not None}
+            ).eq("id", shop_id).execute()
+        except Exception as exc:  # noqa: BLE001 - display fields only
+            logger.info("shop_orders schedule/distance update skipped: %s", exc)
         try:
             web.table(_SHOP_ITEMS).insert(
                 [{**item, "order_id": shop_id} for item in item_rows]
@@ -812,6 +836,11 @@ def checkout(
     fulfilment_type: str | None = None,
     distance_km: float | None = None,
     delivery_fee: float | None = None,
+    latitude: float | None = None,
+    longitude: float | None = None,
+    delivery_timing: str | None = None,
+    scheduled_date: str | None = None,
+    scheduled_time_slot: str | None = None,
 ) -> list[OrderOut]:
     """Create ONE customer_orders row per area manager.
 
@@ -872,6 +901,29 @@ def checkout(
         distance_km, delivery_fee = None, 0.0
     elif fulfilment_type == "delivery" and distance_km is None:
         delivery_fee = None
+    # Scheduled delivery must carry the real chosen date + time slot;
+    # anything else is a 400, never a silently unscheduled order.
+    if delivery_timing is not None and delivery_timing not in ("now", "fast", "schedule"):
+        raise HTTPException(status_code=400, detail="Invalid delivery timing.")
+    if delivery_timing == "schedule":
+        try:
+            chosen = date.fromisoformat(str(scheduled_date or "")[:10])
+        except ValueError:
+            raise HTTPException(
+                status_code=400, detail="Pick a date for scheduled delivery."
+            )
+        if chosen < date.today():
+            raise HTTPException(
+                status_code=400, detail="Scheduled date cannot be in the past."
+            )
+        if not str(scheduled_time_slot or "").strip():
+            raise HTTPException(
+                status_code=400, detail="Pick a time slot for scheduled delivery."
+            )
+        scheduled_date = chosen.isoformat()
+        scheduled_time_slot = str(scheduled_time_slot).strip()
+    else:
+        scheduled_date = scheduled_time_slot = None
 
     # 1. Source lines: direct items (Order Now) or the cart.
     if direct:
@@ -974,8 +1026,12 @@ def checkout(
         if fulfilment_type == "delivery":
             quote = pricing_service.quote_delivery(
                 manager_id,
-                address_snapshot.get("latitude"),
-                address_snapshot.get("longitude"),
+                address_snapshot.get("latitude")
+                if address_snapshot.get("latitude") is not None
+                else latitude,
+                address_snapshot.get("longitude")
+                if address_snapshot.get("longitude") is not None
+                else longitude,
             )
             delivery_fee_basis = quote["basis"]
             if quote["basis"] != "unavailable":
@@ -995,6 +1051,25 @@ def checkout(
             "distance_km": order_distance_km,
             "delivery_fee": order_delivery_fee,
             "delivery_fee_basis": delivery_fee_basis,
+            # Structured schedule + the pin the fee was quoted to, so
+            # rider/manager/customer all show the same date/time and
+            # shop -> customer distance (note keeps a human copy).
+            "delivery_timing": delivery_timing,
+            "scheduled_date": scheduled_date,
+            "scheduled_time_slot": scheduled_time_slot,
+            "scheduled_label": delivery_schedule.scheduled_label(
+                scheduled_date, scheduled_time_slot
+            ),
+            "delivery_latitude": (
+                address_snapshot.get("latitude")
+                if address_snapshot.get("latitude") is not None
+                else latitude
+            ),
+            "delivery_longitude": (
+                address_snapshot.get("longitude")
+                if address_snapshot.get("longitude") is not None
+                else longitude
+            ),
             # Unified 4-digit code for pickup AND delivery (see
             # _ensure_dispatch_delivery / _ensure_pickup_code).
             "delivery_code": _delivery_code,

@@ -41,6 +41,10 @@ const STR = {
   rating: { en: 'Rating', ur: 'درجہ بندی' },
   noOrder: { en: 'No order was selected. Please open an order from My Orders.', ur: 'کوئی آرڈر منتخب نہیں ہوا۔ براہ کرم میرے آرڈرز سے آرڈر کھولیں۔' },
   failedLoad: { en: 'Failed to load delivery.', ur: 'ڈیلیوری لوڈ نہیں ہو سکی۔' },
+  scheduled: { en: 'Scheduled delivery', ur: 'طے شدہ ڈیلیوری' },
+  shopDistance: { en: 'Shop to your home', ur: 'دکان سے آپ کے گھر تک' },
+  riderDistance: { en: 'Rider is', ur: 'رائیڈر' },
+  kmAway: { en: 'km away', ur: 'کلومیٹر دور ہے' },
 };
 
 /** Fixed 5-stage journey. Order status vocabulary matches the DB CHECK constraint. */
@@ -222,6 +226,23 @@ export default function TrackOrderScreen() {
             </View>
           ) : null}
         </Card>
+        {!isClosed && (delivery?.scheduled_label || delivery?.distance_km != null || delivery?.rider_to_customer_distance_km != null) ? (
+          <Card style={{ backgroundColor: c.card, marginTop: 12 }}>
+            {delivery?.scheduled_label ? (
+              <Text style={[styles.muted, { color: c.text }]}>{t(STR.scheduled)}: {delivery.scheduled_label}</Text>
+            ) : null}
+            {delivery?.distance_km != null ? (
+              <Text style={[styles.muted, { color: c.text, marginTop: 4 }]}>
+                {t(STR.shopDistance)}: {delivery.distance_km.toFixed(1)} km{delivery.delivery_fee != null ? ` · Rs ${delivery.delivery_fee}` : ''}
+              </Text>
+            ) : null}
+            {delivery?.rider_to_customer_distance_km != null ? (
+              <Text style={[styles.muted, { color: c.text, marginTop: 4 }]}>
+                {t(STR.riderDistance)} {delivery.rider_to_customer_distance_km.toFixed(1)} {t(STR.kmAway)}
+              </Text>
+            ) : null}
+          </Card>
+        ) : null}
 
         <Text style={[styles.sectionTitle, { color: c.text }]}>{t(STR.rider)}</Text>
         {isClosed ? (

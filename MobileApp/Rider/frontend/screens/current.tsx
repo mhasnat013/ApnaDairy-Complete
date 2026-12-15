@@ -36,6 +36,7 @@ import { AppButton } from '@shared/components/common/AppButton';
 import {
   getActiveRide,
   listRides,
+  liveDistanceKm,
   updateRideStatus,
   type RiderRide,
 } from '@rider/services/riderService';
@@ -100,6 +101,11 @@ const STR = {
   rideCancelled: { en: 'Ride cancelled', ur: 'رائیڈ منسوخ کر دی گئی' },
   deliveryFee: { en: 'Delivery fee', ur: 'ڈیلیوری فیس' },
   distance: { en: 'Distance', ur: 'فاصلہ' },
+  scheduled: { en: 'Scheduled delivery', ur: 'طے شدہ ڈیلیوری' },
+  shopToCustomer: { en: 'Shop to customer', ur: 'دکان سے گاہک تک' },
+  youToShop: { en: 'You to shop', ur: 'آپ سے دکان تک' },
+  youToCustomer: { en: 'You to customer', ur: 'آپ سے گاہک تک' },
+  distancePending: { en: 'Distance will show when shop/customer location is available.', ur: 'دکان/گاہک کی لوکیشن ملنے پر فاصلہ نظر آئے گا۔' },
 };
 
 // Rule 1 (2026-12-09): the FULL workflow, placed first — a ride only
@@ -324,6 +330,14 @@ export default function RiderCurrentScreen(): React.JSX.Element {
   // the timeline says so.
   const stepIndex = ride.status === 'cancelled' ? -1 : FLOW.indexOf(ride.status);
   const isActive = ['accepted', 'picked_up', 'on_the_way'].includes(ride.status);
+  // Live distances from this phone's GPS (updates as the rider moves),
+  // backend last-fix values as fallback. Straight-line km, real pins only.
+  const myLat = ownPos?.latitude ?? ride.live_latitude ?? null;
+  const myLng = ownPos?.longitude ?? ride.live_longitude ?? null;
+  const toShopKm = liveDistanceKm(myLat, myLng, ride.pickup_latitude ?? ride.shop_latitude, ride.pickup_longitude ?? ride.shop_longitude)
+    ?? ride.rider_to_shop_distance_km ?? null;
+  const toCustomerKm = liveDistanceKm(myLat, myLng, ride.customer_latitude, ride.customer_longitude)
+    ?? ride.rider_to_customer_distance_km ?? null;
   const isDone = ride.status === 'delivered' || ride.status === 'cancelled';
 
   return (
@@ -337,6 +351,14 @@ export default function RiderCurrentScreen(): React.JSX.Element {
       {notice ? (
         <View style={{ backgroundColor: c.yellowTint, borderRadius: 12, padding: 12, marginBottom: 12 }}>
           <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 14, color: c.yellowText }}>{notice}</Text>
+        </View>
+      ) : null}
+
+      {ride.scheduled_label ? (
+        <View style={{ backgroundColor: c.yellowTint, borderColor: c.gYellow, borderWidth: 1, borderRadius: 16, padding: 14, marginTop: 12 }}>
+          <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 15, color: c.text }}>
+            {t(STR.scheduled)}: {ride.scheduled_label}
+          </Text>
         </View>
       ) : null}
 
@@ -432,6 +454,28 @@ export default function RiderCurrentScreen(): React.JSX.Element {
               </TouchableOpacity>
             ) : null}
           </View>
+        </View>
+      ) : null}
+
+      {isActive ? (
+        <View style={{ backgroundColor: c.surface, borderColor: c.border, borderWidth: 1, borderRadius: 20, padding: 16, marginTop: 12 }}>
+          {ride.distance_km != null ? (
+            <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 15, color: c.text }}>
+              {t(STR.shopToCustomer)}: {Number(ride.distance_km).toFixed(1)} km · {t(STR.deliveryFee)} Rs {ride.ride_fare ?? ride.delivery_fee ?? Math.max(100, Math.round((100 + 10 * Number(ride.distance_km)) / 10) * 10)}
+            </Text>
+          ) : (
+            <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 14, color: c.textMuted }}>{t(STR.distancePending)}</Text>
+          )}
+          {toShopKm != null ? (
+            <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 14, color: c.text, marginTop: 6 }}>
+              {t(STR.youToShop)}: {toShopKm.toFixed(1)} km
+            </Text>
+          ) : null}
+          {toCustomerKm != null ? (
+            <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 14, color: c.text, marginTop: 4 }}>
+              {t(STR.youToCustomer)}: {toCustomerKm.toFixed(1)} km
+            </Text>
+          ) : null}
         </View>
       ) : null}
 
