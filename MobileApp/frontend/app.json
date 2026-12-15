@@ -23,8 +23,9 @@
         "expo-location",
         {
           "locationWhenInUsePermission": "Allow ApnaDairy to use your location to calculate the delivery fee, show your home on the delivery map, and share the rider's live location during a delivery.",
-          "isAndroidBackgroundLocationEnabled": false,
-          "isIosBackgroundLocationEnabled": false
+          "locationAlwaysAndWhenInUsePermission": "Allow ApnaDairy to share the rider's live location during a delivery, even when the app is in the background, so the customer and manager can see the rider moving on the map.",
+          "isAndroidBackgroundLocationEnabled": true,
+          "isIosBackgroundLocationEnabled": true
         }
       ],
       "expo-asset"
@@ -32,7 +33,7 @@
     "scheme": "apnadairy",
     "slug": "apnadairy",
     "userInterfaceStyle": "automatic",
-    "version": "1.4.1",
+    "version": "1.4.2",
     "icon": "./assets/icon-v123.png",
     "android": {
       "adaptiveIcon": {
@@ -40,7 +41,7 @@
         "backgroundColor": "#1f4d36"
       },
       "package": "com.hasnatfakhar.apnadairy",
-      "versionCode": 42,
+      "versionCode": 43,
       "intentFilters": [
         {
           "action": "VIEW",
