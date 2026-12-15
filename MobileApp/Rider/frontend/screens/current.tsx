@@ -151,7 +151,7 @@ export default function RiderCurrentScreen(): React.JSX.Element {
 
   const load = useCallback(async (silent = false) => {
     const timeout = new Promise<never>((_, reject) =>
-      setTimeout(() => reject(new Error('Request timeout')), 12000));
+      setTimeout(() => reject(new Error('Request timeout')), 30000));
     try {
       if (!silent) setError(null);
       if (rideId) {
@@ -163,12 +163,12 @@ export default function RiderCurrentScreen(): React.JSX.Element {
     } catch (e) {
       if (isUnauthorized(e)) { void clearSession(); router.replace('/(auth)/login'); return; }
       // Silent (poll) failures must not pop an error over the live screen.
-      if (!silent) setError(e instanceof Error ? e.message : t(STR.failedLoad));
+      if (!silent) setError(t(STR.failedLoad));
     }
   }, [rideId, t]);
 
   useEffect(() => {
-    load().finally(() => setLoading(false));
+    load().catch(() => load()).finally(() => setLoading(false));
   }, [load]);
 
   // Keep the rider's own ride state fresh while this screen is focused:
@@ -312,7 +312,7 @@ export default function RiderCurrentScreen(): React.JSX.Element {
         contentContainerStyle={{ paddingBottom: 32 }}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={c.blueText} />}
       >
-        <ErrorPopup message={error} visible={!!error} onClose={() => setError(null)} onRetry={() => { setError(null); setLoading(true); void load().finally(() => setLoading(false)); }} />
+        <ErrorPopup message={error} visible={!!error} onClose={() => setError(null)} onRetry={() => { setError(null); setLoading(true); void load().catch(() => load()).finally(() => setLoading(false)); }} />
         <RiderHero heading={error ? t(STR.failedLoad) : t(STR.noRide)} sub={error ? t(STR.tryAgain) : t(STR.noRideBody)} height={170} />
         <View style={{ marginTop: 16 }}>
           <AppButton label={t(STR.goDashboard)} onPress={() => router.replace('/(rider)/home')} />
