@@ -45,14 +45,6 @@ export const suggestFare = (a, b) => {
   return Math.max(100, Math.min(1500, Math.round((100 + km * 10) / 10) * 10))
 }
 
-// ---------- chat with customers (and the order's rider) ----------
-export const shopChats = () => rpc('shop_chats')
-
-export const chatMessages = async ({ orderId, customerId }) => {
-  let q = supabase.from('chat_messages').select('id, sender_id, sender_role, body, created_at').order('created_at').limit(300)
-  q = orderId ? q.eq('order_id', orderId) : q.is('order_id', null).eq('customer_id', customerId)
-  return must(await q)
-}
-
-export const sendChat = (body, { orderId, customerId }) =>
-  rpc('send_chat', { p_body: body, p_order: orderId ?? null, p_center: null, p_customer: orderId ? null : customerId })
+// Manager chat lives in src/lib/chat.js (customer API, staff key) — the old
+// Supabase chat_messages stack (shop_chats/send_chat) was removed so order
+// and direct messages can never split across two backends.

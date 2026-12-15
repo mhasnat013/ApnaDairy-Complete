@@ -21,7 +21,19 @@ const ROLE_TONE = {
 // load: () => Promise<{ messages, closed }>   send: (text) => Promise<same|void>
 // closed + closedText: parent forces the closed state (e.g. order delivered)
 // without loading anything — the thread is closed and empty by rule.
-export default function ChatPanel({ load, send, closed = false, closedText, emptyText = 'No messages yet. Write the first one below.', pollMs = 3000, heightClass = 'max-h-[380px]' }) {
+// Merge a (possibly partial) send/reload result into the history already on
+// screen: dedupe by id, keep chronological order. A POST that returns only
+// the new message must never wipe the earlier thread.
+const mergeMessages = (prev, next) => {
+  const byId = new Map((prev ?? []).map((m) => [String(m.id), m]))
+  for (const m of next ?? []) byId.set(String(m.id), m)
+  return [...byId.values()].sort((a, b) => {
+    const ta = Date.parse(a.createdAt ?? ''), tb = Date.parse(b.createdAt ?? '')
+    return Number.isFinite(ta) && Number.isFinite(tb) ? ta - tb : 0
+  })
+}
+
+export default function ChatPanel({ load, send, closed = false, closedText, emptyText = 'No messages yet. Write the first one below.', pollMs = 3000, heightClass = 'max-h-[380px]', height }) {
   const [messages, setMessages] = useState(null)
   const [backendClosed, setBackendClosed] = useState(false)
   const [error, setError] = useState('')
@@ -34,19 +46,30 @@ export default function ChatPanel({ load, send, closed = false, closedText, empt
 
   const isClosed = closed || backendClosed
 
+  // In-flight + stale guards: never overlap polls, and a response that
+  // started before a newer load/send can never overwrite fresher state.
+  const inFlightRef = useRef(false)
+  const seqRef = useRef(0)
+
   useEffect(() => {
     if (closed || !staffApiConfigured) return undefined
     let alive = true
     const tick = async () => {
+      if (!alive || inFlightRef.current || document.hidden) return
+      inFlightRef.current = true
+      const seq = ++seqRef.current
       try {
         const r = await loadRef.current()
-        if (!alive) return
+        if (!alive || seq !== seqRef.current) return
         setBackendClosed(Boolean(r.closed)); setMessages(r.closed ? [] : (r.messages ?? [])); setError('')
-      } catch (e) { if (alive) setError(e.message) }
+      } catch (e) { if (alive && seq === seqRef.current) setError(e.message) }
+      finally { inFlightRef.current = false }
     }
+    const onVisible = () => { if (!document.hidden) tick() }
     tick()
     const t = setInterval(tick, pollMs)
-    return () => { alive = false; clearInterval(t) }
+    document.addEventListener('visibilitychange', onVisible)
+    return () => { alive = false; seqRef.current += 1; clearInterval(t); document.removeEventListener('visibilitychange', onVisible) }
   }, [closed, pollMs])
 
   useEffect(() => { endRef.current?.scrollIntoView({ block: 'nearest' }) }, [messages?.length])
@@ -56,14 +79,18 @@ export default function ChatPanel({ load, send, closed = false, closedText, empt
     const body = text.trim()
     if (!body || sending) return
     setSending(true)
+    seqRef.current += 1 // invalidate any poll already in flight (pre-send state)
     try {
       const r = await send(body)
       setText('')
       if (r?.closed) { setMessages([]); setBackendClosed(true) }
-      else if (r?.messages?.length) { setMessages(r.messages); setBackendClosed(false) }
-      else {
+      else if (r?.messages?.length) {
+        // Partial or full — merge, never replace the visible history.
+        setMessages((prev) => mergeMessages(prev, r.messages)); setBackendClosed(false)
+      } else {
         const fresh = await loadRef.current()
-        setBackendClosed(Boolean(fresh.closed)); setMessages(fresh.closed ? [] : (fresh.messages ?? []))
+        setBackendClosed(Boolean(fresh.closed))
+        setMessages((prev) => (fresh.closed ? [] : mergeMessages(prev, fresh.messages ?? [])))
       }
       setError('')
     } catch (err) { setError(err.message) }
@@ -80,7 +107,7 @@ export default function ChatPanel({ load, send, closed = false, closedText, empt
   return (
     <div className="grid gap-3">
       <Alert>{error}</Alert>
-      <ol className={`flex flex-col gap-3 overflow-y-auto pr-1 ${heightClass}`} aria-label="Messages">
+      <ol className={`flex flex-col gap-3 overflow-y-auto pr-1 ${heightClass}`} style={height ? { maxHeight: height } : undefined} aria-label="Messages">
         {messages === null && !error && <li className="skeleton h-16 rounded-[18px]" aria-hidden />}
         {messages !== null && messages.length === 0 && (
           <li className="rounded-2xl border border-dashed border-line px-4 py-6 text-center text-[13.5px] text-muted">{emptyText}</li>

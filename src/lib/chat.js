@@ -80,6 +80,7 @@ export function normalizeThread(t, i = 0) {
     lastAt: t.last_message_at ?? t.updated_at ?? last?.created_at ?? t.created_at ?? null,
     unread: Number(t.unread_count ?? t.unread ?? 0) || 0,
     orderId: t.order_id ?? null,
+    customerId: t.customer_id ?? t.customer?.id ?? null,
     _i: i,
   }
 }

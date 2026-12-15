@@ -3,6 +3,7 @@
 // thread on the right; on a phone the thread takes the screen with a
 // back link. Data comes from the customer API with the staff key
 // (src/lib/chat.js); until that env is set, the page says so honestly.
+import { useCallback, useEffect, useRef } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { useLoad } from '../../lib/useLoad'
 import { listDirectThreads, fetchDirectChat, sendDirectChat, staffApiConfigured } from '../../lib/chat'
@@ -22,6 +23,29 @@ export default function ManagerChats() {
   const live = useLoad(() => activeOrders().catch(() => []), [])
   const threads = useLoad(() => (staffApiConfigured ? listDirectThreads() : Promise.resolve([])), [])
   const rows = threads.data ?? []
+
+  // Poll both lists every 4s so new direct chats, unread counts and new
+  // live-order chats appear without a reload. Guarded: no overlapping
+  // refreshes (a slow response can never land after a newer one), and no
+  // polling while the tab is hidden — visibilitychange refreshes at once
+  // when the manager comes back.
+  const refreshingRef = useRef(false)
+  const initialLoadingRef = useRef(true)
+  initialLoadingRef.current = live.loading || threads.loading
+  const liveReload = live.reload
+  const threadsReload = threads.reload
+  const refreshLists = useCallback(async () => {
+    if (refreshingRef.current || initialLoadingRef.current || document.hidden) return
+    refreshingRef.current = true
+    try { await Promise.allSettled([liveReload(true), threadsReload(true)]) }
+    finally { refreshingRef.current = false }
+  }, [liveReload, threadsReload])
+  useEffect(() => {
+    const t = setInterval(refreshLists, 4000)
+    const onVisible = () => { if (!document.hidden) refreshLists() }
+    document.addEventListener('visibilitychange', onVisible)
+    return () => { clearInterval(t); document.removeEventListener('visibilitychange', onVisible) }
+  }, [refreshLists])
   const open = rows.find((t) => String(t.id) === String(threadId)) ?? null
 
   return (
@@ -106,7 +130,7 @@ export default function ManagerChats() {
                 <ChatPanel key={threadId} heightClass="max-h-[52svh]"
                   emptyText="No messages in this thread yet. Write the first one below."
                   load={() => fetchDirectChat(threadId)}
-                  send={async (text) => { const r = await sendDirectChat(threadId, text); threads.reload(); return r }} />
+                  send={async (text) => { const r = await sendDirectChat(threadId, text); refreshLists(); return r }} />
               </>
             )}
           </section>
