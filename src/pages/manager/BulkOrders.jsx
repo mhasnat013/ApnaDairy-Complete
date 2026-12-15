@@ -14,7 +14,6 @@ import OrderProgress from '../../components/OrderProgress'
 import Alert from '../../components/Alert'
 import EmptyState from '../../components/EmptyState'
 import Sheet from '../../components/Sheet'
-import Icon from '../../components/Icon'
 
 const next = { confirmed: ['dispatched', 'Mark dispatched'], dispatched: ['delivered', 'Mark delivered'] }
 
