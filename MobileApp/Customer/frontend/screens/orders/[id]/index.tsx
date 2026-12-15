@@ -74,7 +74,10 @@ const STR = {
   chatManager: { en: 'Chat with manager', ur: 'مینجر سے بات کریں' },
   itemsSubtotal: { en: 'Items subtotal', ur: 'اشیاء کی رقم' },
   totalToPayCod: { en: 'Total to pay on delivery', ur: 'ڈیلیوری پر ادا کرنے والی کل رقم' },
-  totalWithFee: { en: 'Total (including delivery fee)', ur: 'کل رقم (ڈیلیوری فیس شامل)' },
+  totalWithFee: { en: 'Grand total (order + ride fare)', ur: 'کل رقم (آرڈر + رائیڈ کرایہ)' },
+  cashCod: { en: 'Cash to rider (order + ride fare)', ur: 'رائیڈر کو نقد (آرڈر + رائیڈ کرایہ)' },
+  orderPaidOnline: { en: 'Order price (paid online)', ur: 'آرڈر کی قیمت (آن لائن ادا شدہ)' },
+  cashFare: { en: 'Cash to rider (ride fare)', ur: 'رائیڈر کو نقد (رائیڈ کرایہ)' },
   feeManagerConfirm: { en: 'Delivery fee not available yet — the area manager will confirm it. The total above does not include it yet.', ur: 'ڈیلیوری فیس ابھی دستیاب نہیں — ایریا مینیجر اس کی تصدیق کرے گا۔ اوپر والی کل رقم میں یہ ابھی شامل نہیں ہے۔' },
 };
 
@@ -422,6 +425,27 @@ export default function OrderDetailScreen() {
                   : t(STR.notSet)}
             </Text>
           </View>
+          {/* Rider is always paid cash, never online. */}
+          {fulfilmentType !== 'pickup' && isCod ? (
+            <View style={styles.lineRow}>
+              <Text style={[styles.muted, { color: c.textMuted }]}>{t(STR.cashCod)}</Text>
+              <Text style={[styles.lineAmount, { color: c.text }]}>Rs {payableTotal.toFixed(2)}</Text>
+            </View>
+          ) : null}
+          {fulfilmentType !== 'pickup' && !isCod ? (
+            <>
+              <View style={styles.lineRow}>
+                <Text style={[styles.muted, { color: c.textMuted }]}>{t(STR.orderPaidOnline)}</Text>
+                <Text style={[styles.lineAmount, { color: c.text }]}>Rs {itemsSubtotal.toFixed(2)}</Text>
+              </View>
+              <View style={styles.lineRow}>
+                <Text style={[styles.muted, { color: c.textMuted }]}>{t(STR.cashFare)}</Text>
+                <Text style={[styles.lineAmount, { color: c.text }]}>
+                  {deliveryFee != null ? `Rs ${deliveryFee.toFixed(2)}` : t(STR.notSet)}
+                </Text>
+              </View>
+            </>
+          ) : null}
           <View style={styles.lineRow}>
             <Text style={[styles.totalLabel, { color: c.text }]}>
               {isCod ? t(STR.totalToPayCod) : t(STR.totalWithFee)}

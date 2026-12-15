@@ -1,7 +1,8 @@
 // RiderDrawer — inDrive-style side menu (2026-12-14, Hasnat reference
 // screenshots), ApnaDairy forest/amber theme. Photo, name, star rating
 // (real profile rating only — honest "No rating yet" until customers can
-// rate), menu with notifications badge (real count), amber mode switch.
+// rate), menu with notifications badge (real count). A rider is never a
+// customer: there is no Customer mode switch in this drawer.
 import React, { useEffect, useState } from 'react';
 import { Modal, Pressable, ScrollView, Text, View } from 'react-native';
 import { router } from 'expo-router';
@@ -29,7 +30,6 @@ const STR = {
   settings: { en: 'Settings', ur: 'ترتیبات' },
   support: { en: 'Support', ur: 'مدد' },
   documents: { en: 'My documents', ur: 'میرے دستاویزات' },
-  customerMode: { en: 'Customer mode', ur: 'کسٹمر موڈ' },
   close: { en: 'Close menu', ur: 'مینیو بند کریں' },
 };
 
@@ -152,23 +152,6 @@ export function RiderDrawer({ visible, onClose }: { visible: boolean; onClose: (
             {item('settings-outline', t(STR.settings), '/(rider)/profile')}
             {item('chatbubbles-outline', t(STR.support), '/(rider)/support')}
 
-            <View style={{ height: 1, backgroundColor: c.border, marginHorizontal: 20, marginVertical: 14 }} />
-            {/* Mode switch — amber, dark ink (theme contract) */}
-            <Pressable
-              onPress={() => go('/(customer)/home')}
-              accessibilityRole="button"
-              accessibilityLabel={t(STR.customerMode)}
-              style={({ pressed }) => ({
-                marginHorizontal: 20, height: 56, borderRadius: 16, overflow: 'hidden',
-                backgroundColor: c.accent, alignItems: 'center', justifyContent: 'center',
-                opacity: pressed ? 0.85 : 1,
-              })}
-            >
-              <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, height: '40%', backgroundColor: c.gloss, borderTopLeftRadius: 16, borderTopRightRadius: 16 }} />
-              <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 17, color: c.primaryDeep }}>
-                {t(STR.customerMode)}
-              </Text>
-            </Pressable>
           </ScrollView>
         </View>
         <Pressable

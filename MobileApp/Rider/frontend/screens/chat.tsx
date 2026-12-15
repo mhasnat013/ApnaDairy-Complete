@@ -23,7 +23,6 @@ import { useLanguage } from '@shared/i18n/LanguageContext';
 import { ErrorPopup } from '@shared/components/common/ErrorPopup';
 import {
   getRideMessages,
-  listRides,
   sendRideMessage,
   type RiderMessage,
 } from '@rider/services/riderService';
@@ -78,12 +77,21 @@ export default function RiderChatScreen() {
     setDraft('');
   }, []);
 
+  // First-load + in-flight guards live in refs: depending on the
+  // `loading` state recreated refresh (and the poll interval) on every
+  // flip, and unguarded 3s polls stacked up behind a slow request —
+  // the chat sat on the spinner. One request at a time, spinner off
+  // in finally, simple popup only (never a raw server message).
+  const firstLoadRef = useRef(true);
+  const inFlightRef = useRef(false);
   const refresh = useCallback(async () => {
     if (!id) {
       setLoading(false);
       setError(t(STR.noRide));
       return;
     }
+    if (inFlightRef.current) return;
+    inFlightRef.current = true;
     try {
       const thread = await getRideMessages(id);
       if (thread.closed) {
@@ -94,11 +102,13 @@ export default function RiderChatScreen() {
       setError(null);
     } catch (e) {
       if (isUnauthorized(e)) { void clearSession(); router.replace('/(auth)/login'); return; }
-      if (loading) setError(e instanceof Error ? e.message : t(STR.failedLoad));
+      if (firstLoadRef.current) setError(t(STR.failedLoad));
     } finally {
+      inFlightRef.current = false;
+      firstLoadRef.current = false;
       setLoading(false);
     }
-  }, [id, loading, router, t, closeChat]);
+  }, [id, router, t, closeChat]);
 
   useEffect(() => {
     refresh();
@@ -108,24 +118,9 @@ export default function RiderChatScreen() {
     return () => clearInterval(timer);
   }, [refresh]);
 
-  // Fallback closed detection: a delivered/cancelled ride's chat is
-  // closed even if the messages endpoint carries no closed flag.
-  useEffect(() => {
-    if (!id) return;
-    let alive = true;
-    void listRides()
-      .then((rides) => {
-        if (!alive) return;
-        const ride = rides.find((r) => r.id === id);
-        if (ride && (ride.status === 'delivered' || ride.status === 'cancelled')) {
-          closeChat();
-        }
-      })
-      .catch(() => {});
-    return () => {
-      alive = false;
-    };
-  }, [id, closeChat]);
+  // Closed state comes from the messages endpoint itself (closed /
+  // chat_closed). The old fallback also fetched the full ride history
+  // (listRides) on every chat open — heavy enough to stall this screen.
 
   const send = useCallback(async () => {
     const text = draft.trim();
@@ -138,7 +133,7 @@ export default function RiderChatScreen() {
       setTimeout(() => listRef.current?.scrollToEnd({ animated: true }), 100);
     } catch (e) {
       if (isUnauthorized(e)) { void clearSession(); router.replace('/(auth)/login'); return; }
-      setError(e instanceof Error ? e.message : t(STR.notSent));
+      setError(t(STR.notSent));
     } finally {
       setSending(false);
     }

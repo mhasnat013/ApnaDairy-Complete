@@ -687,11 +687,13 @@ def _order_info(order_id: Optional[str]) -> dict[str, Any]:
             or _delivery_address_for(row)
         ),
         "total_amount": total_amount,
-        # Order price (goods only; fee is separate) + COD cash the
-        # rider must collect = order price + ride fare. Non-COD: 0.
+        # Order price (goods only; fee is separate). Cash the rider
+        # collects at the door: COD = order price + ride fare; online
+        # product payment covers the order price only, so the ride
+        # fare is still cash to the rider (never paid online).
         "order_total": total_amount,
         "is_cod": is_cod,
-        "cash_to_collect": (total_amount + (delivery_fee or 0)) if is_cod else 0,
+        "cash_to_collect": (total_amount + (delivery_fee or 0)) if is_cod else (delivery_fee or 0),
         # payment_method lives in the checkout JSON, not a typed
         # column (order_service._order_out reads it the same way) —
         # reading only the column always gave null for COD orders.
@@ -1735,7 +1737,18 @@ def get_performance(rider_id: str) -> dict[str, Any]:
         # earnings are never invented.
         earnings += info.get("delivery_fee") or 0
     try:
-        available = list_available_rides()
+        # Count only — list_available_rides() enriches up to 50 offers
+        # with per-order lookups, which stalled the Performance screen
+        # for a number it only displays.
+        resp = (
+            get_mobile_client()
+            .table(_DELIVERIES)
+            .select("status")
+            .is_("rider_id", "null")
+            .limit(200)
+            .execute()
+        )
+        available = _offer_rows(resp.data or [])[:50]
     except Exception as exc:  # noqa: BLE001 - count is nice-to-have only
         logger.warning("available count failed for rider %s: %s", rider_id, exc)
         available = []

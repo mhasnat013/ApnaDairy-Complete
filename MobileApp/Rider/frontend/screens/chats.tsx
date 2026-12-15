@@ -20,7 +20,6 @@ import { ErrorPopup } from '@shared/components/common/ErrorPopup';
 import { EmptyState } from '@shared/components/common/EmptyState';
 import {
   getActiveRide,
-  listRides,
   type RiderRide,
 } from '@rider/services/riderService';
 import { clearSession } from '@shared/api/client';
@@ -98,29 +97,25 @@ export default function RiderChatsScreen(): React.JSX.Element {
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
+    // One active ride at a time, so there is exactly one live chat.
+    // The old load also fetched the full ride history (listRides —
+    // every past ride enriched server-side) just to filter it back
+    // down to active rows; that is what left this tab loading.
     try {
       setError(null);
-      const [active, history] = await Promise.all([
-        getActiveRide().catch(() => null),
-        listRides(),
-      ]);
+      const active = await getActiveRide();
       setActiveId(active?.id ?? null);
-      // ONLY active chats: delivered/cancelled threads are purged
-      // backend-side and never listed here (no closed entries).
-      const ACTIVE = ['accepted', 'picked_up', 'on_the_way'];
-      const live = history.filter((r) => ACTIVE.includes(r.status));
-      const all = active && !live.some((r) => r.id === active.id)
-        ? [active, ...live]
-        : live;
-      setRides(all);
+      setRides(active ? [active] : []);
     } catch (e) {
       if (isUnauthorized(e)) { void clearSession(); router.replace('/(auth)/login'); return; }
-      setError(e instanceof Error ? e.message : t(STR.failedLoad));
+      setError(t(STR.failedLoad));
+    } finally {
+      setLoading(false);
     }
   }, [t]);
 
   useEffect(() => {
-    load().finally(() => setLoading(false));
+    void load();
   }, [load]);
 
   const onRefresh = useCallback(async () => {

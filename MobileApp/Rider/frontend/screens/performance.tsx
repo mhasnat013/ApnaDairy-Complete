@@ -151,22 +151,32 @@ export default function RiderPerformanceScreen(): React.JSX.Element {
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
+    // allSettled, not all: one slow/failed call (ride history is the
+    // heavy one) must not blank the whole screen or trap the spinner.
+    // Whatever loaded renders; a simple popup shows only if the core
+    // performance numbers themselves failed.
     try {
       setError(null);
-      const [p, rides, me, g] = await Promise.all([
-        getRiderPerformance(), listRides(), getRiderMe().catch(() => null), loadGoal(),
+      const [p, rides, me, g] = await Promise.allSettled([
+        getRiderPerformance(), listRides(), getRiderMe(), loadGoal(),
       ]);
-      setPerf(p);
-      setHistory(rides);
-      setProfile(me?.rider_profile ?? null);
-      setGoal(g);
-    } catch (e) {
-      if (isUnauthorized(e)) { void clearSession(); router.replace('/(auth)/login'); return; }
-      setError(e instanceof Error ? e.message : t(STR.failedLoad));
+      if (p.status === 'fulfilled') setPerf(p.value);
+      if (rides.status === 'fulfilled') setHistory(rides.value);
+      if (me.status === 'fulfilled') setProfile(me.value?.rider_profile ?? null);
+      if (g.status === 'fulfilled') setGoal(g.value);
+      const failed = [p, rides, me].find(
+        (r): r is PromiseRejectedResult => r.status === 'rejected',
+      );
+      if (failed && isUnauthorized(failed.reason)) {
+        void clearSession(); router.replace('/(auth)/login'); return;
+      }
+      if (p.status === 'rejected') setError(t(STR.failedLoad));
+    } finally {
+      setLoading(false);
     }
   }, [t]);
 
-  useEffect(() => { load().finally(() => setLoading(false)); }, [load]);
+  useEffect(() => { void load(); }, [load]);
 
   const onRefresh = useCallback(async () => {
     setRefreshing(true);

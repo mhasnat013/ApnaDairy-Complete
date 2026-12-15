@@ -158,11 +158,16 @@ export default function RiderCurrentScreen(): React.JSX.Element {
       setTimeout(() => reject(new Error('Request timeout')), 30000));
     try {
       if (!silent) setError(null);
-      if (rideId) {
-        const rides = await Promise.race([listRides(), timeout]);
-        setRide(rides.find((r) => r.id === rideId) ?? (await Promise.race([getActiveRide(), timeout])));
+      // Active ride first: it is one row. The old order fetched the
+      // full enriched ride history first whenever a rideId was passed,
+      // which timed out into "The ride could not be loaded." even
+      // though the ride was simply the current one.
+      const active = await Promise.race([getActiveRide(), timeout]);
+      if (!rideId || active?.id === rideId) {
+        setRide(active);
       } else {
-        setRide(await Promise.race([getActiveRide(), timeout]));
+        const rides = await Promise.race([listRides(), timeout]);
+        setRide(rides.find((r) => r.id === rideId) ?? active);
       }
     } catch (e) {
       if (isUnauthorized(e)) { void clearSession(); router.replace('/(auth)/login'); return; }
@@ -172,7 +177,7 @@ export default function RiderCurrentScreen(): React.JSX.Element {
   }, [rideId, t]);
 
   useEffect(() => {
-    load().catch(() => load()).finally(() => setLoading(false));
+    void load().finally(() => setLoading(false));
   }, [load]);
 
   // Keep the rider's own ride state fresh while this screen is focused:
@@ -316,7 +321,7 @@ export default function RiderCurrentScreen(): React.JSX.Element {
         contentContainerStyle={{ paddingBottom: 32 }}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={c.blueText} />}
       >
-        <ErrorPopup message={error} visible={!!error} onClose={() => setError(null)} onRetry={() => { setError(null); setLoading(true); void load().catch(() => load()).finally(() => setLoading(false)); }} />
+        <ErrorPopup message={error} visible={!!error} onClose={() => setError(null)} onRetry={() => { setError(null); setLoading(true); void load().finally(() => setLoading(false)); }} />
         <RiderHero heading={error ? t(STR.failedLoad) : t(STR.noRide)} sub={error ? t(STR.tryAgain) : t(STR.noRideBody)} height={170} />
         <View style={{ marginTop: 16 }}>
           <AppButton label={t(STR.goDashboard)} onPress={() => router.replace('/(rider)/home')} />

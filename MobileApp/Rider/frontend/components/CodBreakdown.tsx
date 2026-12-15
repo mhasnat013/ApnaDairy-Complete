@@ -1,7 +1,9 @@
-// CodBreakdown — order price / ride fare / cash to collect, shared by
+// CodBreakdown — order price / ride fare / cash to rider, shared by
 // RideCard, incoming offers and Current. Fare is backend-computed
-// (Rs 100 base + Rs 10/km); COD collect = order price + fare. Non-COD
-// shows paid + fare only, never a collect total.
+// (Rs 100 base + Rs 10/km). The rider is ALWAYS paid in cash, never
+// online: COD = order price + ride fare in cash; online product
+// payment (JazzCash) covers the order price only, and the ride fare
+// is still cash to the rider at the door.
 import React from 'react';
 import { Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -11,8 +13,9 @@ import { useLanguage } from '@shared/i18n/LanguageContext';
 const STR = {
   orderPrice: { en: 'Order price', ur: 'آرڈر کی قیمت' },
   rideFare: { en: 'Ride fare', ur: 'رائیڈ کا کرایہ' },
-  collect: { en: 'Collect cash (COD)', ur: 'نقد وصول کریں (COD)' },
-  paid: { en: 'Already paid online', ur: 'آن لائن ادائیگی ہو چکی ہے' },
+  collect: { en: 'Cash to rider (order + ride fare)', ur: 'رائیڈر کو نقد (آرڈر + رائیڈ کرایہ)' },
+  paid: { en: 'Order price (paid online)', ur: 'آرڈر کی قیمت (آن لائن ادا شدہ)' },
+  cashFare: { en: 'Cash to rider (ride fare)', ur: 'رائیڈر کو نقد (رائیڈ کرایہ)' },
   farePending: { en: 'Fare calculating…', ur: 'کرایہ معلوم کیا جا رہا ہے…' },
 };
 
@@ -38,10 +41,15 @@ export function CodBreakdown({ item }: { item: CodFields }): React.JSX.Element {
   const orderPrice = item.order_total ?? item.total_amount ?? 0;
   const fare = item.ride_fare ?? item.delivery_fee ?? null;
   const cod = isCod(item);
+  // Cash handed to the rider: COD = order + fare; online = fare only
+  // (backend cash_to_collect now carries exactly that; fall back to
+  // computing it for older payloads that sent 0 for online orders).
   const collect =
     item.cash_to_collect != null && item.cash_to_collect > 0
       ? item.cash_to_collect
-      : orderPrice + (fare ?? 0);
+      : cod
+        ? orderPrice + (fare ?? 0)
+        : (fare ?? 0);
   const row = (label: string, value: string, bold = false) => (
     <View
       style={{
@@ -110,9 +118,14 @@ export function CodBreakdown({ item }: { item: CodFields }): React.JSX.Element {
         t(STR.rideFare),
         fare != null ? `Rs ${fare}` : '—',
       )}
-      {cod
-        ? row(t(STR.collect), `Rs ${collect}`, true)
-        : row(t(STR.paid), `Rs ${orderPrice}`, true)}
+      {cod ? (
+        row(t(STR.collect), `Rs ${collect}`, true)
+      ) : (
+        <>
+          {row(t(STR.paid), `Rs ${orderPrice}`)}
+          {row(t(STR.cashFare), fare != null ? `Rs ${collect}` : '—', true)}
+        </>
+      )}
     </View>
   );
 }

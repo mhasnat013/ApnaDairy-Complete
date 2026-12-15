@@ -50,7 +50,9 @@ const STR = {
   failedLoad: { en: 'The rider details could not be loaded.', ur: 'رائیڈر کی تفصیلات لوڈ نہیں ہو سکیں۔' },
   liveMap: { en: 'Live map', ur: 'لائیو نقشہ' },
   viewOrder: { en: 'View order', ur: 'آرڈر دیکھیں' },
-  totalToPay: { en: 'Total to pay (items + delivery)', ur: 'کل ادائیگی (سامان + ڈیلیوری)' },
+  totalToPay: { en: 'Grand total (order + ride fare)', ur: 'کل رقم (آرڈر + رائیڈ کرایہ)' },
+  orderPaidOnline: { en: 'Order price (paid online)', ur: 'آرڈر کی قیمت (آن لائن ادا شدہ)' },
+  cashFare: { en: 'Cash to rider (ride fare)', ur: 'رائیڈر کو نقد (رائیڈ کرایہ)' },
   totalToPayCod: { en: 'Cash to pay rider (items + delivery)', ur: 'رائیڈر کو نقد ادائیگی (سامان + ڈیلیوری)' },
   itemsTotal: { en: 'Items total (delivery fee to be confirmed)', ur: 'سامان کی کل رقم (ڈیلیوری فیس کی تصدیق باقی ہے)' },
   useMyLocation: { en: 'Use my current location', ur: 'میری موجودہ لوکیشن استعمال کریں' },
@@ -309,6 +311,14 @@ export default function RiderScreen(): React.JSX.Element {
             {t(feeKnown == null ? STR.itemsTotal : order.payment_method === 'cod' ? STR.totalToPayCod : STR.totalToPay)}
             {': Rs '}{payableTotal.toFixed(2)}
           </Text>
+          {/* Online product payment never pays the rider: the ride
+              fare is always cash to the rider at the door. */}
+          {order.payment_method !== 'cod' && feeKnown != null ? (
+            <Text style={{ fontFamily: 'BricolageGrotesque_600SemiBold', fontSize: 13, color: c.textMuted, marginTop: 4 }}>
+              {t(STR.orderPaidOnline)}: Rs {(order.total_amount ?? 0).toFixed(2)}
+              {'\n'}{t(STR.cashFare)}: Rs {feeKnown.toFixed(2)}
+            </Text>
+          ) : null}
           {(order.scheduled_label ?? delivery?.scheduled_label) ? (
             <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 14, color: c.text, marginTop: 8 }}>
               {t(STR.scheduled)}: {order.scheduled_label ?? delivery?.scheduled_label}

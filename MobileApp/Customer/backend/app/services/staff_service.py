@@ -152,7 +152,8 @@ def _payment_view(order: dict) -> dict:
         "delivery_fee": fee,
         "fulfilment_type": order.get("fulfilment_type") or checkout.get("fulfilment_type"),
         **delivery_schedule.schedule_fields(checkout),
-        "cash_to_collect": (total + float(fee or 0)) if str(method or "").lower() == "cod" else 0,
+        # Rider fare is always cash: COD = order + fare, online = fare only.
+        "cash_to_collect": (total + float(fee or 0)) if str(method or "").lower() == "cod" else float(fee or 0),
     }
 
 

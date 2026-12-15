@@ -83,9 +83,12 @@ const STR = {
   timeSlot: { en: 'Time slot', ur: 'وقت' },
   payment: { en: 'Payment method', ur: 'ادائیگی کا طریقہ' },
   cod: { en: 'Cash on Delivery', ur: 'ڈیلیوری پر نقد ادائیگی' },
-  codHint: { en: 'Pay in cash when your order arrives', ur: 'آرڈر ملنے پر نقد ادا کریں' },
+  codHint: { en: 'Pay order price + ride fare in cash to the rider', ur: 'آرڈر کی قیمت + رائیڈ کرایہ رائیڈر کو نقد ادا کریں' },
   bank: { en: 'JazzCash (Online)', ur: 'جاز کیش (آن لائن)' },
-  bankHint: { en: 'Pay online, upload receipt picture + sender details', ur: 'آن لائن ادا کریں، رسید کی تصویر اور بھیجنے والے کی تفصیل دیں' },
+  bankHint: { en: 'Pay the order price online (receipt + sender details). Ride fare is cash to the rider.', ur: 'آرڈر کی قیمت آن لائن ادا کریں (رسید + بھیجنے والے کی تفصیل)۔ رائیڈ کرایہ رائیڈر کو نقد ہے۔' },
+  cashCod: { en: 'Cash to rider (order + ride fare)', ur: 'رائیڈر کو نقد (آرڈر + رائیڈ کرایہ)' },
+  orderPayOnline: { en: 'Order price (pay online)', ur: 'آرڈر کی قیمت (آن لائن ادا کریں)' },
+  cashFare: { en: 'Cash to rider (ride fare)', ur: 'رائیڈر کو نقد (رائیڈ کرایہ)' },
   receiptTitle: { en: 'JazzCash receipt', ur: 'جاز کیش رسید' },
   receiptHint: { en: 'Payment stays pending until the area manager verifies this receipt.', ur: 'ایریا مینیجر کی تصدیق تک ادائیگی زیر التوا رہے گی۔' },
   attachReceipt: { en: 'Attach screenshot', ur: 'تصویر منسلک کریں' },
@@ -519,6 +522,31 @@ export default function CheckoutScreen() {
       </View>
       {fulfilment === 'delivery' && quoting ? (
         <Text style={[styles.muted, { color: c.textMuted }]}>{t(STR.feeQuoting)}</Text>
+      ) : null}
+      {/* Rider is always paid cash, never online: COD hands over
+          order + fare; JazzCash covers the order price only and the
+          ride fare stays cash to the rider. */}
+      {fulfilment === 'delivery' && payment === 'cod' ? (
+        <View style={styles.lineRow}>
+          <Text style={[styles.lineName, { color: c.text }]}>{t(STR.cashCod)}</Text>
+          <Text style={[styles.lineAmount, { color: c.text }]}>
+            {feeAmount != null ? `Rs ${payableTotal.toFixed(2)}` : `Rs ${itemsSubtotal.toFixed(2)} + ${t(STR.deliveryFee)}`}
+          </Text>
+        </View>
+      ) : null}
+      {fulfilment === 'delivery' && payment !== 'cod' ? (
+        <>
+          <View style={styles.lineRow}>
+            <Text style={[styles.lineName, { color: c.text }]}>{t(STR.orderPayOnline)}</Text>
+            <Text style={[styles.lineAmount, { color: c.text }]}>Rs {itemsSubtotal.toFixed(2)}</Text>
+          </View>
+          <View style={styles.lineRow}>
+            <Text style={[styles.lineName, { color: c.text }]}>{t(STR.cashFare)}</Text>
+            <Text style={[styles.lineAmount, { color: c.text }]}>
+              {feeAmount != null ? `Rs ${feeAmount}` : t(STR.deliveryFeeUnavailable)}
+            </Text>
+          </View>
+        </>
       ) : null}
       {fulfilment === 'delivery' && !quoting && feeAmount == null ? (
         <>
