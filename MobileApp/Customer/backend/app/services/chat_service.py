@@ -351,6 +351,52 @@ def _list_threads(
         thread["last_sender_role"] = (
             preview.get("sender_role") if preview else None
         )
+
+    # The staff inbox needs a real display name, not just the opaque
+    # customer UUID (the web client deliberately falls back to “Customer”).
+    # Customer IDs in chat_threads are customer_profiles.id in the mobile
+    # Supabase project, so resolve those names in one batched query.
+    customer_ids = list(
+        dict.fromkeys(
+            str(thread["customer_id"])
+            for thread in out
+            if thread.get("customer_id")
+        )
+    )
+    if customer_ids:
+        def _customer_profiles():
+            res = (
+                get_mobile_client()
+                .table("customer_profiles")
+                .select("id,first_name,last_name,email,phone")
+                .in_("id", customer_ids)
+                .execute()
+            )
+            return res.data or []
+
+        profiles = {
+            str(row.get("id")): row for row in _guarded(_customer_profiles)
+        }
+        for thread in out:
+            profile = profiles.get(str(thread.get("customer_id")))
+            if not profile:
+                continue
+            full_name = " ".join(
+                str(profile.get(part) or "").strip()
+                for part in ("first_name", "last_name")
+                if str(profile.get(part) or "").strip()
+            )
+            thread["customer_name"] = full_name or profile.get("email")
+            thread["customer_phone"] = profile.get("phone")
+
+    # A thread may be old while its latest message is new. Sort the inbox
+    # by conversation activity so the newest customer message rises to top.
+    out.sort(
+        key=lambda thread: (
+            thread.get("last_message_at") or thread.get("created_at") or ""
+        ),
+        reverse=True,
+    )
     return out
 
 
