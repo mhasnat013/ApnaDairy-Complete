@@ -45,6 +45,8 @@ const STR = {
   shopDistance: { en: 'Shop to your home', ur: 'دکان سے آپ کے گھر تک' },
   riderDistance: { en: 'Rider is', ur: 'رائیڈر' },
   kmAway: { en: 'km away', ur: 'کلومیٹر دور ہے' },
+  deliveryCode: { en: 'Your delivery code', ur: 'آپ کا ڈیلیوری کوڈ' },
+  deliveryCodeHint: { en: 'Tell this code to the rider at your door.', ur: 'یہ کوڈ دروازے پر رائیڈر کو بتائیں۔' },
 };
 
 /** Fixed 5-stage journey. Order status vocabulary matches the DB CHECK constraint. */
@@ -226,6 +228,13 @@ export default function TrackOrderScreen() {
             </View>
           ) : null}
         </Card>
+        {!isClosed && delivery?.delivery_code ? (
+          <Card style={{ backgroundColor: c.greenTint, marginTop: 12, alignItems: 'center' }}>
+            <Text style={[styles.label, { color: c.textMuted }]}>{t(STR.deliveryCode)}</Text>
+            <Text style={{ fontSize: 36, letterSpacing: 8, fontFamily: 'BricolageGrotesque_700Bold', color: c.text }}>{delivery.delivery_code}</Text>
+            <Text style={[styles.muted, { color: c.textMuted }]}>{t(STR.deliveryCodeHint)}</Text>
+          </Card>
+        ) : null}
         {!isClosed && (delivery?.scheduled_label || delivery?.distance_km != null || delivery?.rider_to_customer_distance_km != null) ? (
           <Card style={{ backgroundColor: c.card, marginTop: 12 }}>
             {delivery?.scheduled_label ? (
@@ -387,7 +396,7 @@ export default function TrackOrderScreen() {
 }
 
 const styles = StyleSheet.create({
-  scroll: { paddingBottom: 32 },
+  scroll: { paddingBottom: 110 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   headCard: { marginTop: 12 },
   row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },

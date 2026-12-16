@@ -189,7 +189,7 @@ export function LiveMap({ shop, customer, rider, height = 260 }: LiveMapProps): 
 
         if (!mapRef.current) {
           const map = L.map(host, { scrollWheelZoom: false });
-          L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+          L.tileLayer('https://basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png', {
             maxZoom: 19,
             attribution:
               '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
@@ -368,7 +368,7 @@ export function LiveMap({ shop, customer, rider, height = 260 }: LiveMapProps): 
         const wrappedX = ((tx % tileCount) + tileCount) % tileCount;
         tiles.push({
           key: `${zoom}/${tx}/${ty}`,
-          uri: `https://tile.openstreetmap.org/${zoom}/${wrappedX}/${ty}.png`,
+          uri: `https://basemaps.cartocdn.com/rastertiles/voyager/${zoom}/${wrappedX}/${ty}.png`,
           left: tx * TILE - originX,
           top: ty * TILE - originY,
         });
@@ -425,7 +425,7 @@ export function LiveMap({ shop, customer, rider, height = 260 }: LiveMapProps): 
           {tiles.map((tile) => (
             <Image
               key={tile.key}
-              source={{ uri: tile.uri }}
+              source={{ uri: tile.uri, headers: { 'User-Agent': 'ApnaDairy/1.4.17 (Android; FYP delivery tracking)' } }}
               style={{
                 position: 'absolute', left: tile.left, top: tile.top,
                 width: TILE, height: TILE,
@@ -459,7 +459,7 @@ export function LiveMap({ shop, customer, rider, height = 260 }: LiveMapProps): 
               color: c.textMuted, backgroundColor: c.surface, paddingHorizontal: 4,
             }}
           >
-            © OpenStreetMap contributors
+            © OpenStreetMap contributors © CARTO
           </Text>
         </View>
         {legend}

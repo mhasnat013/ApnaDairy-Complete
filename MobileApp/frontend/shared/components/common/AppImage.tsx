@@ -152,8 +152,8 @@ async function bundledCandidates(moduleId: number): Promise<string[]> {
   }
   const registered = registeredUrls.get(moduleId);
   const candidates = [
-    ...(fileUri ? [fileUri] : []),
     ...(registered ? [registered] : []),
+    ...(fileUri ? [fileUri] : []),
     ...internet,
   ].filter((u, i, all) => u && all.indexOf(u) === i);
   candidateCache.set(moduleId, candidates);
@@ -218,7 +218,7 @@ export function AppImage({
     if (!uri || loadedStage === stage) return;
     const id = setTimeout(() => {
       if (candidates && stage + 1 < candidates.length) setStage(stage + 1);
-    }, 8000);
+    }, 3500);
     return () => clearTimeout(id);
   }, [uri, stage, candidates, loadedStage]);
 

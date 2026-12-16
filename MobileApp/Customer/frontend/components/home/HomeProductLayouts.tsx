@@ -134,7 +134,7 @@ const makeStyles = (c: Palette) =>
       alignItems: 'center',
       backgroundColor: c.primary,
       borderRadius: 8,
-      paddingHorizontal: 6,
+      paddingHorizontal: 2,
       paddingVertical: 8,
       borderBottomWidth: 3,
       borderBottomColor: c.primaryDeep,
@@ -146,13 +146,13 @@ const makeStyles = (c: Palette) =>
       borderRadius: 8,
       borderWidth: 1.5,
       borderColor: '#f0b3ad',
-      paddingHorizontal: 6,
+      paddingHorizontal: 2,
       paddingVertical: 8,
       borderBottomWidth: 3,
       borderBottomColor: '#7a1f2b',
     },
     orderPillDisabled: { backgroundColor: c.surfaceAlt, borderBottomWidth: 0 },
-    orderText: { fontSize: 12, color: '#ffffff', fontFamily: 'BricolageGrotesque_700Bold' },
+    orderText: { fontSize: 11, color: '#ffffff', fontFamily: 'BricolageGrotesque_700Bold' },
     orderTextDisabled: { color: c.textMuted },
     sideCol: { alignItems: 'flex-end', justifyContent: 'space-between', paddingVertical: 2 },
   });
@@ -227,7 +227,7 @@ function ActionButtons({
         disabled={busy}
         style={({ pressed }) => [s.cartPill, pressed && { opacity: 0.7 }]}
       >
-        <Text style={s.orderText} numberOfLines={1}>
+        <Text style={s.orderText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>
           {busy ? t(STR.adding) : added ? t(STR.added) : t(STR.addToCart)}
         </Text>
       </Pressable>
@@ -235,7 +235,7 @@ function ActionButtons({
         onPress={() => void onOrder(product)}
         style={({ pressed }) => [s.orderPill, pressed && { opacity: 0.7 }]}
       >
-        <Text style={s.orderText} numberOfLines={1}>
+        <Text style={s.orderText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>
           {t(STR.orderNow)}
         </Text>
       </Pressable>
