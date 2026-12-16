@@ -31,6 +31,7 @@ from fastapi import HTTPException
 from app.db.supabase_client import get_mobile_client, get_web_client
 from app.services.cart_service import _is_available, _resolve_cart_id
 from app.services import (
+    batch_service,
     delivery_schedule,
     ledger_service,
     marketplace_service,
@@ -115,9 +116,11 @@ def _product_name(product: dict) -> str:
 
 
 def _snapshot_price(product: dict) -> float:
-    price = float(product.get("price") or 0)
-    discount_pct = float(product.get("discount_pct") or 0)
-    return round(price * (1 - discount_pct / 100), 2)
+    """Charged unit price: near-expiry dynamic AI price when it
+    applies, else the discounted final price (single source of truth
+    in batch_service, shared with cart). Order totals, dues/COD and
+    JazzCash amounts all derive from this."""
+    return batch_service.charged_price_for_product(product)
 
 
 def _is_expired(product: dict) -> bool:
@@ -128,17 +131,8 @@ def _is_expired(product: dict) -> bool:
     labels both near-expiry and expired rows "C", so the gate uses the
     date itself. A missing or unparseable expires_on never counts as
     expired."""
-    expires_on = product.get("expires_on")
-    if not expires_on:
-        return False
-    if isinstance(expires_on, date):
-        exp = expires_on
-    else:
-        try:
-            exp = date.fromisoformat(str(expires_on)[:10])
-        except (ValueError, TypeError):
-            return False
-    return (exp - date.today()).days < 0
+    days = batch_service.freshness_days(product.get("expires_on"))
+    return days is not None and days < 0
 
 
 # ---------- row -> schema ----------
@@ -1038,7 +1032,10 @@ def checkout(
                 detail=f"Product {line['product_id']} has no area manager.",
             )
         quantity = int(line.get("quantity") or 0)
-        unit_price = float(line.get("unit_price") or _snapshot_price(product))
+        # Always recompute the charged price from the catalog at
+        # checkout (near-expiry dynamic price included); a stored
+        # cart snapshot may predate the markdown.
+        unit_price = _snapshot_price(product)
         groups.setdefault(str(manager_id), []).append(
             {
                 "product_id": str(line["product_id"]),
@@ -1299,9 +1296,14 @@ def reorder(customer_id: str, order_id: str) -> ReorderOut:
         if not product_id:
             continue
         quantity = int(line.get("quantity") or 0)
-        unit_price = float(line.get("unit_price") or 0)
         if quantity <= 0:
             continue
+        # Reorder at today's charged price, never the old order's;
+        # expired/unavailable products are not copied back.
+        product = _fetch_product(product_id)
+        if not product or _is_expired(product) or not _is_available(product):
+            continue
+        unit_price = _snapshot_price(product)
         existing = (
             mobile.table(_CART)
             .select("*")

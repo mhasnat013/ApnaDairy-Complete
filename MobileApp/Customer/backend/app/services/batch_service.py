@@ -15,7 +15,7 @@ ec, tds) which catalog product rows do not carry. Wiring the models
 needs his laptop (binary files) as a follow-up.
 """
 
-from datetime import date
+from datetime import date, datetime, timedelta, timezone
 from typing import Any, Dict, Optional
 
 # Realistic shelf life in days per product category. Keys are the DB
@@ -73,11 +73,71 @@ def _parse_date(value: Any) -> Optional[date]:
         return None
 
 
-def _freshness_days(expires_on: Any) -> Optional[int]:
+# Asia/Karachi is UTC+5 year-round (no DST); fixed offset, no tzdata
+# needed. The server runs UTC, where date.today() lags PKT by 5 hours,
+# so expiry math must use the PKT calendar day everywhere (catalog,
+# cart and checkout all agree on which products are near expiry).
+_PKT = timezone(timedelta(hours=5))
+
+
+def freshness_days(expires_on: Any) -> Optional[int]:
+    """Days until expiry on the Asia/Karachi calendar; None when the
+    product has no (parseable) expiry date. Negative = expired,
+    0 = expires today (still sellable)."""
     exp = _parse_date(expires_on)
     if exp is None:
         return None
-    return (exp - date.today()).days
+    return (exp - datetime.now(_PKT).date()).days
+
+
+def _freshness_days(expires_on: Any) -> Optional[int]:
+    return freshness_days(expires_on)
+
+
+def final_unit_price(price: Any, discount_pct: Any) -> float:
+    """Discounted unit price before any near-expiry markdown:
+    round(price * (1 - discount_pct / 100), 2)."""
+    try:
+        p = float(price or 0)
+    except (TypeError, ValueError):
+        p = 0.0
+    try:
+        d = float(discount_pct or 0)
+    except (TypeError, ValueError):
+        d = 0.0
+    return round(p * (1 - d / 100), 2)
+
+
+def charged_unit_price(
+    price: Any,
+    discount_pct: Any,
+    days_left: Optional[int] = None,
+    expires_on: Any = None,
+) -> float:
+    """THE charged unit price — single source of truth for cart,
+    checkout/order totals, dues and payment amounts.
+
+    Near-expiry dynamic price when it applies (2 days left = 5% off
+    final price, 1 day = 10%, expires today = 15%); otherwise the
+    discounted final price. Expired products (days_left < 0) return
+    the final price here but are blocked by the availability gates in
+    cart/order services, so the 15% tier never makes expired stock
+    purchasable."""
+    final = final_unit_price(price, discount_pct)
+    if days_left is None:
+        days_left = freshness_days(expires_on)
+    if days_left is not None and 0 <= days_left < 3:
+        return round(final * (1 - near_expiry_discount(days_left)), 2)
+    return final
+
+
+def charged_price_for_product(product: Dict[str, Any]) -> float:
+    """Charged unit price for one web products row."""
+    return charged_unit_price(
+        product.get("price"),
+        product.get("discount_pct"),
+        expires_on=product.get("expires_on"),
+    )
 
 
 def near_expiry_discount(freshness_days: Optional[int]) -> float:

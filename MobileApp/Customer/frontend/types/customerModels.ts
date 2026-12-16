@@ -74,6 +74,9 @@ export interface Product {
   freshness_days?: number | null;
   freshness_category?: string | null;
   ai_price?: number | null;
+  // Charged unit price from the backend (near-expiry dynamic price
+  // when it applies, else final_price). Checkout displays this.
+  charged_price?: number | null;
   // Sale-time IoT test result; milk only, null for byproducts and
   // for milk with no accepted test yet.
   ai_reading?: AiReading | null;

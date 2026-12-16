@@ -67,6 +67,9 @@ class ProductOut(BaseModel):
     freshness_days: Optional[int] = None
     freshness_category: Optional[str] = None
     ai_price: Optional[float] = None
+    # Charged unit price (near-expiry dynamic price when it applies,
+    # else final_price) — cart/checkout charge exactly this.
+    charged_price: Optional[float] = None
     # Sale-time IoT test result; milk only, None for byproducts and
     # for milk with no accepted test yet.
     ai_reading: Optional[AiReadingOut] = None

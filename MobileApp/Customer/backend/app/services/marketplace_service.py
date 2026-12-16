@@ -230,15 +230,7 @@ def _reading_for_row(
 
 
 def _final_price(price: Any, discount_pct: Any) -> float:
-    try:
-        p = float(price or 0)
-    except (TypeError, ValueError):
-        p = 0.0
-    try:
-        d = float(discount_pct or 0)
-    except (TypeError, ValueError):
-        d = 0.0
-    return round(p * (1 - d / 100), 2)
+    return batch_service.final_unit_price(price, discount_pct)
 
 
 # Asia/Karachi is UTC+5 year-round (no DST), so a fixed offset is exact
@@ -467,6 +459,13 @@ def serialize_product(
         "freshness_days": _freshness_days(row.get("expires_on")),
         "freshness_category": batch["freshness_category"],
         "ai_price": batch["ai_price"],
+        # What cart/checkout actually charge per unit: the near-expiry
+        # dynamic price when it applies, else final_price.
+        "charged_price": batch_service.charged_unit_price(
+            row.get("price"),
+            row.get("discount_pct"),
+            days_left=_freshness_days(row.get("expires_on")),
+        ),
         # Sale-time IoT test result for this milk (None for byproducts
         # and for milk with no accepted test yet). freshness_category /
         # ai_price above are expiry math, not this test.

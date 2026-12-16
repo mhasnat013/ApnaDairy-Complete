@@ -494,7 +494,7 @@ export default function CheckoutScreen() {
   // shop pin is missing — says so honestly (never guessed) and the
   // total is labelled "+ delivery fee (to be confirmed)".
   const itemsSubtotal = direct
-    ? (((directProduct?.final_price ?? directProduct?.price) ?? 0) * directQty)
+    ? (((directProduct?.charged_price ?? directProduct?.final_price ?? directProduct?.price) ?? 0) * directQty)
     : (cart?.total_amount ?? 0);
   const payableTotal = itemsSubtotal + (feeAmount ?? 0);
   const totalLabel =
@@ -799,7 +799,7 @@ export default function CheckoutScreen() {
                     {directProduct.name} × {directQty}
                   </Text>
                   <Text style={[styles.lineAmount, { color: c.text }]}>
-                    Rs {(((directProduct.final_price ?? directProduct.price) ?? 0) * directQty).toFixed(2)}
+                    Rs {(((directProduct.charged_price ?? directProduct.final_price ?? directProduct.price) ?? 0) * directQty).toFixed(2)}
                   </Text>
                 </View>
                 {orderComment ? (

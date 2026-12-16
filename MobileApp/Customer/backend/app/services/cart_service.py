@@ -7,8 +7,9 @@ creates the customer's cart row, so callers keep passing customer_id.
 
 Mobile client: read+write on customer_carts / customer_cart_items.
 Web client: READ-ONLY (select only) on the products table — used to snapshot
-the unit price (price * (1 - discount_pct / 100)) and the product name at
-add time. Never insert/update/delete through the web client.
+the charged unit price (batch_service.charged_price_for_product: discounted
+final price, or the near-expiry dynamic AI price when it applies) and the
+product name at add time. Never insert/update/delete through the web client.
 """
 
 from datetime import date, datetime, timedelta, timezone
@@ -17,6 +18,7 @@ from fastapi import HTTPException
 
 from app.db.supabase_client import get_mobile_client, get_web_client
 from app.schemas.cart import CartItemOut, CartOut
+from app.services import batch_service
 
 _CART_TABLE = "customer_cart_items"
 _CARTS_TABLE = "customer_carts"
@@ -59,9 +61,10 @@ def _is_available(product: dict) -> bool:
 
 
 def _snapshot_price(product: dict) -> float:
-    price = float(product.get("price") or 0)
-    discount_pct = float(product.get("discount_pct") or 0)
-    return round(price * (1 - discount_pct / 100), 2)
+    """Charged unit price: near-expiry dynamic AI price when it
+    applies, else the discounted final price (single source of truth
+    in batch_service, shared with checkout)."""
+    return batch_service.charged_price_for_product(product)
 
 
 def _product_name(product: dict) -> str:
@@ -112,7 +115,7 @@ def _product_expiry(product_ids: list[str]) -> dict[str, dict]:
     web = get_web_client()
     res = (
         web.table(_PRODUCTS_TABLE)
-        .select("id,expires_on")
+        .select("id,expires_on,price,discount_pct")
         .in_("id", list(product_ids))
         .execute()
     )
@@ -122,6 +125,9 @@ def _product_expiry(product_ids: list[str]) -> dict[str, dict]:
         out[str(r["id"])] = {
             "expires_on": str(expires_on)[:10] if expires_on else None,
             "freshness_days": _freshness_days(expires_on),
+            # Current charged price, so a cart added days ago shows
+            # (and totals) today's near-expiry price, not a stale one.
+            "unit_price": batch_service.charged_price_for_product(r),
         }
     return out
 
@@ -162,9 +168,13 @@ def _item_out(
     product_name: str,
     expiry: dict | None = None,
 ) -> CartItemOut:
-    unit_price = float(item.get("unit_price") or 0)
-    quantity = int(item.get("quantity") or 0)
     expiry = expiry or {}
+    # Prefer the product's current charged price (near-expiry dynamic
+    # price) over the stored snapshot so cart display and totals match
+    # what checkout will charge.
+    current = expiry.get("unit_price")
+    unit_price = float(current) if current is not None else float(item.get("unit_price") or 0)
+    quantity = int(item.get("quantity") or 0)
     return CartItemOut(
         id=str(item["id"]),
         product_id=str(item["product_id"]),
