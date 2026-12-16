@@ -61,17 +61,50 @@ export function registerPictureUrl(moduleId: number, uri: string): number {
   return moduleId;
 }
 
-// Bottle logo (BootSplash, Logo, IconMark, welcome/story headers): the
-// exact public URL is registered here, once, so every logo surface gets
-// the verified fallback (same Metro module id everywhere). Without it
-// the release build guessed the internet file name from the hashed
-// bundled asset name, every candidate failed, and the splash + login
-// header showed a blank pale frame (device screenshots 2026-12-16),
-// while card art (registered in PictureImage) rendered fine.
-registerPictureUrl(
-  require('../../../assets/boot-bottle-v123.png'),
-  `${INTERNET_BASE}/boot-bottle-v123.png`,
-);
+// EVERY bundled picture the app can show is registered here, once, at
+// AppImage module load — the exact public URL for each (all verified
+// HTTP 200 image/png on the public host 2026-12-16). Registration must
+// NOT live only in PictureImage/productImages: those modules are not
+// imported before the welcome/onboarding story slides, so their
+// side-effect registrations never ran there and the story heroes +
+// bottom milk picture showed a blank pale frame (Hasnat's v1.4.6
+// screenshots 2026-12-16), exactly like the bottle logo before it was
+// registered here. Without a registered URL the release build guesses
+// the internet file name from the hashed bundled asset name, every
+// candidate fails, and only the soft pale frame shows. Same Metro
+// module id everywhere, so one registration covers every caller
+// (splash, welcome/story, role selection, rider onboarding, cards).
+const BUNDLED_PICTURES: Array<[number, string]> = [
+  [require('../../../assets/boot-bottle-v123.png'), 'boot-bottle-v123.png'],
+  [require('../../../assets/welcome-milk-v123.png'), 'welcome-milk-v123.png'],
+  [require('../../../assets/welcome-farm-v123.png'), 'welcome-farm-v123.png'],
+  [require('../../../assets/splash-cow-v123.png'), 'splash-cow-v123.png'],
+  [require('../../../assets/splash-customer-1-v123.png'), 'splash-customer-1-v123.png'],
+  [require('../../../assets/splash-customer-2-v123.png'), 'splash-customer-2-v123.png'],
+  [require('../../../assets/splash-customer-3-v123.png'), 'splash-customer-3-v123.png'],
+  [require('../../../assets/splash-customer-4-v123.png'), 'splash-customer-4-v123.png'],
+  [require('../../../assets/splash-farmer-1-v123.png'), 'splash-farmer-1-v123.png'],
+  [require('../../../assets/splash-farmer-2-v123.png'), 'splash-farmer-2-v123.png'],
+  [require('../../../assets/splash-farmer-3-v123.png'), 'splash-farmer-3-v123.png'],
+  [require('../../../assets/splash-farmer-4-v123.png'), 'splash-farmer-4-v123.png'],
+  [require('../../../assets/splash-rider-welcome-v123.png'), 'splash-rider-welcome-v123.png'],
+  [require('../../../assets/splash-rider-verify-v123.png'), 'splash-rider-verify-v123.png'],
+  [require('../../../assets/splash-rider-earn-v123.png'), 'splash-rider-earn-v123.png'],
+  [require('../../../assets/splash-rider-chat-v123.png'), 'splash-rider-chat-v123.png'],
+  [require('../../../assets/card-shopfront-v123.png'), 'card-shopfront-v123.png'],
+  [require('../../../assets/card-manager-counter-v123.png'), 'card-manager-counter-v123.png'],
+  [require('../../../assets/card-buffalo-farm-v123.png'), 'card-buffalo-farm-v123.png'],
+  [require('../../../assets/ai-cow-v123.png'), 'ai-cow-v123.png'],
+  [require('../../../assets/products/desi-ghee-v123.png'), 'products/desi-ghee-v123.png'],
+  [require('../../../assets/products/cheese-v123.png'), 'products/cheese-v123.png'],
+  [require('../../../assets/products/butter-v123.png'), 'products/butter-v123.png'],
+  [require('../../../assets/products/yogurt-v123.png'), 'products/yogurt-v123.png'],
+  [require('../../../assets/products/cream-v123.png'), 'products/cream-v123.png'],
+  [require('../../../assets/products/lassi-v123.png'), 'products/lassi-v123.png'],
+];
+for (const [moduleId, file] of BUNDLED_PICTURES) {
+  registerPictureUrl(moduleId, `${INTERNET_BASE}/${file}`);
+}
 
 function internetCandidates(asset: Asset): string[] {
   const rawName = String(asset.name ?? '').split('/').pop() ?? '';

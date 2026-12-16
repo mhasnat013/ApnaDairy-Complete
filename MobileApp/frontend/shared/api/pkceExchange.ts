@@ -1,5 +1,4 @@
 import type { Session, SupabaseClient, User } from '@supabase/supabase-js';
-import * as Linking from 'expo-linking';
 import * as WebBrowser from 'expo-web-browser';
 
 // One PKCE code, one exchange — per Supabase client.
@@ -105,43 +104,29 @@ export function parseOAuthRedirect(url: string): {
 
 /** Open the Google auth session and guarantee the return to the app.
  *
- * On some Android phones the Chrome Custom Tab does NOT close when
- * Supabase redirects to apnadairy://auth/callback — the account chooser
- * looks stuck even though the tap worked, and openAuthSessionAsync
- * never resolves. The deep link itself still reaches the app, so race
- * the auth session against a Linking 'url' event for the exact
- * redirect: whichever arrives first wins, the browser is dismissed,
- * and the caller exchanges the code exactly once (exchangeCodeOnce).
- * A dismiss/cancel also gets a short grace window in case the deep
- * link lands just after the tab closes. */
-export function openGoogleAuthSession(
+ * CRASH/LOOP FIX (2026-12-16, Hasnat on v1.4.6: Google sign-in loops
+ * and the APP CLOSES every time): the previous version raced
+ * openAuthSessionAsync against a Linking 'url' listener, opened the
+ * Custom Tab with { createTask: false } (same Android task as the
+ * app) and then called WebBrowser.dismissBrowser() when the deep
+ * link won the race. Dismissing a same-task Custom Tab finishes the
+ * shared task — the whole app closed on return from Google, then a
+ * relaunch replayed splash/index with the pending lane still stored,
+ * which read as a loop. Plain openAuthSessionAsync is the designed
+ * Android flow: expo-web-browser's auth activity intercepts the
+ * apnadairy://auth/callback redirect, closes the tab itself and
+ * resolves 'success' with the URL, in its own task. If the tab is
+ * dismissed/cancelled instead, the deep link (when it lands) still
+ * reaches the /auth/callback route via Expo Router, which finishes
+ * the sign-in from the code/session — so no race listener is needed
+ * and nothing here can throw uncaught or close the app. */
+export async function openGoogleAuthSession(
   url: string,
   redirectTo: string,
 ): Promise<WebBrowser.WebBrowserAuthSessionResult> {
-  return new Promise((resolve) => {
-    let settled = false;
-    let graceTimer: ReturnType<typeof setTimeout> | null = null;
-    const finish = (result: WebBrowser.WebBrowserAuthSessionResult) => {
-      if (settled) return;
-      settled = true;
-      if (graceTimer) clearTimeout(graceTimer);
-      subscription.remove();
-      resolve(result);
-    };
-    const subscription = Linking.addEventListener('url', ({ url: incoming }) => {
-      if (incoming.startsWith(redirectTo)) {
-        WebBrowser.dismissBrowser().catch(() => {});
-        finish({ type: 'success', url: incoming });
-      }
-    });
-    WebBrowser.openAuthSessionAsync(url, redirectTo, { createTask: false })
-      .then((result) => {
-        if (result.type === 'success') {
-          finish(result);
-        } else {
-          graceTimer = setTimeout(() => finish(result), 2000);
-        }
-      })
-      .catch(() => finish({ type: 'dismiss' }));
-  });
+  try {
+    return await WebBrowser.openAuthSessionAsync(url, redirectTo);
+  } catch {
+    return { type: 'dismiss' };
+  }
 }
