@@ -193,7 +193,7 @@ export default function RiderChatScreen() {
 
   return (
     <Screen
-      title={t(STR.title)}
+      title={rider && !chatClosed ? rider : t(STR.title)}
       subtitle={
         // Rule 2/3: a closed chat names no rider.
         chatClosed

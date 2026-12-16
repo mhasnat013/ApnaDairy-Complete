@@ -33,7 +33,7 @@
     "scheme": "apnadairy",
     "slug": "apnadairy",
     "userInterfaceStyle": "automatic",
-    "version": "1.4.13",
+    "version": "1.4.14",
     "icon": "./assets/icon-v123.png",
     "android": {
       "adaptiveIcon": {
@@ -41,7 +41,7 @@
         "backgroundColor": "#1f4d36"
       },
       "package": "com.hasnatfakhar.apnadairy",
-      "versionCode": 54,
+      "versionCode": 55,
       "intentFilters": [
         {
           "action": "VIEW",

@@ -37,6 +37,7 @@ from app.services import (
     marketplace_service,
     payment_service,
     pricing_service,
+    push_service,
 )
 from app.schemas.orders import (
     OrderItemOut,
@@ -531,6 +532,14 @@ def _ensure_dispatch_delivery(order_row: dict) -> None:
             # (code still lives in customer_checkout JSON).
             _dispatch_row.pop("pickup_code", None)
             mobile.table(_DELIVERIES).insert(_dispatch_row).execute()
+        # Broadcast to every approved online rider (in-app list already
+        # shows the unassigned delivery; this is the phone push).
+        push_service.push_to_online_riders(
+            "New delivery request",
+            "A new order is waiting. Open ApnaDairy to accept the ride.",
+            kind="new_request",
+            data={"order_id": order_id},
+        )
         web_order_id = order_row.get("web_order_id")
         if web_order_id:
             try:

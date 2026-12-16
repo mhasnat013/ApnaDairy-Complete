@@ -47,6 +47,9 @@ const IMAGES = {
   shopfront: img(require('../../../frontend/assets/card-shopfront-v123.png'), 'card-shopfront-v123.png'),
   managerCounter: img(require('../../../frontend/assets/card-manager-counter-v123.png'), 'card-manager-counter-v123.png'),
   customer1: img(require('../../../frontend/assets/splash-customer-1-v123.png'), 'splash-customer-1-v123.png'),
+  cowMilk: img(require('../../../frontend/assets/products/cow-milk-v123.png'), 'products/cow-milk-v123.png'),
+  buffaloMilk: img(require('../../../frontend/assets/products/buffalo-milk-v123.png'), 'products/buffalo-milk-v123.png'),
+  mixedMilk: img(require('../../../frontend/assets/products/mixed-milk-v123.png'), 'products/mixed-milk-v123.png'),
   desiGhee: img(require('../../../frontend/assets/products/desi-ghee-v123.png'), 'products/desi-ghee-v123.png'),
   cheese: img(require('../../../frontend/assets/products/cheese-v123.png'), 'products/cheese-v123.png'),
   butter: img(require('../../../frontend/assets/products/butter-v123.png'), 'products/butter-v123.png'),
@@ -57,7 +60,7 @@ const IMAGES = {
 
 /** Category-keyed pictures for the Categories tab circles (DB enum values). */
 export const productImages: Record<string, ImageSourcePropType> = {
-  milk: IMAGES.cowScene,
+  milk: IMAGES.cowMilk,
   ghee: IMAGES.desiGhee,
   cheese: IMAGES.cheese,
   butter: IMAGES.butter,
@@ -102,16 +105,15 @@ export function productImageFor(
   }
   if (hay.includes('cream')) return IMAGES.cream;
   if (hay.includes('lassi')) return IMAGES.lassi;
-  // Milk: rotate distinct farm/people scenes (never a bottle photo);
-  // position rotation guarantees neighbouring milk cards differ.
-  const milkPool = [
-    IMAGES.cowScene, IMAGES.buffaloFarm, IMAGES.welcomeFarm,
-    IMAGES.farmer1, IMAGES.farmer2, IMAGES.shopfront,
-    IMAGES.managerCounter, IMAGES.customer1, IMAGES.farmer3,
-  ];
+  // Milk: PRODUCT picture per type (Hasnat 2026-12-16: milk cards show
+  // milk bottles, not farm scenes). Cow/buffalo/mixed each have their
+  // own bottle shot, so neighbouring cards of different types differ;
+  // unknown type rotates the three bottle shots by position/seed.
+  if (hay.includes('buffalo')) return IMAGES.buffaloMilk;
+  if (hay.includes('mixed')) return IMAGES.mixedMilk;
+  if (hay.includes('cow')) return IMAGES.cowMilk;
+  const milkPool = [IMAGES.cowMilk, IMAGES.buffaloMilk, IMAGES.mixedMilk];
   if (typeof index === 'number' && Number.isFinite(index)) {
-    // Pure position rotation: neighbouring milk cards never match
-    // (hash(seed)+index could still collide for adjacent seeds).
     const step = Math.floor(index);
     return milkPool[((step % milkPool.length) + milkPool.length) % milkPool.length];
   }

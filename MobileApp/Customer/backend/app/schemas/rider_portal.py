@@ -36,6 +36,8 @@ class RiderProfileOut(BaseModel):
     # inDrive dispatch: only online riders are offered deliveries
     # (POST /rider/availability; SQL 15 rider_profiles.is_online).
     is_online: bool = False
+    # Uploaded selfie (rider_documents) as signed URL — profile/drawer photo.
+    photo_url: Optional[str] = None
 
 
 class AvailabilityIn(BaseModel):

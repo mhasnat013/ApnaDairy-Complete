@@ -271,7 +271,21 @@ def ride_messages(ride_id: str, rider: dict = Depends(get_current_rider)):
             out = dict(m)
             out["created_at"] = out.get("created_at") or out.get("at")
             normalized.append(out)
-    return {"messages": normalized, "chat_closed": False, "closed": False}
+    info = {}
+    try:
+        info = rider_portal_service._order_info(row.get("order_id"))
+    except Exception:  # noqa: BLE001 - header names are nice-to-have
+        info = {}
+    return {
+        "messages": normalized,
+        "chat_closed": False,
+        "closed": False,
+        "customer_name": info.get("customer_name"),
+        "shop_name": info.get("shop_name"),
+        "items_summary": info.get("items_summary"),
+        "order_total": info.get("order_total"),
+        "order_id": row.get("order_id"),
+    }
 
 
 @router.post("/rides/{ride_id}/messages")

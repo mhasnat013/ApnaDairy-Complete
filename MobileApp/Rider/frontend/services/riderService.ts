@@ -404,16 +404,26 @@ export async function postRideLocation(
 export interface RideChatThread {
   messages: RiderMessage[];
   closed: boolean;
+  customer_name?: string | null;
+  shop_name?: string | null;
+  items_summary?: string | null;
+  order_total?: number | null;
+  order_id?: string | null;
 }
 
 /** Chat thread with the customer for one ride (polls every 10s, like the customer chat). */
 export async function getRideMessages(rideId: string): Promise<RideChatThread> {
-  const res = await b2cGet<{ messages: RiderMessage[]; closed?: boolean; chat_closed?: boolean }>(
+  const res = await b2cGet<RideChatThread & { chat_closed?: boolean }>(
     `/api/v1/rider-portal/rides/${encodeURIComponent(rideId)}/messages`,
   );
   return {
     messages: Array.isArray(res?.messages) ? res.messages : [],
     closed: res?.closed === true || res?.chat_closed === true,
+    customer_name: res?.customer_name ?? null,
+    shop_name: res?.shop_name ?? null,
+    items_summary: res?.items_summary ?? null,
+    order_total: res?.order_total ?? null,
+    order_id: res?.order_id ?? null,
   };
 }
 

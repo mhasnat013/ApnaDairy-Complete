@@ -26,6 +26,7 @@ from fastapi import HTTPException
 
 from app.db.supabase_client import get_mobile_client, get_web_client
 from app.services import delivery_schedule, pricing_service, rider_service
+from app.services import push_service
 from app.services.order_service import _sync_mirror_status, customer_order_number
 
 logger = logging.getLogger(__name__)
@@ -183,13 +184,32 @@ def upsert_profile(
     return rows[0] if rows else existing
 
 
+
+def _with_photo(row: Optional[dict[str, Any]]) -> Optional[dict[str, Any]]:
+    """Attach photo_url = signed URL of the rider's uploaded selfie
+    document, so profile/drawer/chat show their real picture."""
+    if not row or row.get("photo_url"):
+        return row
+    try:
+        docs = list_documents(str(row["id"]))
+        selfie = next((d for d in docs if d.get("doc_type") == "selfie"), None)
+        path = (selfie or {}).get("path")
+        if path:
+            signed = get_mobile_client().storage.from_(BUCKET).create_signed_url(path, 60 * 60 * 24 * 7)
+            url = signed.get("signedURL") or signed.get("signed_url") if isinstance(signed, dict) else None
+            if url:
+                row = {**row, "photo_url": url}
+    except Exception as exc:  # noqa: BLE001 - photo is nice-to-have
+        logger.warning("rider photo lookup failed: %s", exc)
+    return row
+
 def get_me(auth_user_id: str, email: Optional[str]) -> dict[str, Any]:
     row = get_rider_by_auth(auth_user_id)
     active = get_active_ride_row(row["id"]) if row else None
     return {
         "user_id": auth_user_id,
         "email": email,
-        "rider_profile": row,
+        "rider_profile": _with_photo(row),
         "verification_status": (row or {}).get("verification_status", "pending"),
         "has_active_ride": active is not None,
     }
@@ -730,6 +750,7 @@ def _notify_customer(customer_id: Optional[str], title: str, body: str) -> None:
         ).execute()
     except Exception as exc:  # noqa: BLE001 - notifications must not break rides
         logger.warning("rider notification insert failed: %s", exc)
+    push_service.push_to_user(customer_id, title, body, kind="delivery")
 
 
 def _customer_id_for_order(order_id: Optional[str]) -> Optional[str]:
@@ -1729,7 +1750,10 @@ def get_performance(rider_id: str) -> dict[str, Any]:
     value = 0.0
     earnings = 0.0
     for r in delivered:
-        info = _order_info(r.get("order_id"))
+        try:
+            info = _order_info(r.get("order_id"))
+        except Exception:  # noqa: BLE001 - one bad order never 500s performance
+            continue
         value += info.get("total_amount", 0)
         # Rider earnings per ride = the order's delivery_fee (rider
         # v2). A null fee (coordinates were missing) contributes 0 —

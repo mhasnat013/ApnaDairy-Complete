@@ -150,3 +150,40 @@ def push_to_user(
     except Exception as exc:  # noqa: BLE001 - e.g. push_tokens table not run yet
         logger.warning("push_to_user failed: %s", exc)
         return 0
+
+
+def push_to_online_riders(
+    title: str,
+    body: str,
+    kind: str = "new_request",
+    data: Optional[dict] = None,
+) -> int:
+    """Best-effort push to every approved, online rider (new delivery
+    order broadcast, inDrive style). Never raises; fails open until
+    SQL 54 push_tokens is run and FCM credentials exist."""
+    try:
+        client = get_mobile_client()
+        riders = (
+            client.table("rider_profiles")
+            .select("id")
+            .eq("is_online", True)
+            .eq("verification_status", "approved")
+            .limit(200)
+            .execute()
+        )
+        ids = [str(r["id"]) for r in (riders.data or []) if r.get("id")]
+        if not ids:
+            return 0
+        rows = (
+            client.table(TABLE)
+            .select("token")
+            .eq("role", "rider")
+            .in_("user_id", ids)
+            .execute()
+        )
+        return send_push(
+            [r["token"] for r in (rows.data or [])], title, body, kind, data
+        )
+    except Exception as exc:  # noqa: BLE001 - push must never break orders
+        logger.warning("push_to_online_riders failed: %s", exc)
+        return 0

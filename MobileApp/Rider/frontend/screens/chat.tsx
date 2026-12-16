@@ -58,6 +58,7 @@ export default function RiderChatScreen() {
   const router = useRouter();
 
   const [messages, setMessages] = useState<RiderMessage[]>([]);
+  const [party, setParty] = useState<{ customer?: string | null; shop?: string | null; items?: string | null; total?: number | null }>({});
   const [draft, setDraft] = useState('');
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
@@ -98,6 +99,7 @@ export default function RiderChatScreen() {
         closeChat();
       } else {
         setMessages(thread.messages);
+        setParty({ customer: thread.customer_name, shop: thread.shop_name, items: thread.items_summary, total: thread.order_total });
       }
       setError(null);
     } catch (e) {
@@ -173,8 +175,13 @@ export default function RiderChatScreen() {
   }
 
   return (
-    <Screen title={t(STR.title)} backFallback="/(rider)/chats">
+    <Screen title={party.customer?.trim() ? party.customer : t(STR.title)} backFallback="/(rider)/chats">
       <ErrorPopup message={error} visible={!!error} onClose={() => setError(null)} />
+      {(party.shop || party.items || party.total != null) && !chatClosed ? (
+        <Text style={{ fontSize: 13, fontFamily: 'BricolageGrotesque_400Regular', color: c.textMuted, paddingHorizontal: 16, paddingVertical: 8 }}>
+          {[party.shop, party.items, party.total != null ? `Rs ${party.total}` : null].filter(Boolean).join(' · ')}
+        </Text>
+      ) : null}
       <KeyboardAvoidingView
         style={{ flex: 1 }}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}

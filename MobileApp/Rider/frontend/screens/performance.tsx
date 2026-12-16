@@ -17,7 +17,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { router } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import * as SecureStore from 'expo-secure-store';
 import { useTheme } from '@shared/theme/ThemeContext';
@@ -178,6 +178,9 @@ export default function RiderPerformanceScreen(): React.JSX.Element {
   }, [t]);
 
   useEffect(() => { void load(); }, [load]);
+  // Popup must never leak over other screens: tab screens stay mounted,
+  // so clear the error the moment this screen loses focus.
+  useFocusEffect(useCallback(() => () => setError(null), []));
 
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
