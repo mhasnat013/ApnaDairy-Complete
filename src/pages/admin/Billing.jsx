@@ -131,7 +131,7 @@ export default function AdminBilling() {
 
       {waiting.length > 0 && (
         <Card className="mt-5 border-[#cadde2]" title={`Payments to confirm (${waiting.length})`}
-          subtitle="Sellers sent these payments. Check the money reached ApnaDairy's account, then confirm. Until then their bidding and milk testing stay paused." bodyClass="pt-3">
+          subtitle="Check the money arrived, then confirm." bodyClass="pt-3">
           <div className="overflow-x-auto">
             <table className="table min-w-[860px]">
               <thead><tr><th>Seller</th><th>Bill</th><th className="text-right">Amount</th><th>Paid by</th><th>Sent</th><th /></tr></thead>

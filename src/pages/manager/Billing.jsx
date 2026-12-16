@@ -128,7 +128,7 @@ export default function Billing() {
       </Card>
 
       {data?.notices?.length > 0 && (
-        <Card className="mt-6" title="Warnings and notices" subtitle="ApnaDairy sends a warning every 30 days a bill stays unpaid, by email too.">
+        <Card className="mt-6" title="Warnings and notices" subtitle="A warning every 30 days a bill stays unpaid.">
           <ul className="grid gap-2">
             {data.notices.map((n) => (
               <li key={n.id} className="rounded-2xl bg-cream px-4 py-3">

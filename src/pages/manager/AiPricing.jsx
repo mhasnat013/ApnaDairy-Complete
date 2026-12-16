@@ -83,7 +83,7 @@ export default function AiPricing() {
       </Card>
 
       <div className="mt-4 grid gap-4 sm:mt-5 sm:gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]">
-        <Card title={`Market rates in ${data?.rates?.city ?? 'your city'}`} subtitle="Set by ApnaDairy for normal, good milk. The AI adjusts them for each sample. Shops cannot change them, so every farmer is paid against the same fair rate.">
+        <Card title={`Market rates in ${data?.rates?.city ?? 'your city'}`} subtitle="Set by ApnaDairy. The AI adjusts them for each test.">
           <div className="grid gap-3">
             {TYPES.map((t) => (
               <div key={t} className="flex items-center justify-between gap-4 rounded-2xl bg-cream px-4 py-3">

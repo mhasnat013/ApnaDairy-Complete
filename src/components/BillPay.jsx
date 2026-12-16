@@ -51,7 +51,7 @@ export function PaySheet({ invoice, onClose, onPaid }) {
         ))}
       </div>
       <div className="field mt-5"><label htmlFor="ref">Transaction ID</label><input id="ref" className="input num" maxLength={30} placeholder="e.g. 0123456789" value={ref} onChange={(e) => setRef(e.target.value)} /></div>
-      <p className="mt-4 rounded-2xl bg-cream px-4 py-3 text-[12.5px] text-muted">Pay ApnaDairy by JazzCash, EasyPaisa or bank transfer, then enter the transaction ID here. ApnaDairy checks it and marks the bill paid. To pay cash, visit the ApnaDairy office.</p>
+      <p className="mt-4 rounded-2xl bg-cream px-4 py-3 text-[12.5px] text-muted">Pay by JazzCash, EasyPaisa or bank transfer, then enter the transaction ID.</p>
     </Sheet>
   )
 }

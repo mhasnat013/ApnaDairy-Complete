@@ -15,7 +15,7 @@ export default function PublicMarketplace() {
         <div className="flex flex-wrap items-end justify-between gap-5 animate-rise">
           <div>
             <h1 className="display text-[40px] text-forest-deep sm:text-[48px]">Marketplace</h1>
-            <p className="mt-2 max-w-[640px] text-[16.5px] text-muted">Milk and dairy products on sale now at verified ApnaDairy centers. Every can of milk was tested on the center's IoT device and graded by our AI. Browse and compare here; buying happens in the ApnaDairy app.</p>
+            <p className="mt-2 max-w-[640px] text-[16.5px] text-muted">Tested milk and dairy from verified centers. Buy in the ApnaDairy app.</p>
           </div>
           <div className="flex flex-wrap gap-2">
             <Link to="/requests" className="btn-secondary">Bulk requests</Link>

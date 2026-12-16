@@ -51,7 +51,7 @@ export default function Admins() {
         <button className="btn-primary" onClick={() => setAdding(true)}><Icon name="plus" size={17} />Invite admin</button>
       </PageHeader>
       <Alert>{error}</Alert>
-      <Card title={`${active.length} active ${active.length === 1 ? 'admin' : 'admins'}`} subtitle="Admins approve accounts, manage billing, devices and market rates, and see everything on the platform." bodyClass="pt-3">
+      <Card title={`${active.length} active ${active.length === 1 ? 'admin' : 'admins'}`} bodyClass="pt-3">
         <div className="overflow-x-auto">
           <table className="table min-w-[620px]">
             <thead><tr><th>Admin</th><th>Phone</th><th>Since</th><th>Status</th><th /></tr></thead>
@@ -116,7 +116,7 @@ function AdminSheet({ onClose, onSaved }) {
     setBusy(false)
   }
   return (
-    <Sheet open onClose={onClose} title="Invite an admin" subtitle="They get an email with a link. Opening it confirms their email; then they set their own password and become an admin."
+    <Sheet open onClose={onClose} title="Invite an admin" subtitle="They get an email to set their password."
       footer={<><button className="btn-secondary" onClick={onClose}>Cancel</button><button className="btn-primary" form="admin-form" disabled={busy}>{busy ? 'Sending…' : 'Send invite'}</button></>}>
       <form id="admin-form" onSubmit={submit} noValidate className="grid gap-4">
         <Alert>{err}</Alert>

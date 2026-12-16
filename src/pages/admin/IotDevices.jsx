@@ -92,7 +92,7 @@ function AiModels() {
     try { setCheck(await wakeModels()) } catch (e) { setCheck({ ok: false, error: e.message }) }
   }
   return (
-    <Card className="mt-5" title="AI models" subtitle="Every finished device test goes through both models and gets one decision: Accept, Accept but process soon, Hold, Take a new reading or Reject.">
+    <Card className="mt-5" title="AI models" subtitle="One decision for every test.">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap gap-2 text-[13px]">
           <span className="rounded-full bg-cream px-3 py-1.5"><b>Model 1</b> · freshness and shelf life</span>

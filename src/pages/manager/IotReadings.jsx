@@ -97,7 +97,7 @@ export default function IotReadings() {
         </Card>
       </div>
 
-      <Card className="mt-4 sm:mt-5" title="From sensors to AI" subtitle="Each test goes to two models, then one decision: Accept, Accept but process soon, Hold, Take a new reading or Reject.">
+      <Card className="mt-4 sm:mt-5" title="From sensors to AI" subtitle="One decision for every test.">
         <div className="grid gap-3 md:grid-cols-2">
           {MODELS.map((m) => (
             <div key={m.key} className="rounded-2xl border border-line bg-white p-4">
@@ -127,7 +127,7 @@ export default function IotReadings() {
       </div>
 
       {data?.device && (
-        <Card className="mt-4 sm:mt-5" title="Device log" subtitle="Each test reads the tester for a minute and averages the readings. Failed tests are kept too." bodyClass="pt-3">
+        <Card className="mt-4 sm:mt-5" title="Device log" subtitle="Every test, failed ones too." bodyClass="pt-3">
           <div className="overflow-x-auto">
             <table className="table min-w-[860px]">
               <thead><tr><th>Time</th><th className="text-right">Temp</th><th className="text-right">pH</th><th className="text-right">TDS</th><th className="text-right">EC</th><th>Averaged</th><th>AI decision</th><th>Used for</th></tr></thead>

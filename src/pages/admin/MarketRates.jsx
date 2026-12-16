@@ -88,7 +88,7 @@ export default function MarketRates() {
       </Card>
 
       <div className="mt-5 grid gap-4 lg:grid-cols-2">
-        <Card title="Add a city" subtitle="Give a city its own rates when milk prices there differ from the national rate.">
+        <Card title="Add a city" subtitle="For cities with different milk prices.">
           <div className="flex gap-2">
             <input className="input flex-1" maxLength={40} placeholder="e.g. Karachi" value={newCity} onChange={(e) => setNewCity(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && addCity()} />
             <button className="btn-secondary" onClick={() => addCity()} disabled={busy || !newCity.trim()}><Icon name="plus" size={16} />Add</button>

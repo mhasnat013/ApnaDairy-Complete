@@ -5,23 +5,51 @@ import { useAuth } from '../../context/AuthContext'
 import { useUi } from '../../context/UiContext'
 import {
   farmersWithStats, settings, assessReading, recordCollection, recordFarmerAnswer, collectionById, myCenter, myDevice, startDeviceTest, takeDeviceSample, finishDeviceTest, farmerUsual, OFFER_HOURS, currentShift, billingOverview, milkListings,
-  wakeModels, milkLabel, gradeLabel, PARAMS, inRange,
+  wakeModels, milkLabel, gradeLabel, PARAMS,
 } from '../../lib/center'
 import { rs, litres, plural } from '../../lib/format'
 import PageHeader from '../../components/PageHeader'
 import Segmented from '../../components/Segmented'
 import Icon from '../../components/Icon'
 import Alert from '../../components/Alert'
-import { RangeBar } from '../../components/charts'
 import Receipt from '../../components/Receipt'
 import AiResult from '../../components/AiResult'
 
 const STEPS = ['Farmer and quantity', 'Test the milk', 'Price and offer']
 
+// the four values, each with one word: normal, low or high
+function Values({ values }) {
+  return (
+    <div className="mt-4 grid grid-cols-2 gap-2">
+      {PARAMS.map((p) => {
+        const v = values[p.key] == null ? null : Number(values[p.key])
+        const state = v == null || Number.isNaN(v) ? null : v < p.low ? 'Low' : v > p.high ? 'High' : 'Normal'
+        return (
+          <div key={p.key} className="rounded-2xl bg-cream px-3.5 py-3">
+            <p className="text-[12.5px] text-muted">{p.abbr === 'Temp' ? 'Temperature' : p.abbr}</p>
+            <p className="num text-[20px] font-bold text-ink">{v == null || Number.isNaN(v) ? '—' : v.toFixed(p.digits)} <span className="text-[12px] font-medium text-muted">{p.unit}</span></p>
+            {state && <p className={`text-[12px] font-semibold ${state === 'Normal' ? 'text-forest' : 'text-danger'}`}>{state}</p>}
+          </div>
+        )
+      })}
+    </div>
+  )
+}
+
+// one short line for a failed test: which probe, and what to do
+function failReason(reading) {
+  const text = (reading?.problems ?? []).join(' ').toLowerCase()
+  if (text.includes('ph')) return 'The pH probe is not reading. Put it fully in the milk.'
+  if (text.includes('temperature')) return 'The temperature probe is not reading.'
+  if (text.includes('tds')) return 'The TDS probe is not reading. Put it fully in the milk.'
+  if (text.includes('far from') || text.includes('unstable') || text.includes('steady')) return 'The values kept jumping. Keep the probes still in the milk.'
+  return 'The probes did not give good values. Rinse them and try again.'
+}
+
 export default function RecordMilk() {
   const [params] = useSearchParams()
   const nav = useNavigate()
-  const { toast } = useUi()
+  const { toast, confirm } = useUi()
   const { profile } = useAuth()
   const { data } = useLoad(async () => {
     const [farmers, s, billing, listings, center, device] = await Promise.all([farmersWithStats(), settings(), billingOverview().catch(() => null), milkListings().catch(() => []), myCenter(profile.id).catch(() => null), myDevice().catch(() => null)])
@@ -95,6 +123,12 @@ export default function RecordMilk() {
     } catch (e) { setErr(e.message) }
     setTest(null)
   }
+  // a failed test: a short popup that can be closed, with one button to test again
+  useEffect(() => {
+    if (reading?.status !== 'check') return
+    confirm({ title: 'Test failed', body: failReason(reading), confirmLabel: 'Test again', cancelLabel: 'Close' })
+      .then((yes) => { if (yes) scan() })
+  }, [reading]) // eslint-disable-line react-hooks/exhaustive-deps
   const testing = !!test
   const left = test ? Math.max(0, Math.ceil((test.started + test.seconds * 1000 - Date.now()) / 1000)) : 0
   const lastGood = test ? [...test.samples].reverse().find((x) => x.valid) : null
@@ -144,13 +178,13 @@ export default function RecordMilk() {
             {done.answered
               ? <>{farmer.full_name} accepted {litres(qty)} at {rs(price)} per litre. Receipt {done.row?.receipt_no} was generated.</>
               : done.accepted
-              ? <>Tell {farmer.full_name} the test result and the price: {litres(qty)} at {rs(price)} per litre, {rs(Math.round(qty * price))} in total. Then press their answer below.</>
-              : <>The milk was not bought, so it was not added to your stock. Show {farmer.full_name} the AI result and the reason.</>}
+              ? <>{litres(qty)} at {rs(price)} per litre = <b className="text-ink">{rs(Math.round(qty * price))}</b></>
+              : <>Not added to your stock.</>}
           </p>
           {done.accepted && !done.answered && (
             <div className="mt-5 rounded-2xl bg-cream px-4 py-3 text-left text-[13px] text-muted">
               <p className="flex items-center gap-2 font-semibold text-ink"><Icon name="clock" size={15} />What did {farmer.full_name.split(' ')[0]} say?</p>
-              <p className="mt-1">The milk joins your stock only after the farmer accepts. If you answer later, it waits on the collection page until {new Date(done.until).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}.</p>
+              <p className="mt-1">They can also answer in the app until {new Date(done.until).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}.</p>
               <div className="mt-3 flex flex-wrap gap-2 border-t border-line pt-3">
                 <button className="btn-primary btn-sm" onClick={() => farmerSays(true)}><Icon name="check" size={15} />Farmer accepted</button>
                 <button className="btn-secondary btn-sm" onClick={() => farmerSays(false)}>Farmer refused</button>
@@ -162,7 +196,6 @@ export default function RecordMilk() {
               <div>
                 <p className="text-[12.5px] text-amber">Now due to {farmer.full_name.split(' ')[0]}</p>
                 <p className="display num text-[24px] text-forest-deep">{rs(Math.round(Number(done.row?.total_amount ?? qty * price)))}</p>
-                <p className="text-[12px] text-muted">Added to what you owe this farmer. It stays due until you send the payment and the farmer confirms it.</p>
               </div>
               <Link to={`/manager/farmers/${farmer.id}`} className="btn-secondary btn-sm"><Icon name="wallet" size={15} />Pay the farmer</Link>
             </div>
@@ -172,7 +205,7 @@ export default function RecordMilk() {
           )}
           {done.accepted && (
             <div className="mt-6 rounded-2xl bg-mint-soft px-4 py-4 text-left text-[14px] text-forest">
-              <p><b>{done.answered ? `${litres(qty)} is now in your stock.` : `Once ${farmer.full_name.split(' ')[0]} accepts, ${litres(qty)} joins your stock.`}</b> Sell it to homes on the app or to a business in bulk.</p>
+              <p><b>{done.answered ? `${litres(qty)} is now in your stock.` : `Joins your stock when ${farmer.full_name.split(' ')[0]} accepts.`}</b></p>
               <div className="mt-3 flex flex-wrap gap-2">
                 <Link to={`/manager/shop?list=${farmer.milk_type}`} className="btn-primary btn-sm"><Icon name="store" size={15} />{listing ? 'Add litres to the app listing' : 'List it on the app'}</Link>
                 <Link to="/manager/bulk-requests" className="btn-secondary btn-sm"><Icon name="gavel" size={15} />Offer to bulk buyers</Link>
@@ -191,7 +224,7 @@ export default function RecordMilk() {
 
   return (
     <>
-      <PageHeader title="Record milk" description="Pick the farmer, test the milk with the IoT device, then offer the price the AI suggests or your own." back={{ to: '/manager/collection', label: 'Milk collection' }} />
+      <PageHeader title="Record milk" back={{ to: '/manager/collection', label: 'Milk collection' }} />
 
       <ol className="mb-6 grid grid-cols-3 gap-2">
         {STEPS.map((s, i) => (
@@ -253,7 +286,6 @@ export default function RecordMilk() {
               ))}
             </div>
             {quantity !== '' && !(qty > 0 && qty <= 2000) && <p role="alert" className="mt-2 text-[13px] font-semibold text-danger">Enter between 0.5 and 2,000 litres.</p>}
-            <p className="mt-2 text-[12.5px] text-muted">Type any amount up to 2,000 litres.{usual?.length ? ` Gold amounts are what ${farmer?.full_name.split(' ')[0]} usually brings.` : ''}</p>
             <p className="mt-6 text-[13px] font-semibold">Shift</p>
             <div className="mt-2"><Segmented value={shift} onChange={setShift} options={[{ value: 'morning', label: 'Morning' }, { value: 'evening', label: 'Evening' }]} /></div>
             <div className="mt-auto pt-6">
@@ -304,19 +336,16 @@ export default function RecordMilk() {
                 Your IoT device works once its bill is paid. <Link to="/manager/billing" className="font-semibold text-haldi underline">Go to billing</Link>
               </p>
             )}
-            <ul className="mt-5 flex flex-wrap justify-center gap-1.5 text-[11.5px] text-cream/60">
-              {PARAMS.filter((p) => p.sensor !== 'from TDS').map((p) => <li key={p.key} className="rounded-full bg-cream/5 px-2.5 py-1">{p.sensor}</li>)}
-            </ul>
           </section>
 
           <section className="panel p-5 sm:p-6">
             <h2 className="display text-[19px] text-forest-deep">Readings</h2>
-            {!reading && !scanning && !testing && <p className="mt-3 text-muted">Press Take reading. The device is read every few seconds for a minute and the values are averaged, so one bad reading cannot decide the price.</p>}
+            {!reading && !scanning && !testing && <p className="mt-3 text-muted">The values show here while the test runs.</p>}
             {testing && (
               <div className="mt-4">
                 <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-cream px-4 py-2.5 text-[13px]">
                   <span className="flex items-center gap-2 font-semibold"><span className="relative flex h-2.5 w-2.5"><span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-forest opacity-50" /><span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-forest" /></span>Live from the device</span>
-                  <span className="text-muted">{test.samples.length} readings{test.samples.some((x) => !x.valid) ? ` · ${test.samples.filter((x) => !x.valid).length} impossible` : ''}</span>
+                  <span className="text-muted">{test.samples.length} readings</span>
                 </div>
                 <div className="mt-3 flex h-8 items-end gap-1" aria-hidden="true">
                   {Array.from({ length: Math.max(test.samples.length, Math.ceil(test.seconds / (test.every || 3))) }, (_, i) => {
@@ -325,48 +354,16 @@ export default function RecordMilk() {
                   })}
                 </div>
                 {!live && <p className="mt-4 text-[13.5px] text-muted">Waiting for the first good reading…</p>}
-                {live && (
-                  <div className="mt-4 grid gap-4">
-                    {PARAMS.map((p) => (
-                      <div key={p.key}>
-                        <div className="flex items-baseline justify-between gap-3">
-                          <span className="text-[14px] font-semibold">{p.label}</span>
-                          <span className="num text-[18px] font-bold text-ink">{Number(live[p.key]).toFixed(p.digits)} <span className="text-[12px] font-medium text-muted">{p.unit}</span></span>
-                        </div>
-                        <RangeBar param={p} value={Number(live[p.key])} />
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-            )}
-            {reading && !scanning && reading.total != null && (
-              <div className="mt-4 rounded-2xl bg-mint-soft px-4 py-3 text-[13px] text-forest">
-                <p className="font-semibold">Average of {reading.used} of {reading.total} readings over {reading.seconds} seconds</p>
-                {reading.notes?.map((n) => <p key={n} className="mt-1 text-amber">{n}</p>)}
+                {live && <Values values={live} />}
               </div>
             )}
             {scanning && <div className="mt-4 grid gap-4">{PARAMS.map((p) => <div key={p.key} className="skeleton h-14" />)}</div>}
             {badReading && !scanning && (
-              <div className="mt-4 rounded-2xl bg-[#f8e2dc] px-4 py-3 text-[13.5px] text-danger">
-                <p className="flex items-center gap-2 font-semibold"><Icon name="alert" size={16} />The device reading failed the sensor check</p>
-                <ul className="mt-1.5 grid gap-1 pl-6">{reading.problems.map((m) => <li key={m} className="list-disc">{m}</li>)}</ul>
-                <p className="mt-2 text-[12.5px]">Fix it and take the reading again. It is saved in the IoT log either way.</p>
-              </div>
+              <p className="mt-4 flex items-start gap-2 rounded-2xl bg-[#f8e2dc] px-4 py-3 text-[14px] text-danger">
+                <Icon name="alert" size={16} className="mt-0.5 shrink-0" /><span><b>Test failed.</b> {failReason(reading)}</span>
+              </p>
             )}
-            {reading && !scanning && (
-              <div className="mt-4 grid gap-4">
-                {PARAMS.map((p) => (
-                  <div key={p.key}>
-                    <div className="flex items-baseline justify-between gap-3">
-                      <span className="text-[14px] font-semibold">{p.label}</span>
-                      <span className={`num text-[18px] font-bold ${reading[p.key] != null && inRange(p, reading[p.key]) ? 'text-ink' : 'text-danger'}`}>{reading[p.key] == null ? '—' : Number(reading[p.key]).toFixed(p.digits)} <span className="text-[12px] font-medium text-muted">{p.unit}</span></span>
-                    </div>
-                    <RangeBar param={p} value={Number(reading[p.key])} />
-                  </div>
-                ))}
-              </div>
-            )}
+            {reading && !scanning && !badReading && <Values values={reading} />}
             <div className="mt-6 flex justify-between gap-2">
               <button className="btn-ghost" onClick={() => setStep(0)} disabled={testing}>Back</button>
               <button className="btn-primary" disabled={!reading || scanning || testing || !ai || badReading} onClick={() => setStep(2)}>See AI result <Icon name="arrow" size={17} /></button>
@@ -378,17 +375,8 @@ export default function RecordMilk() {
       {step === 2 && ai && (
         <div className="grid gap-5 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
           <section className="panel p-5 sm:p-6">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="flex items-center gap-2 text-[13px] font-semibold text-muted"><Icon name="spark" size={16} />AI result</p>
-              <span className="rounded-full bg-mint-soft px-2.5 py-0.5 text-[11.5px] font-semibold text-forest">AI Models 1 and 2</span>
-            </div>
+            <p className="flex items-center gap-2 text-[13px] font-semibold text-muted"><Icon name="spark" size={16} />AI result</p>
             <div className="mt-3"><AiResult ai={ai} /></div>
-            <div className="mt-4 flex flex-wrap gap-2 text-[12.5px]">
-              <span className="text-muted">{milkLabel[farmer.milk_type]} milk, from the device:</span>
-              {[['Temperature', `${Number(reading.temperature_c).toFixed(1)} °C`], ['pH', Number(reading.ph).toFixed(2)], ['EC', `${Number(reading.ec_ms).toFixed(2)} mS/cm`], ...(reading.tds_ppm != null ? [['TDS', `${Math.round(reading.tds_ppm)} ppm`]] : [])].map(([k, v]) => (
-                <span key={k} className="num rounded-full bg-cream px-2.5 py-0.5"><span className="text-muted">{k}</span> <b>{v}</b></span>
-              ))}
-            </div>
           </section>
 
           <section className="panel flex flex-col p-5 sm:p-6">
@@ -396,8 +384,8 @@ export default function RecordMilk() {
               <>
                 <h2 className="display text-[19px] text-forest-deep">Offer to {farmer.full_name.split(' ')[0]}</h2>
                 <div className="mt-4 flex items-center justify-between gap-3 rounded-2xl bg-cream px-4 py-3">
-                  <div><p className="text-[12.5px] text-muted">Market rate from the AI</p><p className="display num text-[22px]">{rs(ai.market_price)}<span className="text-[13px] font-medium text-muted"> / L</span></p></div>
-                  <p className="max-w-[170px] text-right text-[12px] text-muted">Bought as <b className="text-ink">{gradeLabel[ai.quality]}</b> grade, on the ApnaDairy {milkLabel[farmer.milk_type].toLowerCase()} milk rate of {rs(ai.base_rate)}</p>
+                  <div><p className="text-[12.5px] text-muted">Market rate</p><p className="display num text-[22px]">{rs(ai.market_price)}<span className="text-[13px] font-medium text-muted"> / L</span></p></div>
+                  <span className="rounded-full bg-mint-soft px-3 py-1 text-[12.5px] font-semibold text-forest">{gradeLabel[ai.quality]}</span>
                 </div>
                 <label className="mt-5 block text-[13px] font-semibold" htmlFor="price">Price you pay per litre</label>
                 <div className="mt-2 flex items-center gap-2">
@@ -410,11 +398,9 @@ export default function RecordMilk() {
                       className={`rounded-full px-3 py-1 text-[12.5px] font-semibold transition-colors ${Number(price) === Number(v) ? 'bg-forest text-cream' : 'bg-cream-2 text-muted hover:text-ink'}`}>{pct}% · {rs(v)}</button>
                   ))}
                 </div>
-                <p className={`mt-2 text-[12.5px] ${Number(price) < ai.min_price ? 'font-semibold text-danger' : 'text-muted'}`}>
-                  Farmers get at least {Number(ai.farmer_min_pct)}% of the market rate ({rs(ai.min_price)}). We suggest {Number(ai.farmer_default_pct)}%.
-                </p>
+                {Number(price) < ai.min_price && <p className="mt-2 text-[12.5px] font-semibold text-danger">The lowest you can pay is {rs(ai.min_price)}.</p>}
                 <div className="mt-4 rounded-2xl bg-cream px-4 py-3">
-                  <div className="flex justify-between text-[14px] text-muted"><span>{litres(qty)} × {rs(price || 0)}</span><span>{Math.round((Number(price) / ai.market_price) * 100)}% of market</span></div>
+                  <p className="text-[14px] text-muted">{litres(qty)} × {rs(price || 0)}</p>
                   <p className="display num mt-1 text-[30px]">{rs(Math.round(qty * (Number(price) || 0)))}</p>
                 </div>
                 <div className="mt-auto flex justify-between gap-2 pt-6">
@@ -425,7 +411,7 @@ export default function RecordMilk() {
             ) : ai.final_decision === 'RETEST' ? (
               <>
                 <h2 className="display text-[19px] text-forest-deep">Take a new reading</h2>
-                <p className="mt-2 text-muted">The reading does not look right. Rinse the probes, put them fully in the milk and test again.</p>
+                <p className="mt-2 text-muted">Rinse the probes, put them fully in the milk and test again.</p>
                 <div className="mt-auto flex justify-between gap-2 pt-6">
                   <button className="btn-ghost" onClick={() => setStep(1)}>Back</button>
                   <button className="btn-primary" onClick={testAgain} disabled={deviceOff}>Test again</button>
@@ -434,9 +420,7 @@ export default function RecordMilk() {
             ) : (
               <>
                 <h2 className="display text-[19px] text-forest-deep">{ai.final_decision === 'HOLD' ? 'Test again or return the milk' : 'Return the milk'}</h2>
-                <p className="mt-2 text-muted">{ai.final_decision === 'HOLD'
-                  ? 'The AI is not sure about this milk, so it cannot be bought yet. Test it again, or return it to the farmer.'
-                  : 'The milk failed the AI test, so it should not go into your stock. We save the test so the farmer can see why.'}</p>
+                <p className="mt-2 text-muted">{ai.final_decision === 'HOLD' ? 'The AI is not sure about this milk yet.' : 'The milk failed the AI test.'}</p>
                 <div className="mt-auto flex flex-wrap justify-between gap-2 pt-6">
                   <button className={ai.final_decision === 'HOLD' ? 'btn-primary' : 'btn-ghost'} onClick={ai.final_decision === 'HOLD' ? testAgain : () => setStep(1)} disabled={deviceOff}>Test again</button>
                   <button className="btn-danger" disabled={saving || overdue} onClick={save}>{saving ? 'Saving…' : 'Return, not bought'}</button>

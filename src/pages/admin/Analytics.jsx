@@ -97,7 +97,7 @@ export default function Analytics() {
           </div>
         </Card>
 
-        <Card title="ApnaDairy income" subtitle="Paid bills by month: IoT devices and monthly fees. No cut from milk sales.">
+        <Card title="ApnaDairy income" subtitle="Paid bills by month.">
           <Legend items={[{ label: 'Monthly fees', color: C.green }, { label: 'Devices', color: C.gold }]} />
           <div className="mt-3">
             {data ? (

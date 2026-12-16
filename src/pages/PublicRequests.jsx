@@ -178,7 +178,7 @@ export default function PublicRequests() {
         <div className="flex flex-wrap items-end justify-between gap-5 animate-rise">
           <div>
             <h1 className="display text-[40px] text-forest-deep sm:text-[48px]">Bulk dairy requests</h1>
-            <p className="mt-2 max-w-[600px] text-[16.5px] text-muted">Businesses post how much milk, desi ghee, butter or other dairy they need. Verified sellers send a price, and the buyer chooses, or splits a big order between sellers.</p>
+            <p className="mt-2 max-w-[600px] text-[16.5px] text-muted">Businesses post what they need. Verified sellers send a price.</p>
           </div>
           <div className="flex flex-wrap gap-2">
             {!profile && <Link to="/signup?role=business" className="btn-secondary">Post a requirement</Link>}

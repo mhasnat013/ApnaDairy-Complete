@@ -82,7 +82,7 @@ function MilkStock({ data, onChanged }) {
       </div>
 
       <div className="grid gap-4 sm:gap-5 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
-        <Card title="Milk in stock" subtitle="Each tested batch still on your shelf, the one that expires first at the top. Milk sells for 2 days. AI Model 1's quality and shelf life are shown for each batch.">
+        <Card title="Milk in stock" subtitle="Oldest first. Milk sells for 2 days.">
           {data && shelf.length === 0 && <EmptyState title="The shelf is empty">Accepted milk shows up here until it is sold.</EmptyState>}
           <ul className="grid grid-cols-[minmax(0,1fr)] gap-3">
             {shelf.slice(0, 8).map((b) => {
@@ -151,7 +151,7 @@ function DayBook({ stamp }) {
   const bought = sum('bought_l'), paid = sum('paid_farmers'), app = sum('sold_l'), bulk = sum('bulk_l'), lost = sum('spoiled_l') + sum('used_l')
   const quiet = book.data && bought + app + bulk + lost === 0
   return (
-    <Card className="mt-4 sm:mt-5" title="Day book" subtitle="Pick any day since your center opened. Sales count when the milk is delivered."
+    <Card className="mt-4 sm:mt-5" title="Day book" subtitle="Pick a day."
       action={<DayPicker value={day} onChange={setDay} min={first.data ?? undefined} />}>
       <Alert>{book.error}</Alert>
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -210,7 +210,7 @@ function UsageForm({ value, stock, onClose, onSaved }) {
     setBusy(false)
   }
   return (
-    <Sheet open={value !== null} onClose={onClose} title="Take milk out of stock" subtitle="For milk that left stock without a sale, for example milk that went sour."
+    <Sheet open={value !== null} onClose={onClose} title="Take milk out of stock" subtitle="For milk that went sour or was thrown away."
       footer={<><button className="btn-secondary" onClick={onClose}>Cancel</button><button className="btn-primary" form="usage-form" disabled={busy}>{busy ? 'Saving…' : 'Save'}</button></>}>
       <form id="usage-form" onSubmit={submit} className="grid gap-4">
         <Alert>{err}</Alert>

@@ -100,7 +100,7 @@ function Onboarding({ demo, onDone }) {
       <div>
         <p className="text-[13px] font-semibold text-amber">Your center is ready</p>
         <h2 className="display mt-1 text-[28px] text-forest-deep">{demo ? 'Start with your farmers, or explore with sample data' : 'Start by accepting your farmers'}</h2>
-        <p className="mt-2 max-w-lg text-muted">Farmers in your city ask to join you from the ApnaDairy app. Accept them, then record each collection. The dashboard fills in as you buy and sell milk.
+        <p className="mt-2 max-w-lg text-muted">Accept farmers who ask to join, then record their milk.
           {demo && ' This is a demo account, so you can also load a month of sample activity and clear it any time.'}</p>
         <div className="mt-5 flex flex-wrap gap-2">
           {demo && <button className="btn-primary" onClick={load} disabled={busy}>{busy ? 'Loading sample data…' : 'Load sample data'}</button>}

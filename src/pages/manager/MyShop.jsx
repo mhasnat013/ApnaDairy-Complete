@@ -437,7 +437,7 @@ function Profile({ data, reload }) {
 
   return (
     <div className="grid gap-4">
-      <Card title="Photos" subtitle="The first photo is your cover. Show the shop front, the counter and your chiller. Up to 8 photos, 5 MB each.">
+      <Card title="Photos" subtitle="The first photo is the cover. Up to 8.">
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">
           {photos.map((ph, i) => (
             <figure key={ph.id} className="group relative aspect-[4/3] overflow-hidden rounded-2xl bg-cream-2">
