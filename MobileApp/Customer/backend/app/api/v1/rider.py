@@ -129,6 +129,23 @@ def delivery_for_order(order_id: str, customer_id: str = Depends(get_current_cus
     row = rider_service.get_latest_delivery_for_order(order_id, customer_id)
     if row is None:
         raise HTTPException(status_code=404, detail="Delivery not found for this order.")
+    # Read receipts: customer viewing the thread marks rider/manager
+    # messages read (WhatsApp double-tick on the rider's chat list).
+    msgs = row.get("messages")
+    if isinstance(msgs, list):
+        changed = False
+        for m in msgs:
+            if isinstance(m, dict) and (m.get("sender_role") or m.get("from")) != "customer" and not m.get("read_by_customer"):
+                m["read_by_customer"] = True
+                changed = True
+        if changed:
+            try:
+                from app.db.supabase_client import get_mobile_client
+                get_mobile_client().table("customer_deliveries").update(
+                    {"messages": msgs}
+                ).eq("id", row.get("id")).execute()
+            except Exception:  # noqa: BLE001 - receipts never break tracking
+                pass
     return _delivery_out(row)
 
 

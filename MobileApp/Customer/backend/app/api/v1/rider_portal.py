@@ -264,6 +264,21 @@ def ride_messages(ride_id: str, rider: dict = Depends(get_current_rider)):
         if delivery and delivery.get("messages"):
             rider_service.purge_delivery_chat(str(delivery.get("id")))
         return {"messages": [], "chat_closed": True, "closed": True}
+    # Read receipts: opening the chat marks customer/manager messages read.
+    if delivery and isinstance(delivery.get("messages"), list):
+        changed = False
+        for m in delivery["messages"]:
+            if isinstance(m, dict) and (m.get("sender_role") or m.get("from")) != "rider" and not m.get("read_by_rider"):
+                m["read_by_rider"] = True
+                changed = True
+        if changed:
+            try:
+                from app.db.supabase_client import get_mobile_client as _gmc
+                _gmc().table("customer_deliveries").update(
+                    {"messages": delivery["messages"]}
+                ).eq("id", delivery.get("id")).execute()
+            except Exception:  # noqa: BLE001 - receipts never break chat
+                pass
     messages = delivery.get("messages") if delivery else None
     normalized = []
     for m in messages if isinstance(messages, list) else []:

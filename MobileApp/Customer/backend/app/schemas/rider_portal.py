@@ -90,6 +90,10 @@ class RideOut(BaseModel):
     steps: list[RideStep] = Field(default_factory=list)
     current_step: str = "placed"
     customer_name: Optional[str] = None
+    last_message: Optional[str] = None
+    last_message_at: Optional[str] = None
+    last_message_from: Optional[str] = None
+    last_message_read: bool = False
     customer_phone: Optional[str] = None
     shop_name: Optional[str] = None
     pickup_address: Optional[str] = None

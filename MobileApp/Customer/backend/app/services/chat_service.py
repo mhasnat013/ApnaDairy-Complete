@@ -406,11 +406,34 @@ def customer_list_threads(customer_id: str) -> list:
     return _list_threads(customer_id=customer_id)
 
 
+
+def _require_order_with_manager(customer_id: str, manager_id: str) -> None:
+    """Chat unlocks only after the customer places an order with this
+    manager's shop (Hasnat 2026-12-16: no chat before ordering)."""
+    try:
+        res = (
+            get_mobile_client().table(_ORDERS).select("id,status")
+            .eq("customer_id", str(customer_id))
+            .eq("area_manager_id", str(manager_id))
+            .limit(20).execute()
+        )
+        rows = [r for r in (res.data or [])
+                if str(r.get("status") or "").lower() not in ("cancelled", "canceled", "rejected")]
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("manager chat order gate failed: %s", exc)
+        raise HTTPException(status_code=503, detail=_UNAVAILABLE) from exc
+    if not rows:
+        raise HTTPException(
+            status_code=403,
+            detail="Place an order first to chat with this manager.",
+        )
+
 def customer_get_manager_chat(customer_id: str, manager_id: str) -> dict:
     """The caller's thread with one manager. No thread yet -> an empty
     thread shape with thread_id None (GET never creates a thread;
     the first POST does)."""
     _require_manager(manager_id)
+    _require_order_with_manager(customer_id, manager_id)
     thread = _find_thread(customer_id, manager_id)
     if thread is None:
         return {
@@ -425,6 +448,7 @@ def customer_get_manager_chat(customer_id: str, manager_id: str) -> dict:
 
 def customer_post_manager_chat(customer_id: str, manager_id: str, text: str) -> dict:
     _require_manager(manager_id)
+    _require_order_with_manager(customer_id, manager_id)
     thread = _get_or_create_thread(customer_id, manager_id)
     _append_message(str(thread.get("id")), "customer", text)
     return _thread_out(thread, messages=_thread_messages(str(thread.get("id"))))

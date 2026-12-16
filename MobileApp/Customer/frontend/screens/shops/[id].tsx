@@ -47,6 +47,7 @@ const STR = {
   expired: { en: 'Expired', ur: 'میعاد ختم' },
   product: { en: 'Product', ur: 'مصنوعات' },
   chatManager: { en: 'Chat with manager', ur: 'مینجر سے بات کریں' },
+  chatLocked: { en: 'Chat with the manager unlocks after you place an order.', ur: 'مینجر سے چیٹ آرڈر دینے کے بعد کھلے گی۔' },
 };
 
 function formatRs(value: number | null | undefined): string {
@@ -175,17 +176,10 @@ export default function ShopScreen(): React.JSX.Element {
                   ) : null}
                 </View>
               </View>
-              <View style={{ marginTop: 12 }}>
-                <AppButton
-                  label={t(STR.chatManager)}
-                  onPress={() =>
-                    router.push({
-                      pathname: '/(customer)/manager-chat' as never,
-                      params: { managerId: String(manager?.id ?? id), managerName: name },
-                    })
-                  }
-                />
-              </View>
+              {/* Chat unlocks only after placing an order (2026-12-16). */}
+              <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 13, color: c.chatTint, marginTop: 12 }}>
+                {t(STR.chatLocked)}
+              </Text>
               {manager?.has_iot_device ? (
                 <View style={{ alignSelf: 'flex-start', backgroundColor: c.greenTint, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6, marginTop: 12 }}>
                   <Text style={{ fontFamily: 'BricolageGrotesque_600SemiBold', fontSize: 12, color: c.greenText }}>

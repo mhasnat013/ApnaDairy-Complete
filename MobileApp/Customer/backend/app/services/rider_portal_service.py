@@ -794,6 +794,8 @@ def _ride_out(row: dict[str, Any]) -> dict[str, Any]:
             )
     status = row.get("status")
     steps, current_step = ride_steps(status)
+    _msgs = [m for m in ((delivery or {}).get("messages") or []) if isinstance(m, dict)]
+    _last = _msgs[-1] if _msgs else {}
     # Rider info ends on completion (2026-12-09 rule 2): once the ride
     # is delivered, no live rider location is served in any payload.
     delivered = str(status) == "delivered"
@@ -805,6 +807,10 @@ def _ride_out(row: dict[str, Any]) -> dict[str, Any]:
         "steps": steps,
         "current_step": current_step,
         "customer_name": info.get("customer_name"),
+        "last_message": _last.get("text") or _last.get("body"),
+        "last_message_at": _last.get("created_at") or _last.get("at"),
+        "last_message_from": _last.get("sender_role") or _last.get("from"),
+        "last_message_read": bool(_last.get("read_by_customer")),
         "customer_phone": info.get("customer_phone"),
         "shop_name": info.get("shop_name"),
         "pickup_address": info.get("pickup_address"),

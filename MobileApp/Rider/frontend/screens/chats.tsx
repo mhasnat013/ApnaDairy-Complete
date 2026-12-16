@@ -34,6 +34,7 @@ const STR = {
   noChats: { en: 'No chats yet', ur: 'ابھی کوئی چیٹ نہیں ہے' },
   noChatsBody: { en: 'Accept a ride and your chat with the customer will appear here.', ur: 'رائیڈ قبول کریں اور گاہک کے ساتھ آپ کی چیٹ یہاں نظر آئے گی۔' },
   activeRide: { en: 'Active ride', ur: 'جاری رائیڈ' },
+  customerRole: { en: 'Customer', ur: 'گاہک' },
   failedLoad: { en: 'Chats could not be loaded.', ur: 'چیٹس لوڈ نہیں ہو سکیں۔' },
 };
 
@@ -69,20 +70,27 @@ function ChatRow({ ride, active, index }: { ride: RiderRide; active: boolean; in
         </Text>
       </View>
       <View style={{ flex: 1 }}>
-        <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 16, color: c.text }}>
-          {ride.customer_name ?? 'Customer'}
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+          <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 16, color: c.text, flexShrink: 1 }} numberOfLines={1}>
+            {ride.customer_name ?? 'Customer'}
+          </Text>
+          <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 12, color: c.textMuted }}>
+            {(() => { const at = (ride as any).last_message_at ?? ride.created_at; const d = at ? new Date(at) : null; return d && !Number.isNaN(d.getTime()) ? d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : ''; })()}
+          </Text>
+        </View>
+        <Text style={{ fontFamily: 'BricolageGrotesque_600SemiBold', fontSize: 12, color: c.textMuted, marginTop: 1 }}>
+          {t(STR.customerRole)}{active ? ` · ${t(STR.activeRide)}` : ''}
         </Text>
-        <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 13, color: c.textMuted, marginTop: 2 }}>
-          {active ? t(STR.activeRide) : ride.status.replace('_', ' ')}
-          {when && !Number.isNaN(when.getTime()) ? ` · ${when.toLocaleDateString()}` : ''}
-        </Text>
-        {ride.delivery_address ? (
+        {(ride as any).last_message ? (
+          <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 13, color: c.textMuted, marginTop: 2 }} numberOfLines={1}>
+            {(ride as any).last_message_from === 'rider' ? ((ride as any).last_message_read ? '✓✓ ' : '✓ ') : ''}{(ride as any).last_message}
+          </Text>
+        ) : ride.delivery_address ? (
           <Text style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 13, color: c.textMuted, marginTop: 2 }} numberOfLines={1}>
             {ride.delivery_address}
           </Text>
         ) : null}
       </View>
-      <Ionicons name="chevron-forward" size={20} color={c.textMuted} />
     </TouchableOpacity>
   );
 }
@@ -105,7 +113,7 @@ export default function RiderChatsScreen(): React.JSX.Element {
       setError(null);
       const active = await Promise.race([getActiveRide(), new Promise<never>((_, rej) => setTimeout(() => rej(new Error('timeout')), 12000))]);
       setActiveId(active?.id ?? null);
-      setRides(active ? [active] : []);
+      setRides(active ? [active].sort((a: any, b: any) => String(b.last_message_at ?? b.created_at ?? '').localeCompare(String(a.last_message_at ?? a.created_at ?? ''))) : []);
     } catch (e) {
       if (isUnauthorized(e)) { void clearSession(); router.replace('/(auth)/login'); return; }
       setError(t(STR.failedLoad));
