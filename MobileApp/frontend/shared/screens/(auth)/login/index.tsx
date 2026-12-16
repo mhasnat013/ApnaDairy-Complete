@@ -28,7 +28,6 @@ import {
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { Screen } from '@shared/components/common/Screen';
 import { AppButton } from '@shared/components/common/AppButton';
-import { GoogleG } from '@shared/components/common/GoogleG';
 import { Card } from '@shared/components/common/Card';
 import { Logo } from '@shared/components/common/Logo';
 import { useTheme } from '@shared/theme/ThemeContext';
@@ -334,7 +333,7 @@ export default function LoginScreen() {
             <AppButton label={t(STR.login)} variant="continue" onPress={handleLogin} loading={loading} />
           </View>
           <View style={S.gap}>
-            <AppButton label={t(STR.google)} variant="google" leftIcon={<GoogleG size={20} />} onPress={handleGoogle} loading={googleLoading} />
+            <AppButton label={t(STR.google)} variant="google" onPress={handleGoogle} loading={googleLoading} />
           </View>
 
           <Pressable
