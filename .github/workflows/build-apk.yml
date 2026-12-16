@@ -1,0 +1,99 @@
+# Builds the ApnaDairy Android APK on GitHub Actions — free, no EAS quota.
+# Runs automatically after every push to apnadairy-mobile that changes
+# MobileApp/ (or this workflow), and can also be started by hand from the
+# Actions tab. The APK is uploaded as a run artifact and attached to a
+# GitHub release, so the newest build is always at:
+#   https://github.com/mhasnat013/ApnaDairy-Complete/releases/latest/download/ApnaDairy.apk
+#
+# Signing: release is signed with the Android DEBUG keystore (Expo prebuild
+# default). This is a test-signed APK for FYP/phone testing, NOT a Play Store
+# build. Because the signature differs from the EAS-signed app, uninstall the
+# old ApnaDairy app from the phone before installing this one.
+#
+# Env: EXPO_PUBLIC_* values are read from the committed eas.json "preview"
+# profile (public anon keys / API URLs only — no secrets are added here).
+name: Android APK (free, no EAS)
+
+on:
+  push:
+    branches: [apnadairy-mobile]
+    paths: ['MobileApp/**', '.github/workflows/build-apk.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-apk-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      NODE_OPTIONS: --max-old-space-size=6144
+      CI: 1
+      EXPO_NO_TELEMETRY: 1
+    defaults:
+      run:
+        working-directory: MobileApp/frontend
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Load public EXPO_PUBLIC_* env from eas.json preview profile
+        run: |
+          jq -r '.build.preview.env | to_entries[] | "\(.key)=\(.value)"' eas.json >> "$GITHUB_ENV"
+          echo "APP_VERSION=$(jq -r '.expo.version' app.json)" >> "$GITHUB_ENV"
+
+      - name: Install packages
+        run: npm install --legacy-peer-deps
+
+      - name: Generate Android project from app.json (prebuild)
+        run: npx expo prebuild --platform android --no-install --clean
+
+      - name: Ensure release build is debug-signed (installable test APK)
+        run: |
+          sed -i 's/signingConfig signingConfigs\.release/signingConfig signingConfigs.debug/' android/app/build.gradle
+          grep -n "signingConfig" android/app/build.gradle
+
+      - name: Build release APK
+        working-directory: MobileApp/frontend/android
+        run: ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a,armeabi-v7a
+
+      - name: Name the APK with the app version
+        run: |
+          cp android/app/build/outputs/apk/release/app-release.apk "ApnaDairy-v${APP_VERSION}.apk"
+          cp android/app/build/outputs/apk/release/app-release.apk ApnaDairy.apk
+          ls -lh ApnaDairy*.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ApnaDairy-v${{ env.APP_VERSION }}-apk
+          path: MobileApp/frontend/ApnaDairy-v${{ env.APP_VERSION }}.apk
+
+      - name: Publish as a GitHub release (stable download link)
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: app-build-${{ github.run_number }}
+          name: ApnaDairy v${{ env.APP_VERSION }} (build ${{ github.run_number }})
+          body: |
+            ApnaDairy Android app v${{ env.APP_VERSION }} for farmers, customers and riders.
+            Download ApnaDairy.apk below and open it on the phone (allow installing from this source).
+            IMPORTANT: uninstall the old ApnaDairy app first — this build is test-signed
+            (debug keystore) for FYP testing, so it cannot install over the EAS-signed app.
+          files: |
+            MobileApp/frontend/ApnaDairy.apk
+            MobileApp/frontend/ApnaDairy-v${{ env.APP_VERSION }}.apk
+          make_latest: true
