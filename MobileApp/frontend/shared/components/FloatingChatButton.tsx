@@ -51,7 +51,7 @@ export function FloatingChatButton() {
   const dragged = useRef(false);
 
   const inTabs = TAB_GROUPS.has(segments[0] ?? '');
-  const bottom = inTabs ? tabBarHeight + 2 : bottomInset + 16;
+  const bottom = inTabs ? tabBarHeight + 10 : bottomInset + 16;
 
   const responder = useRef(
     PanResponder.create({
@@ -74,7 +74,7 @@ export function FloatingChatButton() {
         // Clamp inside the screen: default anchor is right/bottom, so
         // x can only go left, y mostly up (a little down to the edge).
         const x = Math.min(0, Math.max(-(width - SIZE - EDGE * 2), offset.current.x + g.dx));
-        const y = Math.min(bottom - 8, Math.max(-(height - SIZE - 120), offset.current.y + g.dy));
+        const y = Math.min(0, Math.max(-(height - SIZE - 120), offset.current.y + g.dy));
         offset.current = { x, y };
         Animated.spring(pan, {
           toValue: { x, y },
@@ -130,6 +130,9 @@ const styles = StyleSheet.create({
   host: {
     position: 'absolute',
     right: EDGE,
+    width: SIZE,
+    height: SIZE,
+    overflow: 'visible',
     zIndex: 50,
     elevation: 50,
   },
