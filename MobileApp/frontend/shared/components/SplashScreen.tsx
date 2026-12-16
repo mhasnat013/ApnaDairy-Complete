@@ -2,8 +2,9 @@
 // to Hasnat's reference picture: curved forest header (bottle logo +
 // ApnaDairy + Urdu/EN tagline), FULL farm picture edge-to-edge,
 // three-chip row (forest / amber / light-green), centered big forest
-// title with amber swoosh, centered body, pill dots, milk glass +
-// bowl, forest Continue button with amber border. Clean cream
+// title with amber swoosh, centered body, pill dots, forest
+// Continue button with amber border. (Bottom milk/dahi picture
+// removed 2026-12-16 on Hasnat's order.) Clean cream
 // background — NO silk shapes, NO zigzag, NO gloss overlays, NO
 // background decorations. Same design for welcome + Customer /
 // Farmer / Rider story screens; role pill + chips come from caller.
@@ -25,7 +26,6 @@ import { useTheme } from '@shared/theme/ThemeContext';
 import { useLanguage } from '@shared/i18n/LanguageContext';
 
 const BOTTLE = require('../../assets/boot-bottle-v123.png');
-const MILK = require('../../assets/welcome-milk-v123.png');
 
 export type SplashArtKey =
   | 'welcome'
@@ -214,11 +214,6 @@ export function SplashScreen({
           </View>
         ) : null}
 
-        {/* Milk glass + bowl */}
-        <View style={S.milkWrap}>
-          <AppImage source={MILK} style={S.milkGlass} resizeMode="contain" accessibilityLabel="" />
-        </View>
-
         <View style={S.cta}>
           {roleOptions && roleOptions.length > 0 ? (
             <View style={S.roleOptions}>
@@ -340,13 +335,6 @@ const makeStyles = (
     dot: { height: 9, borderRadius: 5, marginHorizontal: 4 },
     dotActive: { width: 30, backgroundColor: dark ? '#7ddba8' : c.primary },
     dotIdle: { width: 22, backgroundColor: dark ? 'rgba(255,255,255,0.3)' : '#c9dcbc' },
-    milkWrap: {
-      width: 230, height: short ? 78 : 96, alignSelf: 'center',
-      marginTop: short ? 12 : 18, overflow: 'hidden',
-    },
-    // welcome-milk-v123.png has dots/waves baked in at top/bottom — crop
-    // them out so only the glass + bowl show.
-    milkGlass: { width: 230, height: 150, marginTop: -36 },
     cta: { paddingHorizontal: 20, marginTop: short ? 14 : 20 },
     loginPill: {
       flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', justifyContent: 'center', gap: 8,

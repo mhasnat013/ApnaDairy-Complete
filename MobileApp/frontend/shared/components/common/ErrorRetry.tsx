@@ -1,11 +1,13 @@
 // ErrorRetry — feed error state with a retry button.
-// Thin wrapper around the shared ErrorPopup: callers keep the same props
-// and get the popup (with a "Try again" action) instead of an inline
-// error block. The message is sanitized inside ErrorPopup, so a raw
-// client error ("GET /api/v1/... failed: 404 — ...") never reaches the
-// screen. Dismiss is disabled: as before, the only way out is retry.
-import React from 'react';
-import { ErrorPopup } from '@shared/components/common/ErrorPopup';
+// Shared ErrorPopup ONCE (dismissable): the old non-dismissable version
+// trapped the user in a Try-again loop whenever the load kept failing
+// (2026-12-16). Dismissing leaves a quiet inline message + Retry button
+// on the screen instead of re-showing the modal on every auto-load.
+import React, { useState } from 'react';
+import { StyleSheet, Text, View } from 'react-native';
+import { ErrorPopup, friendlyErrorMessage } from '@shared/components/common/ErrorPopup';
+import { AppButton } from '@shared/components/common/AppButton';
+import { useTheme } from '@shared/theme/ThemeContext';
 import { useLanguage } from '@shared/i18n/LanguageContext';
 
 const STR = {
@@ -18,17 +20,32 @@ interface Props {
   onRetry: () => void;
 }
 
-/** Error state with a "Try again" action, shown as the shared popup. */
+/** Error state: one dismissable popup, then inline retry. */
 export function ErrorRetry({ message, onRetry }: Props) {
   const { t } = useLanguage();
+  const { colors: c } = useTheme();
+  const [dismissed, setDismissed] = useState(false);
+  const text = message ?? t(STR.loadError);
+  if (dismissed) {
+    return (
+      <View style={S.wrap}>
+        <Text style={[S.message, { color: c.textMuted }]}>{friendlyErrorMessage(text)}</Text>
+        <AppButton label={t(STR.tryAgain)} onPress={onRetry} />
+      </View>
+    );
+  }
   return (
     <ErrorPopup
       visible
-      message={message ?? t(STR.loadError)}
-      onClose={onRetry}
+      message={text}
+      onClose={() => setDismissed(true)}
       onRetry={onRetry}
       actionLabel={t(STR.tryAgain)}
-      dismissable={false}
     />
   );
 }
+
+const S = StyleSheet.create({
+  wrap: { paddingHorizontal: 24, paddingVertical: 32, gap: 16, alignItems: 'stretch' },
+  message: { fontSize: 15, lineHeight: 22, textAlign: 'center' },
+});

@@ -187,17 +187,24 @@ export default function FarmerHomeScreen(): React.JSX.Element {
     );
   }
 
-  // A failed load must show the error with a retry, never spin forever.
+  // A failed load shows ONE dismissable error popup with retry; after
+  // dismiss, a quiet inline retry stays — never a Try-again modal loop
+  // (the old hardcoded-visible non-dismissable popup, 2026-12-16).
   if (!stats) {
     return (
       <ScrollView style={S.page} contentContainerStyle={S.content}>
         <ErrorPopup
-          visible
-          message={error ?? 'Could not load data. Please try again.'}
+          visible={!!error}
+          message={error}
           onClose={() => setError(null)}
           onRetry={onRefresh}
-          dismissable={false}
         />
+        {!error ? (
+          <View style={S.center}>
+            <Text style={S.loadingText}>Could not load data.</Text>
+            <AppButton label="Try again" onPress={onRefresh} />
+          </View>
+        ) : null}
       </ScrollView>
     );
   }

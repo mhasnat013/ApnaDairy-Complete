@@ -17,6 +17,7 @@ Auth API errors from GoTrue are surfaced as HTTP 422 with a generic detail;
 never leak provider internals.
 """
 import os
+import re
 
 from fastapi import HTTPException
 
@@ -497,6 +498,10 @@ def link_google_profile(
     existing = profile_by_auth_user_id(auth_user_id)
     if existing is not None:
         return {"created": False, "profile": existing}
+    # Phone is optional: keep only a valid 11-digit mobile number, drop
+    # anything else instead of failing profile creation on it.
+    _digits = re.sub(r"\D", "", phone or "")
+    phone = _digits if re.fullmatch(r"03\d{9}", _digits) else ""
     row = {
         "id": auth_user_id,
         "auth_user_id": auth_user_id,

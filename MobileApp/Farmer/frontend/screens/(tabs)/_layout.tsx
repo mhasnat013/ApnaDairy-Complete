@@ -7,7 +7,7 @@
 // stay in Bricolage Grotesque semibold.
 import React from 'react';
 import { Tabs } from 'expo-router';
-import { ColorValue } from 'react-native';
+import { ColorValue, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { AnimatedTabIcon } from '@shared/components/common/Animated';
 import { useTheme } from '@shared/theme/ThemeContext';
@@ -21,22 +21,42 @@ const STR = {
   managers: { en: 'Managers', ur: 'مینجرز' },
 };
 
-function makeIcon(iconName: string, iconNameOutline: string) {
+// Colourful pill selected state (2026-12-16, Hasnat): no square yellow
+// box — the focused icon sits in a rounded pill in its own colour
+// (forest/amber brand + Google-inspired supporting colours), label in
+// the same colour, readable in light and dark.
+interface TabColour { pill: string; icon: string; label: string; labelDark: string }
+const TAB_GREEN: TabColour = { pill: '#1f4d36', icon: '#ffffff', label: '#1f4d36', labelDark: '#7ddba8' };
+const TAB_BLUE: TabColour = { pill: '#1a73e8', icon: '#ffffff', label: '#1557b0', labelDark: '#8ab4f8' };
+const TAB_AMBER: TabColour = { pill: '#e2a93b', icon: '#173a28', label: '#8a5a00', labelDark: '#f2b63d' };
+const TAB_RED: TabColour = { pill: '#d93025', icon: '#ffffff', label: '#b3261e', labelDark: '#f28b82' };
+const TAB_PURPLE: TabColour = { pill: '#7b1fa2', icon: '#ffffff', label: '#6a1b9a', labelDark: '#ce93d8' };
+
+function makeIcon(iconName: string, iconNameOutline: string, colour: TabColour) {
   return function TabBarIcon({ color, focused }: { color: ColorValue; focused: boolean }) {
     return (
       <AnimatedTabIcon focused={focused}>
-      <Ionicons
-        name={focused ? (iconName as any) : (iconNameOutline as any)}
-        size={25}
-        color={color}
-      />
+        <View
+          style={{
+            borderRadius: 999,
+            paddingHorizontal: 14,
+            paddingVertical: 3,
+            backgroundColor: focused ? colour.pill : 'transparent',
+          }}
+        >
+          <Ionicons
+            name={focused ? (iconName as any) : (iconNameOutline as any)}
+            size={24}
+            color={focused ? colour.icon : color}
+          />
+        </View>
       </AnimatedTabIcon>
     );
   };
 }
 
 export default function TabsLayout() {
-  const { colors: c } = useTheme();
+  const { colors: c, dark } = useTheme();
   const { t } = useLanguage();
   const { tabBarHeight, tabBarPaddingBottom } = useTabBarMetrics();
   return (
@@ -51,6 +71,8 @@ export default function TabsLayout() {
           backgroundColor: c.background,
           borderTopColor: c.secondary,
           borderTopWidth: 1, // 2px top border clips tab labels on web
+          borderTopLeftRadius: 24,
+          borderTopRightRadius: 24,
           height: tabBarHeight,
           paddingTop: 6,
           paddingBottom: tabBarPaddingBottom,
@@ -60,8 +82,7 @@ export default function TabsLayout() {
           shadowRadius: 8,
         },
         tabBarActiveTintColor: c.primaryDeep,
-        tabBarActiveBackgroundColor: c.secondary,
-        tabBarItemStyle: { borderRadius: 16, marginHorizontal: 4, marginVertical: 4 },
+        tabBarItemStyle: { borderRadius: 999, marginHorizontal: 4, marginVertical: 4 },
         tabBarInactiveTintColor: c.textMuted,
         tabBarAllowFontScaling: false,
         tabBarLabelStyle: {
@@ -77,28 +98,32 @@ export default function TabsLayout() {
         name="home"
         options={{
           title: t(STR_COMMON.home),
-          tabBarIcon: makeIcon('home', 'home-outline'),
+          tabBarIcon: makeIcon('home', 'home-outline', TAB_GREEN),
+          tabBarActiveTintColor: dark ? TAB_GREEN.labelDark : TAB_GREEN.label,
         }}
       />
       <Tabs.Screen
         name="milk"
         options={{
           title: t(STR.milk),
-          tabBarIcon: makeIcon('water', 'water-outline'),
+          tabBarIcon: makeIcon('water', 'water-outline', TAB_BLUE),
+          tabBarActiveTintColor: dark ? TAB_BLUE.labelDark : TAB_BLUE.label,
         }}
       />
       <Tabs.Screen
         name="managers"
         options={{
           title: t(STR.managers),
-          tabBarIcon: makeIcon('people', 'people-outline'),
+          tabBarIcon: makeIcon('people', 'people-outline', TAB_AMBER),
+          tabBarActiveTintColor: dark ? TAB_AMBER.labelDark : TAB_AMBER.label,
         }}
       />
       <Tabs.Screen
         name="profile"
         options={{
           title: t(STR_COMMON.profile),
-          tabBarIcon: makeIcon('person', 'person-outline'),
+          tabBarIcon: makeIcon('person', 'person-outline', TAB_PURPLE),
+          tabBarActiveTintColor: dark ? TAB_PURPLE.labelDark : TAB_PURPLE.label,
         }}
       />
     </Tabs>

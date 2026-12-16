@@ -19,7 +19,8 @@ import { GoogleG } from '@shared/components/common/GoogleG';
 import { useTheme } from '@shared/theme/ThemeContext';
 import { useLanguage } from '@shared/i18n/LanguageContext';
 import { ErrorPopup } from '@shared/components/common/ErrorPopup';
-import { clearSession, saveSession, getSupabaseClient, clearPendingAuthRole } from '@shared/api/client';
+import { clearSession, saveSession, getSupabaseClient, clearPendingAuthRole, getPendingAuthRole } from '@shared/api/client';
+import { signInWithGoogle as signInWithGoogleCustomer } from '@customer/services/authService';
 import { linkGoogleProfile, signInWithGoogle as signInWithGoogleFarmer } from '@shared/api/googleAuth';
 import { linkCustomerGoogleProfile } from '@customer/services/customerAuthService';
 import { getWebSupabaseClient } from '@shared/services/authService';
@@ -100,14 +101,20 @@ function clientForLane(lane: SessionLane) {
   return lane === 'web' ? getWebSupabaseClient() : getSupabaseClient();
 }
 
-/** Find the Google session on EITHER Supabase project (web first, then
- *  mobile). A session issued by one project is invisible to the other. */
-async function findGoogleSession(): Promise<{
+/** Find the Google session on the given Supabase project lane(s), in
+ *  order. A session issued by one project is invisible to the other, and
+ *  each backend only accepts its OWN project's token (different signing
+ *  keys): customer/rider MUST use the mobile lane, farmer the web lane.
+ *  Searching web-first for a customer sent the web token to the customer
+ *  API, which answered "Invalid login token." (2026-12-16). */
+async function findGoogleSession(
+  lanes: SessionLane[] = ['mobile', 'web'],
+): Promise<{
   lane: SessionLane;
   user: User;
   session: Session;
 } | null> {
-  for (const lane of ['web', 'mobile'] as SessionLane[]) {
+  for (const lane of lanes) {
     const client = clientForLane(lane);
     const { data } = await client.auth.getUser();
     const user = data?.user;
@@ -138,7 +145,10 @@ export default function ContinueAsScreen() {
     let alive = true;
     (async () => {
       try {
-        const found = await findGoogleSession();
+        const pending = await getPendingAuthRole();
+        const found = await findGoogleSession(
+          pending === 'farmer' ? ['web', 'mobile'] : ['mobile', 'web'],
+        );
         const user = found?.user;
         if (!alive) return;
         if (!user) {
@@ -173,6 +183,13 @@ export default function ContinueAsScreen() {
       setError('Please enter your name.');
       return;
     }
+    // Phone is optional, but a wrong-length number must never reach the
+    // backend: it failed farmer profile creation outright (2026-12-16).
+    const phoneDigits = phone.replace(/\D/g, '');
+    if (phoneDigits && !/^03\d{9}$/.test(phoneDigits)) {
+      setError('Please enter a correct 11-digit mobile number, or leave it empty.');
+      return;
+    }
     setError(null);
     setSaving(true);
     try {
@@ -180,11 +197,11 @@ export default function ContinueAsScreen() {
         // Farmer linking needs a WEB-project Google session; the login
         // Google button runs the mobile lane first, so run the farmer
         // lane now when needed (usually silent consent, same account).
-        const foundFarmer = await findGoogleSession();
-        if (foundFarmer?.lane !== 'web') {
+        const foundFarmer = await findGoogleSession(['web']);
+        if (!foundFarmer) {
           await signInWithGoogleFarmer();
         }
-        await linkGoogleProfile('farmer', { fullName, phone });
+        await linkGoogleProfile('farmer', { fullName, phone: phoneDigits });
         await clearPendingAuthRole();
         router.replace(ROLE_META.farmer.home as never);
         return;
@@ -192,7 +209,12 @@ export default function ContinueAsScreen() {
       // Customer / Rider: same B2C backend + mobile project. The
       // backend returns the EXISTING role when a row already exists —
       // that role's home wins over the card just tapped.
-      const found = await findGoogleSession();
+      // Mobile lane ONLY: the customer API rejects web-project tokens.
+      let found = await findGoogleSession(['mobile']);
+      if (!found) {
+        await signInWithGoogleCustomer();
+        found = await findGoogleSession(['mobile']);
+      }
       const session = found?.session;
       if (!session) {
         throw new Error('Google session is missing. Please sign in with Google again.');
@@ -201,7 +223,7 @@ export default function ContinueAsScreen() {
       const firstName = nameParts[0] || 'Customer';
       const lastName = nameParts.slice(1).join(' ');
       const linked = await linkCustomerGoogleProfile(
-        firstName, lastName, phone.trim(), session.access_token, selected,
+        firstName, lastName, phoneDigits, session.access_token, selected,
       );
       const finalRole: GoogleRole = linked.role === 'rider' ? 'rider' : 'customer';
       await saveSession(session.access_token, finalRole, session.refresh_token ?? undefined);

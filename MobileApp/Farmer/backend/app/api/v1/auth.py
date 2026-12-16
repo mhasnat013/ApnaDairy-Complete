@@ -373,8 +373,11 @@ def google_link(
         .limit(1)
         .execute()
     )
-    # Normalize phone to digits-only: DB trigger requires 11-digit format
-    phone = re.sub(r"\D", "", payload.phone) if payload.phone else None
+    # Normalize phone to digits-only: DB trigger requires 11-digit format.
+    # Phone is OPTIONAL: an invalid one is dropped, never fatal — a
+    # 12-digit number previously failed profile creation outright.
+    _digits = re.sub(r"\D", "", payload.phone) if payload.phone else ""
+    phone = _digits if re.fullmatch(r"03\d{9}", _digits) else None
     if existing is not None:
         # The handle_new_user() trigger auto-creates a profiles row on
         # Google signup with the default role ('customer'), before the
@@ -386,9 +389,16 @@ def google_link(
             updates = {"role": "farmer", "full_name": payload.full_name}
             if phone:
                 updates["phone"] = phone
-            table(client, "profiles").update(updates).eq(
-                "id", auth_user_id
-            ).execute()
+            try:
+                table(client, "profiles").update(updates).eq(
+                    "id", auth_user_id
+                ).execute()
+            except Exception as exc:
+                logger.error("Google link update failed for %s: %s", auth_user_id, exc)
+                raise HTTPException(
+                    status_code=500,
+                    detail="Profile link failed. Please try again.",
+                ) from exc
             return GoogleLinkOut(
                 user_id=auth_user_id,
                 role="farmer",

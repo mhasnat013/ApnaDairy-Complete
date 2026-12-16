@@ -16,7 +16,7 @@
 // therefore declared below — an undeclared route reappears in the bar.
 import React from 'react';
 import { Tabs } from 'expo-router';
-import { ColorValue } from 'react-native';
+import { ColorValue, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { AnimatedTabIcon } from '@shared/components/common/Animated';
 import { useTheme } from '@shared/theme/ThemeContext';
@@ -24,22 +24,42 @@ import { useLanguage } from '@shared/i18n/LanguageContext';
 import { font } from '@shared/theme/theme';
 import { useTabBarMetrics, TAB_SCENE_BOTTOM_PADDING } from '@shared/utils/tabBar';
 
-function makeIcon(iconName: string, iconNameOutline: string) {
+// Colourful pill selected state (2026-12-16, Hasnat): no square yellow
+// box — the focused icon sits in a rounded pill in its own colour
+// (forest/amber brand + Google-inspired supporting colours), label in
+// the same colour, readable in light and dark.
+interface TabColour { pill: string; icon: string; label: string; labelDark: string }
+const TAB_GREEN: TabColour = { pill: '#1f4d36', icon: '#ffffff', label: '#1f4d36', labelDark: '#7ddba8' };
+const TAB_BLUE: TabColour = { pill: '#1a73e8', icon: '#ffffff', label: '#1557b0', labelDark: '#8ab4f8' };
+const TAB_AMBER: TabColour = { pill: '#e2a93b', icon: '#173a28', label: '#8a5a00', labelDark: '#f2b63d' };
+const TAB_RED: TabColour = { pill: '#d93025', icon: '#ffffff', label: '#b3261e', labelDark: '#f28b82' };
+const TAB_PURPLE: TabColour = { pill: '#7b1fa2', icon: '#ffffff', label: '#6a1b9a', labelDark: '#ce93d8' };
+
+function makeIcon(iconName: string, iconNameOutline: string, colour: TabColour) {
   return function TabBarIcon({ color, focused }: { color: ColorValue; focused: boolean }) {
     return (
       <AnimatedTabIcon focused={focused}>
-      <Ionicons
-        name={focused ? (iconName as any) : (iconNameOutline as any)}
-        size={25}
-        color={color}
-      />
+        <View
+          style={{
+            borderRadius: 999,
+            paddingHorizontal: 14,
+            paddingVertical: 3,
+            backgroundColor: focused ? colour.pill : 'transparent',
+          }}
+        >
+          <Ionicons
+            name={focused ? (iconName as any) : (iconNameOutline as any)}
+            size={24}
+            color={focused ? colour.icon : color}
+          />
+        </View>
       </AnimatedTabIcon>
     );
   };
 }
 
 export default function CustomerTabsLayout() {
-  const { colors: c } = useTheme();
+  const { colors: c, dark } = useTheme();
   const { t } = useLanguage();
   const { tabBarHeight, tabBarPaddingBottom } = useTabBarMetrics();
   return (
@@ -64,8 +84,8 @@ export default function CustomerTabsLayout() {
           paddingBottom: tabBarPaddingBottom,
           // No borderTopWidth: a 2px top border clips tab labels on web.
         },
-        tabBarActiveTintColor: c.accentText,
-        tabBarActiveBackgroundColor: c.accentTint,
+        tabBarActiveTintColor: c.primaryDeep,
+        tabBarItemStyle: { borderRadius: 999, marginHorizontal: 2, marginVertical: 4 },
         tabBarInactiveTintColor: c.textMuted,
         // Labels (EN + longer Urdu) must never clip (rider layout
         // standard): smaller fixed size, no font-scaling blow-up.
@@ -83,35 +103,40 @@ export default function CustomerTabsLayout() {
         name="home"
         options={{
           title: t({ en: 'Home', ur: 'ہوم' }),
-          tabBarIcon: makeIcon('home', 'home-outline'),
+          tabBarIcon: makeIcon('home', 'home-outline', TAB_GREEN),
+          tabBarActiveTintColor: dark ? TAB_GREEN.labelDark : TAB_GREEN.label,
         }}
       />
       <Tabs.Screen
         name="marketplace"
         options={{
           title: t({ en: 'Category', ur: 'زمرہ' }),
-          tabBarIcon: makeIcon('grid', 'grid-outline'),
+          tabBarIcon: makeIcon('grid', 'grid-outline', TAB_BLUE),
+          tabBarActiveTintColor: dark ? TAB_BLUE.labelDark : TAB_BLUE.label,
         }}
       />
       <Tabs.Screen
         name="orders"
         options={{
           title: t({ en: 'Orders', ur: 'آرڈرز' }),
-          tabBarIcon: makeIcon('receipt', 'receipt-outline'),
+          tabBarIcon: makeIcon('receipt', 'receipt-outline', TAB_AMBER),
+          tabBarActiveTintColor: dark ? TAB_AMBER.labelDark : TAB_AMBER.label,
         }}
       />
       <Tabs.Screen
         name="rider"
         options={{
           title: t({ en: 'Rider', ur: 'رائیڈر' }),
-          tabBarIcon: makeIcon('bicycle', 'bicycle-outline'),
+          tabBarIcon: makeIcon('bicycle', 'bicycle-outline', TAB_RED),
+          tabBarActiveTintColor: dark ? TAB_RED.labelDark : TAB_RED.label,
         }}
       />
       <Tabs.Screen
         name="profile"
         options={{
           title: t({ en: 'Profile', ur: 'پروفائل' }),
-          tabBarIcon: makeIcon('person', 'person-outline'),
+          tabBarIcon: makeIcon('person', 'person-outline', TAB_PURPLE),
+          tabBarActiveTintColor: dark ? TAB_PURPLE.labelDark : TAB_PURPLE.label,
         }}
       />
       {/* Hidden routes: reachable via navigation, never shown in the tab bar. */}
