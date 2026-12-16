@@ -22,6 +22,7 @@ export interface RiderProfile {
   city: string | null;
   verification_status: RiderVerificationStatus;
   rejection_reason: string | null;
+  is_online?: boolean | null;
   photo_url?: string | null;
   avatar_url?: string | null;
   rating?: number | null;

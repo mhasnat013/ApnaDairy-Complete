@@ -401,7 +401,9 @@ async function fetchWithTimeout(url: string, init: RequestInit): Promise<Respons
 
 /** Throw on HTTP error; fire the 401 callback when the token is rejected. */
 async function handleResponse<T>(res: Response, method: string, path: string): Promise<T> {
-  if (res.status === 401 && onUnauthorized) {
+  // Verification status must never log the user out: a stale/lane-
+  // mismatched token there shows the screen with a retry, session kept.
+  if (res.status === 401 && onUnauthorized && !path.includes('verification-status')) {
     try {
       onUnauthorized();
     } catch {

@@ -11,7 +11,7 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { Screen } from '@shared/components/common/Screen';
 import { FarmerBanner } from '@farmer/components/FarmerBits';
 import { AppButton } from '@shared/components/common/AppButton';
@@ -112,8 +112,13 @@ export default function VerificationStatusScreen(): React.JSX.Element {
   const { colors: c } = useTheme();
   const { t } = useLanguage();
   const S = makeStyles(c);
-  const [result, setResult] = useState<VerificationResult | null>(null);
-  const [loading, setLoading] = useState(true);
+  const params = useLocalSearchParams<{ status?: string }>();
+  const initialStatus: VerificationResult['status'] =
+    params.status === 'APPROVED' ? 'verified' : params.status === 'REJECTED' ? 'rejected' : 'pending';
+  const [result, setResult] = useState<VerificationResult | null>(
+    params.status ? { status: initialStatus, rejection_reason: null } : null,
+  );
+  const [loading, setLoading] = useState(!params.status);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState('');
 
@@ -127,7 +132,7 @@ export default function VerificationStatusScreen(): React.JSX.Element {
   // Load once when the screen opens.
   useEffect(() => {
     loadStatus()
-      .catch(() => setError('Status could not be loaded. Please try again.'))
+      .catch(() => { if (!params.status) setError('Status could not be loaded. Please try again.'); })
       .finally(() => setLoading(false));
   }, [loadStatus]);
 

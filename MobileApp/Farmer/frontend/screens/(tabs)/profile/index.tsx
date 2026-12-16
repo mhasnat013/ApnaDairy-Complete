@@ -274,7 +274,7 @@ export default function ProfileScreen() {
           }]}>
             <Text style={[S.cardTitle, dark && { color: c.text }]}>{t(STR.verificationStatus)}</Text>
             <Text style={[S.cardMessage, dark && { color: c.textMuted }]}>{verificationMessage(farmer.verificationStatus, t)}</Text>
-            <AppButton label={t(STR.viewVerification)} variant="outline" onPress={() => router.push('/verification' as never)} />
+            <AppButton label={t(STR.viewVerification)} variant="outline" onPress={() => router.push({ pathname: '/verification', params: { status: farmer.verificationStatus } } as never)} />
           </Card>
 
           {renderGroup(t(STR.account), ACCOUNT, c.blueTint, c.gBlue, c.blueText)}

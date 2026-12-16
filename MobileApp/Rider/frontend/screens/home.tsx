@@ -252,8 +252,9 @@ export default function RiderHomeScreen(): React.JSX.Element {
       if (me.rider_profile && me.verification_status === 'approved') {
         const act = await getActiveRide();
         setActive(act);
-        // An active ride implies the rider is online.
-        if (act) setOnline(true);
+        // Restore the backend online flag: riders set online in the DB
+        // must see live orders on open, not a forced-offline toggle.
+        setOnline(act ? true : me.rider_profile.is_online === true);
         setIncoming(act ? [] : await listIncomingRequests());
       } else {
         setActive(null);
@@ -280,7 +281,7 @@ export default function RiderHomeScreen(): React.JSX.Element {
   useFocusEffect(
     useCallback(() => {
       const tick = () => {
-        if (!onlineRef.current || !verifiedRef.current || activeRef.current) return;
+        if (!verifiedRef.current || activeRef.current) return;
         void load(true);
       };
       const id = setInterval(tick, 10_000);
@@ -427,7 +428,7 @@ export default function RiderHomeScreen(): React.JSX.Element {
         </View>
       ) : null}
 
-      {verified && online && !active ? (
+      {verified && (online || incoming.length > 0) && !active ? (
         <View>
           <SectionTitle>{t(STR.incoming)}</SectionTitle>
           {incoming.length === 0 ? (
