@@ -23,37 +23,41 @@ import { StyleProp, ImageStyle } from 'react-native';
 import { AppImage } from './AppImage';
 
 // Static requires (Metro needs literal paths — no dynamic require).
+// Explicit public picture URLs (2026-12-16): in a release APK the
+// bundled asset's name is hashed, so deriving the internet file name
+// from it failed and every card fell back to the same bottle. These
+// exact URLs are verified 200 image/png on the public Vercel copy;
+// the same files are bundled via assetBundlePatterns for offline.
+const PIC = 'https://apnadairy-mobile-web.vercel.app/pictures';
 const ART = {
-  cow: require('../../../assets/splash-cow-v123.png'),
-  customer1: require('../../../assets/splash-customer-1-v123.png'),
-  customer2: require('../../../assets/splash-customer-2-v123.png'),
-  customer3: require('../../../assets/splash-customer-3-v123.png'),
-  customer4: require('../../../assets/splash-customer-4-v123.png'),
-  farmer1: require('../../../assets/splash-farmer-1-v123.png'),
-  farmer2: require('../../../assets/splash-farmer-2-v123.png'),
-  farmer3: require('../../../assets/splash-farmer-3-v123.png'),
-  farmer4: require('../../../assets/splash-farmer-4-v123.png'),
-  riderWelcome: require('../../../assets/splash-rider-welcome-v123.png'),
-  riderVerify: require('../../../assets/splash-rider-verify-v123.png'),
-  riderEarn: require('../../../assets/splash-rider-earn-v123.png'),
-  riderChat: require('../../../assets/splash-rider-chat-v123.png'),
-  // New 2026-12-14 card artwork (male-only, no text) — generated to
-  // widen the pools so shop/manager cards stop repeating.
-  shopfront: require('../../../assets/card-shopfront-v123.png'),
-  managerCounter: require('../../../assets/card-manager-counter-v123.png'),
-  buffaloFarm: require('../../../assets/card-buffalo-farm-v123.png'),
-  bottlesCrate: require('../../../assets/card-bottles-crate-v123.png'),
-  cowMilk: require('../../../assets/products/cow-milk-v123.png'),
-  buffaloMilk: require('../../../assets/products/buffalo-milk-v123.png'),
-  mixedMilk: require('../../../assets/products/mixed-milk-v123.png'),
-  lassi: require('../../../assets/products/lassi-v123.png'),
-  yogurt: require('../../../assets/products/yogurt-v123.png'),
-  cream: require('../../../assets/products/cream-v123.png'),
-  butter: require('../../../assets/products/butter-v123.png'),
-  cheese: require('../../../assets/products/cheese-v123.png'),
-  desiGhee: require('../../../assets/products/desi-ghee-v123.png'),
-  welcomeFarm: require('../../../assets/welcome-farm-v123.png'),
-  welcomeMilk: require('../../../assets/welcome-milk-v123.png'),
+  cow: { uri: `${PIC}/splash-cow-v123.png` },
+  customer1: { uri: `${PIC}/splash-customer-1-v123.png` },
+  customer2: { uri: `${PIC}/splash-customer-2-v123.png` },
+  customer3: { uri: `${PIC}/splash-customer-3-v123.png` },
+  customer4: { uri: `${PIC}/splash-customer-4-v123.png` },
+  farmer1: { uri: `${PIC}/splash-farmer-1-v123.png` },
+  farmer2: { uri: `${PIC}/splash-farmer-2-v123.png` },
+  farmer3: { uri: `${PIC}/splash-farmer-3-v123.png` },
+  farmer4: { uri: `${PIC}/splash-farmer-4-v123.png` },
+  riderWelcome: { uri: `${PIC}/splash-rider-welcome-v123.png` },
+  riderVerify: { uri: `${PIC}/splash-rider-verify-v123.png` },
+  riderEarn: { uri: `${PIC}/splash-rider-earn-v123.png` },
+  riderChat: { uri: `${PIC}/splash-rider-chat-v123.png` },
+  shopfront: { uri: `${PIC}/card-shopfront-v123.png` },
+  managerCounter: { uri: `${PIC}/card-manager-counter-v123.png` },
+  buffaloFarm: { uri: `${PIC}/card-buffalo-farm-v123.png` },
+  bottlesCrate: { uri: `${PIC}/card-bottles-crate-v123.png` },
+  welcomeFarm: { uri: `${PIC}/welcome-farm-v123.png` },
+  welcomeMilk: { uri: `${PIC}/welcome-milk-v123.png` },
+  cowMilk: { uri: `${PIC}/products/cow-milk-v123.png` },
+  buffaloMilk: { uri: `${PIC}/products/buffalo-milk-v123.png` },
+  mixedMilk: { uri: `${PIC}/products/mixed-milk-v123.png` },
+  lassi: { uri: `${PIC}/products/lassi-v123.png` },
+  yogurt: { uri: `${PIC}/products/yogurt-v123.png` },
+  cream: { uri: `${PIC}/products/cream-v123.png` },
+  butter: { uri: `${PIC}/products/butter-v123.png` },
+  cheese: { uri: `${PIC}/products/cheese-v123.png` },
+  desiGhee: { uri: `${PIC}/products/desi-ghee-v123.png` },
 } as const;
 
 const POOLS = {
@@ -80,7 +84,7 @@ const POOLS = {
 export type PictureKind = keyof typeof POOLS;
 
 /** Stable string hash (FNV-1a) — same seed, same picture, every render. */
-export function pictureHash(seed: string): number {
+export function pictureHash(seed: string): { uri: string } {
   let h = 0x811c9dc5;
   for (let i = 0; i < seed.length; i += 1) {
     h ^= seed.charCodeAt(i);
@@ -97,7 +101,7 @@ export function pictureArtFor(
   kind: PictureKind,
   seed?: string | number | null,
   index?: number | null,
-): number {
+): { uri: string } {
   const pool = POOLS[kind] ?? POOLS.shop;
   if (typeof index === 'number' && Number.isFinite(index)) {
     const offset = pictureHash(kind) % pool.length;

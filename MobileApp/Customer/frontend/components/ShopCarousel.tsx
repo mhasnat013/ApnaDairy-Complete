@@ -46,8 +46,8 @@ const makeStyles = (c: Palette) =>
       marginBottom: 10,
     },
     avatarText: { fontSize: 20, color: c.white, fontFamily: 'BricolageGrotesque_700Bold' },
-    nameRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-    name: { flexShrink: 1, fontSize: 15, color: c.text, fontFamily: 'BricolageGrotesque_700Bold' },
+    nameRow: { flexDirection: 'row', alignItems: 'center', gap: 4, minWidth: 0 },
+    name: { flex: 1, minWidth: 0, flexShrink: 1, fontSize: 15, color: c.text, fontFamily: 'BricolageGrotesque_700Bold' },
     city: {
       fontSize: 13,
       color: c.textMuted,

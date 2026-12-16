@@ -27,7 +27,6 @@ import { Asset } from 'expo-asset';
 
 const INTERNET_BASE =
   'https://apnadairy-mobile-web.vercel.app/pictures';
-const INTERNET_BOTTLE = `${INTERNET_BASE}/boot-bottle-v123.png`;
 
 interface Props {
   source: ImageSourcePropType;
@@ -60,11 +59,14 @@ function internetCandidates(asset: Asset): string[] {
   const type = /^(png|jpe?g|webp)$/i.test(String(asset.type ?? ''))
     ? String(asset.type).toLowerCase()
     : 'png';
-  if (!/^[a-z0-9-_]+$/i.test(name)) return [INTERNET_BOTTLE];
+  if (!/^[a-z0-9-_]+$/i.test(name)) return [];
+  // Product art lives under /products/; the root path returns the SPA
+  // HTML shell (200 text/html) for product names, which wasted a stage
+  // on every card. Try products first, then root. No bottle here:
+  // the bottle must never mask a failed distinct picture.
   return [
-    `${INTERNET_BASE}/${name}.${type}`,
     `${INTERNET_BASE}/products/${name}.${type}`,
-    INTERNET_BOTTLE,
+    `${INTERNET_BASE}/${name}.${type}`,
   ];
 }
 
@@ -125,19 +127,31 @@ export function AppImage({
       const fallback: string[] =
         typeof fallbackSource === 'number' && fallbackSource !== source
           ? await bundledCandidates(fallbackSource).catch(() => [] as string[])
-          : [];
-      const list = [
-        ...primary.filter((u) => u !== INTERNET_BOTTLE),
-        ...fallback.filter((u) => u !== INTERNET_BOTTLE),
-        INTERNET_BOTTLE,
-      ].filter((u, i, all) => u && all.indexOf(u) === i);
-      if (alive) setCandidates(list.length ? list : [INTERNET_BOTTLE]);
+          : fallbackSource && typeof fallbackSource === 'object' && 'uri' in fallbackSource
+            ? [String((fallbackSource as { uri?: unknown }).uri ?? '')].filter(Boolean)
+            : [];
+      // No universal bottle last resort (2026-12-16): it masked every
+      // failed distinct picture as the same bottle on every card.
+      // Logo callers pass the bottle itself as source, so they are
+      // unaffected; a truly failed card shows the soft frame.
+      const list = [...primary, ...fallback].filter(
+        (u, i, all) => u && all.indexOf(u) === i,
+      );
+      if (alive) setCandidates(list);
     })();
     return () => { alive = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
 
   const uri = candidates?.[stage];
+  const [loadedStage, setLoadedStage] = useState(-1);
+  useEffect(() => {
+    if (!uri || loadedStage === stage) return;
+    const id = setTimeout(() => {
+      if (candidates && stage + 1 < candidates.length) setStage(stage + 1);
+    }, 8000);
+    return () => clearTimeout(id);
+  }, [uri, stage, candidates, loadedStage]);
 
   // Still resolving, or every stage failed: soft frame only.
   if (!uri) {
@@ -153,9 +167,9 @@ export function AppImage({
     <NativeImage
       source={{ uri }}
       style={style}
-      resizeMode={uri === INTERNET_BOTTLE && stage > 0 ? 'contain' : resizeMode}
+      resizeMode={resizeMode}
       accessibilityLabel={accessibilityLabel}
-      onLoad={onLoad}
+      onLoad={() => { setLoadedStage(stage); onLoad?.(); }}
       onError={() => {
         if (candidates && stage + 1 < candidates.length) {
           setStage(stage + 1);

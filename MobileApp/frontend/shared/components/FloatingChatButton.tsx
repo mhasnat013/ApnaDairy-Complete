@@ -48,7 +48,7 @@ export function FloatingChatButton() {
   if (segments.includes('chat') || segments.includes('chats') || segments.includes('manager-chat') || segments.includes('assistant')) return null;
 
   const inTabs = TAB_GROUPS.has(segments[0]);
-  const bottom = inTabs ? tabBarHeight + 16 : bottomInset + 24;
+  const bottom = inTabs ? tabBarHeight + 12 : bottomInset + 20;
 
   return (
     <View
@@ -63,7 +63,7 @@ export function FloatingChatButton() {
         style={[styles.button, { backgroundColor: c.primary, borderColor: c.accent, shadowColor: c.shadow }]}
       >
         <AppImage
-          source={require('../../assets/ai-cow-v123.png')}
+          source={{ uri: 'https://apnadairy-mobile-web.vercel.app/pictures/ai-cow-v123.png' }}
           style={styles.cowImage}
           resizeMode="contain"
           accessibilityIgnoresInvertColors

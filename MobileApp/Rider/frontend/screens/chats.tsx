@@ -103,7 +103,7 @@ export default function RiderChatsScreen(): React.JSX.Element {
     // down to active rows; that is what left this tab loading.
     try {
       setError(null);
-      const active = await getActiveRide();
+      const active = await Promise.race([getActiveRide(), new Promise<never>((_, rej) => setTimeout(() => rej(new Error('timeout')), 12000))]);
       setActiveId(active?.id ?? null);
       setRides(active ? [active] : []);
     } catch (e) {

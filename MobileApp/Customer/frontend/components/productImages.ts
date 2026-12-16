@@ -25,16 +25,20 @@ type ProductLike = {
   image_path?: string | null;
 };
 
+// Explicit public URLs: release asset names are hashed, so guessing
+// the file name from the bundled asset failed on device and every
+// card collapsed to the bottle fallback (2026-12-16).
+const PIC = 'https://apnadairy-mobile-web.vercel.app/pictures/products';
 const IMAGES = {
-  mixedMilk: require('../../../frontend/assets/products/mixed-milk-v123.png'),
-  cowMilk: require('../../../frontend/assets/products/cow-milk-v123.png'),
-  buffaloMilk: require('../../../frontend/assets/products/buffalo-milk-v123.png'),
-  desiGhee: require('../../../frontend/assets/products/desi-ghee-v123.png'),
-  cheese: require('../../../frontend/assets/products/cheese-v123.png'),
-  butter: require('../../../frontend/assets/products/butter-v123.png'),
-  yogurt: require('../../../frontend/assets/products/yogurt-v123.png'),
-  cream: require('../../../frontend/assets/products/cream-v123.png'),
-  lassi: require('../../../frontend/assets/products/lassi-v123.png'),
+  mixedMilk: { uri: `${PIC}/mixed-milk-v123.png` },
+  cowMilk: { uri: `${PIC}/cow-milk-v123.png` },
+  buffaloMilk: { uri: `${PIC}/buffalo-milk-v123.png` },
+  desiGhee: { uri: `${PIC}/desi-ghee-v123.png` },
+  cheese: { uri: `${PIC}/cheese-v123.png` },
+  butter: { uri: `${PIC}/butter-v123.png` },
+  yogurt: { uri: `${PIC}/yogurt-v123.png` },
+  cream: { uri: `${PIC}/cream-v123.png` },
+  lassi: { uri: `${PIC}/lassi-v123.png` },
 } as const;
 
 /** Category-keyed pictures for the Categories tab circles (DB enum values). */

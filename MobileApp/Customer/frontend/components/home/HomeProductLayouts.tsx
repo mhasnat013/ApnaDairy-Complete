@@ -113,12 +113,13 @@ const makeStyles = (c: Palette) =>
     aiLine: { flex: 1 },
     priceRow: {
       flexDirection: 'row',
+      flexWrap: 'wrap',
       alignItems: 'center',
       justifyContent: 'space-between',
       gap: 8,
       marginTop: 8,
     },
-    price: { fontSize: 15, color: c.greenText, fontFamily: 'BricolageGrotesque_700Bold' },
+    price: { flexShrink: 1, minWidth: 0, fontSize: 15, color: c.greenText, fontFamily: 'BricolageGrotesque_700Bold' },
     unit: { fontSize: 11, color: c.textMuted, fontFamily: 'BricolageGrotesque_400Regular' },
     chip: { borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2, alignSelf: 'flex-start', marginTop: 6 },
     chipText: { fontSize: 10, fontFamily: 'BricolageGrotesque_700Bold' },
@@ -127,7 +128,8 @@ const makeStyles = (c: Palette) =>
       borderRadius: 8,
       borderWidth: 1.5,
       borderColor: '#f0b3ad',
-      paddingHorizontal: 14,
+      flexShrink: 1,
+      paddingHorizontal: 10,
       paddingVertical: 7,
       borderBottomWidth: 3,
       borderBottomColor: '#7a1f2b',
@@ -173,7 +175,7 @@ function OrderPill({
         pressed && !disabled && { opacity: 0.7 },
       ]}
     >
-      <Text style={[s.orderText, disabled && s.orderTextDisabled]}>
+      <Text style={[s.orderText, disabled && s.orderTextDisabled]} numberOfLines={1}>
         {expired ? t(STR.expired) : outOfStock ? t(STR.outOfStock) : t(STR.order)}
       </Text>
     </Pressable>

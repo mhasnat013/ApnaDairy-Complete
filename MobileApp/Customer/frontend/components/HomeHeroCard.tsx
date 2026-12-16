@@ -19,7 +19,7 @@ import { useTheme } from '@shared/theme/ThemeContext';
 import { useLanguage } from '@shared/i18n/LanguageContext';
 import { AppImage } from '@shared/components/common/AppImage';
 import { FadeSlideIn, Pulse } from '@shared/components/common/Animated';
-const HERO = require('../../../frontend/assets/card-buffalo-farm-v123.png');
+const HERO = { uri: 'https://apnadairy-mobile-web.vercel.app/pictures/card-buffalo-farm-v123.png' };
 const STR = {
   titleToday: { en: 'Fresh milk,\ntested today', ur: 'تازہ دودھ،\nآج جانچا ہوا' },
   titleGeneric: { en: 'Fresh milk,\nAI-tested', ur: 'تازہ دودھ،\nAI سے جانچا ہوا' },
@@ -54,13 +54,13 @@ const makeStyles = (c: Palette, dark: boolean) => {
     glossBand: { position: 'absolute', top: -40, right: '18%', width: 70, height: 320, backgroundColor: 'rgba(255,255,255,0.10)', transform: [{ rotate: '24deg' }] },
     // Pale disc behind the bottle so the white bottle pops on burgundy.
     disc: { position: 'absolute', right: 14, top: 18, width: 132, height: 132, borderRadius: 66, backgroundColor: 'rgba(255,243,214,0.22)', borderWidth: 1, borderColor: 'rgba(255,243,214,0.35)' },
-    img: { position: 'absolute', right: 10, top: 12, bottom: 34, width: '40%', borderRadius: 16, borderWidth: 2, borderColor: 'rgba(255,243,214,0.65)' },
+    img: { position: 'absolute', right: 10, top: 12, bottom: 52, width: '38%', borderRadius: 16, borderWidth: 2, borderColor: 'rgba(255,243,214,0.65)' },
     content: { padding: 18, maxWidth: '60%' },
     title: { fontSize: 25, lineHeight: 30, color: '#ffffff', fontFamily: 'BricolageGrotesque_700Bold' },
     cta: { alignSelf: 'flex-start', backgroundColor: c.accent, borderRadius: 10, paddingHorizontal: 20, paddingVertical: 10, marginTop: 14, borderBottomWidth: 3, borderBottomColor: c.crimsonDeep },
     ctaText: { fontSize: 14, color: c.onSecondary, fontFamily: 'BricolageGrotesque_700Bold' },
-    badges: { flexDirection: 'row', gap: 14, marginTop: 14 },
-    badge: { alignItems: 'center', gap: 2 },
+    badges: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 14, maxWidth: '100%' },
+    badge: { alignItems: 'center', gap: 2, flexShrink: 1, minWidth: 0 },
     badgeText: { fontSize: 9, color: '#fff3d6', fontFamily: 'BricolageGrotesque_600SemiBold' },
     // Rotated verification stamp, bottom-right over the bottle base.
     stamp: { position: 'absolute', right: 10, bottom: 10, transform: [{ rotate: '-10deg' }], borderWidth: 2, borderColor: c.accent, borderStyle: 'dashed', borderRadius: 10, backgroundColor: 'rgba(61,15,28,0.82)', paddingHorizontal: 8, paddingVertical: 5, alignItems: 'center' },

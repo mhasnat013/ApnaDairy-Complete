@@ -157,8 +157,9 @@ export default function RiderPerformanceScreen(): React.JSX.Element {
     // performance numbers themselves failed.
     try {
       setError(null);
+      const timeout = <T,>(pr: Promise<T>) => Promise.race([pr, new Promise<never>((_, rej) => setTimeout(() => rej(new Error('timeout')), 12000))]);
       const [p, rides, me, g] = await Promise.allSettled([
-        getRiderPerformance(), listRides(), getRiderMe(), loadGoal(),
+        timeout(getRiderPerformance()), timeout(listRides()), timeout(getRiderMe()), timeout(loadGoal()),
       ]);
       if (p.status === 'fulfilled') setPerf(p.value);
       if (rides.status === 'fulfilled') setHistory(rides.value);

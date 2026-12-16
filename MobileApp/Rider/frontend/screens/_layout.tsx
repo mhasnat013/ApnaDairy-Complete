@@ -63,14 +63,14 @@ export default function RiderTabsLayout() {
         },
         tabBarActiveTintColor: c.primaryDeep,
         tabBarActiveBackgroundColor: c.accent,
-        tabBarItemStyle: { borderRadius: 16, marginHorizontal: 2, marginVertical: 4, paddingHorizontal: 0 },
+        tabBarItemStyle: { borderRadius: 16, marginHorizontal: 0, marginVertical: 4, paddingHorizontal: 0 },
         tabBarInactiveTintColor: c.textMuted,
         // Labels (EN + longer Urdu) must never clip: smaller fixed
         // size, no font-scaling blow-up, full item width.
         tabBarAllowFontScaling: false,
         tabBarLabelStyle: {
           fontFamily: 'BricolageGrotesque_600SemiBold',
-          fontSize: 11,
+          fontSize: 10,
           lineHeight: 14,
           paddingHorizontal: 0,
           marginHorizontal: 0,

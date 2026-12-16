@@ -203,7 +203,7 @@ type Palette = ReturnType<typeof useTheme>['colors'];
 const makeStyles = (c: Palette) =>
   StyleSheet.create({
     safe: { flex: 1, backgroundColor: c.background },
-    scroll: { paddingBottom: 24 },
+    scroll: { paddingBottom: 96 },
     // Wide (web) screens: centre the Home content in a capped column so
     // cards do not stretch full-width. On a phone the cap never binds
     // (width 100%), so the phone layout is unchanged.
@@ -223,7 +223,7 @@ const makeStyles = (c: Palette) =>
     cardsSkeleton: { height: 220, marginTop: 16 },
     searchWrap: { paddingHorizontal: 16, marginTop: 12 },
     greetingWrap: { paddingHorizontal: 16, marginTop: 14 },
-    salaam: { fontSize: 24, color: c.text, fontFamily: 'BricolageGrotesque_700Bold' },
+    salaam: { paddingRight: 56, fontSize: 24, color: c.text, fontFamily: 'BricolageGrotesque_700Bold' },
     greetingSub: { marginTop: 2, fontSize: 13, color: c.textMuted, fontFamily: 'BricolageGrotesque_400Regular' },
     dots: { flexDirection: 'row', gap: 4, position: 'absolute', right: 16, top: 6 },
     dot: { width: 7, height: 7, borderRadius: 4 },
@@ -231,7 +231,7 @@ const makeStyles = (c: Palette) =>
     circleWrap: { alignItems: 'center', gap: 6, width: 72 },
     circle: { width: 66, height: 66, borderRadius: 33, backgroundColor: c.amberTint, borderWidth: 1, borderColor: c.sectionBorder, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
     circleImg: { width: '100%', height: '100%' },
-    circleLabel: { fontSize: 13, color: c.text, fontFamily: 'BricolageGrotesque_600SemiBold' },
+    circleLabel: { width: 72, textAlign: 'center', fontSize: 13, color: c.text, fontFamily: 'BricolageGrotesque_600SemiBold' },
     searchBar: {
       flexDirection: 'row',
       alignItems: 'center',
@@ -244,7 +244,7 @@ const makeStyles = (c: Palette) =>
       paddingHorizontal: 18,
       gap: 10,
     },
-    searchText: { fontSize: 15, color: c.textMuted },
+    searchText: { flex: 1, minWidth: 0, fontSize: 15, color: c.textMuted },
     // Forest/amber: every Home section is a tinted card with a thick
     // top border in its own identity (overrides below / inline per
     // category) — no two neighbouring sections look alike.
@@ -507,7 +507,7 @@ export default function CustomerHomeScreen() {
         )}
 
         <View style={s.greetingWrap}>
-          <Text style={s.salaam}>{t(STR.salaam)}{firstName ? `, ${firstName}` : ''}</Text>
+          <Text style={s.salaam} numberOfLines={1}>{t(STR.salaam)}{firstName ? `, ${firstName}` : ''}</Text>
           <Text style={s.greetingSub}>{t(STR.welcomeMarket)}</Text>
           <View style={s.dots}>{[c.gBlue, c.gRed, c.gYellow, c.gGreen].map((d) => <View key={d} style={[s.dot, { backgroundColor: d }]} />)}</View>
         </View>
@@ -515,7 +515,7 @@ export default function CustomerHomeScreen() {
         <View style={s.searchWrap}>
           <Pressable style={s.searchBar} onPress={() => router.push('/(customer)/search')}>
             <Ionicons name="search-outline" size={20} color={c.primary} />
-            <Text style={s.searchText}>{t(STR.searchProducts)}</Text>
+            <Text style={s.searchText} numberOfLines={1}>{t(STR.searchProducts)}</Text>
             <Ionicons name="options-outline" size={20} color={c.secondary} />
           </Pressable>
         </View>
@@ -531,7 +531,7 @@ export default function CustomerHomeScreen() {
           ] as const).map((cat) => (
             <Pressable key={cat.label} style={({ pressed }) => [s.circleWrap, pressed && { opacity: 0.7 }]} onPress={() => openCategory(cat.label)}>
               <View style={s.circle}><AppImage source={cat.img} style={s.circleImg} resizeMode="cover" accessibilityLabel={cat.label} /></View>
-              <Text style={s.circleLabel}>{t(STR[cat.str])}</Text>
+              <Text style={s.circleLabel} numberOfLines={1}>{t(STR[cat.str])}</Text>
             </Pressable>
           ))}
         </View>
