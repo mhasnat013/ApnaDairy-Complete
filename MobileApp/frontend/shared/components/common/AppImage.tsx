@@ -61,6 +61,18 @@ export function registerPictureUrl(moduleId: number, uri: string): number {
   return moduleId;
 }
 
+// Bottle logo (BootSplash, Logo, IconMark, welcome/story headers): the
+// exact public URL is registered here, once, so every logo surface gets
+// the verified fallback (same Metro module id everywhere). Without it
+// the release build guessed the internet file name from the hashed
+// bundled asset name, every candidate failed, and the splash + login
+// header showed a blank pale frame (device screenshots 2026-12-16),
+// while card art (registered in PictureImage) rendered fine.
+registerPictureUrl(
+  require('../../../assets/boot-bottle-v123.png'),
+  `${INTERNET_BASE}/boot-bottle-v123.png`,
+);
+
 function internetCandidates(asset: Asset): string[] {
   const rawName = String(asset.name ?? '').split('/').pop() ?? '';
   const name = rawName

@@ -208,7 +208,9 @@ export default function LoginScreen() {
         router.replace('/(auth)/continue-as');
       }
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Google sign-in failed.');
+      // Simple popup only — never raw provider/backend error text.
+      const msg = e instanceof Error ? e.message : '';
+      setError(/cancel/i.test(msg) ? 'Google sign-in was cancelled.' : 'Google sign-in could not finish. Please try again.');
     } finally {
       setGoogleLoading(false);
     }

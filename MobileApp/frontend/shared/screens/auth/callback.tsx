@@ -274,6 +274,23 @@ async function customerProfileRole(
   }
 }
 
+/** Live Google session already in storage on either project, if any. */
+async function existingGoogleSession(
+  roles: PendingAuthRole[],
+): Promise<EstablishedSession | null> {
+  for (const role of roles) {
+    try {
+      const { data } = await clientForRole(role).auth.getSession();
+      if (data.session) {
+        return { session: data.session, user: data.session.user ?? null, role };
+      }
+    } catch {
+      // Lane not configured — try the other project.
+    }
+  }
+  return null;
+}
+
 export default function AuthCallbackScreen() {
   const { colors: c } = useTheme();
   const { t } = useLanguage();
@@ -330,7 +347,9 @@ export default function AuthCallbackScreen() {
       // into the welcome splash) via a stale pending role.
       void clearPendingAuthRole().catch(() => {});
       void markWelcomeSeen();
-      setMessage(/invalid flow state|code verifier|pkce/i.test(e instanceof Error ? e.message : '') ? 'Google sign-in could not finish. Please try again.' : e instanceof Error ? e.message : 'Sign-in failed. Please try again.');
+      // Simple popup wording only — never the provider's raw error text.
+      void e;
+      setMessage(isEmailLink ? 'This link could not be verified. Please request a new link and try again.' : 'Google sign-in could not finish. Please try again.');
       setTimeout(() => {
         if (alive) router.replace('/(auth)/login');
       }, 2500);
@@ -356,11 +375,9 @@ export default function AuthCallbackScreen() {
       handledKeyRef.current = signalKey;
       try {
         if (merged.error) {
-          throw new Error(
-            merged.errorDescription && merged.errorDescription.length > 0
-              ? merged.errorDescription
-              : 'Sign-in failed. Please try again.',
-          );
+          // Provider error detail stays out of the UI (simple message
+          // in fail()); the flow is dead either way.
+          throw new Error('provider error');
         }
 
         // Password-recovery links are owned by RecoveryLinkHandler in
@@ -377,15 +394,24 @@ export default function AuthCallbackScreen() {
         // role selection. If a role was already picked (saved app
         // session), go straight to that role's home; otherwise the
         // warm flow owns routing to Continue-as, so just go there once.
-        if (merged.code && wasCodeExchanged(merged.code)) {
-          await markWelcomeSeen();
+        if (merged.code) {
+          // A saved app session means this code was already exchanged
+          // and routed in a previous app run (Android relaunched the
+          // activity from the deep link after the warm flow finished).
+          // Re-exchanging the burned code only errors and bounced the
+          // user splash -> login in a loop (2026-12-16): go straight
+          // to the saved role's home instead. Same for a code this
+          // run already exchanged (warm flow owns Continue-as then).
           const saved = await getSession().catch(() => null);
-          if (!alive) return;
-          if (saved?.role === 'farmer') router.replace('/(tabs)/home');
-          else if (saved?.role === 'rider') router.replace('/(rider)/home');
-          else if (saved?.role === 'customer') router.replace('/(customer)/home');
-          else router.replace('/(auth)/continue-as');
-          return;
+          if (saved?.role || wasCodeExchanged(merged.code)) {
+            await markWelcomeSeen();
+            if (!alive) return;
+            if (saved?.role === 'farmer') router.replace('/(tabs)/home');
+            else if (saved?.role === 'rider') router.replace('/(rider)/home');
+            else if (saved?.role === 'customer') router.replace('/(customer)/home');
+            else router.replace('/(auth)/continue-as');
+            return;
+          }
         }
 
         const pending = await getPendingAuthRole();
@@ -399,10 +425,21 @@ export default function AuthCallbackScreen() {
           );
           established = { ...value, role };
         } else if (merged.code) {
-          const { value, role } = await tryClients(roles, (client) =>
-            exchangeCode(client, merged.code as string, merged.flowId),
-          );
-          established = { ...value, role };
+          try {
+            const { value, role } = await tryClients(roles, (client) =>
+              exchangeCode(client, merged.code as string, merged.flowId),
+            );
+            established = { ...value, role };
+          } catch (exchangeError) {
+            // The code may already have been exchanged by the warm
+            // flow in a previous app run (single-use: re-exchange
+            // fails with invalid flow state) while its Google session
+            // is still live in storage. Finish from that session —
+            // home or Continue-as below — instead of erroring back
+            // to splash/login. No live session = genuinely dead flow.
+            established = await existingGoogleSession(roles);
+            if (!established) throw exchangeError;
+          }
         } else if (merged.accessToken) {
           const { value, role } = await tryClients(roles, (client) =>
             setFragmentSession(
@@ -420,21 +457,7 @@ export default function AuthCallbackScreen() {
           // goes home below, a new user goes to Continue-as. Only when
           // no session exists anywhere is this a dead flow: clear the
           // stale pending flag and land on login, never splash/welcome.
-          for (const role of roles) {
-            try {
-              const { data } = await clientForRole(role).auth.getSession();
-              if (data.session) {
-                established = {
-                  session: data.session,
-                  user: data.session.user ?? null,
-                  role,
-                };
-                break;
-              }
-            } catch {
-              // Lane not configured — try the other project.
-            }
-          }
+          established = await existingGoogleSession(roles);
           if (!established) {
             if (!final) {
               // Params/code may still be hydrating — do not consume
@@ -465,7 +488,10 @@ export default function AuthCallbackScreen() {
               router.replace('/(tabs)/home');
             }
           } else {
-            await clearPendingAuthRole();
+            // Keep the pending lane stored until Continue-as finishes
+            // (it clears it on success/back): clearing it here left a
+            // relaunch with an orphaned Google session and no lane,
+            // which fell back to splash/login instead of role pick.
             if (alive) router.replace('/(auth)/continue-as');
           }
           return;
@@ -515,7 +541,8 @@ export default function AuthCallbackScreen() {
           return;
         }
 
-        await clearPendingAuthRole();
+        // Keep the pending lane stored until Continue-as finishes
+        // (see the farmer branch above).
         if (alive) router.replace('/(auth)/continue-as');
       } catch (e) {
         fail(e);

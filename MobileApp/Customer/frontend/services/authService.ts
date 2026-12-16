@@ -161,10 +161,15 @@ async function signInWithGoogleOnce(): Promise<void> {
 
     const { code, flowId } = parseOAuthRedirect(result.url);
     if (!code) {
-      throw new Error('Could not receive the authorization code from Google. Please try again.');
+      throw new Error('Google sign-in could not finish. Please try again.');
     }
 
-    const { session } = await exchangeCodeOnce(supabase, code, flowId);
+    // Prefer the flow id signInWithOAuth returned for THIS flow; the
+    // redirect only carries sb_flow_id when that experimental option
+    // is on, and without a flow id the exchange reads the most recent
+    // flow's verifier (wrong after any second flow starts).
+    const oauthFlowId = (data as { flowId?: string }).flowId ?? null;
+    const { session } = await exchangeCodeOnce(supabase, code, flowId ?? oauthFlowId);
 
     const profileRole = await customerProfileRole(session.access_token);
     if (profileRole) {

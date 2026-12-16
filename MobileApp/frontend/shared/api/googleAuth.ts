@@ -213,10 +213,14 @@ async function startGoogleOAuthOnce(): Promise<GoogleOAuthOutcome> {
 
     const { code, flowId } = parseOAuthRedirect(result.url);
     if (!code) {
-      throw new Error('Could not receive the authorization code from Google. Please try again.');
+      throw new Error('Google sign-in could not finish. Please try again.');
     }
 
-    const { session } = await exchangeCodeOnce(supabase, code, flowId);
+    // Prefer the flow id signInWithOAuth returned for THIS flow (see
+    // the customer lane): without it the exchange reads the most
+    // recent flow's verifier, which a second flow overwrites.
+    const oauthFlowId = (data as { flowId?: string }).flowId ?? null;
+    const { session } = await exchangeCodeOnce(supabase, code, flowId ?? oauthFlowId);
 
     const { data: userData, error: userError } = await supabase.auth.getUser();
     const user = userData?.user;

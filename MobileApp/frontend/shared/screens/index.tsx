@@ -96,12 +96,19 @@ export default function Index() {
       // login/signup, ONE TIME only (seen flag set on finish/skip).
       // Returning logged-out users go straight to login.
       let next: EntryTarget = '/(auth)/login';
+      const sess = await getSession().catch(() => null);
       // GOOGLE SPLASH-LOOP FIX: a returning OAuth deep link that lands
       // on this root route goes straight to the callback screen with
-      // its code — never to the boot splash / welcome stories.
-      const callbackParams = callbackParamsFromUrl(
-        await Linking.getInitialURL().catch(() => null),
-      );
+      // its code — never to the boot splash / welcome stories. But a
+      // saved app session means the code was already exchanged and
+      // routed in a previous run: forwarding the burned code to the
+      // callback only errors back to login, so a signed-in user
+      // routes by role below and the stale link is ignored.
+      const callbackParams = sess
+        ? null
+        : callbackParamsFromUrl(
+            await Linking.getInitialURL().catch(() => null),
+          );
       if (callbackParams) {
         await markWelcomeSeen();
         if (alive) {
@@ -109,7 +116,6 @@ export default function Index() {
         }
         return;
       }
-      const sess = await getSession().catch(() => null);
       if (sess) {
         // A signed-in user never sees the story splash again.
         await markWelcomeSeen();
