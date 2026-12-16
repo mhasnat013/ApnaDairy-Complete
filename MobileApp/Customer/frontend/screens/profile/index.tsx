@@ -276,7 +276,7 @@ function makeStyles(c: ReturnType<typeof useTheme>['colors']) {
     // bar + 16). With only 32px of bottom padding the Logout button
     // ended up underneath it when scrolled to the bottom. 112px keeps
     // Logout ~25px clear of the button's top edge.
-    scroll: { paddingBottom: 112 },
+    scroll: { paddingBottom: 20 }, // compact: no reserved blank band for floating chatbot button
     headerCard: {
       marginBottom: 16, borderWidth: 1, borderColor: c.border,
       shadowColor: '#000', shadowOpacity: 0.06, shadowRadius: 8,

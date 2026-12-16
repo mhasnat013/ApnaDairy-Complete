@@ -149,7 +149,7 @@ export default function RiderProfileScreen(): React.JSX.Element {
   // 24px clear of the button's top edge.
   return (
     <RiderScreen title={t(STR.title)}>
-    <ScrollView style={{ flex: 1, backgroundColor: c.background }} contentContainerStyle={{ paddingBottom: 112 }}>
+    <ScrollView style={{ flex: 1, backgroundColor: c.background }} contentContainerStyle={{ paddingBottom: 20 }}>
       <ErrorPopup message={error} visible={!!error} onClose={() => setError(null)} />
       <RiderHero
         uri={(profile as any)?.photo_url ?? (profile as any)?.avatar_url}

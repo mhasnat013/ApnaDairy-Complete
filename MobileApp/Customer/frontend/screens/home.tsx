@@ -205,7 +205,9 @@ type Palette = ReturnType<typeof useTheme>['colors'];
 const makeStyles = (c: Palette) =>
   StyleSheet.create({
     safe: { flex: 1, backgroundColor: c.background },
-    scroll: { paddingBottom: 96 },
+    // Compact: no big reserved blank band for the floating chatbot
+    // button — it floats over content above the tab bar.
+    scroll: { paddingBottom: 20 },
     // Wide (web) screens: centre the Home content in a capped column so
     // cards do not stretch full-width. On a phone the cap never binds
     // (width 100%), so the phone layout is unchanged.

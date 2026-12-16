@@ -305,7 +305,7 @@ const makeStyles = (c: ReturnType<typeof useTheme>['colors']) => StyleSheet.crea
   // bar + 16). With only 32px of bottom padding the Log out button
   // ended up underneath it when scrolled to the bottom. 112px keeps
   // Log out ~25px clear of the button's top edge.
-  list: { paddingBottom: 112, gap: 16 },
+  list: { paddingBottom: 20, gap: 16 }, // compact: no reserved blank band for floating chatbot button
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   bodyWrap: { flex: 1, marginHorizontal: -20, paddingHorizontal: 20 },
   headerCard: {},

@@ -53,7 +53,7 @@ export function FloatingChatButton() {
   if (segments.includes('chat') || segments.includes('chats') || segments.includes('manager-chat') || segments.includes('assistant')) return null;
 
   const inTabs = TAB_GROUPS.has(segments[0]);
-  const bottom = inTabs ? tabBarHeight + 12 : bottomInset + 20;
+  const bottom = inTabs ? tabBarHeight + 8 : bottomInset + 16;
 
   return (
     <View
