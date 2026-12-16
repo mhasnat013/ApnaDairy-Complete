@@ -20,63 +20,66 @@
 // two different screens.
 import React, { useEffect, useState } from 'react';
 import { StyleProp, ImageStyle } from 'react-native';
-import { AppImage } from './AppImage';
+import { AppImage, registerPictureUrl } from './AppImage';
 
 // Static requires (Metro needs literal paths — no dynamic require).
-// Explicit public picture URLs (2026-12-16): in a release APK the
-// bundled asset's name is hashed, so deriving the internet file name
-// from it failed and every card fell back to the same bottle. These
-// exact URLs are verified 200 image/png on the public Vercel copy;
-// the same files are bundled via assetBundlePatterns for offline.
+// BUNDLED-FIRST (2026-12-16, Hasnat: bottles in everything, whole app):
+// card art is the bundled file inside the APK (works offline, no network
+// dependency), with its exact public Vercel URL registered as fallback.
+// The three milk product photos and the bottle-crate card are NOT used
+// on any card any more: they are literally bottle pictures, and with
+// live image_url null for every product they made every milk card,
+// marketplace thumb and rider order thumb a bottle. Milk cards now
+// rotate distinct farm/people scenes; the bottle is logo-only.
 const PIC = 'https://apnadairy-mobile-web.vercel.app/pictures';
+function art(bundled: number, file: string) {
+  registerPictureUrl(bundled, `${PIC}/${file}`);
+  return { bundled, uri: `${PIC}/${file}` };
+}
 const ART = {
-  cow: { uri: `${PIC}/splash-cow-v123.png` },
-  customer1: { uri: `${PIC}/splash-customer-1-v123.png` },
-  customer2: { uri: `${PIC}/splash-customer-2-v123.png` },
-  customer3: { uri: `${PIC}/splash-customer-3-v123.png` },
-  customer4: { uri: `${PIC}/splash-customer-4-v123.png` },
-  farmer1: { uri: `${PIC}/splash-farmer-1-v123.png` },
-  farmer2: { uri: `${PIC}/splash-farmer-2-v123.png` },
-  farmer3: { uri: `${PIC}/splash-farmer-3-v123.png` },
-  farmer4: { uri: `${PIC}/splash-farmer-4-v123.png` },
-  riderWelcome: { uri: `${PIC}/splash-rider-welcome-v123.png` },
-  riderVerify: { uri: `${PIC}/splash-rider-verify-v123.png` },
-  riderEarn: { uri: `${PIC}/splash-rider-earn-v123.png` },
-  riderChat: { uri: `${PIC}/splash-rider-chat-v123.png` },
-  shopfront: { uri: `${PIC}/card-shopfront-v123.png` },
-  managerCounter: { uri: `${PIC}/card-manager-counter-v123.png` },
-  buffaloFarm: { uri: `${PIC}/card-buffalo-farm-v123.png` },
-  bottlesCrate: { uri: `${PIC}/card-bottles-crate-v123.png` },
-  welcomeFarm: { uri: `${PIC}/welcome-farm-v123.png` },
-  welcomeMilk: { uri: `${PIC}/welcome-milk-v123.png` },
-  cowMilk: { uri: `${PIC}/products/cow-milk-v123.png` },
-  buffaloMilk: { uri: `${PIC}/products/buffalo-milk-v123.png` },
-  mixedMilk: { uri: `${PIC}/products/mixed-milk-v123.png` },
-  lassi: { uri: `${PIC}/products/lassi-v123.png` },
-  yogurt: { uri: `${PIC}/products/yogurt-v123.png` },
-  cream: { uri: `${PIC}/products/cream-v123.png` },
-  butter: { uri: `${PIC}/products/butter-v123.png` },
-  cheese: { uri: `${PIC}/products/cheese-v123.png` },
-  desiGhee: { uri: `${PIC}/products/desi-ghee-v123.png` },
+  cow: art(require('../../../assets/splash-cow-v123.png'), 'splash-cow-v123.png'),
+  customer1: art(require('../../../assets/splash-customer-1-v123.png'), 'splash-customer-1-v123.png'),
+  customer2: art(require('../../../assets/splash-customer-2-v123.png'), 'splash-customer-2-v123.png'),
+  customer3: art(require('../../../assets/splash-customer-3-v123.png'), 'splash-customer-3-v123.png'),
+  customer4: art(require('../../../assets/splash-customer-4-v123.png'), 'splash-customer-4-v123.png'),
+  farmer1: art(require('../../../assets/splash-farmer-1-v123.png'), 'splash-farmer-1-v123.png'),
+  farmer2: art(require('../../../assets/splash-farmer-2-v123.png'), 'splash-farmer-2-v123.png'),
+  farmer3: art(require('../../../assets/splash-farmer-3-v123.png'), 'splash-farmer-3-v123.png'),
+  farmer4: art(require('../../../assets/splash-farmer-4-v123.png'), 'splash-farmer-4-v123.png'),
+  riderWelcome: art(require('../../../assets/splash-rider-welcome-v123.png'), 'splash-rider-welcome-v123.png'),
+  riderVerify: art(require('../../../assets/splash-rider-verify-v123.png'), 'splash-rider-verify-v123.png'),
+  riderEarn: art(require('../../../assets/splash-rider-earn-v123.png'), 'splash-rider-earn-v123.png'),
+  riderChat: art(require('../../../assets/splash-rider-chat-v123.png'), 'splash-rider-chat-v123.png'),
+  shopfront: art(require('../../../assets/card-shopfront-v123.png'), 'card-shopfront-v123.png'),
+  managerCounter: art(require('../../../assets/card-manager-counter-v123.png'), 'card-manager-counter-v123.png'),
+  buffaloFarm: art(require('../../../assets/card-buffalo-farm-v123.png'), 'card-buffalo-farm-v123.png'),
+  welcomeFarm: art(require('../../../assets/welcome-farm-v123.png'), 'welcome-farm-v123.png'),
+  lassi: art(require('../../../assets/products/lassi-v123.png'), 'products/lassi-v123.png'),
+  yogurt: art(require('../../../assets/products/yogurt-v123.png'), 'products/yogurt-v123.png'),
+  cream: art(require('../../../assets/products/cream-v123.png'), 'products/cream-v123.png'),
+  butter: art(require('../../../assets/products/butter-v123.png'), 'products/butter-v123.png'),
+  cheese: art(require('../../../assets/products/cheese-v123.png'), 'products/cheese-v123.png'),
+  desiGhee: art(require('../../../assets/products/desi-ghee-v123.png'), 'products/desi-ghee-v123.png'),
 } as const;
 
 const POOLS = {
-  // Home partner-shop banner: shopfront / crates / loading / handover.
-  partner: [ART.shopfront, ART.bottlesCrate, ART.customer2, ART.welcomeFarm, ART.customer4, ART.farmer1, ART.cow, ART.welcomeMilk],
+  // Home partner-shop banner: shopfront / loading / handover scenes.
+  partner: [ART.shopfront, ART.customer2, ART.welcomeFarm, ART.customer4, ART.farmer1, ART.cow, ART.managerCounter, ART.buffaloFarm],
   // Home nearby-shops rail: different scenes from the partner banner.
-  nearby: [ART.customer3, ART.buffaloFarm, ART.customer1, ART.farmer2, ART.welcomeMilk, ART.farmer4, ART.managerCounter, ART.shopfront],
+  nearby: [ART.customer3, ART.buffaloFarm, ART.customer1, ART.farmer2, ART.farmer4, ART.managerCounter, ART.shopfront, ART.cow],
   // Generic shop card / shop header.
-  shop: [ART.farmer1, ART.shopfront, ART.customer1, ART.bottlesCrate, ART.cow, ART.customer3, ART.welcomeFarm],
+  shop: [ART.farmer1, ART.shopfront, ART.customer1, ART.cow, ART.customer3, ART.welcomeFarm, ART.buffaloFarm],
   // Farmer's area-manager cards: counter / weighing / ledger scenes.
-  manager: [ART.managerCounter, ART.farmer3, ART.farmer4, ART.customer4, ART.farmer1, ART.shopfront, ART.bottlesCrate],
+  manager: [ART.managerCounter, ART.farmer3, ART.farmer4, ART.customer4, ART.farmer1, ART.shopfront, ART.cow],
   // Farm banners.
   farm: [ART.buffaloFarm, ART.cow, ART.farmer2, ART.customer1, ART.farmer4],
   // Rider cards/avatars/heroes.
   rider: [ART.riderWelcome, ART.riderEarn, ART.riderChat, ART.riderVerify, ART.customer3],
-  // Generic milk/product thumb (real product photo wins when present).
-  milk: [ART.cowMilk, ART.mixedMilk, ART.buffaloMilk, ART.lassi, ART.yogurt, ART.cream, ART.butter, ART.cheese, ART.desiGhee],
-  // Home hero artwork (not the bottle logo repeated).
-  hero: [ART.buffaloFarm, ART.welcomeFarm, ART.cow, ART.bottlesCrate, ART.customer2],
+  // Milk/product thumb: farm/people scenes + byproduct photos, never a
+  // bottle photo (real product photo still wins on detail screens).
+  milk: [ART.cow, ART.buffaloFarm, ART.welcomeFarm, ART.farmer1, ART.farmer2, ART.shopfront, ART.managerCounter, ART.customer1, ART.yogurt, ART.desiGhee],
+  // Home hero artwork.
+  hero: [ART.buffaloFarm, ART.welcomeFarm, ART.cow, ART.customer2, ART.farmer1],
   // Story/welcome accents.
   story: [ART.cow, ART.shopfront, ART.buffaloFarm, ART.customer1, ART.farmer1, ART.riderWelcome],
 } as const;
@@ -84,7 +87,7 @@ const POOLS = {
 export type PictureKind = keyof typeof POOLS;
 
 /** Stable string hash (FNV-1a) — same seed, same picture, every render. */
-export function pictureHash(seed: string): { uri: string } {
+export function pictureHash(seed: string): number {
   let h = 0x811c9dc5;
   for (let i = 0; i < seed.length; i += 1) {
     h ^= seed.charCodeAt(i);
@@ -101,7 +104,7 @@ export function pictureArtFor(
   kind: PictureKind,
   seed?: string | number | null,
   index?: number | null,
-): { uri: string } {
+): { bundled: number; uri: string } {
   const pool = POOLS[kind] ?? POOLS.shop;
   if (typeof index === 'number' && Number.isFinite(index)) {
     const offset = pictureHash(kind) % pool.length;
@@ -145,8 +148,8 @@ export function PictureImage({ uri, kind = 'shop', seed, index, style, label }: 
   return (
     <AppImage
       onError={() => setFailed(true)}
-      source={real && !failed ? { uri: real } : art}
-      fallbackSource={art}
+      source={real && !failed ? { uri: real } : art.bundled}
+      fallbackSource={[{ uri: art.uri }, art.bundled]}
       style={style}
       resizeMode="cover"
       accessibilityLabel={label ?? (real ? 'Photo' : 'ApnaDairy picture')}

@@ -13,6 +13,7 @@
 // category + milk_type, lowercased.
 import type { ImageSourcePropType } from 'react-native';
 import { isUsablePhoto, pictureHash } from '@shared/components/common/PictureImage';
+import { registerPictureUrl } from '@shared/components/common/AppImage';
 
 type ProductLike = {
   id?: string | number | null;
@@ -25,25 +26,38 @@ type ProductLike = {
   image_path?: string | null;
 };
 
-// Explicit public URLs: release asset names are hashed, so guessing
-// the file name from the bundled asset failed on device and every
-// card collapsed to the bottle fallback (2026-12-16).
-const PIC = 'https://apnadairy-mobile-web.vercel.app/pictures/products';
+// BUNDLED-FIRST (2026-12-16, Hasnat: bottles in everything): pictures
+// are the bundled files inside the APK, exact public URL registered as
+// fallback. The cow/buffalo/mixed milk photos are bottle photos and
+// live image_url is null for every product, so they made every milk
+// card a bottle; milk now rotates distinct farm/people scenes and the
+// bottle stays logo-only. Byproducts keep their exact type photo
+// (ghee jar, yogurt bowl, butter, cheese, cream, lassi — no bottles).
+const PIC = 'https://apnadairy-mobile-web.vercel.app/pictures';
+function img(bundled: number, file: string): number {
+  return registerPictureUrl(bundled, `${PIC}/${file}`);
+}
 const IMAGES = {
-  mixedMilk: { uri: `${PIC}/mixed-milk-v123.png` },
-  cowMilk: { uri: `${PIC}/cow-milk-v123.png` },
-  buffaloMilk: { uri: `${PIC}/buffalo-milk-v123.png` },
-  desiGhee: { uri: `${PIC}/desi-ghee-v123.png` },
-  cheese: { uri: `${PIC}/cheese-v123.png` },
-  butter: { uri: `${PIC}/butter-v123.png` },
-  yogurt: { uri: `${PIC}/yogurt-v123.png` },
-  cream: { uri: `${PIC}/cream-v123.png` },
-  lassi: { uri: `${PIC}/lassi-v123.png` },
+  cowScene: img(require('../../../frontend/assets/splash-cow-v123.png'), 'splash-cow-v123.png'),
+  buffaloFarm: img(require('../../../frontend/assets/card-buffalo-farm-v123.png'), 'card-buffalo-farm-v123.png'),
+  welcomeFarm: img(require('../../../frontend/assets/welcome-farm-v123.png'), 'welcome-farm-v123.png'),
+  farmer1: img(require('../../../frontend/assets/splash-farmer-1-v123.png'), 'splash-farmer-1-v123.png'),
+  farmer2: img(require('../../../frontend/assets/splash-farmer-2-v123.png'), 'splash-farmer-2-v123.png'),
+  farmer3: img(require('../../../frontend/assets/splash-farmer-3-v123.png'), 'splash-farmer-3-v123.png'),
+  shopfront: img(require('../../../frontend/assets/card-shopfront-v123.png'), 'card-shopfront-v123.png'),
+  managerCounter: img(require('../../../frontend/assets/card-manager-counter-v123.png'), 'card-manager-counter-v123.png'),
+  customer1: img(require('../../../frontend/assets/splash-customer-1-v123.png'), 'splash-customer-1-v123.png'),
+  desiGhee: img(require('../../../frontend/assets/products/desi-ghee-v123.png'), 'products/desi-ghee-v123.png'),
+  cheese: img(require('../../../frontend/assets/products/cheese-v123.png'), 'products/cheese-v123.png'),
+  butter: img(require('../../../frontend/assets/products/butter-v123.png'), 'products/butter-v123.png'),
+  yogurt: img(require('../../../frontend/assets/products/yogurt-v123.png'), 'products/yogurt-v123.png'),
+  cream: img(require('../../../frontend/assets/products/cream-v123.png'), 'products/cream-v123.png'),
+  lassi: img(require('../../../frontend/assets/products/lassi-v123.png'), 'products/lassi-v123.png'),
 } as const;
 
 /** Category-keyed pictures for the Categories tab circles (DB enum values). */
 export const productImages: Record<string, ImageSourcePropType> = {
-  milk: IMAGES.mixedMilk,
+  milk: IMAGES.cowScene,
   ghee: IMAGES.desiGhee,
   cheese: IMAGES.cheese,
   butter: IMAGES.butter,
@@ -88,10 +102,13 @@ export function productImageFor(
   }
   if (hay.includes('cream')) return IMAGES.cream;
   if (hay.includes('lassi')) return IMAGES.lassi;
-  // Milk: rotate the three milk photos. The product's own milk_type
-  // photo stays in the rotation; seed+index only picks which of the
-  // three generic milk pictures this card shows.
-  const milkPool = [IMAGES.cowMilk, IMAGES.buffaloMilk, IMAGES.mixedMilk];
+  // Milk: rotate distinct farm/people scenes (never a bottle photo);
+  // position rotation guarantees neighbouring milk cards differ.
+  const milkPool = [
+    IMAGES.cowScene, IMAGES.buffaloFarm, IMAGES.welcomeFarm,
+    IMAGES.farmer1, IMAGES.farmer2, IMAGES.shopfront,
+    IMAGES.managerCounter, IMAGES.customer1, IMAGES.farmer3,
+  ];
   if (typeof index === 'number' && Number.isFinite(index)) {
     // Pure position rotation: neighbouring milk cards never match
     // (hash(seed)+index could still collide for adjacent seeds).

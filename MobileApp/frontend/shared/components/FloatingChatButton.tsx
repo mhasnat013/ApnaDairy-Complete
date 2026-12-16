@@ -8,7 +8,7 @@
 // can never sit on top of a chat input / Send button. Opens the top-level
 // /chat route — no role's tab bar.
 import React from 'react';
-import { AppImage } from '@shared/components/common/AppImage';
+import { AppImage, registerPictureUrl } from '@shared/components/common/AppImage';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { useRouter, useSegments } from 'expo-router';
 import { useTheme } from '@shared/theme/ThemeContext';
@@ -29,6 +29,11 @@ const HIDDEN_FIRST_SEGMENTS = new Set([
 
 // Groups whose screens sit inside a bottom tab navigator.
 const TAB_GROUPS = new Set(['(tabs)', '(customer)', '(rider)']);
+
+const AI_COW = registerPictureUrl(
+  require('../../assets/ai-cow-v123.png'),
+  'https://apnadairy-mobile-web.vercel.app/pictures/ai-cow-v123.png',
+);
 
 export function FloatingChatButton() {
   const { colors: c } = useTheme();
@@ -63,7 +68,7 @@ export function FloatingChatButton() {
         style={[styles.button, { backgroundColor: c.primary, borderColor: c.accent, shadowColor: c.shadow }]}
       >
         <AppImage
-          source={{ uri: 'https://apnadairy-mobile-web.vercel.app/pictures/ai-cow-v123.png' }}
+          source={AI_COW}
           style={styles.cowImage}
           resizeMode="contain"
           accessibilityIgnoresInvertColors

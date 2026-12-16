@@ -30,8 +30,8 @@ const INTERNET_BASE =
 
 interface Props {
   source: ImageSourcePropType;
-  /** Distinct bundled artwork to show if `source` fails to load. */
-  fallbackSource?: ImageSourcePropType;
+  /** Distinct artwork to show if `source` fails to load (one or many, tried in order). */
+  fallbackSource?: ImageSourcePropType | ImageSourcePropType[];
   style?: StyleProp<ImageStyle>;
   resizeMode?: 'cover' | 'contain' | 'stretch' | 'center';
   accessibilityLabel?: string;
@@ -50,6 +50,16 @@ function sourceKey(source: ImageSourcePropType): string {
 
 // Candidate URIs per bundled asset id, cached for the app run.
 const candidateCache = new Map<number, string[]>();
+
+// Explicit public URL per bundled asset id, registered by the modules
+// that own the artwork (PictureImage, productImages). In a release APK
+// the bundled asset's name may be hashed, so guessing the internet file
+// name from it is unreliable; the registered URL is exact and verified.
+const registeredUrls = new Map<number, string>();
+export function registerPictureUrl(moduleId: number, uri: string): number {
+  if (typeof moduleId === 'number' && uri) registeredUrls.set(moduleId, uri);
+  return moduleId;
+}
 
 function internetCandidates(asset: Asset): string[] {
   const rawName = String(asset.name ?? '').split('/').pop() ?? '';
@@ -92,7 +102,12 @@ async function bundledCandidates(moduleId: number): Promise<string[]> {
   } catch {
     fileUri = null;
   }
-  const candidates = fileUri ? [fileUri, ...internet] : internet;
+  const registered = registeredUrls.get(moduleId);
+  const candidates = [
+    ...(fileUri ? [fileUri] : []),
+    ...(registered ? [registered] : []),
+    ...internet,
+  ].filter((u, i, all) => u && all.indexOf(u) === i);
   candidateCache.set(moduleId, candidates);
   return candidates;
 }
@@ -108,7 +123,10 @@ export function AppImage({
 }: Props) {
   const [candidates, setCandidates] = useState<string[] | null>(null);
   const [stage, setStage] = useState(0);
-  const key = `${sourceKey(source)}|${fallbackSource ? sourceKey(fallbackSource) : ''}`;
+  const fallbackList = fallbackSource
+    ? Array.isArray(fallbackSource) ? fallbackSource : [fallbackSource]
+    : [];
+  const key = `${sourceKey(source)}|${fallbackList.map(sourceKey).join(',')}`;
 
   useEffect(() => {
     let alive = true;
@@ -124,12 +142,15 @@ export function AppImage({
           : source && typeof source === 'object' && 'uri' in source
             ? [String((source as { uri?: unknown }).uri ?? '')].filter(Boolean)
             : [];
-      const fallback: string[] =
-        typeof fallbackSource === 'number' && fallbackSource !== source
-          ? await bundledCandidates(fallbackSource).catch(() => [] as string[])
-          : fallbackSource && typeof fallbackSource === 'object' && 'uri' in fallbackSource
-            ? [String((fallbackSource as { uri?: unknown }).uri ?? '')].filter(Boolean)
-            : [];
+      const fallback: string[] = [];
+      for (const fb of fallbackList) {
+        if (typeof fb === 'number' && fb !== source) {
+          fallback.push(...await bundledCandidates(fb).catch(() => [] as string[]));
+        } else if (fb && typeof fb === 'object' && 'uri' in fb) {
+          const u = String((fb as { uri?: unknown }).uri ?? '');
+          if (u) fallback.push(u);
+        }
+      }
       // No universal bottle last resort (2026-12-16): it masked every
       // failed distinct picture as the same bottle on every card.
       // Logo callers pass the bottle itself as source, so they are

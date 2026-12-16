@@ -17,9 +17,12 @@ import { View, Text, Pressable, StyleSheet, Platform, type ViewStyle } from 'rea
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '@shared/theme/ThemeContext';
 import { useLanguage } from '@shared/i18n/LanguageContext';
-import { AppImage } from '@shared/components/common/AppImage';
+import { AppImage, registerPictureUrl } from '@shared/components/common/AppImage';
 import { FadeSlideIn, Pulse } from '@shared/components/common/Animated';
-const HERO = { uri: 'https://apnadairy-mobile-web.vercel.app/pictures/card-buffalo-farm-v123.png' };
+const HERO = registerPictureUrl(
+  require('../../../frontend/assets/card-buffalo-farm-v123.png'),
+  'https://apnadairy-mobile-web.vercel.app/pictures/card-buffalo-farm-v123.png',
+);
 const STR = {
   titleToday: { en: 'Fresh milk,\ntested today', ur: 'تازہ دودھ،\nآج جانچا ہوا' },
   titleGeneric: { en: 'Fresh milk,\nAI-tested', ur: 'تازہ دودھ،\nAI سے جانچا ہوا' },
