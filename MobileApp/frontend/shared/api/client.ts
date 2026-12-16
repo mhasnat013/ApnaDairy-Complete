@@ -29,7 +29,7 @@ export function getApiBaseUrl(): string {
 }
 
 /** Abort any request that takes longer than this. */
-const TIMEOUT_MS = 45000;
+const TIMEOUT_MS = 15000;
 
 /** Callback fired on HTTP 401 (token expired/invalid) — screens redirect to login. */
 type UnauthorizedHandler = () => void;
@@ -341,6 +341,40 @@ export async function refreshCustomerSession(): Promise<string | null> {
   }
 }
 
+/** Refresh the stored session on its OWN Supabase lane (farmer = web
+ *  project, customer/rider = mobile project) via the auth token endpoint.
+ *  Returns the fresh access token or null. Never throws. This is what
+ *  stops a single expired-token 401 during verification from logging
+ *  the user out (2026-12-16): the request retries once with the fresh
+ *  token, and only a failed refresh reaches the logout watcher. */
+export async function refreshStoredSession(): Promise<string | null> {
+  const sess = await getSession();
+  const rt = await getRefreshToken();
+  if (!sess || !rt) return null;
+  const url = sess.role === 'farmer'
+    ? process.env.EXPO_PUBLIC_WEB_SUPABASE_URL ?? ''
+    : process.env.EXPO_PUBLIC_SUPABASE_URL ?? '';
+  const anonKey = sess.role === 'farmer'
+    ? process.env.EXPO_PUBLIC_WEB_SUPABASE_ANON_KEY ?? ''
+    : process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY ?? '';
+  if (!url || !anonKey) return null;
+  try {
+    const res = await fetch(`${url}/auth/v1/token?grant_type=refresh_token`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', apikey: anonKey },
+      body: JSON.stringify({ refresh_token: rt }),
+    });
+    if (!res.ok) return null;
+    const body = (await res.json()) as { access_token?: string; refresh_token?: string };
+    if (!body.access_token) return null;
+    const role = sess.role === 'farmer' || sess.role === 'rider' ? sess.role : 'customer';
+    await saveSession(body.access_token, role, body.refresh_token ?? undefined);
+    return body.access_token;
+  } catch {
+    return null;
+  }
+}
+
 /** Build the Authorization header from the stored session (empty when logged out). */
 async function authHeaders(): Promise<Record<string, string>> {
   const sess = await getSession();
@@ -387,28 +421,35 @@ async function handleResponse<T>(res: Response, method: string, path: string): P
   return res.json() as Promise<T>;
 }
 
+/** One authenticated request; on 401 refresh the session once and retry
+ *  before the logout watcher ever fires (verification must not log out). */
+async function apiRequest<T>(method: string, path: string, body?: unknown): Promise<T> {
+  const init = async (): Promise<RequestInit> => ({
+    method,
+    headers: {
+      ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
+      ...(await authHeaders()),
+    },
+    ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
+  });
+  let res = await fetchWithTimeout(resolveBaseUrl() + path, await init());
+  if (res.status === 401 && (await refreshStoredSession())) {
+    res = await fetchWithTimeout(resolveBaseUrl() + path, await init());
+  }
+  return handleResponse<T>(res, method, path);
+}
+
 /** Authenticated GET. Throws on HTTP error or 15s timeout. */
 export async function apiGet<T>(path: string): Promise<T> {
-  const res = await fetchWithTimeout(resolveBaseUrl() + path, { headers: await authHeaders() });
-  return handleResponse<T>(res, 'GET', path);
+  return apiRequest<T>('GET', path);
 }
 
 /** Authenticated POST with JSON body. Throws on HTTP error or 15s timeout. */
 export async function apiPost<T>(path: string, body: unknown): Promise<T> {
-  const res = await fetchWithTimeout(resolveBaseUrl() + path, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...(await authHeaders()) },
-    body: JSON.stringify(body),
-  });
-  return handleResponse<T>(res, 'POST', path);
+  return apiRequest<T>('POST', path, body);
 }
 
 /** Authenticated PUT with JSON body. Throws on HTTP error or 15s timeout. */
 export async function apiPut<T>(path: string, body: unknown): Promise<T> {
-  const res = await fetchWithTimeout(resolveBaseUrl() + path, {
-    method: 'PUT',
-    headers: { 'Content-Type': 'application/json', ...(await authHeaders()) },
-    body: JSON.stringify(body),
-  });
-  return handleResponse<T>(res, 'PUT', path);
+  return apiRequest<T>('PUT', path, body);
 }

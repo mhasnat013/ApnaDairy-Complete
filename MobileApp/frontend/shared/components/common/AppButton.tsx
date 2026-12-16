@@ -59,7 +59,20 @@ export function AppButton({ label, onPress, variant = 'primary', size = 'md', lo
       {loading ? <ActivityIndicator color={v.fg} /> : (
         <View style={[styles.row, variant === 'google' && styles.rowLtr]}>
           {leftIcon}
-          <Text style={[styles.text, size === 'sm' && styles.textSmall, { color: v.fg }]}>{text}</Text>
+          {variant === 'google' && text.includes('Google') ? (
+            <Text style={[styles.text, size === 'sm' && styles.textSmall, { color: v.fg }]}>
+              {text.split('Google')[0]}
+              <Text style={{ color: '#4285F4' }}>G</Text>
+              <Text style={{ color: '#EA4335' }}>o</Text>
+              <Text style={{ color: '#FBBC05' }}>o</Text>
+              <Text style={{ color: '#4285F4' }}>g</Text>
+              <Text style={{ color: '#34A853' }}>l</Text>
+              <Text style={{ color: '#EA4335' }}>e</Text>
+              {text.split('Google').slice(1).join('Google')}
+            </Text>
+          ) : (
+            <Text style={[styles.text, size === 'sm' && styles.textSmall, { color: v.fg }]}>{text}</Text>
+          )}
         </View>
       )}
     </Pressable>

@@ -35,6 +35,20 @@ class DocumentInfoOut(BaseModel):
     )
 
 
+def _signed_url(path: str | None) -> str | None:
+    """Displayable signed URL for a private storage path (app renders
+    only http(s); raw paths showed as no photo)."""
+    if not path:
+        return None
+    try:
+        res = get_web_client().storage.from_(BUCKET).create_signed_url(path, 60 * 60 * 24 * 7)
+        if isinstance(res, dict):
+            return res.get("signedURL") or res.get("signedUrl") or res.get("signed_url")
+    except Exception:
+        return None
+    return None
+
+
 def _check_kind(kind: str) -> None:
     """Reject unknown document kinds with a 422."""
     if kind not in _KINDS:
@@ -88,12 +102,25 @@ async def upload_document(
         raise HTTPException(status_code=502, detail=f"Upload failed: {exc}")
 
     if kind == "profile_photo":
-        # Keep the profile row pointing at the latest photo.
-        table("farmer_profiles").update({"photo_path": path}).eq(
-            "user_id", user_id
-        ).execute()
+        # Keep the profile row pointing at the latest photo. UPSERT:
+        # update-only silently lost the photo when no farmer_profiles
+        # row existed yet (2026-12-16).
+        existing = (
+            table("farmer_profiles").select("user_id").eq("user_id", user_id).limit(1).execute()
+        )
+        if existing.data:
+            table("farmer_profiles").update({"photo_path": path}).eq(
+                "user_id", user_id
+            ).execute()
+        else:
+            try:
+                table("farmer_profiles").insert(
+                    {"user_id": user_id, "photo_path": path}
+                ).execute()
+            except Exception:
+                pass  # storage file + list endpoint still surface the photo
 
-    return DocumentUploadOut(kind=kind, path=path)
+    return DocumentUploadOut(kind=kind, path=_signed_url(path) or path)
 
 
 @router.get("/documents", response_model=list[DocumentInfoOut])
@@ -125,5 +152,6 @@ def list_documents(
         stored["profile_photo"] = photo_path
 
     return [
-        DocumentInfoOut(kind=kind, path=stored.get(kind)) for kind in _KINDS
+        DocumentInfoOut(kind=kind, path=_signed_url(stored.get(kind)) or stored.get(kind))
+        for kind in _KINDS
     ]

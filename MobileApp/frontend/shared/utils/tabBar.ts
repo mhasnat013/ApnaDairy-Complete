@@ -7,9 +7,9 @@
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 /** Icon+label row height, excluding the system nav inset. */
-export const TAB_BAR_CONTENT_HEIGHT = 66;
+export const TAB_BAR_CONTENT_HEIGHT = 74;
 /** Gap between screen content (bottom buttons) and the tab bar. */
-export const TAB_SCENE_BOTTOM_PADDING = 16;
+export const TAB_SCENE_BOTTOM_PADDING = 0; // no reserved strip above tab bar (chatbot floats over content)
 
 export function useTabBarMetrics() {
   const insets = useSafeAreaInsets();

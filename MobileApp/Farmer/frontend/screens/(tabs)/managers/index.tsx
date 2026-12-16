@@ -176,7 +176,7 @@ export default function ManagersScreen() {
     setBrowsing(false);
     setCityQuery('');
     setShowCityResults(false);
-    const citiesPromise = loadCities();
+    void loadCities(); // independent: screen must not blank-wait on cities
     let req: ManagerRequest | null = null;
     let reqFailed = false;
     try {
@@ -184,7 +184,6 @@ export default function ManagersScreen() {
     } catch {
       reqFailed = true;
     }
-    await citiesPromise;
     try {
       setRequest(req);
       if (req && req.status === 'accepted') {

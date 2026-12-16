@@ -265,7 +265,7 @@ export default function VerificationScreen() {
           <Text style={styles.body}>
             {t(STR.approvedBody)}
           </Text>
-          <AppButton label={t(STR.back)} onPress={() => router.back()} variant="outline" />
+          <AppButton label={t(STR.back)} onPress={() => router.replace('/(customer)/home')} variant="outline" />
         </Card>
       );
     }
@@ -300,7 +300,7 @@ export default function VerificationScreen() {
           <Text style={styles.body}>
             {t(STR.underReviewBody)}
           </Text>
-          <AppButton label={t(STR.back)} onPress={() => router.back()} variant="outline" />
+          <AppButton label={t(STR.back)} onPress={() => router.replace('/(customer)/home')} variant="outline" />
         </Card>
       );
     }

@@ -38,16 +38,29 @@ function makeIcon(iconName: string, iconNameOutline: string, colour: TabColour) 
       <AnimatedTabIcon focused={focused}>
         <View
           style={{
+            // Explicit box: padding-only pill collapsed the icon glyph to
+            // a dot on device (v1.4.11 screenshots) — fixed width/height,
+            // centred, curved pill, 3D shadow/depth edge when selected.
+            width: 56,
+            height: 32,
             borderRadius: 999,
-            paddingHorizontal: 14,
-            paddingVertical: 3,
+            alignItems: 'center',
+            justifyContent: 'center',
             backgroundColor: focused ? colour.pill : 'transparent',
+            borderBottomWidth: focused ? 3 : 0,
+            borderBottomColor: 'rgba(0,0,0,0.35)',
+            shadowColor: colour.pill,
+            shadowOffset: { width: 0, height: focused ? 3 : 0 },
+            shadowOpacity: focused ? 0.45 : 0,
+            shadowRadius: 5,
+            elevation: focused ? 5 : 0,
           }}
         >
           <Ionicons
             name={focused ? (iconName as any) : (iconNameOutline as any)}
-            size={24}
-            color={focused ? colour.icon : color}
+            size={25}
+            color={focused ? colour.icon : colour.label}
+            style={{ width: 25, height: 25, lineHeight: 25, textAlign: 'center' }}
           />
         </View>
       </AnimatedTabIcon>

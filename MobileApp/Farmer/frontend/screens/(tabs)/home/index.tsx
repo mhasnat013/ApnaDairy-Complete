@@ -132,7 +132,8 @@ export default function FarmerHomeScreen(): React.JSX.Element {
   const loadData = useCallback(async () => {
     try {
       setError(null);
-      const [s, summary] = await Promise.all([getFarmerStats(), getDashboardSummary()]);
+      const s = await getFarmerStats();
+      const summary = await getDashboardSummary(s);
       // Guard every numeric stat: a missing field must render as 0, never
       // as "null L" or "Rs NaN" in the cards below.
       setStats({

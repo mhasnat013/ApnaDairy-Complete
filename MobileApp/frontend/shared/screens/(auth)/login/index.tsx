@@ -40,6 +40,7 @@ import {
   loginCustomer as loginCustomerWithProfile,
 } from '@customer/services/authService';
 import { loginRider } from '@rider/services/riderService';
+import { signInWithGoogle as signInWithGoogleFarmer, tryExistingFarmerSession } from '@shared/api/googleAuth';
 import {
   getSession,
   getAuthCallbackUrl,
@@ -203,8 +204,22 @@ export default function LoginScreen() {
         router.replace('/(customer)/home');
       } else if (sess?.role === 'rider') {
         router.replace('/(rider)/home');
+      } else if (await tryExistingFarmerSession()) {
+        // Existing farmer: role was chosen at first sign-up — direct home,
+        // never ask to select a role again.
+        router.replace('/(tabs)/home');
       } else {
-        router.replace('/(auth)/continue-as');
+        // No customer/rider profile and no live farmer session: run the
+        // farmer lane once — an existing farmer lands straight home; only
+        // a brand-new Google user reaches Continue-as (first sign-up).
+        try {
+          await signInWithGoogleFarmer();
+        } catch {
+          // Cancelled second lane: fall through to role selection.
+        }
+        const sess2 = await getSession();
+        if (sess2?.role === 'farmer') router.replace('/(tabs)/home');
+        else router.replace('/(auth)/continue-as');
       }
     } catch (e) {
       // Simple popup only — never raw provider/backend error text.

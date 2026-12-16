@@ -51,7 +51,7 @@ export function FloatingChatButton() {
   const dragged = useRef(false);
 
   const inTabs = TAB_GROUPS.has(segments[0] ?? '');
-  const bottom = inTabs ? tabBarHeight + 8 : bottomInset + 16;
+  const bottom = inTabs ? tabBarHeight + 2 : bottomInset + 16;
 
   const responder = useRef(
     PanResponder.create({

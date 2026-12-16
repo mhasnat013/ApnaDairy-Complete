@@ -271,6 +271,24 @@ export async function signInWithGoogle(): Promise<void> {
   await startGoogleOAuth();
 }
 
+/** Role is chosen ONCE at first sign-up (2026-12-16): if a live web-lane
+ *  Google session already belongs to an existing farmer, save the app
+ *  session and return true so the caller goes DIRECT to farmer home —
+ *  never the Continue-as role screen again. No browser is opened. */
+export async function tryExistingFarmerSession(): Promise<boolean> {
+  try {
+    const supabase = getWebSupabaseClient();
+    const { data } = await supabase.auth.getSession();
+    const session = data.session;
+    if (!session) return false;
+    if ((await detectRole(session.access_token)) !== 'farmer') return false;
+    await saveSession(session.access_token, 'farmer', session.refresh_token ?? undefined);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /**
  * (Re-)send the Supabase signup confirmation LINK to a farmer email.
  * The link points at the platform-aware callback URL (see

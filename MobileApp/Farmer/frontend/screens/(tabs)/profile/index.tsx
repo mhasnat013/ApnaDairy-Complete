@@ -17,6 +17,7 @@ import { StatusBadge } from '@shared/components/common/StatusBadge';
 import { AppButton } from '@shared/components/common/AppButton';
 import { ConfirmDialog } from '@shared/components/common/ConfirmDialog';
 import { ErrorRetry } from '@shared/components/common/ErrorRetry';
+import { ErrorPopup } from '@shared/components/common/ErrorPopup';
 import { FarmerBanner, FarmerIconDisc } from '@farmer/components/FarmerBits';
 import { useTheme } from '@shared/theme/ThemeContext';
 import { useLanguage } from '@shared/i18n/LanguageContext';
@@ -240,7 +241,7 @@ export default function ProfileScreen() {
   return (
     <Screen hideBack title={t(STR.profile)} backgroundColor={dark ? c.background : undefined}>
         <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={S.list}>
-          <FarmerBanner kind="farm" title={farmer.name} subtitle={t(STR.verifiedFarmer)} height={120} />
+          <FarmerBanner kind="farm" title={farmer.name} subtitle={verificationLabel(farmer.verificationStatus, t)} height={120} />
           {/* Identity header card */}
           <Card style={[S.headerCard, { backgroundColor: c.primaryDeep }]}>
             <View style={S.headerRow}>
@@ -255,7 +256,7 @@ export default function ProfileScreen() {
             </View>
           </Card>
 
-          {photoError ? <Text style={S.photoError}>{photoError}</Text> : null}
+          <ErrorPopup visible={!!photoError} message={photoError} onClose={() => setPhotoError(null)} />
 
           {/* Verification card tinted by status: green approved, red
               rejected, yellow in review, blue incomplete. */}

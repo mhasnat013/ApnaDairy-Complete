@@ -100,6 +100,9 @@ export async function updateFarm(input: {
   if (input.district?.trim()) body.district = input.district.trim();
   if (typeof input.cowCount === 'number' && input.cowCount >= 0) {
     body.cow_count = input.cowCount;
+  } else if (typeof input.animalCount === 'number' && input.animalCount >= 0) {
+    // Edit-farm stepper is a single total; backend stores it as cattle_count.
+    body.cow_count = input.animalCount;
   }
   if (typeof input.buffaloCount === 'number' && input.buffaloCount >= 0) {
     body.buffalo_count = input.buffaloCount;

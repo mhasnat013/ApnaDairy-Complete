@@ -19,9 +19,9 @@ import { GoogleG } from '@shared/components/common/GoogleG';
 import { useTheme } from '@shared/theme/ThemeContext';
 import { useLanguage } from '@shared/i18n/LanguageContext';
 import { ErrorPopup } from '@shared/components/common/ErrorPopup';
-import { clearSession, saveSession, getSupabaseClient, clearPendingAuthRole, getPendingAuthRole } from '@shared/api/client';
+import { clearSession, saveSession, getSession, getSupabaseClient, clearPendingAuthRole, getPendingAuthRole } from '@shared/api/client';
 import { signInWithGoogle as signInWithGoogleCustomer } from '@customer/services/authService';
-import { linkGoogleProfile, signInWithGoogle as signInWithGoogleFarmer } from '@shared/api/googleAuth';
+import { linkGoogleProfile, signInWithGoogle as signInWithGoogleFarmer, tryExistingFarmerSession } from '@shared/api/googleAuth';
 import { linkCustomerGoogleProfile } from '@customer/services/customerAuthService';
 import { getWebSupabaseClient } from '@shared/services/authService';
 import type { Session, User } from '@supabase/supabase-js';
@@ -145,6 +145,13 @@ export default function ContinueAsScreen() {
     let alive = true;
     (async () => {
       try {
+        // Role selection happens ONCE at first sign-up: an existing
+        // session/profile goes direct home, never this screen again.
+        const saved = await getSession().catch(() => null);
+        if (saved?.role === 'farmer') { router.replace('/(tabs)/home'); return; }
+        if (saved?.role === 'rider') { router.replace('/(rider)/home'); return; }
+        if (saved?.role === 'customer') { router.replace('/(customer)/home'); return; }
+        if (await tryExistingFarmerSession()) { router.replace('/(tabs)/home'); return; }
         const pending = await getPendingAuthRole();
         const found = await findGoogleSession(
           pending === 'farmer' ? ['web', 'mobile'] : ['mobile', 'web'],

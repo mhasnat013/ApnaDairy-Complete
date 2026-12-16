@@ -22,11 +22,28 @@
 # Neither path creates a `farmers` row.
 
 from app.db.supabase_client import first_row, get_web_client, table
+
+
+def signed_photo_url(path: str | None) -> str | None:
+    """Displayable signed URL for a private farmer-photos storage path.
+    The app can only render http(s) URLs; returning the raw storage path
+    meant the profile photo never showed (2026-12-16)."""
+    if not path:
+        return None
+    if path.startswith("http://") or path.startswith("https://"):
+        return path
+    try:
+        res = get_web_client().storage.from_("farmer-photos").create_signed_url(path, 60 * 60 * 24 * 7)
+        if isinstance(res, dict):
+            return res.get("signedURL") or res.get("signedUrl") or res.get("signed_url")
+    except Exception:
+        return None
+    return None
 from app.schemas.farmer.profile import FarmUpdate, PersonalUpdate, ProfileOut
 
 # API field -> farmer_profiles column (portal-side override row).
 _PERSONAL_FIELDS = {"name": "full_name", "phone": "phone"}
-_FARM_FIELDS = {"village": "village", "farm_name": "farm_name"}
+_FARM_FIELDS = {"village": "village", "farm_name": "farm_name", "city": "city", "cow_count": "cattle_count"}
 
 
 def get_profile(farmer_id: str) -> ProfileOut:
@@ -148,14 +165,14 @@ def _get_profile_for_user(profile_id: str) -> ProfileOut:
         name=override.get("full_name") or profile.get("full_name") or "",
         phone=override.get("phone") or profile.get("phone") or "",
         email=profile.get("email"),
-        profile_photo_url=None,  # no photo column on web farmers
+        profile_photo_url=signed_photo_url(override.get("photo_path")),
         farm_name=override.get("farm_name"),
         address=None,  # no address column on web farmers
         village=override.get("village"),
-        city=None,  # no city column on web farmers
+        city=override.get("city"),
         tehsil=None,  # no tehsil column on web farmers
         district=None,  # no district column on web farmers
-        cow_count=0,  # no farmers row yet, so no cattle_count
+        cow_count=int(override.get("cattle_count") or 0),
         buffalo_count=0,  # no farmers row yet, so no cattle split
         daily_capacity_litres=0.0,  # no capacity column on web farmers
         verification_status="INCOMPLETE",
@@ -211,9 +228,16 @@ def _upsert_override(user_id: str, patch: dict) -> None:
             "user_id", user_id
         ).execute()
     else:
-        table(get_web_client(), "farmer_profiles").insert(
-            {"user_id": user_id, **patch}
-        ).execute()
+        try:
+            table(get_web_client(), "farmer_profiles").insert(
+                {"user_id": user_id, **patch}
+            ).execute()
+        except Exception:
+            # Row may have been created concurrently / required columns:
+            # fall back to update so farm save never 500s on first save.
+            table(get_web_client(), "farmer_profiles").update(patch).eq(
+                "user_id", user_id
+            ).execute()
 
 
 def _require_profile(farmer_id: str) -> dict:
@@ -238,11 +262,11 @@ def _to_out(row: dict) -> ProfileOut:
         name=row.get("full_name") or "",
         phone=row.get("phone") or "",
         email=None,  # no email column on web farmers
-        profile_photo_url=None,  # no photo column on web farmers
+        profile_photo_url=signed_photo_url(row.get("photo_path")),
         farm_name=row.get("farm_name"),  # portal-side override only
         address=None,  # no address column on web farmers
         village=row.get("village"),
-        city=None,  # no city column on web farmers
+        city=row.get("city"),
         tehsil=None,  # no tehsil column on web farmers
         district=None,  # no district column on web farmers
         cow_count=int(row.get("cattle_count") or 0),  # GUESS: web has no cow/buffalo split

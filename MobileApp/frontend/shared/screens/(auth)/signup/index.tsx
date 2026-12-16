@@ -32,7 +32,7 @@ import { ErrorPopup } from '@shared/components/common/ErrorPopup';
 import { signupWithSupabase, Role } from '@shared/services/authService';
 import { signupCustomer } from '@customer/services/customerAuthService';
 import { signupRider } from '@rider/services/riderService';
-import { signInWithGoogle as signInWithGoogleFarmer } from '@shared/api/googleAuth';
+import { signInWithGoogle as signInWithGoogleFarmer, tryExistingFarmerSession } from '@shared/api/googleAuth';
 import { signInWithGoogle as signInWithGoogleCustomer } from '@customer/services/authService';
 import { getSession, isEmailNotConfirmedText } from '@shared/api/client';
 import { isWelcomeSeen, markWelcomeSeen } from '@shared/utils/welcomeSeen';
@@ -263,6 +263,8 @@ export default function SignupScreen() {
       } else if (sess?.role === 'rider') {
         router.replace('/(rider)/home');
       } else if (sess?.role === 'farmer') {
+        router.replace('/(tabs)/home');
+      } else if (await tryExistingFarmerSession()) {
         router.replace('/(tabs)/home');
       } else {
         router.replace('/(auth)/continue-as');

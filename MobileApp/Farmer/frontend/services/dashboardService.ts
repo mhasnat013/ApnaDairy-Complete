@@ -63,8 +63,8 @@ function toVerificationStatus(s: string): VerificationStatus {
 }
 
 /** Home-tab summary built from the stats endpoint + the farmer profile. */
-export async function getDashboardSummary(): Promise<DashboardData> {
-  const stats = await getFarmerStats();
+export async function getDashboardSummary(knownStats?: FarmerStats): Promise<DashboardData> {
+  const stats = knownStats ?? (await getFarmerStats());
   // /api/v1/auth/me is strict (real JWT only, no demo fallback) and can also
   // fail on a network blip — never let it take the whole Home screen down.
   // Stats (milk, revenue, sales, manager) still render without the profile.
