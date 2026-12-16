@@ -23,6 +23,7 @@ export default function CustomerApprovals({ status }) {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(null)
+  const [viewing, setViewing] = useState(null)
   const { toast, confirm } = useUi()
 
   const load = useCallback(async () => {
@@ -94,7 +95,7 @@ export default function CustomerApprovals({ status }) {
               return (
                 <tr key={r.id}>
                   <td>
-                    <p className="font-semibold text-ink">{[r.first_name, r.last_name].filter(Boolean).join(' ') || '—'}</p>
+                    <button onClick={() => setViewing(r)} className="text-left font-semibold text-ink hover:underline" title="View documents">{[r.first_name, r.last_name].filter(Boolean).join(' ') || '—'}</button>
                     <p className="text-[13px] text-muted">{r.email}</p>
                     {(docs.phone ?? r.phone) && <p className="text-[13px] text-muted"><a className="num hover:underline" href={`tel:${docs.phone ?? r.phone}`}>{docs.phone ?? r.phone}</a></p>}
                     {r.city && <p className="text-[13px] text-muted">{cap(r.city)}</p>}
@@ -109,14 +110,13 @@ export default function CustomerApprovals({ status }) {
                     ) : <span className="text-[13px] text-muted">Not submitted yet</span>}
                   </td>
                   <td>
-                    {links.length ? (
-                      <span className="flex flex-col gap-1">
-                        {links.map(([key, label]) => (
-                          <a key={key} href={docs[key]} target="_blank" rel="noopener noreferrer"
-                            className="text-[13px] font-semibold text-forest hover:underline">{label}</a>
-                        ))}
+                    <button onClick={() => setViewing(r)} className="text-left hover:underline">
+                      <span className="flex items-center gap-2">
+                        <span className={`h-2 w-2 rounded-full ${links.length === docLinks.length ? 'bg-forest-2' : links.length ? 'bg-amber' : 'bg-danger'}`} />
+                        <span className="text-xs">{links.length} file{links.length === 1 ? '' : 's'}</span>
                       </span>
-                    ) : <span className="text-[13px] text-muted">No files</span>}
+                      <span className={`text-xs ${links.length ? 'text-forest' : 'text-amber'}`}>{links.length ? 'View documents' : 'Not submitted yet'}</span>
+                    </button>
                   </td>
                   <td className="num text-muted">{date(sub?.created_at ?? r.created_at)}</td>
                   <td>
@@ -148,6 +148,50 @@ export default function CustomerApprovals({ status }) {
           </tbody>
         </table>
       </div>
+      {viewing && <CustomerDocsDrawer row={viewing} onClose={() => setViewing(null)} />}
     </>
+  )
+}
+
+// Same side-panel shell as DocsDrawer, for one customer's KYC documents.
+// Previews use the signed URLs the staff API returns; clicking a preview
+// opens the full file. A slot with no upload says so — never a fake file.
+function CustomerDocsDrawer({ row, onClose }) {
+  const docs = row.verification_submission?.documents ?? {}
+  const name = [row.first_name, row.last_name].filter(Boolean).join(' ') || 'Customer'
+  return (
+    <div className="fixed inset-0 z-50">
+      <div className="absolute inset-0 bg-ink/40" onClick={onClose} />
+      <aside className="absolute inset-y-0 right-0 w-full max-w-md overflow-y-auto bg-surface p-6 shadow-2xl">
+        <div className="flex items-start justify-between gap-4">
+          <div>
+            <h2 className="display text-[28px] text-ink">{name}</h2>
+            <p className="mt-1 text-sm text-muted">Documents from {row.email}{(docs.phone ?? row.phone) ? `, ${docs.phone ?? row.phone}` : ''}</p>
+          </div>
+          <button onClick={onClose} className="btn-secondary btn-sm">Close</button>
+        </div>
+        <ul className="mt-6 grid grid-cols-2 gap-3">
+          {docLinks.map(([key, label]) => (
+            <li key={key}>
+              {docs[key] ? (
+                <a href={docs[key]} target="_blank" rel="noopener noreferrer"
+                  className="block rounded-[10px] border border-line p-3 hover:border-forest">
+                  <img src={docs[key]} alt={label}
+                    onError={(e) => { e.currentTarget.style.display = 'none' }}
+                    className="aspect-[4/3] w-full rounded-xl border border-line object-cover hover:opacity-90" />
+                  <p className="mt-2 text-sm font-semibold text-ink">{label}</p>
+                  <p className="mt-1 text-[13px] font-semibold text-forest">Open full file</p>
+                </a>
+              ) : (
+                <div className="rounded-[10px] border border-dashed border-line p-3">
+                  <span className="flex aspect-[4/3] w-full items-center justify-center rounded-xl text-[12.5px] text-muted">Not uploaded</span>
+                  <p className="mt-2 text-sm font-semibold text-ink">{label}</p>
+                </div>
+              )}
+            </li>
+          ))}
+        </ul>
+      </aside>
+    </div>
   )
 }

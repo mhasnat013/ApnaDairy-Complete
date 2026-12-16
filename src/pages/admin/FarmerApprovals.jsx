@@ -30,7 +30,8 @@ function FarmerDocs({ userId }) {
     })().catch(() => on && setDocs([]))
     return () => { on = false }
   }, [userId])
-  if (!docs?.length) return null
+  if (!docs) return <p className="mt-3 text-[12.5px] text-muted">Loading documents…</p>
+  if (!docs.length) return <p className="mt-3 rounded-xl border border-dashed border-line p-3 text-center text-[12.5px] text-muted">No CNIC or farm documents uploaded yet.</p>
   return (
     <div className="mt-3 grid grid-cols-3 gap-2">
       {docs.map((d) => (

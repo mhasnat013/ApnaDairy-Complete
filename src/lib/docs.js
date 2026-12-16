@@ -110,6 +110,13 @@ export async function removeDoc(doc) {
   await supabase.storage.from(BUCKET).remove([doc.file_path])
 }
 
+// private bucket → temporary preview link (1 hour), for document thumbnails
+export async function signedDocUrl(doc) {
+  const { data, error } = await supabase.storage.from(BUCKET).createSignedUrl(doc.file_path, 3600)
+  if (error) throw error
+  return data.signedUrl
+}
+
 // private bucket → temporary link (60 s)
 export async function openDoc(doc) {
   const { data, error } = await supabase.storage.from(BUCKET).createSignedUrl(doc.file_path, 60)

@@ -1,31 +1,25 @@
 import { useEffect, useState, useCallback } from 'react'
 import { useUi } from '../../context/UiContext'
 import { SkeletonRows } from '../../components/Skeleton'
-import PageHeader from '../../components/PageHeader'
 import Alert from '../../components/Alert'
 import Badge from '../../components/Badge'
-import Segmented from '../../components/Segmented'
 import EmptyState from '../../components/EmptyState'
 import { date, relative, rs, cap } from '../../lib/format'
 import { timeOf } from '../../lib/center'
 import { riderDocLabel } from '../../lib/docs'
 import {
-  listRiders, setRiderVerification, unassignedOrders, riderStatusLabel, apiStatus,
+  listRiders, setRiderVerification, unassignedOrders, apiStatus,
 } from '../../lib/rider'
-
-const statuses = ['pending', 'active', 'rejected', 'suspended']
 
 // SuperAdmin riders: who delivers app orders. Riders sign up in the app;
 // this page reads the MOBILE rider_profiles through the customer API staff
 // endpoints, and Approve / Reject writes the same verification_status the
 // app's incoming/accept gate checks — approval takes effect immediately.
-// embedded = the Riders tab inside Approvals: the parent owns the tab +
-// status filter, and the waiting-for-a-rider section stays on /admin/riders.
-export default function Riders({ embedded = false, status: statusProp }) {
-  const [ownStatus, setStatus] = useState('pending')
-  const status = embedded ? statusProp : ownStatus
+// The single rider screen: the Riders tab inside Approvals. The parent
+// owns the tab + status filter. (The old standalone /admin/riders screen
+// and Aqsa's unrouted RiderApprovals duplicate were removed.)
+export default function Riders({ status }) {
   const [rows, setRows] = useState([])
-  const [counts, setCounts] = useState({ pending: 0, active: 0, rejected: 0, suspended: 0 })
   const [docsByRider, setDocsByRider] = useState({})
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -37,13 +31,7 @@ export default function Riders({ embedded = false, status: statusProp }) {
   const load = useCallback(async () => {
     setLoading(true)
     try {
-      const { items, counts: c } = await listRiders(apiStatus(status))
-      setCounts({
-        pending: (c.pending ?? 0) + (c.submitted ?? 0),
-        active: c.approved ?? 0,
-        rejected: c.rejected ?? 0,
-        suspended: c.suspended ?? 0,
-      })
+      const { items } = await listRiders(apiStatus(status))
       setRows(items)
       const grouped = {}
       items.forEach((r) => { grouped[r.id] = r.documents ?? [] })
@@ -53,9 +41,9 @@ export default function Riders({ embedded = false, status: statusProp }) {
       setError(e.message)
       setRows([])
     }
-    if (!embedded) { try { setWaiting(await unassignedOrders()) } catch { setWaiting([]) } }
+    try { setWaiting(await unassignedOrders()) } catch { setWaiting([]) }
     setLoading(false)
-  }, [status, embedded])
+  }, [status])
 
   useEffect(() => { load() }, [load])
 
@@ -94,14 +82,6 @@ export default function Riders({ embedded = false, status: statusProp }) {
 
   return (
     <>
-      {!embedded && <>
-        <PageHeader title="Riders" description="Riders deliver app orders. Approve them only after checking their bike, CNIC and selfie documents." />
-        <div className="mb-5 flex flex-wrap items-center gap-3">
-          <Segmented value={status} onChange={setStatus}
-            options={statuses.map((s) => ({ value: s, label: riderStatusLabel[s], count: counts[s] }))} />
-        </div>
-      </>}
-
       <Alert>{error}</Alert>
 
       <div className="panel mt-3 overflow-x-auto">
@@ -119,7 +99,7 @@ export default function Riders({ embedded = false, status: statusProp }) {
               return (
                 <tr key={r.id}>
                   <td>
-                    <p className="font-semibold text-ink">{r.full_name ?? '—'}</p>
+                    <button onClick={() => setViewing(r)} className="text-left font-semibold text-ink hover:underline" title="View documents">{r.full_name ?? '—'}</button>
                     <p className="text-[13px] text-muted">{r.email}</p>
                     {r.phone && <p className="text-[13px] text-muted"><a className="num hover:underline" href={`tel:${r.phone}`}>{r.phone}</a></p>}
                     {r.city && <p className="text-[13px] text-muted">{cap(r.city)}</p>}
@@ -166,7 +146,7 @@ export default function Riders({ embedded = false, status: statusProp }) {
         </table>
       </div>
 
-      {!embedded && <section className="panel mt-5 overflow-x-auto">
+      <section className="panel mt-5 overflow-x-auto">
         <div className="px-5 pt-4">
           <h2 className="text-[15px] font-semibold">Waiting for a rider</h2>
           <p className="mt-1 text-[13.5px] text-muted">
@@ -193,7 +173,7 @@ export default function Riders({ embedded = false, status: statusProp }) {
             ))}
           </tbody>
         </table>
-      </section>}
+      </section>
 
       {viewing && <RiderDocsDrawer row={viewing} docs={docsByRider[viewing.id] ?? []} onClose={() => setViewing(null)} />}
     </>
@@ -228,16 +208,21 @@ function RiderDocsDrawer({ row, docs, onClose }) {
           </div>
         )}
 
-        <ul className="mt-6 space-y-2">
+        <ul className="mt-6 grid grid-cols-2 gap-3">
           {docs.map((d) => (
             <li key={d.id}>
               <button onClick={() => open(d)}
-                className="w-full rounded-[10px] border border-line p-4 text-left hover:border-forest">
-                <p className="text-sm font-semibold text-ink">{riderDocLabel[d.doc_type] ?? cap(d.doc_type)}</p>
+                className="w-full rounded-[10px] border border-line p-3 text-left hover:border-forest">
+                {d.url
+                  ? <img src={d.url} alt={riderDocLabel[d.doc_type] ?? cap(d.doc_type)}
+                      onError={(e) => { e.currentTarget.style.display = 'none' }}
+                      className="aspect-[4/3] w-full rounded-xl border border-line object-cover hover:opacity-90" />
+                  : <span className="flex aspect-[4/3] w-full items-center justify-center rounded-xl border border-dashed border-line text-[12.5px] text-muted">Preview not available</span>}
+                <p className="mt-2 text-sm font-semibold text-ink">{riderDocLabel[d.doc_type] ?? cap(d.doc_type)}</p>
                 <p className="mt-1 truncate text-[13px] text-muted">
                   {d.uploaded_at ? `Uploaded ${date(d.uploaded_at)}` : 'Uploaded'}
                 </p>
-                <p className="mt-2 text-[13px] font-semibold text-forest">Open file</p>
+                <p className="mt-1 text-[13px] font-semibold text-forest">Open full file</p>
               </button>
             </li>
           ))}

@@ -121,7 +121,7 @@ export default function Approvals() {
           options={statuses.map((s) => ({ value: s, label: cap(s) }))} />
       </div>
 
-      {tab.id === 'customer' ? <CustomerApprovals status={status} /> : tab.id === 'rider' ? <Riders embedded status={status} /> : tab.id === 'farmer' ? <FarmerApprovals status={status} /> : <>
+      {tab.id === 'customer' ? <CustomerApprovals status={status} /> : tab.id === 'rider' ? <Riders status={status} /> : tab.id === 'farmer' ? <FarmerApprovals status={status} /> : <>
       <Alert>{error}</Alert>
 
       <div className="panel mt-3 overflow-x-auto">
