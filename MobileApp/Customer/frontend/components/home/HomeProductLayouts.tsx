@@ -1,13 +1,14 @@
 // HomeProductLayouts — the non-rail Home product layouts, so Home does
 // not repeat one identical card everywhere (Marham-style variety):
-//   HomeProductGrid — two-column tiles (image top, price + Order pill)
+//   HomeProductGrid — two-column tiles (image top, price + action pills)
 //   HomeProductList — full-width vertical rows (thumb left, price right)
 // The horizontal rail stays HomeProductCarousel. All three share the
 // same real-data rules: local product photo, shop + verified/IoT badge,
 // price per unit, AI milk line for milk, freshness word (never a
-// category letter), honest out-of-stock/expired states, Order opens
-// direct checkout via the caller's onOrder.
-import React from 'react';
+// category letter), honest out-of-stock/expired states. Button
+// workflow: Add to Cart adds the item and STAYS on Home (button shows
+// Added), Order Now opens direct checkout via the caller's onOrder.
+import React, { useEffect, useRef, useState } from 'react';
 import { AppImage } from '@shared/components/common/AppImage';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useTheme } from '@shared/theme/ThemeContext';
@@ -30,7 +31,10 @@ const STR = {
   fair: { en: 'Fair', ur: 'مناسب' },
   outOfStock: { en: 'Out of stock', ur: 'اسٹاک ختم' },
   expired: { en: 'Expired', ur: 'میعاد ختم' },
-  order: { en: 'Add to Cart', ur: 'ٹوکری میں ڈالیں' },
+  addToCart: { en: 'Add to Cart', ur: 'ٹوکری میں ڈالیں' },
+  adding: { en: 'Adding...', ur: 'شامل ہو رہا ہے...' },
+  added: { en: 'Added ✓', ur: 'شامل ہو گیا ✓' },
+  orderNow: { en: 'Order Now', ur: 'ابھی آرڈر کریں' },
   product: { en: 'Product', ur: 'مصنوعات' },
 };
 
@@ -38,6 +42,7 @@ interface Props {
   products: Product[];
   onPress: (product: Product) => void;
   onOrder: (product: Product) => void | Promise<void>;
+  onAddToCart: (product: Product) => Promise<void>;
 }
 
 type Palette = ReturnType<typeof useTheme>['colors'];
@@ -123,14 +128,26 @@ const makeStyles = (c: Palette) =>
     unit: { fontSize: 11, color: c.textMuted, fontFamily: 'BricolageGrotesque_400Regular' },
     chip: { borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2, alignSelf: 'flex-start', marginTop: 6 },
     chipText: { fontSize: 10, fontFamily: 'BricolageGrotesque_700Bold' },
+    buttonRow: { flexDirection: 'row', gap: 8, marginTop: 8 },
+    cartPill: {
+      flex: 1,
+      alignItems: 'center',
+      backgroundColor: c.primary,
+      borderRadius: 8,
+      paddingHorizontal: 6,
+      paddingVertical: 8,
+      borderBottomWidth: 3,
+      borderBottomColor: c.primaryDeep,
+    },
     orderPill: {
+      flex: 1,
+      alignItems: 'center',
       backgroundColor: '#c93a3a',
       borderRadius: 8,
       borderWidth: 1.5,
       borderColor: '#f0b3ad',
-      flexShrink: 1,
-      paddingHorizontal: 10,
-      paddingVertical: 7,
+      paddingHorizontal: 6,
+      paddingVertical: 8,
       borderBottomWidth: 3,
       borderBottomColor: '#7a1f2b',
     },
@@ -152,33 +169,77 @@ function useCardBits() {
   return { c, t, gradeChip };
 }
 
-function OrderPill({
+function ActionButtons({
   product,
   onOrder,
+  onAddToCart,
   s,
 }: {
   product: Product;
   onOrder: Props['onOrder'];
+  onAddToCart: Props['onAddToCart'];
   s: ReturnType<typeof makeStyles>;
 }) {
   const { t } = useLanguage();
+  const [busy, setBusy] = useState(false);
+  const [added, setAdded] = useState(false);
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(
+    () => () => {
+      if (timerRef.current) clearTimeout(timerRef.current);
+    },
+    [],
+  );
   const outOfStock = isOutOfStock(product);
   const expired = isExpiredProduct(product);
   const disabled = outOfStock || expired || !product.id;
+  // Add to Cart: add and stay on this screen; the button itself
+  // confirms with Added. It never navigates to checkout/order.
+  const handleAdd = async () => {
+    if (disabled || busy) return;
+    setBusy(true);
+    try {
+      await onAddToCart(product);
+      setAdded(true);
+      if (timerRef.current) clearTimeout(timerRef.current);
+      timerRef.current = setTimeout(() => setAdded(false), 2000);
+    } catch {
+      // Caller shows the simple error popup; stay on Home.
+    } finally {
+      setBusy(false);
+    }
+  };
+  if (disabled) {
+    return (
+      <View style={s.buttonRow}>
+        <View style={[s.orderPill, s.orderPillDisabled]}>
+          <Text style={[s.orderText, s.orderTextDisabled]} numberOfLines={1}>
+            {expired ? t(STR.expired) : t(STR.outOfStock)}
+          </Text>
+        </View>
+      </View>
+    );
+  }
   return (
-    <Pressable
-      onPress={() => void onOrder(product)}
-      disabled={disabled}
-      style={({ pressed }) => [
-        s.orderPill,
-        disabled && s.orderPillDisabled,
-        pressed && !disabled && { opacity: 0.7 },
-      ]}
-    >
-      <Text style={[s.orderText, disabled && s.orderTextDisabled]} numberOfLines={1}>
-        {expired ? t(STR.expired) : outOfStock ? t(STR.outOfStock) : t(STR.order)}
-      </Text>
-    </Pressable>
+    <View style={s.buttonRow}>
+      <Pressable
+        onPress={() => void handleAdd()}
+        disabled={busy}
+        style={({ pressed }) => [s.cartPill, pressed && { opacity: 0.7 }]}
+      >
+        <Text style={s.orderText} numberOfLines={1}>
+          {busy ? t(STR.adding) : added ? t(STR.added) : t(STR.addToCart)}
+        </Text>
+      </Pressable>
+      <Pressable
+        onPress={() => void onOrder(product)}
+        style={({ pressed }) => [s.orderPill, pressed && { opacity: 0.7 }]}
+      >
+        <Text style={s.orderText} numberOfLines={1}>
+          {t(STR.orderNow)}
+        </Text>
+      </Pressable>
+    </View>
   );
 }
 
@@ -241,7 +302,7 @@ function discountBadge(product: Product, s: ReturnType<typeof makeStyles>) {
 }
 
 /** Two-column product tiles (vertical flow, unlike the horizontal rail). */
-export function HomeProductGrid({ products, onPress, onOrder }: Props) {
+export function HomeProductGrid({ products, onPress, onOrder, onAddToCart }: Props) {
   const { colors: c } = useTheme();
   const s = makeStyles(c);
   const list = Array.isArray(products) ? products : [];
@@ -259,10 +320,8 @@ export function HomeProductGrid({ products, onPress, onOrder }: Props) {
             </View>
             <CardBody product={p} s={s} />
           </Pressable>
-          <View style={s.priceRow}>
-            {priceLine(p, s)}
-            <OrderPill product={p} onOrder={onOrder} s={s} />
-          </View>
+          <View style={s.priceRow}>{priceLine(p, s)}</View>
+          <ActionButtons product={p} onOrder={onOrder} onAddToCart={onAddToCart} s={s} />
         </View>
       ))}
     </View>
@@ -270,14 +329,15 @@ export function HomeProductGrid({ products, onPress, onOrder }: Props) {
 }
 
 /** Full-width vertical product rows (thumb left, price + Order right). */
-export function HomeProductList({ products, onPress, onOrder }: Props) {
+export function HomeProductList({ products, onPress, onOrder, onAddToCart }: Props) {
   const { colors: c } = useTheme();
   const s = makeStyles(c);
   const list = Array.isArray(products) ? products : [];
   return (
     <View style={s.list}>
       {list.map((p, i) => (
-        <View key={String(p.id ?? i)} style={s.rowCard}>
+        <View key={String(p.id ?? i)} style={[s.rowCard, { flexDirection: 'column' }]}>
+          <View style={{ flexDirection: 'row', gap: 12 }}>
           <Pressable
             onPress={() => onPress(p)}
             style={({ pressed }) => [pressed && { opacity: 0.7 }]}
@@ -293,10 +353,9 @@ export function HomeProductList({ products, onPress, onOrder }: Props) {
           >
             <CardBody product={p} s={s} />
           </Pressable>
-          <View style={s.sideCol}>
-            {priceLine(p, s)}
-            <OrderPill product={p} onOrder={onOrder} s={s} />
+          <View style={s.sideCol}>{priceLine(p, s)}</View>
           </View>
+          <ActionButtons product={p} onOrder={onOrder} onAddToCart={onAddToCart} s={s} />
         </View>
       ))}
     </View>

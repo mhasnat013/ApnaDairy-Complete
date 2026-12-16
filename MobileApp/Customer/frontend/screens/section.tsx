@@ -45,6 +45,8 @@ import { PictureImage, pickPhoto } from '@shared/components/common/PictureImage'
 import { ActivityIndicator } from 'react-native';
 import { getHomeFeed } from '@customer/services/homeService';
 import { listAllProducts } from '@customer/services/marketplaceService';
+import { addToCart } from '@customer/services/cartService';
+import { clearSession } from '@shared/api/client';
 import type { ManagerOut, Product } from '@customer/types/customerModels';
 import { isExpiredProduct } from '@customer/types/customerModels';
 
@@ -69,7 +71,11 @@ const STR = {
   fair: { en: 'Fair', ur: 'مناسب' },
   outOfStock: { en: 'Out of stock', ur: 'اسٹاک ختم' },
   expired: { en: 'Expired', ur: 'میعاد ختم' },
-  order: { en: 'Order', ur: 'آرڈر کریں' },
+  addToCart: { en: 'Add to Cart', ur: 'ٹوکری میں ڈالیں' },
+  adding: { en: 'Adding...', ur: 'شامل ہو رہا ہے...' },
+  added: { en: 'Added ✓', ur: 'شامل ہو گیا ✓' },
+  orderNow: { en: 'Order Now', ur: 'ابھی آرڈر کریں' },
+  couldNotAdd: { en: 'Could not add to cart. Please try again.', ur: 'ٹوکری میں شامل نہیں ہو سکا۔ دوبارہ کوشش کریں۔' },
   productsWord: { en: 'products', ur: 'مصنوعات' },
   shopsWord: { en: 'shops', ur: 'دکانیں' },
 };
@@ -247,13 +253,26 @@ const makeStyles = (c: Palette) =>
       paddingVertical: 3,
     },
     stockText: { fontSize: 11, color: c.danger, fontFamily: 'BricolageGrotesque_700Bold' },
+    buttonRow: { flexDirection: 'row', gap: 8, marginTop: 10 },
+    cartButton: {
+      flex: 1,
+      backgroundColor: c.primary,
+      borderRadius: 12,
+      minHeight: 42,
+      alignItems: 'center',
+      justifyContent: 'center',
+      borderBottomWidth: 3,
+      borderBottomColor: c.primaryDeep,
+      elevation: 3,
+    },
+    cartText: { fontSize: 14, color: '#ffffff', fontFamily: 'BricolageGrotesque_700Bold' },
     orderButton: {
+      flex: 1,
       backgroundColor: c.crimson,
       borderRadius: 12,
       minHeight: 42,
       alignItems: 'center',
       justifyContent: 'center',
-      marginTop: 10,
       // v4 depth: crimsonDeep bottom edge + shadow (disabled stays flat).
       borderBottomWidth: 3,
       borderBottomColor: c.crimsonDeep,
@@ -298,6 +317,8 @@ export default function CustomerHomeSectionScreen() {
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
+  const [addingId, setAddingId] = useState<string | null>(null);
+  const [addedId, setAddedId] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -359,6 +380,27 @@ export default function CustomerHomeSectionScreen() {
     if (id) router.push(`/(customer)/shops/${encodeURIComponent(id)}` as never);
   };
 
+  // Add to Cart: add one and STAY on this list (button shows Added).
+  const handleAddToCart = async (product: Product) => {
+    if (!product.id || addingId === product.id) return;
+    setAddingId(product.id);
+    try {
+      await addToCart(product.id, 1);
+      setAddedId(product.id);
+      setTimeout(() => setAddedId(null), 2000);
+    } catch (e) {
+      if (e instanceof Error && /failed: 401\b/.test(e.message)) {
+        void clearSession();
+        router.replace('/(auth)/login');
+      } else {
+        setError(t(STR.couldNotAdd));
+      }
+    } finally {
+      setAddingId(null);
+    }
+  };
+
+  // Order Now: straight to checkout for that product.
   const handleOrder = (product: Product) => {
     if (!product.id) return;
     router.push(
@@ -491,15 +533,33 @@ export default function CustomerHomeSectionScreen() {
                         </View>
                       </Pressable>
                     </View>
-                    <Pressable
-                      onPress={() => handleOrder(p)}
-                      disabled={orderDisabled}
-                      style={[s.orderButton, orderDisabled && s.orderButtonDisabled]}
-                    >
-                      <Text style={[s.orderText, orderDisabled && s.orderTextDisabled]}>
-                        {expired ? t(STR.expired) : outOfStock ? t(STR.outOfStock) : t(STR.order)}
-                      </Text>
-                    </Pressable>
+                    {orderDisabled ? (
+                      <View style={s.buttonRow}>
+                        <View style={[s.orderButton, s.orderButtonDisabled]}>
+                          <Text style={[s.orderText, s.orderTextDisabled]}>
+                            {expired ? t(STR.expired) : t(STR.outOfStock)}
+                          </Text>
+                        </View>
+                      </View>
+                    ) : (
+                      <View style={s.buttonRow}>
+                        <Pressable
+                          onPress={() => void handleAddToCart(p)}
+                          disabled={addingId === p.id}
+                          style={({ pressed }) => [s.cartButton, pressed && { opacity: 0.7 }]}
+                        >
+                          <Text style={s.cartText}>
+                            {addingId === p.id ? t(STR.adding) : addedId === p.id ? t(STR.added) : t(STR.addToCart)}
+                          </Text>
+                        </Pressable>
+                        <Pressable
+                          onPress={() => handleOrder(p)}
+                          style={({ pressed }) => [s.orderButton, pressed && { opacity: 0.7 }]}
+                        >
+                          <Text style={s.orderText}>{t(STR.orderNow)}</Text>
+                        </Pressable>
+                      </View>
+                    )}
                   </View>
                 );
               })}

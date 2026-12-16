@@ -5,8 +5,8 @@
 // first, the sale-time AI milk test line for milk (AiMilkReading,
 // variant "line"), and a freshness word pill — Excellent / Good /
 // Fair, never a "Category A/B/C" label and never an "AI price:" line.
-// The Order button opens direct checkout for the product; the card
-// itself opens the product.
+// Button workflow: Add to Cart adds and STAYS (button shows Added),
+// Order Now opens direct checkout; the card itself opens the product.
 //
 // v4: each card carries an amber top accent (amber is the secondary
 // accent), a deeper shadow, and the Order button has depth — a
@@ -31,9 +31,10 @@ const STR = {
   fair: { en: 'Fair', ur: 'مناسب' },
   outOfStock: { en: 'Out of stock', ur: 'اسٹاک ختم' },
   expired: { en: 'Expired', ur: 'میعاد ختم' },
-  order: { en: 'Order', ur: 'آرڈر کریں' },
-  ordering: { en: 'Ordering...', ur: 'آرڈر ہو رہا ہے...' },
-  ordered: { en: 'Ordered', ur: 'آرڈر ہو گیا' },
+  addToCart: { en: 'Add to Cart', ur: 'ٹوکری میں ڈالیں' },
+  adding: { en: 'Adding...', ur: 'شامل ہو رہا ہے...' },
+  added: { en: 'Added ✓', ur: 'شامل ہو گیا ✓' },
+  orderNow: { en: 'Order Now', ur: 'ابھی آرڈر کریں' },
 };
 
 export function formatRs(value: number | null | undefined): string {
@@ -72,6 +73,7 @@ interface Props {
   products: Product[];
   onPress: (product: Product) => void;
   onOrder: (product: Product) => void | Promise<void>;
+  onAddToCart: (product: Product) => Promise<void>;
 }
 
 type Palette = ReturnType<typeof useTheme>['colors'];
@@ -167,8 +169,8 @@ const makeStyles = (c: Palette) =>
     addTextDisabled: { color: c.textMuted },
   });
 
-/** Horizontal product card rail with an Order button on each card. */
-export function HomeProductCarousel({ products, onPress, onOrder }: Props) {
+/** Horizontal product card rail: Add to Cart + Order Now on each card. */
+export function HomeProductCarousel({ products, onPress, onOrder, onAddToCart }: Props) {
   const { colors: c } = useTheme();
   const { t } = useLanguage();
   const s = makeStyles(c);
@@ -185,19 +187,19 @@ export function HomeProductCarousel({ products, onPress, onOrder }: Props) {
     [],
   );
 
-  // Open direct checkout for the product and show a brief confirmation
-  // on the button. A failure leaves the button as Order.
-  const handleOrder = async (item: Product) => {
+  // Add to Cart: add and stay on Home; button confirms with Added.
+  // Order Now is separate below and opens direct checkout.
+  const handleAdd = async (item: Product) => {
     const id = item.id ?? null;
     if (!id || busyId === id) return;
     setBusyId(id);
     try {
-      await onOrder(item);
+      await onAddToCart(item);
       setAddedId(id);
       if (addedTimerRef.current) clearTimeout(addedTimerRef.current);
       addedTimerRef.current = setTimeout(() => setAddedId(null), 2000);
     } catch {
-      // The caller already showed the error; leave the button as Order.
+      // Caller shows the simple error popup; stay on Home.
     } finally {
       setBusyId(null);
     }
@@ -288,14 +290,27 @@ export function HomeProductCarousel({ products, onPress, onOrder }: Props) {
               </View>
             </Pressable>
             <Pressable
-              onPress={() => void handleOrder(p)}
+              onPress={() => void handleAdd(p)}
               disabled={addDisabled}
-              style={({ pressed }) => [s.addButton, addDisabled && s.addButtonDisabled, pressed && !addDisabled && { opacity: 0.7 }]}
+              style={({ pressed }) => [
+                s.addButton,
+                { backgroundColor: c.primary, borderBottomColor: c.primaryDeep },
+                addDisabled && s.addButtonDisabled,
+                pressed && !addDisabled && { opacity: 0.7 },
+              ]}
             >
-              <Text style={[s.addText, addDisabled && s.addTextDisabled]}>
-                {expired ? t(STR.expired) : outOfStock ? t(STR.outOfStock) : busy ? t(STR.ordering) : added ? t(STR.ordered) : t(STR.order)}
+              <Text style={[{ fontSize: 14, color: '#ffffff', fontFamily: 'BricolageGrotesque_700Bold' }, addDisabled && s.addTextDisabled]}>
+                {expired ? t(STR.expired) : outOfStock ? t(STR.outOfStock) : busy ? t(STR.adding) : added ? t(STR.added) : t(STR.addToCart)}
               </Text>
             </Pressable>
+            {!expired && !outOfStock ? (
+              <Pressable
+                onPress={() => void onOrder(p)}
+                style={({ pressed }) => [s.addButton, pressed && { opacity: 0.7 }]}
+              >
+                <Text style={s.addText}>{t(STR.orderNow)}</Text>
+              </Pressable>
+            ) : null}
           </View>
         );
       })}

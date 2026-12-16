@@ -57,6 +57,7 @@ import { clearSession } from '@shared/api/client';
 import { getMyProfile } from '@customer/services/authService';
 import { getHomeFeed } from '@customer/services/homeService';
 import { listAllProducts } from '@customer/services/marketplaceService';
+import { addToCart } from '@customer/services/cartService';
 import type { CustomerProfile, HomeFeed, Product } from '@customer/types/customerModels';
 import { isExpiredProduct } from '@customer/types/customerModels';
 
@@ -91,6 +92,7 @@ const STR = {
   quickSearch: { en: 'Search', ur: 'تلاش' },
   quickWishlist: { en: 'Wishlist', ur: 'پسندیدہ' },
   quickOrders: { en: 'My orders', ur: 'میرے آرڈرز' },
+  couldNotAdd: { en: 'Could not add to cart. Please try again.', ur: 'ٹوکری میں شامل نہیں ہو سکا۔ دوبارہ کوشش کریں۔' },
 };
 
 // Chip label -> marketplace DB enum value (marketplace/index.tsx
@@ -326,6 +328,7 @@ export default function CustomerHomeScreen() {
   const [feedLoaded, setFeedLoaded] = useState(false);
   const [feedError, setFeedError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
+  const [cartError, setCartError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     const profileP = getMyProfile()
@@ -471,8 +474,26 @@ export default function CustomerHomeScreen() {
     router.push(`/(customer)/section?section=${encodeURIComponent(section)}` as never);
   };
 
-  // Tapping Order goes straight to checkout for that product — no cart:
-  // the checkout screen reads the direct/productId/quantity params.
+  // Add to Cart: add one and STAY on Home (button shows Added).
+  // Never navigates to checkout/order. Failure = simple popup + rethrow
+  // so the button does not show Added.
+  const handleAddToCart = useCallback(async (product: Product) => {
+    if (!product.id) throw new Error('missing product');
+    try {
+      await addToCart(product.id, 1);
+    } catch (e) {
+      if (isUnauthorized(e)) {
+        void clearSession();
+        router.replace('/(auth)/login');
+      } else {
+        setCartError(t(STR.couldNotAdd));
+      }
+      throw e;
+    }
+  }, [router, t]);
+
+  // Order Now goes straight to checkout for that product — the
+  // checkout screen reads the direct/productId/quantity params.
   const handleOrder = useCallback(
     (product: Product) => {
       if (!product.id) return;
@@ -548,7 +569,7 @@ export default function CustomerHomeScreen() {
             {featured.length ? (
               <View style={[s.section, s.sectionValue]}>
                 <SectionHeader title={t(STR.featured)} subtitle={countText(featured.length, 'productsWord')} actionLabel={t(STR.viewAll)} onAction={() => router.push('/(customer)/marketplace')} />
-                <HomeProductGrid products={featured} onPress={(p) => openProduct(p.id)} onOrder={handleOrder} />
+                <HomeProductGrid products={featured} onPress={(p) => openProduct(p.id)} onOrder={handleOrder} onAddToCart={handleAddToCart} />
               </View>
             ) : null}
 
@@ -563,7 +584,7 @@ export default function CustomerHomeScreen() {
                 <HomeProductCarousel
                   products={freshRail}
                   onPress={(p) => openProduct(p.id)}
-                  onOrder={handleOrder}
+                  onOrder={handleOrder} onAddToCart={handleAddToCart}
                 />
               </View>
             ) : null}
@@ -579,7 +600,7 @@ export default function CustomerHomeScreen() {
                 <HomeProductGrid
                   products={valuePicks}
                   onPress={(p) => openProduct(p.id)}
-                  onOrder={handleOrder}
+                  onOrder={handleOrder} onAddToCart={handleAddToCart}
                 />
               </View>
             ) : null}
@@ -595,7 +616,7 @@ export default function CustomerHomeScreen() {
                 <HomeProductList
                   products={discountOffers}
                   onPress={(p) => openProduct(p.id)}
-                  onOrder={handleOrder}
+                  onOrder={handleOrder} onAddToCart={handleAddToCart}
                 />
               </View>
             ) : null}
@@ -614,6 +635,11 @@ export default function CustomerHomeScreen() {
           </>
         )}
 
+        <ErrorPopup
+          visible={!!cartError}
+          message={cartError}
+          onClose={() => setCartError(null)}
+        />
         <ErrorPopup
           visible={!!feedError && !feed}
           message={feedError}
