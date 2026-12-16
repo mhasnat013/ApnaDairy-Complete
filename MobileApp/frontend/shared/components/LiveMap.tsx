@@ -50,6 +50,7 @@ const STR = {
   riderAway: { en: 'Rider is', ur: 'رائیڈر' },
   kmAway: { en: 'km away', ur: 'کلومیٹر دور ہے' },
   mAway: { en: 'm away', ur: 'میٹر دور ہے' },
+  findingPlace: { en: 'Finding place…', ur: 'جگہ تلاش ہو رہی ہے…' },
 };
 
 type PointKind = 'shop' | 'customer' | 'rider';
@@ -90,6 +91,37 @@ function project(p: MapPoint, zoom: number): { x: number; y: number } {
   };
 }
 
+// Reverse-geocoded place names (road, area, city) so the frontend shows
+// WHERE a person is, not raw coordinates. Nominatim (OSM data), cached by
+// ~100m grid so a moving rider refetches only after real movement.
+const placeCache = new Map<string, string>();
+
+async function placeNameFor(point: MapPoint): Promise<string | null> {
+  const key = `${point.latitude.toFixed(3)},${point.longitude.toFixed(3)}`;
+  const cached = placeCache.get(key);
+  if (cached) return cached;
+  try {
+    const res = await fetch(
+      `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${point.latitude}&lon=${point.longitude}&zoom=18&addressdetails=1`,
+      { headers: { 'User-Agent': 'ApnaDairy/1.4.18 (FYP delivery tracking)', 'Accept-Language': 'en' } },
+    );
+    if (!res.ok) return null;
+    const data: any = await res.json();
+    const a = data?.address ?? {};
+    const parts = [
+      a.road || a.pedestrian || a.footway || data?.name,
+      a.neighbourhood || a.suburb || a.quarter || a.commercial,
+      a.city || a.town || a.village,
+    ].filter((x: unknown): x is string => typeof x === 'string' && x.length > 0);
+    const name = [...new Set(parts)].join(', ');
+    if (!name) return null;
+    placeCache.set(key, name);
+    return name;
+  } catch {
+    return null;
+  }
+}
+
 export function LiveMap({ shop, customer, rider, height = 260 }: LiveMapProps): React.JSX.Element {
   const { colors: c } = useTheme();
   const { t } = useLanguage();
@@ -101,6 +133,7 @@ export function LiveMap({ shop, customer, rider, height = 260 }: LiveMapProps): 
   const fitKeyRef = useRef<string>('');
   const [mapFailed, setMapFailed] = useState(false);
   const [nativeWidth, setNativeWidth] = useState(0);
+  const [placeNames, setPlaceNames] = useState<Partial<Record<PointKind, string>>>({});
 
   const points: Array<{ kind: PointKind; point: MapPoint; label: string }> = [];
   if (valid(shop)) points.push({ kind: 'shop', point: shop, label: t(STR.shop) });
@@ -125,6 +158,27 @@ export function LiveMap({ shop, customer, rider, height = 260 }: LiveMapProps): 
   const greenText = c.greenText;
   const riderKm =
     valid(rider) && valid(customer) ? distanceKm(rider, customer) : null;
+
+  // Place names for every pin, refreshed when a pin moves ~100m.
+  const shopKey = shopLat != null && shopLng != null ? `${shopLat.toFixed(3)},${shopLng.toFixed(3)}` : '';
+  const custKey = custLat != null && custLng != null ? `${custLat.toFixed(3)},${custLng.toFixed(3)}` : '';
+  const riderKey = riderLat != null && riderLng != null ? `${riderLat.toFixed(3)},${riderLng.toFixed(3)}` : '';
+  useEffect(() => {
+    let cancelled = false;
+    const jobs: Array<[PointKind, MapPoint]> = [];
+    if (shopLat != null && shopLng != null) jobs.push(['shop', { latitude: shopLat, longitude: shopLng }]);
+    if (custLat != null && custLng != null) jobs.push(['customer', { latitude: custLat, longitude: custLng }]);
+    if (riderLat != null && riderLng != null) jobs.push(['rider', { latitude: riderLat, longitude: riderLng }]);
+    for (const [kind, point] of jobs) {
+      void placeNameFor(point).then((name) => {
+        if (!cancelled && name) {
+          setPlaceNames((prev) => (prev[kind] === name ? prev : { ...prev, [kind]: name }));
+        }
+      });
+    }
+    return () => { cancelled = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [shopKey, custKey, riderKey]);
 
   // ---- Web: Leaflet map, markers move in place, route lines update ----
   useEffect(() => {
@@ -301,10 +355,11 @@ export function LiveMap({ shop, customer, rider, height = 260 }: LiveMapProps): 
   ) : null;
 
   const legend = (
-    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12, paddingHorizontal: 12, paddingVertical: 8 }}>
+    <View style={{ paddingHorizontal: 12, paddingVertical: 8, gap: 4 }}>
       {points.map((p) => (
-        <Text key={p.kind} style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 12, color: c.textMuted }}>
-          {p.label}: {p.point.latitude.toFixed(5)}, {p.point.longitude.toFixed(5)}
+        <Text key={p.kind} style={{ fontFamily: 'BricolageGrotesque_400Regular', fontSize: 13, color: c.text }}>
+          <Text style={{ fontFamily: 'BricolageGrotesque_700Bold' }}>{p.label}: </Text>
+          {placeNames[p.kind] ?? t(STR.findingPlace)}
         </Text>
       ))}
     </View>
@@ -425,7 +480,7 @@ export function LiveMap({ shop, customer, rider, height = 260 }: LiveMapProps): 
           {tiles.map((tile) => (
             <Image
               key={tile.key}
-              source={{ uri: tile.uri, headers: { 'User-Agent': 'ApnaDairy/1.4.17 (Android; FYP delivery tracking)' } }}
+              source={{ uri: tile.uri, headers: { 'User-Agent': 'ApnaDairy/1.4.18 (Android; FYP delivery tracking)' } }}
               style={{
                 position: 'absolute', left: tile.left, top: tile.top,
                 width: TILE, height: TILE,
@@ -499,7 +554,7 @@ export function LiveMap({ shop, customer, rider, height = 260 }: LiveMapProps): 
       {points.map((p) => (
         <View key={p.kind} style={{ marginTop: 12 }}>
           <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 14, color: c.text }}>
-            {p.label}: {p.point.latitude.toFixed(5)}, {p.point.longitude.toFixed(5)}
+            {p.label}: {placeNames[p.kind] ?? t(STR.findingPlace)}
           </Text>
           <View style={{ marginTop: 6 }}>
             <AppButton
